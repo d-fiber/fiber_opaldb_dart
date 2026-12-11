@@ -134,6 +134,7 @@ extension $OfficeTree on Office {
   OdbFlag get isInitialized => (this as $Office)._slot.isInitialized;
   Stream<OdbSaveState> get saveState => (this as $Office)._root.autosave.states;
   Future<void> flush() => (this as $Office)._root.autosave.flush();
+  Future<R> transaction<R>(Future<R> Function(Office tx) body) => (this as $Office)._root.transaction(() => body(this));
   Future<void> close() => (this as $Office)._slot.close();
   bool get isClosed => (this as $Office)._slot.isClosed;
   Future<bool> initialize({
@@ -174,8 +175,7 @@ extension $OfficeTree on Office {
         ],
       ]);
   List<String> check() => [
-    for (final path in layout.unknownFiles((this as $Office)._folder))
-      '$path is read by no part of the tree.',
+    for (final path in layout.unknownFiles((this as $Office)._folder)) '$path is read by no part of the tree.',
   ];
   Future<void> exportXml({required String path}) => exportFiles(
     (this as $Office).treeFiles(),

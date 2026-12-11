@@ -138,25 +138,40 @@ final class WriteLock {
   /// Runs [action] while holding the lock, and returns what it returns.
   ///
   /// The lock is given back when [action] ends, by a value or by an error,
-  /// and the error goes on to the caller. An [action] that holds the same
-  /// lock again waits for itself forever.
+  /// and the error goes on to the caller. [action] runs in a zone that says
+  /// it holds the lock, and a holding asked from that zone, by [action] or
+  /// by any code it awaits, runs at once instead of waiting for itself: a
+  /// transaction of a tree holds the lock of its journal for its whole
+  /// body, and the saves of that body take it again.
+  ///
+  /// ```dart
+  /// await lock.hold(() => lock.hold(write)); // runs write, holding it once
+  /// ```
   Future<T> hold<T>(FutureOr<T> Function() action) {
+    final outer = Zone.current[_heldKey];
+    final within = outer is _Holding ? outer : null;
+    if (within != null && within.holds(this)) return Future.sync(action);
     final previous = _holding;
     final done = Completer<void>();
     _holding = done.future;
     return previous.then((_) async {
       try {
-        final held = await _take();
+        final taken = await _take();
+        final holding = _Holding(this, outer: within);
         try {
-          return await action();
+          return await runZoned(() => Future.sync(action), zoneValues: {_heldKey: holding});
         } finally {
-          opaldbLockGiveBack(held);
+          holding.isHeld = false;
+          opaldbLockGiveBack(taken);
         }
       } finally {
         done.complete();
       }
     });
   }
+
+  /// The key under which a zone keeps the holdings its code runs in.
+  static final _heldKey = Object();
 
   /// Takes the lock of the engine for [_path], trying again after a wait
   /// that grows from one millisecond to [_longestWait] while another
@@ -330,4 +345,32 @@ bool sameBytes(Uint8List first, Uint8List second) {
     if (first[index] != second[index]) return false;
   }
   return true;
+}
+
+/// One holding of a [WriteLock], which the zone of its action keeps, and
+/// the holding it runs within, if any.
+///
+/// A holding ends with its action: code of that zone that runs later, a
+/// listener of a stream or a timer made inside, waits for the lock as any
+/// other code does.
+final class _Holding {
+  /// The holding of [lock], inside [outer].
+  _Holding(this.lock, {required this.outer});
+
+  /// The lock held.
+  final WriteLock lock;
+
+  /// The holding this one runs within, or `null`.
+  final _Holding? outer;
+
+  /// Whether the action still runs, holding [lock].
+  bool isHeld = true;
+
+  /// Whether [held] is held by this holding or one it runs within.
+  bool holds(WriteLock held) {
+    for (_Holding? holding = this; holding != null; holding = holding.outer) {
+      if (holding.isHeld && identical(holding.lock, held)) return true;
+    }
+    return false;
+  }
 }

@@ -700,6 +700,8 @@ extension $LibraryTree on Library {
   Stream<OdbSaveState> get saveState =>
       (this as $Library)._root.autosave.states;
   Future<void> flush() => (this as $Library)._root.autosave.flush();
+  Future<R> transaction<R>(Future<R> Function(Library tx) body) =>
+      (this as $Library)._root.transaction(() => body(this));
   Future<void> close() => (this as $Library)._slot.close();
   bool get isClosed => (this as $Library)._slot.isClosed;
   Future<bool> initialize({

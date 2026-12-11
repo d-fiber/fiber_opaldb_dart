@@ -175,11 +175,9 @@ extension $WordsOfOptional on OptionalObjectOdb<Words> {
 
 extension $WordsOfList on ListOdb<Words> {
   void add(WordsOf entry) => addModel(entry.toModel());
-  void addAll(Iterable<WordsOf> entries) =>
-      addAllModels([for (final entry in entries) entry.toModel()]);
+  void addAll(Iterable<WordsOf> entries) => addAllModels([for (final entry in entries) entry.toModel()]);
   void insert(int index, WordsOf entry) => insertModel(index, entry.toModel());
-  void set(Iterable<WordsOf> entries) =>
-      setModels([for (final entry in entries) entry.toModel()]);
+  void set(Iterable<WordsOf> entries) => setModels([for (final entry in entries) entry.toModel()]);
 }
 
 extension $WordsOfMap<K> on MapOdb<K, Words> {
@@ -212,21 +210,18 @@ final class $WordsFields<R extends Object> {
     _path.field('set', holderOf: (Words model) => model.set),
     compare: Comparable.compare,
   );
-  OdbListColumn<R, String> get late =>
-      OdbListColumn(_path.list('late', holderOf: (Words model) => model.late));
+  OdbListColumn<R, String> get late => OdbListColumn(_path.list('late', holderOf: (Words model) => model.late));
   OdbStringColumn<R> get model => OdbStringColumn<R>(
     _path.field('model', holderOf: (Words model) => model.model),
   );
   OdbStringColumn<R> get element => OdbStringColumn<R>(
     _path.field('element', holderOf: (Words model) => model.element),
   );
-  OdbListColumn<R, int> get s =>
-      OdbListColumn(_path.list('s', holderOf: (Words model) => model.s));
+  OdbListColumn<R, int> get s => OdbListColumn(_path.list('s', holderOf: (Words model) => model.s));
 }
 
 extension $WordsQueries on FilesOdb<Words> {
-  OdbQuery<Words, $WordsFields<Words>> get query =>
-      queryWith($WordsFields(OdbPath.of<Words>()));
+  OdbQuery<Words, $WordsFields<Words>> get query => queryWith($WordsFields(OdbPath.of<Words>()));
   OdbQuery<Words, $WordsFields<Words>> where(
     OdbCondition<Words> Function($WordsFields<Words> fields) condition,
   ) => query.where(condition);
@@ -271,11 +266,9 @@ extension $LeafOfOptional on OptionalObjectOdb<Leaf> {
 
 extension $LeafOfList on ListOdb<Leaf> {
   void add(LeafOf entry) => addModel(entry.toModel());
-  void addAll(Iterable<LeafOf> entries) =>
-      addAllModels([for (final entry in entries) entry.toModel()]);
+  void addAll(Iterable<LeafOf> entries) => addAllModels([for (final entry in entries) entry.toModel()]);
   void insert(int index, LeafOf entry) => insertModel(index, entry.toModel());
-  void set(Iterable<LeafOf> entries) =>
-      setModels([for (final entry in entries) entry.toModel()]);
+  void set(Iterable<LeafOf> entries) => setModels([for (final entry in entries) entry.toModel()]);
 }
 
 extension $LeafOfMap<K> on MapOdb<K, Leaf> {
@@ -297,8 +290,7 @@ final class $LeafFields<R extends Object> {
 }
 
 extension $LeafQueries on FilesOdb<Leaf> {
-  OdbQuery<Leaf, $LeafFields<Leaf>> get query =>
-      queryWith($LeafFields(OdbPath.of<Leaf>()));
+  OdbQuery<Leaf, $LeafFields<Leaf>> get query => queryWith($LeafFields(OdbPath.of<Leaf>()));
   OdbQuery<Leaf, $LeafFields<Leaf>> where(
     OdbCondition<Leaf> Function($LeafFields<Leaf> fields) condition,
   ) => query.where(condition);
@@ -363,11 +355,9 @@ extension $NodeOfOptional on OptionalObjectOdb<Node> {
 
 extension $NodeOfList on ListOdb<Node> {
   void add(NodeOf entry) => addModel(entry.toModel());
-  void addAll(Iterable<NodeOf> entries) =>
-      addAllModels([for (final entry in entries) entry.toModel()]);
+  void addAll(Iterable<NodeOf> entries) => addAllModels([for (final entry in entries) entry.toModel()]);
   void insert(int index, NodeOf entry) => insertModel(index, entry.toModel());
-  void set(Iterable<NodeOf> entries) =>
-      setModels([for (final entry in entries) entry.toModel()]);
+  void set(Iterable<NodeOf> entries) => setModels([for (final entry in entries) entry.toModel()]);
 }
 
 extension $NodeOfMap<K> on MapOdb<K, Node> {
@@ -389,8 +379,7 @@ final class $NodeFields<R extends Object> {
 }
 
 extension $NodeQueries on FilesOdb<Node> {
-  OdbQuery<Node, $NodeFields<Node>> get query =>
-      queryWith($NodeFields(OdbPath.of<Node>()));
+  OdbQuery<Node, $NodeFields<Node>> get query => queryWith($NodeFields(OdbPath.of<Node>()));
   OdbQuery<Node, $NodeFields<Node>> where(
     OdbCondition<Node> Function($NodeFields<Node> fields) condition,
   ) => query.where(condition);
@@ -534,14 +523,12 @@ final OdbModelType<Extremes> _$ExtremesType = OdbModelType(
   rootName: 'extremes',
   holdsSealed: true,
 );
-Extremes readExtremes(XmlElement element) =>
-    readXmlModel(_$ExtremesType, element);
+Extremes readExtremes(XmlElement element) => readXmlModel(_$ExtremesType, element);
 
 extension $ExtremesOdb on Extremes {
   static OdbModelType<Extremes> get odbType => _$ExtremesType;
   XmlElement toXml() => writeXmlModel(_$ExtremesType, this);
-  List<OdbSealedPlace> sealedPlaces([String path = 'extremes']) =>
-      xmlSealedPlaces(_$ExtremesType, this, path);
+  List<OdbSealedPlace> sealedPlaces([String path = 'extremes']) => xmlSealedPlaces(_$ExtremesType, this, path);
 }
 
 final class ExtremesOf {
@@ -620,12 +607,9 @@ extension $ExtremesOfOptional on OptionalObjectOdb<Extremes> {
 
 extension $ExtremesOfList on ListOdb<Extremes> {
   void add(ExtremesOf entry) => addModel(entry.toModel());
-  void addAll(Iterable<ExtremesOf> entries) =>
-      addAllModels([for (final entry in entries) entry.toModel()]);
-  void insert(int index, ExtremesOf entry) =>
-      insertModel(index, entry.toModel());
-  void set(Iterable<ExtremesOf> entries) =>
-      setModels([for (final entry in entries) entry.toModel()]);
+  void addAll(Iterable<ExtremesOf> entries) => addAllModels([for (final entry in entries) entry.toModel()]);
+  void insert(int index, ExtremesOf entry) => insertModel(index, entry.toModel());
+  void set(Iterable<ExtremesOf> entries) => setModels([for (final entry in entries) entry.toModel()]);
 }
 
 extension $ExtremesOfMap<K> on MapOdb<K, Extremes> {
@@ -697,8 +681,7 @@ final class $ExtremesFields<R extends Object> {
 }
 
 extension $ExtremesQueries on FilesOdb<Extremes> {
-  OdbQuery<Extremes, $ExtremesFields<Extremes>> get query =>
-      queryWith($ExtremesFields(OdbPath.of<Extremes>()));
+  OdbQuery<Extremes, $ExtremesFields<Extremes>> get query => queryWith($ExtremesFields(OdbPath.of<Extremes>()));
   OdbQuery<Extremes, $ExtremesFields<Extremes>> where(
     OdbCondition<Extremes> Function($ExtremesFields<Extremes> fields) condition,
   ) => query.where(condition);
@@ -792,6 +775,7 @@ extension $EdgesTree on Edges {
   OdbFlag get isInitialized => (this as $Edges)._slot.isInitialized;
   Stream<OdbSaveState> get saveState => (this as $Edges)._root.autosave.states;
   Future<void> flush() => (this as $Edges)._root.autosave.flush();
+  Future<R> transaction<R>(Future<R> Function(Edges tx) body) => (this as $Edges)._root.transaction(() => body(this));
   Future<void> close() => (this as $Edges)._slot.close();
   bool get isClosed => (this as $Edges)._slot.isClosed;
   Future<bool> initialize({
@@ -835,12 +819,10 @@ extension $EdgesTree on Edges {
     OdbNewFile(this.words, words.toModel()),
     if (node case final node?) OdbNewFile(this.node, node.toModel()),
     OdbNewFile(this.extremes, extremes.toModel()),
-    for (final keyedEntry in keyed)
-      OdbNewFile(this.keyed[keyedEntry.key], keyedEntry.value.toModel()),
+    for (final keyedEntry in keyed) OdbNewFile(this.keyed[keyedEntry.key], keyedEntry.value.toModel()),
   ]);
   List<String> check() => [
-    for (final path in layout.unknownFiles((this as $Edges)._folder))
-      '$path is read by no part of the tree.',
+    for (final path in layout.unknownFiles((this as $Edges)._folder)) '$path is read by no part of the tree.',
   ];
   Future<void> exportXml({required String path}) => exportFiles(
     (this as $Edges).treeFiles(),

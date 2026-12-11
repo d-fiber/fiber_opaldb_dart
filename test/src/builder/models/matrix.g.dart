@@ -182,11 +182,9 @@ extension $ValuesOfOptional on OptionalObjectOdb<Values> {
 
 extension $ValuesOfList on ListOdb<Values> {
   void add(ValuesOf entry) => addModel(entry.toModel());
-  void addAll(Iterable<ValuesOf> entries) =>
-      addAllModels([for (final entry in entries) entry.toModel()]);
+  void addAll(Iterable<ValuesOf> entries) => addAllModels([for (final entry in entries) entry.toModel()]);
   void insert(int index, ValuesOf entry) => insertModel(index, entry.toModel());
-  void set(Iterable<ValuesOf> entries) =>
-      setModels([for (final entry in entries) entry.toModel()]);
+  void set(Iterable<ValuesOf> entries) => setModels([for (final entry in entries) entry.toModel()]);
 }
 
 extension $ValuesOfMap<K> on MapOdb<K, Values> {
@@ -251,8 +249,7 @@ final class $ValuesFields<R extends Object> {
 }
 
 extension $ValuesQueries on FilesOdb<Values> {
-  OdbQuery<Values, $ValuesFields<Values>> get query =>
-      queryWith($ValuesFields(OdbPath.of<Values>()));
+  OdbQuery<Values, $ValuesFields<Values>> get query => queryWith($ValuesFields(OdbPath.of<Values>()));
   OdbQuery<Values, $ValuesFields<Values>> where(
     OdbCondition<Values> Function($ValuesFields<Values> fields) condition,
   ) => query.where(condition);
@@ -452,11 +449,9 @@ extension $ShapesOfOptional on OptionalObjectOdb<Shapes> {
 
 extension $ShapesOfList on ListOdb<Shapes> {
   void add(ShapesOf entry) => addModel(entry.toModel());
-  void addAll(Iterable<ShapesOf> entries) =>
-      addAllModels([for (final entry in entries) entry.toModel()]);
+  void addAll(Iterable<ShapesOf> entries) => addAllModels([for (final entry in entries) entry.toModel()]);
   void insert(int index, ShapesOf entry) => insertModel(index, entry.toModel());
-  void set(Iterable<ShapesOf> entries) =>
-      setModels([for (final entry in entries) entry.toModel()]);
+  void set(Iterable<ShapesOf> entries) => setModels([for (final entry in entries) entry.toModel()]);
 }
 
 extension $ShapesOfMap<K> on MapOdb<K, Shapes> {
@@ -487,8 +482,7 @@ final class $ShapesFields<R extends Object> {
   $ValuesFields<R> get values => $ValuesFields(
     _path.field('values', holderOf: (Shapes model) => model.values),
   );
-  OdbListColumn<R, String> get tags =>
-      OdbListColumn(_path.list('tags', holderOf: (Shapes model) => model.tags));
+  OdbListColumn<R, String> get tags => OdbListColumn(_path.list('tags', holderOf: (Shapes model) => model.tags));
   OdbListColumn<R, Shade> get boxes => OdbListColumn(
     _path.list('boxes', holderOf: (Shapes model) => model.boxes),
   );
@@ -504,8 +498,7 @@ final class $ShapesFields<R extends Object> {
 }
 
 extension $ShapesQueries on FilesOdb<Shapes> {
-  OdbQuery<Shapes, $ShapesFields<Shapes>> get query =>
-      queryWith($ShapesFields(OdbPath.of<Shapes>()));
+  OdbQuery<Shapes, $ShapesFields<Shapes>> get query => queryWith($ShapesFields(OdbPath.of<Shapes>()));
   OdbQuery<Shapes, $ShapesFields<Shapes>> where(
     OdbCondition<Shapes> Function($ShapesFields<Shapes> fields) condition,
   ) => query.where(condition);
@@ -558,11 +551,9 @@ extension $AmountOfOptional on OptionalObjectOdb<Amount> {
 
 extension $AmountOfList on ListOdb<Amount> {
   void add(AmountOf entry) => addModel(entry.toModel());
-  void addAll(Iterable<AmountOf> entries) =>
-      addAllModels([for (final entry in entries) entry.toModel()]);
+  void addAll(Iterable<AmountOf> entries) => addAllModels([for (final entry in entries) entry.toModel()]);
   void insert(int index, AmountOf entry) => insertModel(index, entry.toModel());
-  void set(Iterable<AmountOf> entries) =>
-      setModels([for (final entry in entries) entry.toModel()]);
+  void set(Iterable<AmountOf> entries) => setModels([for (final entry in entries) entry.toModel()]);
 }
 
 extension $AmountOfMap<K> on MapOdb<K, Amount> {
@@ -587,8 +578,7 @@ final class $AmountFields<R extends Object> {
 }
 
 extension $AmountQueries on FilesOdb<Amount> {
-  OdbQuery<Amount, $AmountFields<Amount>> get query =>
-      queryWith($AmountFields(OdbPath.of<Amount>()));
+  OdbQuery<Amount, $AmountFields<Amount>> get query => queryWith($AmountFields(OdbPath.of<Amount>()));
   OdbQuery<Amount, $AmountFields<Amount>> where(
     OdbCondition<Amount> Function($AmountFields<Amount> fields) condition,
   ) => query.where(condition);
@@ -633,11 +623,9 @@ extension $NoteOfOptional on OptionalObjectOdb<Note> {
 
 extension $NoteOfList on ListOdb<Note> {
   void add(NoteOf entry) => addModel(entry.toModel());
-  void addAll(Iterable<NoteOf> entries) =>
-      addAllModels([for (final entry in entries) entry.toModel()]);
+  void addAll(Iterable<NoteOf> entries) => addAllModels([for (final entry in entries) entry.toModel()]);
   void insert(int index, NoteOf entry) => insertModel(index, entry.toModel());
-  void set(Iterable<NoteOf> entries) =>
-      setModels([for (final entry in entries) entry.toModel()]);
+  void set(Iterable<NoteOf> entries) => setModels([for (final entry in entries) entry.toModel()]);
 }
 
 extension $NoteOfMap<K> on MapOdb<K, Note> {
@@ -659,8 +647,7 @@ final class $NoteFields<R extends Object> {
 }
 
 extension $NoteQueries on FilesOdb<Note> {
-  OdbQuery<Note, $NoteFields<Note>> get query =>
-      queryWith($NoteFields(OdbPath.of<Note>()));
+  OdbQuery<Note, $NoteFields<Note>> get query => queryWith($NoteFields(OdbPath.of<Note>()));
   OdbQuery<Note, $NoteFields<Note>> where(
     OdbCondition<Note> Function($NoteFields<Note> fields) condition,
   ) => query.where(condition);
@@ -715,11 +702,9 @@ extension $BadgeOfOptional on OptionalObjectOdb<Badge> {
 
 extension $BadgeOfList on ListOdb<Badge> {
   void add(BadgeOf entry) => addModel(entry.toModel());
-  void addAll(Iterable<BadgeOf> entries) =>
-      addAllModels([for (final entry in entries) entry.toModel()]);
+  void addAll(Iterable<BadgeOf> entries) => addAllModels([for (final entry in entries) entry.toModel()]);
   void insert(int index, BadgeOf entry) => insertModel(index, entry.toModel());
-  void set(Iterable<BadgeOf> entries) =>
-      setModels([for (final entry in entries) entry.toModel()]);
+  void set(Iterable<BadgeOf> entries) => setModels([for (final entry in entries) entry.toModel()]);
 }
 
 extension $BadgeOfMap<K> on MapOdb<K, Badge> {
@@ -744,8 +729,7 @@ final class $BadgeFields<R extends Object> {
 }
 
 extension $BadgeQueries on FilesOdb<Badge> {
-  OdbQuery<Badge, $BadgeFields<Badge>> get query =>
-      queryWith($BadgeFields(OdbPath.of<Badge>()));
+  OdbQuery<Badge, $BadgeFields<Badge>> get query => queryWith($BadgeFields(OdbPath.of<Badge>()));
   OdbQuery<Badge, $BadgeFields<Badge>> where(
     OdbCondition<Badge> Function($BadgeFields<Badge> fields) condition,
   ) => query.where(condition);
@@ -799,12 +783,9 @@ extension $SectionOfOptional on OptionalObjectOdb<Section> {
 
 extension $SectionOfList on ListOdb<Section> {
   void add(SectionOf entry) => addModel(entry.toModel());
-  void addAll(Iterable<SectionOf> entries) =>
-      addAllModels([for (final entry in entries) entry.toModel()]);
-  void insert(int index, SectionOf entry) =>
-      insertModel(index, entry.toModel());
-  void set(Iterable<SectionOf> entries) =>
-      setModels([for (final entry in entries) entry.toModel()]);
+  void addAll(Iterable<SectionOf> entries) => addAllModels([for (final entry in entries) entry.toModel()]);
+  void insert(int index, SectionOf entry) => insertModel(index, entry.toModel());
+  void set(Iterable<SectionOf> entries) => setModels([for (final entry in entries) entry.toModel()]);
 }
 
 extension $SectionOfMap<K> on MapOdb<K, Section> {
@@ -826,8 +807,7 @@ final class $SectionFields<R extends Object> {
 }
 
 extension $SectionQueries on FilesOdb<Section> {
-  OdbQuery<Section, $SectionFields<Section>> get query =>
-      queryWith($SectionFields(OdbPath.of<Section>()));
+  OdbQuery<Section, $SectionFields<Section>> get query => queryWith($SectionFields(OdbPath.of<Section>()));
   OdbQuery<Section, $SectionFields<Section>> where(
     OdbCondition<Section> Function($SectionFields<Section> fields) condition,
   ) => query.where(condition);
@@ -889,12 +869,9 @@ extension $ChapterOfOptional on OptionalObjectOdb<Chapter> {
 
 extension $ChapterOfList on ListOdb<Chapter> {
   void add(ChapterOf entry) => addModel(entry.toModel());
-  void addAll(Iterable<ChapterOf> entries) =>
-      addAllModels([for (final entry in entries) entry.toModel()]);
-  void insert(int index, ChapterOf entry) =>
-      insertModel(index, entry.toModel());
-  void set(Iterable<ChapterOf> entries) =>
-      setModels([for (final entry in entries) entry.toModel()]);
+  void addAll(Iterable<ChapterOf> entries) => addAllModels([for (final entry in entries) entry.toModel()]);
+  void insert(int index, ChapterOf entry) => insertModel(index, entry.toModel());
+  void set(Iterable<ChapterOf> entries) => setModels([for (final entry in entries) entry.toModel()]);
 }
 
 extension $ChapterOfMap<K> on MapOdb<K, Chapter> {
@@ -919,8 +896,7 @@ final class $ChapterFields<R extends Object> {
 }
 
 extension $ChapterQueries on FilesOdb<Chapter> {
-  OdbQuery<Chapter, $ChapterFields<Chapter>> get query =>
-      queryWith($ChapterFields(OdbPath.of<Chapter>()));
+  OdbQuery<Chapter, $ChapterFields<Chapter>> get query => queryWith($ChapterFields(OdbPath.of<Chapter>()));
   OdbQuery<Chapter, $ChapterFields<Chapter>> where(
     OdbCondition<Chapter> Function($ChapterFields<Chapter> fields) condition,
   ) => query.where(condition);
@@ -948,8 +924,7 @@ Vault readVault(XmlElement element) => readXmlModel(_$VaultType, element);
 extension $VaultOdb on Vault {
   static OdbModelType<Vault> get odbType => _$VaultType;
   XmlElement toXml() => writeXmlModel(_$VaultType, this);
-  List<OdbSealedPlace> sealedPlaces([String path = 'vault']) =>
-      xmlSealedPlaces(_$VaultType, this, path);
+  List<OdbSealedPlace> sealedPlaces([String path = 'vault']) => xmlSealedPlaces(_$VaultType, this, path);
 }
 
 final class VaultOf {
@@ -971,11 +946,9 @@ extension $VaultOfOptional on OptionalObjectOdb<Vault> {
 
 extension $VaultOfList on ListOdb<Vault> {
   void add(VaultOf entry) => addModel(entry.toModel());
-  void addAll(Iterable<VaultOf> entries) =>
-      addAllModels([for (final entry in entries) entry.toModel()]);
+  void addAll(Iterable<VaultOf> entries) => addAllModels([for (final entry in entries) entry.toModel()]);
   void insert(int index, VaultOf entry) => insertModel(index, entry.toModel());
-  void set(Iterable<VaultOf> entries) =>
-      setModels([for (final entry in entries) entry.toModel()]);
+  void set(Iterable<VaultOf> entries) => setModels([for (final entry in entries) entry.toModel()]);
 }
 
 extension $VaultOfMap<K> on MapOdb<K, Vault> {
@@ -993,8 +966,7 @@ final class $VaultFields<R extends Object> {
 }
 
 extension $VaultQueries on FilesOdb<Vault> {
-  OdbQuery<Vault, $VaultFields<Vault>> get query =>
-      queryWith($VaultFields(OdbPath.of<Vault>()));
+  OdbQuery<Vault, $VaultFields<Vault>> get query => queryWith($VaultFields(OdbPath.of<Vault>()));
   OdbQuery<Vault, $VaultFields<Vault>> where(
     OdbCondition<Vault> Function($VaultFields<Vault> fields) condition,
   ) => query.where(condition);
@@ -1022,8 +994,7 @@ Secret readSecret(XmlElement element) => readXmlModel(_$SecretType, element);
 extension $SecretOdb on Secret {
   static OdbModelType<Secret> get odbType => _$SecretType;
   XmlElement toXml() => writeXmlModel(_$SecretType, this);
-  List<OdbSealedPlace> sealedPlaces([String path = 'secret']) =>
-      xmlSealedPlaces(_$SecretType, this, path);
+  List<OdbSealedPlace> sealedPlaces([String path = 'secret']) => xmlSealedPlaces(_$SecretType, this, path);
 }
 
 final class SecretOf {
@@ -1042,11 +1013,9 @@ extension $SecretOfOptional on OptionalObjectOdb<Secret> {
 
 extension $SecretOfList on ListOdb<Secret> {
   void add(SecretOf entry) => addModel(entry.toModel());
-  void addAll(Iterable<SecretOf> entries) =>
-      addAllModels([for (final entry in entries) entry.toModel()]);
+  void addAll(Iterable<SecretOf> entries) => addAllModels([for (final entry in entries) entry.toModel()]);
   void insert(int index, SecretOf entry) => insertModel(index, entry.toModel());
-  void set(Iterable<SecretOf> entries) =>
-      setModels([for (final entry in entries) entry.toModel()]);
+  void set(Iterable<SecretOf> entries) => setModels([for (final entry in entries) entry.toModel()]);
 }
 
 extension $SecretOfMap<K> on MapOdb<K, Secret> {
@@ -1068,8 +1037,7 @@ final class $SecretFields<R extends Object> {
 }
 
 extension $SecretQueries on FilesOdb<Secret> {
-  OdbQuery<Secret, $SecretFields<Secret>> get query =>
-      queryWith($SecretFields(OdbPath.of<Secret>()));
+  OdbQuery<Secret, $SecretFields<Secret>> get query => queryWith($SecretFields(OdbPath.of<Secret>()));
   OdbQuery<Secret, $SecretFields<Secret>> where(
     OdbCondition<Secret> Function($SecretFields<Secret> fields) condition,
   ) => query.where(condition);
@@ -1147,6 +1115,7 @@ extension $MatrixTree on Matrix {
   OdbFlag get isInitialized => (this as $Matrix)._slot.isInitialized;
   Stream<OdbSaveState> get saveState => (this as $Matrix)._root.autosave.states;
   Future<void> flush() => (this as $Matrix)._root.autosave.flush();
+  Future<R> transaction<R>(Future<R> Function(Matrix tx) body) => (this as $Matrix)._root.transaction(() => body(this));
   Future<void> close() => (this as $Matrix)._slot.close();
   bool get isClosed => (this as $Matrix)._slot.isClosed;
   Future<bool> initialize({
@@ -1190,8 +1159,7 @@ extension $MatrixTree on Matrix {
     OdbNewFile(this.vault, vault.toModel()),
   ]);
   List<String> check() => [
-    for (final path in layout.unknownFiles((this as $Matrix)._folder))
-      '$path is read by no part of the tree.',
+    for (final path in layout.unknownFiles((this as $Matrix)._folder)) '$path is read by no part of the tree.',
   ];
   Future<void> exportXml({required String path}) => exportFiles(
     (this as $Matrix).treeFiles(),

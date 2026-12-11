@@ -105,6 +105,10 @@ String writeTree(TreeSpec tree, Map<String, TreeSpec> trees) {
         '$self._root.autosave.states;',
       )
       ..writeln('Future<void> flush() => $self._root.autosave.flush();')
+      ..writeln(
+        'Future<R> transaction<R>(Future<R> Function($name tx) body) => '
+        '$self._root.transaction(() => body(this));',
+      )
       ..writeln('Future<void> close() => $self._slot.close();')
       ..writeln('bool get isClosed => $self._slot.isClosed;')
       ..writeln(

@@ -54,6 +54,21 @@ A text compares, orders and has `startsWith`, `endsWith` and `contains`; a numbe
 
 A query reads the files as the journals of every writer merge them, a pull included. It keeps in memory what it read of each file, and the files sorted by each value it compared or ordered by, so that asking again reads only the files that changed. These indexes are never written to the disk: they are dropped and built again whenever the tree reads its journals again from the start, after a compaction, or after git took a journal back by a checkout, a reset or a rebase, so that a query never answers from a stale index.
 
+## Transactions
+
+`transaction` runs a body whose writes, on any number of files, reach the journal together: a reader, a crash or a pull sees all of them or none.
+
+```dart
+await shop.transaction((tx) async {
+  final odes = tx.books['odes'].getSync()!;
+  odes.authors.remove('Ray');
+  await tx.books['drift'].save(Book()..title.set('Drift')..authors.add('Ray'));
+  await tx.books.remove('tide');
+});
+```
+
+Inside the body, every read sees what the body wrote already, and the saves of its live models wait for its end instead of reaching the journal one by one. If the body throws, nothing is written, every live model of the tree reads its files again, and the error comes out of `transaction`. Saves made outside the body wait for it, and a transaction started inside another joins it. What other writers and a pull bring during the body is read right after the transaction is written, and streams emit then, once.
+
 ## Sharing with git
 
 git is how several people, or several machines of one person, share a tree: commit the folder, push, pull, merge, rebase and branch as with any code. opaldb gives git no conflict to solve: each clone writes journals of its own, which only grow, and the files of `.assets/` never change, so every merge takes each file whole from the side that changed it, and opaldb merges the journals when it reads them. Two clones that change the same field keep the later change; two clones that add entries to a list keep both; two clones that create the same file at once keep what both wrote.

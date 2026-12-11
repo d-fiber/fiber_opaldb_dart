@@ -58,8 +58,7 @@ Safe readSafe(XmlElement element) => readXmlModel(_$SafeType, element);
 extension $SafeOdb on Safe {
   static OdbModelType<Safe> get odbType => _$SafeType;
   XmlElement toXml() => writeXmlModel(_$SafeType, this);
-  List<OdbSealedPlace> sealedPlaces([String path = 'safe']) =>
-      xmlSealedPlaces(_$SafeType, this, path);
+  List<OdbSealedPlace> sealedPlaces([String path = 'safe']) => xmlSealedPlaces(_$SafeType, this, path);
 }
 
 final class SafeOf {
@@ -81,11 +80,9 @@ extension $SafeOfOptional on OptionalObjectOdb<Safe> {
 
 extension $SafeOfList on ListOdb<Safe> {
   void add(SafeOf entry) => addModel(entry.toModel());
-  void addAll(Iterable<SafeOf> entries) =>
-      addAllModels([for (final entry in entries) entry.toModel()]);
+  void addAll(Iterable<SafeOf> entries) => addAllModels([for (final entry in entries) entry.toModel()]);
   void insert(int index, SafeOf entry) => insertModel(index, entry.toModel());
-  void set(Iterable<SafeOf> entries) =>
-      setModels([for (final entry in entries) entry.toModel()]);
+  void set(Iterable<SafeOf> entries) => setModels([for (final entry in entries) entry.toModel()]);
 }
 
 extension $SafeOfMap<K> on MapOdb<K, Safe> {
@@ -107,8 +104,7 @@ final class $SafeFields<R extends Object> {
 }
 
 extension $SafeQueries on FilesOdb<Safe> {
-  OdbQuery<Safe, $SafeFields<Safe>> get query =>
-      queryWith($SafeFields(OdbPath.of<Safe>()));
+  OdbQuery<Safe, $SafeFields<Safe>> get query => queryWith($SafeFields(OdbPath.of<Safe>()));
   OdbQuery<Safe, $SafeFields<Safe>> where(
     OdbCondition<Safe> Function($SafeFields<Safe> fields) condition,
   ) => query.where(condition);
@@ -142,8 +138,7 @@ Lock readLock(XmlElement element) => readXmlModel(_$LockType, element);
 extension $LockOdb on Lock {
   static OdbModelType<Lock> get odbType => _$LockType;
   XmlElement toXml() => writeXmlModel(_$LockType, this);
-  List<OdbSealedPlace> sealedPlaces([String path = 'lock']) =>
-      xmlSealedPlaces(_$LockType, this, path);
+  List<OdbSealedPlace> sealedPlaces([String path = 'lock']) => xmlSealedPlaces(_$LockType, this, path);
 }
 
 final class LockOf {
@@ -165,11 +160,9 @@ extension $LockOfOptional on OptionalObjectOdb<Lock> {
 
 extension $LockOfList on ListOdb<Lock> {
   void add(LockOf entry) => addModel(entry.toModel());
-  void addAll(Iterable<LockOf> entries) =>
-      addAllModels([for (final entry in entries) entry.toModel()]);
+  void addAll(Iterable<LockOf> entries) => addAllModels([for (final entry in entries) entry.toModel()]);
   void insert(int index, LockOf entry) => insertModel(index, entry.toModel());
-  void set(Iterable<LockOf> entries) =>
-      setModels([for (final entry in entries) entry.toModel()]);
+  void set(Iterable<LockOf> entries) => setModels([for (final entry in entries) entry.toModel()]);
 }
 
 extension $LockOfMap<K> on MapOdb<K, Lock> {
@@ -194,8 +187,7 @@ final class $LockFields<R extends Object> {
 }
 
 extension $LockQueries on FilesOdb<Lock> {
-  OdbQuery<Lock, $LockFields<Lock>> get query =>
-      queryWith($LockFields(OdbPath.of<Lock>()));
+  OdbQuery<Lock, $LockFields<Lock>> get query => queryWith($LockFields(OdbPath.of<Lock>()));
   OdbQuery<Lock, $LockFields<Lock>> where(
     OdbCondition<Lock> Function($LockFields<Lock> fields) condition,
   ) => query.where(condition);
@@ -251,6 +243,7 @@ extension $VaultTree on Vault {
   OdbFlag get isInitialized => (this as $Vault)._slot.isInitialized;
   Stream<OdbSaveState> get saveState => (this as $Vault)._root.autosave.states;
   Future<void> flush() => (this as $Vault)._root.autosave.flush();
+  Future<R> transaction<R>(Future<R> Function(Vault tx) body) => (this as $Vault)._root.transaction(() => body(this));
   Future<void> close() => (this as $Vault)._slot.close();
   bool get isClosed => (this as $Vault)._slot.isClosed;
   Future<bool> initialize({
@@ -288,8 +281,7 @@ extension $VaultTree on Vault {
     [OdbNewFile(this.safe, safe.toModel())],
   );
   List<String> check() => [
-    for (final path in layout.unknownFiles((this as $Vault)._folder))
-      '$path is read by no part of the tree.',
+    for (final path in layout.unknownFiles((this as $Vault)._folder)) '$path is read by no part of the tree.',
   ];
   Future<void> exportXml({required String path}) => exportFiles(
     (this as $Vault).treeFiles(),

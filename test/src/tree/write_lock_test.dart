@@ -127,6 +127,29 @@ void main() {
     expect(order, ['first in', 'first out', 'second']);
   });
 
+  test('lets the code its holder awaits take it again, and no code after it', () async {
+    // Arrange
+    final lock = WriteLock(p.join(folder.path, 'bookstore.xml'));
+    final order = <String>[];
+    late void Function() later;
+    final outside = Completer<Future<void>>();
+
+    // Act
+    await lock.hold(() async {
+      await lock.hold(() => order.add('inner'));
+      later = () => outside.complete(lock.hold<void>(() => order.add('later')));
+      final waiting = Zone.root.run(() => lock.hold(() => order.add('outside')));
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      order.add('outer out');
+      unawaited(waiting);
+    });
+    later();
+    await (await outside.future);
+
+    // Assert
+    expect(order, ['inner', 'outer out', 'outside', 'later']);
+  });
+
   test('gives the lock back when the action fails', () async {
     final path = p.join(folder.path, 'bookstore.xml');
     await expectLater(

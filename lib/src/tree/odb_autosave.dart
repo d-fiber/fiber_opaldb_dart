@@ -146,12 +146,98 @@ final class OdbAutosave {
   ///
   /// Throws the error [close] was given once it ran: a change of a live
   /// model of a closed tree would never be saved.
+  ///
+  /// A change made by the body of a transaction, in its zone, is saved into
+  /// the transaction instead ([beginTransaction]): at the end of the turn
+  /// too, but its operations wait for the end of the body to be written.
   void edited(Object model, Future<void> Function() save) {
     if (_refusal case final refusal?) throw refusal();
+    final transaction = _transaction;
+    if (transaction != null && identical(Zone.current[transactionKey], transaction)) {
+      _transactionWaiting[model] = save;
+      _tell(const OdbUnsaved());
+      _transactionRunning ??= _runTransaction();
+      return;
+    }
     _waiting[model] = save;
     if (_running != null) return;
     _tell(const OdbUnsaved());
     _running = _run();
+  }
+
+  /// The key under which the zone of the body of a transaction keeps the
+  /// transaction, which tells its changes apart from those of the rest of
+  /// the program.
+  static final transactionKey = Object();
+
+  /// The transaction whose body runs, or `null`.
+  Object? _transaction;
+
+  /// What saves each live model the body of the transaction changed since
+  /// its run took the last ones.
+  final _transactionWaiting = <Object, Future<void> Function()>{};
+
+  /// The run of the saves of the transaction going on, or `null`.
+  Future<void>? _transactionRunning;
+
+  /// The first save of the transaction that failed, or `null`.
+  OdbSaveFailed? _transactionFailure;
+
+  /// Makes the changes made in a zone that holds [transaction] under
+  /// [transactionKey] saves of that transaction: they run at the end of
+  /// their turn, in that zone, so that the lock it holds lets them in and
+  /// the store gathers their operations into its batch.
+  void beginTransaction(Object transaction) {
+    _transaction = transaction;
+    _transactionFailure = null;
+  }
+
+  /// Waits for every save of the transaction asked so far, those they ask
+  /// in turn included.
+  ///
+  /// Throws the error of the first save that failed, which fails the
+  /// transaction: its batch is then not written.
+  Future<void> settleTransaction() async {
+    for (var running = _transactionRunning; running != null; running = _transactionRunning) {
+      await running;
+    }
+    if (_transactionFailure case final failure?) {
+      Error.throwWithStackTrace(failure.error, failure.stackTrace);
+    }
+  }
+
+  /// Drops the saves of the transaction that wait, waits for the one
+  /// running, and ends the transaction: what changes next is saved as
+  /// before. The state is saved again, unless a run of the rest of the
+  /// program goes on, which tells its own.
+  Future<void> endTransaction() async {
+    _transactionWaiting.clear();
+    for (var running = _transactionRunning; running != null; running = _transactionRunning) {
+      await running;
+    }
+    _transaction = null;
+    _transactionFailure = null;
+    if (_running == null) _tell(const OdbSaved());
+  }
+
+  /// Saves each model the body of the transaction changed, after the rest
+  /// of this turn, until none waits; a save that fails is kept for
+  /// [settleTransaction].
+  Future<void> _runTransaction() async {
+    await Future<void>.value();
+    while (_transactionWaiting.isNotEmpty) {
+      final saves = [..._transactionWaiting.values];
+      _transactionWaiting.clear();
+      _tell(const OdbSaving());
+      for (final save in saves) {
+        try {
+          await save();
+        } on Object catch (error, stackTrace) {
+          _transactionFailure ??= OdbSaveFailed(error, stackTrace);
+        }
+      }
+    }
+    _transactionRunning = null;
   }
 
   /// Saves each model that asked, after the rest of this turn, until none
@@ -182,15 +268,34 @@ final class OdbAutosave {
   /// file of `.assets` changes while git reads it.
   ///
   /// It never throws: a save that failed shows in [state].
+  ///
+  /// Called by the body of a transaction, it waits for the saves of that
+  /// body only, whose batch reaches the journal when the body ends: waiting
+  /// for the saves of the rest of the program there would wait for the
+  /// lock the transaction holds.
   Future<void> flush() async {
-    for (var running = _running; running != null; running = _running) {
-      await running;
+    final transaction = _transaction;
+    if (transaction != null && identical(Zone.current[transactionKey], transaction)) {
+      for (var running = _transactionRunning; running != null; running = _transactionRunning) {
+        await running;
+      }
+      return;
     }
+    await settle();
     for (var idle = _store.assets.packer.idle; ; idle = _store.assets.packer.idle) {
       await idle;
       if (identical(idle, _store.assets.packer.idle)) break;
     }
     await _store.flushInBackground();
+  }
+
+  /// Waits for every change made so far by the rest of the program to be
+  /// saved, which a transaction does before it takes the lock of the
+  /// journal, so that a change made before it lands before it.
+  Future<void> settle() async {
+    for (var running = _running; running != null; running = _running) {
+      await running;
+    }
   }
 
   /// Saves what waits, as [flush] does, then ends the stream of [states]

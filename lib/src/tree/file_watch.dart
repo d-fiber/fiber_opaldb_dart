@@ -76,8 +76,15 @@ extension type const FileStamp._(String _text) implements Object {
 /// watch.value; // the text now
 /// ```
 final class FileWatch<T> {
-  /// A watch that compares [stamp] and builds each value by [build].
-  FileWatch(this.stamp, this.build);
+  /// A watch that compares [stamp] and builds each value by [build], and
+  /// compares nothing while [isPaused] says so: the tree pauses its watches
+  /// while the body of a transaction runs, so that no listener sees the
+  /// transaction before it is written.
+  FileWatch(this.stamp, this.build, {bool Function()? isPaused}) : _isPaused = isPaused;
+
+  /// Whether the watch compares nothing now, or `null` for one never
+  /// paused.
+  final bool Function()? _isPaused;
 
   /// How often the files are compared while the stream has listeners.
   static const Duration period = Duration(milliseconds: 250);
@@ -136,6 +143,7 @@ final class FileWatch<T> {
   /// Tells every listener when the files moved since the last time, which a
   /// writer calls after it wrote so that its change comes without waiting.
   void compare() {
+    if (_isPaused?.call() ?? false) return;
     if (_refusal == null && _seen.hasListener) _tellWhenMoved();
   }
 

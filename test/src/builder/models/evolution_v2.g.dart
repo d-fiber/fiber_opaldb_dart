@@ -73,8 +73,7 @@ Shelf readShelf(XmlElement element) => readXmlModel(_$ShelfType, element);
 extension $ShelfOdb on Shelf {
   static OdbModelType<Shelf> get odbType => _$ShelfType;
   XmlElement toXml() => writeXmlModel(_$ShelfType, this);
-  List<OdbSealedPlace> sealedPlaces([String path = 'shelf']) =>
-      xmlSealedPlaces(_$ShelfType, this, path);
+  List<OdbSealedPlace> sealedPlaces([String path = 'shelf']) => xmlSealedPlaces(_$ShelfType, this, path);
 }
 
 final class ShelfOf {
@@ -105,11 +104,9 @@ extension $ShelfOfOptional on OptionalObjectOdb<Shelf> {
 
 extension $ShelfOfList on ListOdb<Shelf> {
   void add(ShelfOf entry) => addModel(entry.toModel());
-  void addAll(Iterable<ShelfOf> entries) =>
-      addAllModels([for (final entry in entries) entry.toModel()]);
+  void addAll(Iterable<ShelfOf> entries) => addAllModels([for (final entry in entries) entry.toModel()]);
   void insert(int index, ShelfOf entry) => insertModel(index, entry.toModel());
-  void set(Iterable<ShelfOf> entries) =>
-      setModels([for (final entry in entries) entry.toModel()]);
+  void set(Iterable<ShelfOf> entries) => setModels([for (final entry in entries) entry.toModel()]);
 }
 
 extension $ShelfOfMap<K> on MapOdb<K, Shelf> {
@@ -128,16 +125,14 @@ final class $ShelfFields<R extends Object> {
   OdbStringColumn<R> get title => OdbStringColumn<R>(
     _path.field('title', holderOf: (Shelf model) => model.title),
   );
-  $NoteFields<R> get note =>
-      $NoteFields(_path.field('note', holderOf: (Shelf model) => model.note));
+  $NoteFields<R> get note => $NoteFields(_path.field('note', holderOf: (Shelf model) => model.note));
   $PlaceFields<R> get place => $PlaceFields(
     _path.field('place', holderOf: (Shelf model) => model.place),
   );
 }
 
 extension $ShelfQueries on FilesOdb<Shelf> {
-  OdbQuery<Shelf, $ShelfFields<Shelf>> get query =>
-      queryWith($ShelfFields(OdbPath.of<Shelf>()));
+  OdbQuery<Shelf, $ShelfFields<Shelf>> get query => queryWith($ShelfFields(OdbPath.of<Shelf>()));
   OdbQuery<Shelf, $ShelfFields<Shelf>> where(
     OdbCondition<Shelf> Function($ShelfFields<Shelf> fields) condition,
   ) => query.where(condition);
@@ -203,8 +198,7 @@ Volume readVolume(XmlElement element) => readXmlModel(_$VolumeType, element);
 extension $VolumeOdb on Volume {
   static OdbModelType<Volume> get odbType => _$VolumeType;
   XmlElement toXml() => writeXmlModel(_$VolumeType, this);
-  List<OdbSealedPlace> sealedPlaces([String path = 'tome']) =>
-      xmlSealedPlaces(_$VolumeType, this, path);
+  List<OdbSealedPlace> sealedPlaces([String path = 'tome']) => xmlSealedPlaces(_$VolumeType, this, path);
 }
 
 final class VolumeOf {
@@ -244,11 +238,9 @@ extension $VolumeOfOptional on OptionalObjectOdb<Volume> {
 
 extension $VolumeOfList on ListOdb<Volume> {
   void add(VolumeOf entry) => addModel(entry.toModel());
-  void addAll(Iterable<VolumeOf> entries) =>
-      addAllModels([for (final entry in entries) entry.toModel()]);
+  void addAll(Iterable<VolumeOf> entries) => addAllModels([for (final entry in entries) entry.toModel()]);
   void insert(int index, VolumeOf entry) => insertModel(index, entry.toModel());
-  void set(Iterable<VolumeOf> entries) =>
-      setModels([for (final entry in entries) entry.toModel()]);
+  void set(Iterable<VolumeOf> entries) => setModels([for (final entry in entries) entry.toModel()]);
 }
 
 extension $VolumeOfMap<K> on MapOdb<K, Volume> {
@@ -290,8 +282,7 @@ final class $VolumeFields<R extends Object> {
 }
 
 extension $VolumeQueries on FilesOdb<Volume> {
-  OdbQuery<Volume, $VolumeFields<Volume>> get query =>
-      queryWith($VolumeFields(OdbPath.of<Volume>()));
+  OdbQuery<Volume, $VolumeFields<Volume>> get query => queryWith($VolumeFields(OdbPath.of<Volume>()));
   OdbQuery<Volume, $VolumeFields<Volume>> where(
     OdbCondition<Volume> Function($VolumeFields<Volume> fields) condition,
   ) => query.where(condition);
@@ -345,11 +336,9 @@ extension $NoteOfOptional on OptionalObjectOdb<Note> {
 
 extension $NoteOfList on ListOdb<Note> {
   void add(NoteOf entry) => addModel(entry.toModel());
-  void addAll(Iterable<NoteOf> entries) =>
-      addAllModels([for (final entry in entries) entry.toModel()]);
+  void addAll(Iterable<NoteOf> entries) => addAllModels([for (final entry in entries) entry.toModel()]);
   void insert(int index, NoteOf entry) => insertModel(index, entry.toModel());
-  void set(Iterable<NoteOf> entries) =>
-      setModels([for (final entry in entries) entry.toModel()]);
+  void set(Iterable<NoteOf> entries) => setModels([for (final entry in entries) entry.toModel()]);
 }
 
 extension $NoteOfMap<K> on MapOdb<K, Note> {
@@ -374,8 +363,7 @@ final class $NoteFields<R extends Object> {
 }
 
 extension $NoteQueries on FilesOdb<Note> {
-  OdbQuery<Note, $NoteFields<Note>> get query =>
-      queryWith($NoteFields(OdbPath.of<Note>()));
+  OdbQuery<Note, $NoteFields<Note>> get query => queryWith($NoteFields(OdbPath.of<Note>()));
   OdbQuery<Note, $NoteFields<Note>> where(
     OdbCondition<Note> Function($NoteFields<Note> fields) condition,
   ) => query.where(condition);
@@ -419,11 +407,9 @@ extension $PlaceOfOptional on OptionalObjectOdb<Place> {
 
 extension $PlaceOfList on ListOdb<Place> {
   void add(PlaceOf entry) => addModel(entry.toModel());
-  void addAll(Iterable<PlaceOf> entries) =>
-      addAllModels([for (final entry in entries) entry.toModel()]);
+  void addAll(Iterable<PlaceOf> entries) => addAllModels([for (final entry in entries) entry.toModel()]);
   void insert(int index, PlaceOf entry) => insertModel(index, entry.toModel());
-  void set(Iterable<PlaceOf> entries) =>
-      setModels([for (final entry in entries) entry.toModel()]);
+  void set(Iterable<PlaceOf> entries) => setModels([for (final entry in entries) entry.toModel()]);
 }
 
 extension $PlaceOfMap<K> on MapOdb<K, Place> {
@@ -445,8 +431,7 @@ final class $PlaceFields<R extends Object> {
 }
 
 extension $PlaceQueries on FilesOdb<Place> {
-  OdbQuery<Place, $PlaceFields<Place>> get query =>
-      queryWith($PlaceFields(OdbPath.of<Place>()));
+  OdbQuery<Place, $PlaceFields<Place>> get query => queryWith($PlaceFields(OdbPath.of<Place>()));
   OdbQuery<Place, $PlaceFields<Place>> where(
     OdbCondition<Place> Function($PlaceFields<Place> fields) condition,
   ) => query.where(condition);
@@ -500,9 +485,10 @@ extension $EvolutionV2Tree on EvolutionV2 {
   Stream<EvolutionV2Content> get stream => (this as $EvolutionV2)._watch.stream;
   OdbExists get isExists => (this as $EvolutionV2)._exists;
   OdbFlag get isInitialized => (this as $EvolutionV2)._slot.isInitialized;
-  Stream<OdbSaveState> get saveState =>
-      (this as $EvolutionV2)._root.autosave.states;
+  Stream<OdbSaveState> get saveState => (this as $EvolutionV2)._root.autosave.states;
   Future<void> flush() => (this as $EvolutionV2)._root.autosave.flush();
+  Future<R> transaction<R>(Future<R> Function(EvolutionV2 tx) body) =>
+      (this as $EvolutionV2)._root.transaction(() => body(this));
   Future<void> close() => (this as $EvolutionV2)._slot.close();
   bool get isClosed => (this as $EvolutionV2)._slot.isClosed;
   Future<bool> initialize({
@@ -540,8 +526,7 @@ extension $EvolutionV2Tree on EvolutionV2 {
     [OdbNewFile(this.shelf, shelf.toModel())],
   );
   List<String> check() => [
-    for (final path in layout.unknownFiles((this as $EvolutionV2)._folder))
-      '$path is read by no part of the tree.',
+    for (final path in layout.unknownFiles((this as $EvolutionV2)._folder)) '$path is read by no part of the tree.',
   ];
   Future<void> exportXml({required String path}) => exportFiles(
     (this as $EvolutionV2).treeFiles(),
@@ -559,8 +544,7 @@ final class EvolutionV2Content {
     );
   }
   factory EvolutionV2Content.readFrom(EvolutionV2 tree, OdbSnapshot snapshot) {
-    final content = EvolutionV2Content()
-      ..shelf.setModel(snapshot.read(tree.shelf));
+    final content = EvolutionV2Content()..shelf.setModel(snapshot.read(tree.shelf));
     return content;
   }
   final shelf = OdbFileContent<Shelf, ShelfOf>(

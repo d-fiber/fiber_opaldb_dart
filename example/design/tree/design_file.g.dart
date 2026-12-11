@@ -1754,6 +1754,8 @@ extension $DesignFileTree on DesignFile {
   Stream<OdbSaveState> get saveState =>
       (this as $DesignFile)._root.autosave.states;
   Future<void> flush() => (this as $DesignFile)._root.autosave.flush();
+  Future<R> transaction<R>(Future<R> Function(DesignFile tx) body) =>
+      (this as $DesignFile)._root.transaction(() => body(this));
   Future<void> close() => (this as $DesignFile)._slot.close();
   bool get isClosed => (this as $DesignFile)._slot.isClosed;
   Future<bool> initialize({

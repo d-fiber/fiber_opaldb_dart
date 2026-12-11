@@ -91,8 +91,7 @@ Novel readNovel(XmlElement element) => readXmlModel(_$NovelType, element);
 extension $NovelOdb on Novel {
   static OdbModelType<Novel> get odbType => _$NovelType;
   XmlElement toXml() => writeXmlModel(_$NovelType, this);
-  List<OdbSealedPlace> sealedPlaces([String path = 'novel']) =>
-      xmlSealedPlaces(_$NovelType, this, path);
+  List<OdbSealedPlace> sealedPlaces([String path = 'novel']) => xmlSealedPlaces(_$NovelType, this, path);
 }
 
 final class NovelOf {
@@ -135,11 +134,9 @@ extension $NovelOfOptional on OptionalObjectOdb<Novel> {
 
 extension $NovelOfList on ListOdb<Novel> {
   void add(NovelOf entry) => addModel(entry.toModel());
-  void addAll(Iterable<NovelOf> entries) =>
-      addAllModels([for (final entry in entries) entry.toModel()]);
+  void addAll(Iterable<NovelOf> entries) => addAllModels([for (final entry in entries) entry.toModel()]);
   void insert(int index, NovelOf entry) => insertModel(index, entry.toModel());
-  void set(Iterable<NovelOf> entries) =>
-      setModels([for (final entry in entries) entry.toModel()]);
+  void set(Iterable<NovelOf> entries) => setModels([for (final entry in entries) entry.toModel()]);
 }
 
 extension $NovelOfMap<K> on MapOdb<K, Novel> {
@@ -172,8 +169,7 @@ final class $NovelFields<R extends Object> {
   OdbEnumColumn<R, Genre> get genre => OdbEnumColumn<R, Genre>(
     _path.field('genre', holderOf: (Novel model) => model.genre),
   );
-  OdbListColumn<R, String> get tags =>
-      OdbListColumn(_path.list('tags', holderOf: (Novel model) => model.tags));
+  OdbListColumn<R, String> get tags => OdbListColumn(_path.list('tags', holderOf: (Novel model) => model.tags));
   $WriterFields<R> get author => $WriterFields(
     _path.field('author', holderOf: (Novel model) => model.author),
   );
@@ -183,8 +179,7 @@ final class $NovelFields<R extends Object> {
 }
 
 extension $NovelQueries on FilesOdb<Novel> {
-  OdbQuery<Novel, $NovelFields<Novel>> get query =>
-      queryWith($NovelFields(OdbPath.of<Novel>()));
+  OdbQuery<Novel, $NovelFields<Novel>> get query => queryWith($NovelFields(OdbPath.of<Novel>()));
   OdbQuery<Novel, $NovelFields<Novel>> where(
     OdbCondition<Novel> Function($NovelFields<Novel> fields) condition,
   ) => query.where(condition);
@@ -237,11 +232,9 @@ extension $WriterOfOptional on OptionalObjectOdb<Writer> {
 
 extension $WriterOfList on ListOdb<Writer> {
   void add(WriterOf entry) => addModel(entry.toModel());
-  void addAll(Iterable<WriterOf> entries) =>
-      addAllModels([for (final entry in entries) entry.toModel()]);
+  void addAll(Iterable<WriterOf> entries) => addAllModels([for (final entry in entries) entry.toModel()]);
   void insert(int index, WriterOf entry) => insertModel(index, entry.toModel());
-  void set(Iterable<WriterOf> entries) =>
-      setModels([for (final entry in entries) entry.toModel()]);
+  void set(Iterable<WriterOf> entries) => setModels([for (final entry in entries) entry.toModel()]);
 }
 
 extension $WriterOfMap<K> on MapOdb<K, Writer> {
@@ -267,8 +260,7 @@ final class $WriterFields<R extends Object> {
 }
 
 extension $WriterQueries on FilesOdb<Writer> {
-  OdbQuery<Writer, $WriterFields<Writer>> get query =>
-      queryWith($WriterFields(OdbPath.of<Writer>()));
+  OdbQuery<Writer, $WriterFields<Writer>> get query => queryWith($WriterFields(OdbPath.of<Writer>()));
   OdbQuery<Writer, $WriterFields<Writer>> where(
     OdbCondition<Writer> Function($WriterFields<Writer> fields) condition,
   ) => query.where(condition);
@@ -325,9 +317,10 @@ extension $CatalogTree on Catalog {
   Stream<CatalogContent> get stream => (this as $Catalog)._watch.stream;
   OdbExists get isExists => (this as $Catalog)._exists;
   OdbFlag get isInitialized => (this as $Catalog)._slot.isInitialized;
-  Stream<OdbSaveState> get saveState =>
-      (this as $Catalog)._root.autosave.states;
+  Stream<OdbSaveState> get saveState => (this as $Catalog)._root.autosave.states;
   Future<void> flush() => (this as $Catalog)._root.autosave.flush();
+  Future<R> transaction<R>(Future<R> Function(Catalog tx) body) =>
+      (this as $Catalog)._root.transaction(() => body(this));
   Future<void> close() => (this as $Catalog)._slot.close();
   bool get isClosed => (this as $Catalog)._slot.isClosed;
   Future<bool> initialize({
@@ -361,12 +354,10 @@ extension $CatalogTree on Catalog {
   ).reset();
   Future<void> create({List<NovelsOf> novels = const []}) =>
       createFiles((this as $Catalog)._root, (this as $Catalog)._folder, [
-        for (final novelsEntry in novels)
-          OdbNewFile(this.novels[novelsEntry.key], novelsEntry.value.toModel()),
+        for (final novelsEntry in novels) OdbNewFile(this.novels[novelsEntry.key], novelsEntry.value.toModel()),
       ]);
   List<String> check() => [
-    for (final path in layout.unknownFiles((this as $Catalog)._folder))
-      '$path is read by no part of the tree.',
+    for (final path in layout.unknownFiles((this as $Catalog)._folder)) '$path is read by no part of the tree.',
   ];
   Future<void> exportXml({required String path}) => exportFiles(
     (this as $Catalog).treeFiles(),

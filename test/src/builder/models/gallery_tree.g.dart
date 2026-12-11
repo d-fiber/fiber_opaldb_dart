@@ -86,12 +86,9 @@ extension $GalleryOfOptional on OptionalObjectOdb<Gallery> {
 
 extension $GalleryOfList on ListOdb<Gallery> {
   void add(GalleryOf entry) => addModel(entry.toModel());
-  void addAll(Iterable<GalleryOf> entries) =>
-      addAllModels([for (final entry in entries) entry.toModel()]);
-  void insert(int index, GalleryOf entry) =>
-      insertModel(index, entry.toModel());
-  void set(Iterable<GalleryOf> entries) =>
-      setModels([for (final entry in entries) entry.toModel()]);
+  void addAll(Iterable<GalleryOf> entries) => addAllModels([for (final entry in entries) entry.toModel()]);
+  void insert(int index, GalleryOf entry) => insertModel(index, entry.toModel());
+  void set(Iterable<GalleryOf> entries) => setModels([for (final entry in entries) entry.toModel()]);
 }
 
 extension $GalleryOfMap<K> on MapOdb<K, Gallery> {
@@ -113,8 +110,7 @@ final class $GalleryFields<R extends Object> {
 }
 
 extension $GalleryQueries on FilesOdb<Gallery> {
-  OdbQuery<Gallery, $GalleryFields<Gallery>> get query =>
-      queryWith($GalleryFields(OdbPath.of<Gallery>()));
+  OdbQuery<Gallery, $GalleryFields<Gallery>> get query => queryWith($GalleryFields(OdbPath.of<Gallery>()));
   OdbQuery<Gallery, $GalleryFields<Gallery>> where(
     OdbCondition<Gallery> Function($GalleryFields<Gallery> fields) condition,
   ) => query.where(condition);
@@ -165,6 +161,7 @@ extension $MuseumTree on Museum {
   OdbFlag get isInitialized => (this as $Museum)._slot.isInitialized;
   Stream<OdbSaveState> get saveState => (this as $Museum)._root.autosave.states;
   Future<void> flush() => (this as $Museum)._root.autosave.flush();
+  Future<R> transaction<R>(Future<R> Function(Museum tx) body) => (this as $Museum)._root.transaction(() => body(this));
   Future<void> close() => (this as $Museum)._slot.close();
   bool get isClosed => (this as $Museum)._slot.isClosed;
   Future<bool> initialize({
@@ -184,16 +181,14 @@ extension $MuseumTree on Museum {
       return content;
     },
   );
-  OdbLayout get layout =>
-      const OdbLayout([OdbLayoutFile('gallery.xml', 'Gallery')]);
+  OdbLayout get layout => const OdbLayout([OdbLayoutFile('gallery.xml', 'Gallery')]);
   Future<void> create({required GalleryOf gallery}) => createFiles(
     (this as $Museum)._root,
     (this as $Museum)._folder,
     [OdbNewFile(this.gallery, gallery.toModel())],
   );
   List<String> check() => [
-    for (final path in layout.unknownFiles((this as $Museum)._folder))
-      '$path is read by no part of the tree.',
+    for (final path in layout.unknownFiles((this as $Museum)._folder)) '$path is read by no part of the tree.',
   ];
   Future<void> exportXml({required String path}) => exportFiles(
     (this as $Museum).treeFiles(),
@@ -211,8 +206,7 @@ final class MuseumContent {
     );
   }
   factory MuseumContent.readFrom(Museum tree, OdbSnapshot snapshot) {
-    final content = MuseumContent()
-      ..gallery.setModel(snapshot.read(tree.gallery));
+    final content = MuseumContent()..gallery.setModel(snapshot.read(tree.gallery));
     return content;
   }
   final gallery = OdbFileContent<Gallery, GalleryOf>(

@@ -285,7 +285,7 @@ final class OdbTreeRoot {
   /// Throws an [OdbClosedError] once [close] ran.
   FileWatch<T> watchOf<T>(FileStamp Function() stamp, T Function() build) {
     requireOpen();
-    final watch = FileWatch<T>(stamp, build);
+    final watch = FileWatch<T>(stamp, build, isPaused: () => _transaction != null);
     _watches.add(watch);
     return watch;
   }
@@ -327,6 +327,9 @@ final class OdbTreeRoot {
   /// open.
   Future<void> _close() async {
     OdbClosedError refusal() => OdbClosedError(name, folder);
+    for (var running = _transactionDone; running != null; running = _transactionDone) {
+      await running;
+    }
     await autosave.close(refusal);
     _isClosed = true;
     if (_refreshes.isNotEmpty) {
@@ -473,6 +476,110 @@ final class OdbTreeRoot {
       JournalWatch.follow(store.journals.directory.path, _journalsMoved);
     }
     (_refreshes[docPath] ??= []).add(refresh);
+  }
+
+  /// What each file with live models does to read them all again, those
+  /// with a change of their own unsaved included, after a transaction that
+  /// failed.
+  final _rereads = <void Function()>[];
+
+  /// Makes [reread] run after a transaction that failed: a file asks it
+  /// with [onReceived], once it handed out a live model.
+  void onRolledBack(void Function() reread) => _rereads.add(reread);
+
+  /// The transaction whose body runs, or `null`.
+  Object? _transaction;
+
+  /// The end of the transaction running, or `null`, which [close] waits
+  /// for.
+  Future<void>? _transactionDone;
+
+  /// Runs [body], whose writes to every file of the tree are written
+  /// together, as one batch of the journal of this writer, once it ends,
+  /// and returns what it returns.
+  ///
+  /// The body holds the lock of the journal from its start to its end, so
+  /// that the saves of the rest of the program, and those of the other
+  /// programs of this writer, wait for it. A change of a live model made in
+  /// the body is saved at the end of its turn, as the autosave does, and a
+  /// `save` or an `update` at once, but their operations only apply to the
+  /// documents in memory: what the body reads next sees them, and nothing
+  /// reaches the journal before the body returned. The journals are read
+  /// once, at the start: what another program or a pull brings meanwhile
+  /// waits on the disk, and is read, and given to the live models, right
+  /// after the batch is written. The streams of the tree tell nothing while
+  /// the body runs.
+  ///
+  /// When the body throws, or one of its saves fails, nothing is written,
+  /// the store reads the journals again, and every live model of the tree
+  /// is read again from them, its changes since the start of the body
+  /// dropped; the error goes on to the caller.
+  ///
+  /// A transaction asked from the body of another joins it. The batch is
+  /// one append: a crash in its middle leaves a batch cut short, which no
+  /// reader applies, and git commits the journal with the whole batch or a
+  /// part that no puller reads until the rest comes.
+  ///
+  /// ```dart
+  /// await root.transaction(() async {
+  ///   await library.loans['ray'].save(loan);
+  ///   library.bookstore.getSync().books.removeAt(0); // saved within, at the end of this turn
+  /// });
+  /// ```
+  Future<R> transaction<R>(FutureOr<R> Function() body) async {
+    requireExists();
+    final held = _transaction;
+    if (held != null && identical(Zone.current[OdbAutosave.transactionKey], held)) {
+      return body();
+    }
+    await autosave.settle();
+    return WriteLock(store.lockPath).hold(() async {
+      requireExists();
+      final transaction = Object();
+      final done = Completer<void>();
+      _transactionDone = done.future;
+      var isBegun = false;
+      try {
+        isBegun = store.begin();
+        _transaction = transaction;
+        autosave.beginTransaction(transaction);
+        final result = await runZoned(() async {
+          final result = await body();
+          await autosave.settleTransaction();
+          return result;
+        }, zoneValues: {OdbAutosave.transactionKey: transaction});
+        _transaction = null;
+        await autosave.endTransaction();
+        store.commit();
+        return result;
+      } on Object {
+        _transaction = null;
+        await autosave.endTransaction();
+        if (isBegun) store.abandon();
+        _reread();
+        rethrow;
+      } finally {
+        _transaction = null;
+        _transactionDone = null;
+        done.complete();
+        _journalsMoved();
+        for (final watch in [..._watches]) {
+          watch.compare();
+        }
+      }
+    });
+  }
+
+  /// Reads every live model of the tree again after a transaction that
+  /// failed; a file whose nodes do not read is left as it is.
+  void _reread() {
+    for (final reread in [..._rereads]) {
+      try {
+        reread();
+      } on OdbReadError {
+        continue;
+      }
+    }
   }
 
   /// Gives the changes another program wrote into the journals to the live

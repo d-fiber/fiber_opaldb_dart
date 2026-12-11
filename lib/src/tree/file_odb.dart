@@ -707,6 +707,22 @@ final class FileOdb<T> {
     }
   }
 
+  /// Gives each live model of this file the file as it is now, in place,
+  /// those with a change of their own unsaved included, whose change goes:
+  /// what a transaction that failed does, its changes never written.
+  ///
+  /// Throws an [OdbReadError] naming the file when its nodes do not read.
+  void _rereadLive() {
+    if (_codec == null || _live.isEmpty) return;
+    final now = _viewNow();
+    if (now == null) return;
+    for (final reference in [..._live]) {
+      final model = reference.target;
+      if (model == null || _viewOf[model] == null) continue;
+      _refresh(model, now);
+    }
+  }
+
   /// Makes [model], which holds no change unsaved, a model read from
   /// [view] in place, its sealed fields opened again and its stamp the one of the
   /// file now.
@@ -723,7 +739,9 @@ final class FileOdb<T> {
   void _keepLive(Object model) {
     if (!_isFollowed) {
       _isFollowed = true;
-      _root.onReceived(docPath, _refreshLive);
+      _root
+        ..onReceived(docPath, _refreshLive)
+        ..onRolledBack(_rereadLive);
     }
     _live.add(WeakReference(model));
     if (_live.length > 2 * _liveKept + 8) {

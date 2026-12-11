@@ -28,8 +28,11 @@
 // in legal action.
 
 import 'dart:io';
+import 'dart:typed_data';
 
+import 'package:opaldb/src/journal/journal_record.dart';
 import 'package:opaldb/src/journal/writer_epoch.dart';
+import 'package:opaldb/src/nodes/ops/node_bytes.dart';
 import 'package:path/path.dart' as p;
 
 /// The id of the epoch [author] writes in the tree in [folder].
@@ -51,3 +54,22 @@ List<File> journalsOf(String folder, {String author = 'default'}) {
 
 /// The latest journal [author] writes in the tree in [folder].
 File journalOf(String folder, {String author = 'default'}) => journalsOf(folder, author: author).last;
+
+/// How many batches ([BatchRecord]) the journal [bytes] holds from the
+/// byte [from], where a record starts, to its end.
+int batchesIn(Uint8List bytes, {required int from}) {
+  final reader = NodeReader(bytes, from);
+  var batches = 0;
+  while (!reader.isDone) {
+    final size = reader.uint();
+    final start = reader.at;
+    if (reader.byte() == BatchRecord.tag) {
+      batches++;
+      final length = reader.uint();
+      reader.at = start + size + length;
+    } else {
+      reader.at = start + size;
+    }
+  }
+  return batches;
+}

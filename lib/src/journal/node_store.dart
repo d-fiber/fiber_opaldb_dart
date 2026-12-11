@@ -517,33 +517,103 @@ final class NodeStore {
   /// });
   /// ```
   void together(void Function() writes) {
-    if (_gathered != null) {
+    if (!begin()) {
       writes();
       return;
     }
-    final gathered = _gathered = [];
     try {
       writes();
     } on Object {
-      if (gathered.isNotEmpty) _forgetRead();
+      abandon();
       rethrow;
-    } finally {
-      _gathered = null;
     }
-    if (gathered.isEmpty) return;
+    commit();
+  }
+
+  /// Whether [begin] runs now: the appends are gathered until [commit] or
+  /// [abandon].
+  bool get isGathering => _gathered != null;
+
+  /// Starts gathering the appends of every file, which [commit] writes as
+  /// one batch, the way [together] does for a body that awaits: a
+  /// transaction of a tree runs its body between the two.
+  ///
+  /// The store reads the journals once, then nothing more until [commit] or
+  /// [abandon]: what other writers or git bring meanwhile waits on the disk,
+  /// so that every read of the batch sees one state of the journals and the
+  /// appends of the batch, and no reading again from the start drops the
+  /// appends applied but not written yet. The epoch is checked once, here,
+  /// and again at [commit].
+  ///
+  /// Returns `false`, and changes nothing, while a batch is gathered
+  /// already: the caller then joins it.
+  bool begin() {
+    if (_gathered != null) return false;
     _ensureEpoch();
-    final journal = own;
-    final read = _reads[journal.path] ??= _JournalRead(isOrdered: true);
-    final out = NodeWriter();
-    for (final _Gathered(:path, :ops) in gathered) {
-      for (final op in ops) {
-        OpRecord(path, op).writeTo(out, read.tables);
+    refresh();
+    _gathered = [];
+    _holds++;
+    return true;
+  }
+
+  /// Writes the appends gathered since [begin] to the end of the journal of
+  /// this writer as one batch ([BatchRecord]), then reads what the journals
+  /// gained meanwhile.
+  ///
+  /// The batch is one append to one journal: a crash in the middle of it
+  /// leaves a batch cut short, which no reader applies and the next write
+  /// cuts off, and a commit of git in the middle of it a batch a puller
+  /// reads only once the rest arrives. The journals are read before the
+  /// batch is written, so that it lands after what this writer read; when
+  /// that read started over from the disk, a rewind of git or a compaction
+  /// of another program, the appends gathered are applied again on the
+  /// documents read anew.
+  ///
+  /// Throws when the journal does not take the batch, after forgetting what
+  /// the store read, as [abandon] does, so that nothing of the batch stays
+  /// applied.
+  void commit() {
+    final gathered = _gathered;
+    if (gathered == null) return;
+    _gathered = null;
+    _holds--;
+    if (gathered.isEmpty) return;
+    try {
+      _ensureEpoch();
+      final resets = _resets;
+      refresh();
+      if (_resets != resets) {
+        for (final _Gathered(:path, :ops) in gathered) {
+          _applyOwn(path, ops);
+        }
       }
+      final journal = own;
+      final read = _reads[journal.path] ??= _JournalRead(isOrdered: true);
+      final out = NodeWriter();
+      for (final _Gathered(:path, :ops) in gathered) {
+        for (final op in ops) {
+          OpRecord(path, op).writeTo(out, read.tables);
+        }
+      }
+      final from = _append(journal, _batched(out.written), read);
+      if (_compactedSize == 0) _compactedSize = from;
+    } on Object {
+      _forgetRead();
+      rethrow;
     }
-    final from = _append(journal, _batched(out.written), read);
-    if (_compactedSize == 0) _compactedSize = from;
     gathered.clear();
     _compactIfDue();
+  }
+
+  /// Drops the appends gathered since [begin] without writing them, and
+  /// forgets what the store read when one was applied, so that the next
+  /// [refresh] reads the documents again from the journals as they are.
+  void abandon() {
+    final gathered = _gathered;
+    if (gathered == null) return;
+    _gathered = null;
+    _holds--;
+    if (gathered.isNotEmpty) _forgetRead();
   }
 
   /// Applies [ops], made by this writer on the file at [path], without
@@ -871,8 +941,13 @@ final class NodeStore {
   /// new epoch meanwhile: this store then writes there too. The clock
   /// goes on past the latest stamp any epoch of the author gave here, so
   /// that a new epoch never gives a stamp an older one gave.
+  ///
+  /// Does nothing while a batch is gathered ([begin]), whose [commit]
+  /// checks the epoch once its appends are all made.
   @internal
-  void ensureEpoch() => _ensureEpoch();
+  void ensureEpoch() {
+    if (_gathered == null) _ensureEpoch();
+  }
 
   /// Makes sure the journal this writer appends to is the one its epoch
   /// last wrote ([ensureEpoch]).

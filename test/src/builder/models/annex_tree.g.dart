@@ -67,8 +67,7 @@ Desk readDesk(XmlElement element) => readXmlModel(_$DeskType, element);
 extension $DeskOdb on Desk {
   static OdbModelType<Desk> get odbType => _$DeskType;
   XmlElement toXml() => writeXmlModel(_$DeskType, this);
-  List<OdbSealedPlace> sealedPlaces([String path = 'desk']) =>
-      xmlSealedPlaces(_$DeskType, this, path);
+  List<OdbSealedPlace> sealedPlaces([String path = 'desk']) => xmlSealedPlaces(_$DeskType, this, path);
 }
 
 final class DeskOf {
@@ -92,11 +91,9 @@ extension $DeskOfOptional on OptionalObjectOdb<Desk> {
 
 extension $DeskOfList on ListOdb<Desk> {
   void add(DeskOf entry) => addModel(entry.toModel());
-  void addAll(Iterable<DeskOf> entries) =>
-      addAllModels([for (final entry in entries) entry.toModel()]);
+  void addAll(Iterable<DeskOf> entries) => addAllModels([for (final entry in entries) entry.toModel()]);
   void insert(int index, DeskOf entry) => insertModel(index, entry.toModel());
-  void set(Iterable<DeskOf> entries) =>
-      setModels([for (final entry in entries) entry.toModel()]);
+  void set(Iterable<DeskOf> entries) => setModels([for (final entry in entries) entry.toModel()]);
 }
 
 extension $DeskOfMap<K> on MapOdb<K, Desk> {
@@ -118,8 +115,7 @@ final class $DeskFields<R extends Object> {
 }
 
 extension $DeskQueries on FilesOdb<Desk> {
-  OdbQuery<Desk, $DeskFields<Desk>> get query =>
-      queryWith($DeskFields(OdbPath.of<Desk>()));
+  OdbQuery<Desk, $DeskFields<Desk>> get query => queryWith($DeskFields(OdbPath.of<Desk>()));
   OdbQuery<Desk, $DeskFields<Desk>> where(
     OdbCondition<Desk> Function($DeskFields<Desk> fields) condition,
   ) => query.where(condition);
@@ -173,11 +169,9 @@ extension $DrawerOfOptional on OptionalObjectOdb<Drawer> {
 
 extension $DrawerOfList on ListOdb<Drawer> {
   void add(DrawerOf entry) => addModel(entry.toModel());
-  void addAll(Iterable<DrawerOf> entries) =>
-      addAllModels([for (final entry in entries) entry.toModel()]);
+  void addAll(Iterable<DrawerOf> entries) => addAllModels([for (final entry in entries) entry.toModel()]);
   void insert(int index, DrawerOf entry) => insertModel(index, entry.toModel());
-  void set(Iterable<DrawerOf> entries) =>
-      setModels([for (final entry in entries) entry.toModel()]);
+  void set(Iterable<DrawerOf> entries) => setModels([for (final entry in entries) entry.toModel()]);
 }
 
 extension $DrawerOfMap<K> on MapOdb<K, Drawer> {
@@ -199,8 +193,7 @@ final class $DrawerFields<R extends Object> {
 }
 
 extension $DrawerQueries on FilesOdb<Drawer> {
-  OdbQuery<Drawer, $DrawerFields<Drawer>> get query =>
-      queryWith($DrawerFields(OdbPath.of<Drawer>()));
+  OdbQuery<Drawer, $DrawerFields<Drawer>> get query => queryWith($DrawerFields(OdbPath.of<Drawer>()));
   OdbQuery<Drawer, $DrawerFields<Drawer>> where(
     OdbCondition<Drawer> Function($DrawerFields<Drawer> fields) condition,
   ) => query.where(condition);
@@ -245,11 +238,9 @@ extension $ItemOfOptional on OptionalObjectOdb<Item> {
 
 extension $ItemOfList on ListOdb<Item> {
   void add(ItemOf entry) => addModel(entry.toModel());
-  void addAll(Iterable<ItemOf> entries) =>
-      addAllModels([for (final entry in entries) entry.toModel()]);
+  void addAll(Iterable<ItemOf> entries) => addAllModels([for (final entry in entries) entry.toModel()]);
   void insert(int index, ItemOf entry) => insertModel(index, entry.toModel());
-  void set(Iterable<ItemOf> entries) =>
-      setModels([for (final entry in entries) entry.toModel()]);
+  void set(Iterable<ItemOf> entries) => setModels([for (final entry in entries) entry.toModel()]);
 }
 
 extension $ItemOfMap<K> on MapOdb<K, Item> {
@@ -271,8 +262,7 @@ final class $ItemFields<R extends Object> {
 }
 
 extension $ItemQueries on FilesOdb<Item> {
-  OdbQuery<Item, $ItemFields<Item>> get query =>
-      queryWith($ItemFields(OdbPath.of<Item>()));
+  OdbQuery<Item, $ItemFields<Item>> get query => queryWith($ItemFields(OdbPath.of<Item>()));
   OdbQuery<Item, $ItemFields<Item>> where(
     OdbCondition<Item> Function($ItemFields<Item> fields) condition,
   ) => query.where(condition);
@@ -343,6 +333,7 @@ extension $AnnexTree on Annex {
   OdbFlag get isInitialized => (this as $Annex)._slot.isInitialized;
   Stream<OdbSaveState> get saveState => (this as $Annex)._root.autosave.states;
   Future<void> flush() => (this as $Annex)._root.autosave.flush();
+  Future<R> transaction<R>(Future<R> Function(Annex tx) body) => (this as $Annex)._root.transaction(() => body(this));
   Future<void> close() => (this as $Annex)._slot.close();
   bool get isClosed => (this as $Annex)._slot.isClosed;
   Future<bool> initialize({
@@ -383,8 +374,7 @@ extension $AnnexTree on Annex {
         ],
       ]);
   List<String> check() => [
-    for (final path in layout.unknownFiles((this as $Annex)._folder))
-      '$path is read by no part of the tree.',
+    for (final path in layout.unknownFiles((this as $Annex)._folder)) '$path is read by no part of the tree.',
   ];
   Future<void> exportXml({required String path}) => exportFiles(
     (this as $Annex).treeFiles(),
@@ -482,8 +472,7 @@ extension $WingTree on Wing {
     [OdbNewFile(this.desk, desk.toModel())],
   );
   List<String> check() => [
-    for (final path in layout.unknownFiles((this as $Wing)._folder))
-      '$path is read by no part of the tree.',
+    for (final path in layout.unknownFiles((this as $Wing)._folder)) '$path is read by no part of the tree.',
   ];
   Future<void> exportXml({required String path}) => exportFiles(
     (this as $Wing).treeFiles(),
