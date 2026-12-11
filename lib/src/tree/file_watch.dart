@@ -104,25 +104,59 @@ final class FileWatch<T> {
   /// The timer of the comparisons, running while there are listeners.
   Timer? _timer;
 
+  /// What a use of the watch throws once [close] ran, `null` before.
+  Error Function()? _refusal;
+
+  /// Whether [close] ran.
+  bool get isClosed => _refusal != null;
+
   /// A value built from the files as they are now, of its own.
   ///
-  /// Throws what [build] throws.
-  T get value => build();
+  /// Throws what [build] throws, and the error [close] was given once it
+  /// ran.
+  T get value {
+    _refuseClosed();
+    return build();
+  }
 
   /// The values, one at listening, then one at each change of the files.
   ///
   /// The stamp is compared before each listener listens, so the first value
   /// it gets is the files as they are, never as a listener long gone saw
-  /// them.
-  Stream<T> get stream => Rx.defer(() {
-    _tellWhenMoved();
-    return _seen.stream.map((_) => build());
-  }, reusable: true);
+  /// them. The stream ends once the watch is closed; asked for after, it
+  /// throws the error [close] was given, and a stream taken before and
+  /// listened to after gives that error.
+  Stream<T> get stream {
+    _refuseClosed();
+    return Rx.defer(() {
+      if (_refusal case final refusal?) return Stream<T>.error(refusal());
+      _tellWhenMoved();
+      return _seen.stream.map((_) => build());
+    }, reusable: true);
+  }
 
   /// Tells every listener when the files moved since the last time, which a
   /// writer calls after it wrote so that its change comes without waiting.
   void compare() {
-    if (_seen.hasListener) _tellWhenMoved();
+    if (_refusal == null && _seen.hasListener) _tellWhenMoved();
+  }
+
+  /// Stops the comparisons and ends the stream of every listener, so that
+  /// nothing of the watch runs or holds the files any more; each later use
+  /// throws what [refusal] builds.
+  ///
+  /// A watch closed already stays as it is.
+  void close(Error Function() refusal) {
+    if (_refusal != null) return;
+    _refusal = refusal;
+    _timer?.cancel();
+    _timer = null;
+    unawaited(_seen.close());
+  }
+
+  /// Throws what [close] was given once it ran.
+  void _refuseClosed() {
+    if (_refusal case final refusal?) throw refusal();
   }
 
   /// Gives the subject the stamp now when it differs from the last one.

@@ -39,6 +39,7 @@ import 'package:opaldb/src/nodes/ops/node_op.dart';
 import 'package:opaldb/src/nodes/view/node_view.dart';
 import 'package:opaldb/src/tree/file_watch.dart';
 import 'package:opaldb/src/tree/odb_autosave.dart';
+import 'package:opaldb/src/tree/odb_closed_error.dart';
 import 'package:opaldb/src/tree/odb_migration.dart';
 import 'package:opaldb/src/tree/odb_repair.dart';
 import 'package:opaldb/src/tree/odb_snapshot.dart';
@@ -78,12 +79,41 @@ final class OdbTreeSlot {
 
   /// The root of the tree.
   ///
-  /// Throws a [StateError] before [initialize] succeeded.
-  OdbTreeRoot get root =>
-      _root ??
-      (throw StateError(
+  /// Throws a [StateError] before [initialize] succeeded, and an
+  /// [OdbClosedError] once [close] ran.
+  OdbTreeRoot get root {
+    final root = _root;
+    if (root == null) {
+      throw StateError(
         '$name is not initialized: call initialize(path: ...) first.',
-      ));
+      );
+    }
+    return root..requireOpen();
+  }
+
+  /// Whether [close] ran.
+  bool get isClosed => _root?.isClosed ?? _isClosed;
+
+  /// Whether [close] ran before [initialize] ever succeeded.
+  var _isClosed = false;
+
+  /// Saves what waits and forces it to the disk, then lets go of everything
+  /// the tree holds, as [OdbTreeRoot.close] does: the watch of its journals
+  /// ends, and so does every stream of the tree, of its files and of its
+  /// folders. [isInitialized] then holds `false`.
+  ///
+  /// Every later use of the tree throws an [OdbClosedError]; a program that
+  /// needs the folder again builds a new tree. Closing a closed tree, or one
+  /// never initialized, changes nothing more.
+  ///
+  /// ```dart
+  /// await library.close();
+  /// ```
+  Future<void> close() async {
+    _isClosed = true;
+    await _root?.close();
+    isInitialized.close();
+  }
 
   /// Gives the tree the folder at [path], which may not exist yet, and the
   /// private key [privateKey] that opens its sealed fields, and answers
@@ -134,6 +164,7 @@ final class OdbTreeSlot {
       }
     }
     final held = _root;
+    if (held?.isClosed ?? _isClosed) throw OdbClosedError(name, path);
     if (held != null && !p.equals(held.folder, path)) {
       throw StateError(
         '$name is initialized at ${held.folder}: a tree keeps the folder it '
@@ -146,7 +177,7 @@ final class OdbTreeSlot {
         'was first given.',
       );
     }
-    final root = held ?? OdbTreeRoot(path, writer: writer);
+    final root = held ?? OdbTreeRoot(path, writer: writer, name: name);
     if (Directory(path).existsSync()) {
       await OdbGitConflict.check(path);
       await WriteLock(root.store.lockPath).hold(root.store.join);
@@ -189,11 +220,20 @@ final class OdbFlag {
   /// The value now, which a set tells every listener when it changes.
   bool get value => _subject.value;
   set value(bool value) {
+    if (_subject.isClosed) return;
     if (value != _subject.value) _subject.add(value);
   }
 
-  /// The value: once as soon as a listener listens, then at each change.
+  /// The value: once as soon as a listener listens, then at each change,
+  /// until the tree is closed.
   Stream<bool> get stream => _subject.stream;
+
+  /// Sets the value to `false`, its last, and ends the stream, which a tree
+  /// does once it is closed.
+  void close() {
+    value = false;
+    unawaited(_subject.close());
+  }
 }
 
 /// The root of a tree: its folder, its keys and whether it exists.
@@ -214,10 +254,101 @@ final class OdbFlag {
 final class OdbTreeRoot {
   /// The root of the tree in [folder], written by [writer], a writer that
   /// merges with the others, or by the one writer of the folder without it.
-  OdbTreeRoot(this.folder, {this.writer})
+  ///
+  /// [name], the class of the tree, names it in the error of a use after
+  /// [close].
+  OdbTreeRoot(this.folder, {this.writer, this.name = 'The tree'})
     : crypto = OdbCrypto().boundTo(folder),
       isExists = OdbExists(folder),
       store = NodeStore.of(folder, author: writer?.id ?? defaultAuthor);
+
+  /// The name of the class of the tree, which [OdbClosedError] gives.
+  final String name;
+
+  /// Whether [close] ran.
+  bool get isClosed => _isClosed;
+  var _isClosed = false;
+
+  /// The watches of the streams of the tree, its files and its folders,
+  /// which [close] ends.
+  final _watches = <FileWatch<Object?>>[];
+
+  /// The watches of whether the folders of the tree exist, which [close]
+  /// ends.
+  final _existences = <OdbExists>[];
+
+  /// What each file of the tree lets go of at [close], the models it read
+  /// last and those it handed out.
+  final _releases = <void Function()>[];
+
+  /// A watch of the files of the tree, which [close] ends: its [stamp] says
+  /// when they moved, and [build] builds each value of its stream.
+  ///
+  /// Throws an [OdbClosedError] once [close] ran.
+  FileWatch<T> watchOf<T>(FileStamp Function() stamp, T Function() build) {
+    requireOpen();
+    final watch = FileWatch<T>(stamp, build);
+    _watches.add(watch);
+    return watch;
+  }
+
+  /// Whether the folder [path] of the tree exists, now and as it changes,
+  /// until [close], which ends its stream.
+  OdbExists existsOf(String path) {
+    if (p.equals(path, folder)) return isExists;
+    final exists = OdbExists(path);
+    _existences.add(exists);
+    return exists;
+  }
+
+  /// Makes [release] run at [close], which a file of the tree gives to let
+  /// go of what it read.
+  void onClose(void Function() release) => _releases.add(release);
+
+  /// Throws an [OdbClosedError] once [close] ran, which every use of the
+  /// tree calls first.
+  void requireOpen() {
+    if (_isClosed) throw OdbClosedError(name, folder);
+  }
+
+  /// Saves what waits and forces it to the disk, then lets go of everything
+  /// the tree holds: the watch of its journals, which another tree of the
+  /// same folder keeps if it follows it, the streams of the tree, of its
+  /// files and of its folders, which end, the models its files read, and
+  /// the documents of its store. Every later use throws an
+  /// [OdbClosedError].
+  ///
+  /// A save that failed shows in the last state of `saveState`, as at a
+  /// `flush`. Closing a closed tree changes nothing.
+  Future<void> close() => _closing ??= _close();
+
+  /// The close going on or done, `null` before [close].
+  Future<void>? _closing;
+
+  /// Closes the tree, once: the saves that wait run first, on a tree still
+  /// open.
+  Future<void> _close() async {
+    OdbClosedError refusal() => OdbClosedError(name, folder);
+    await autosave.close(refusal);
+    _isClosed = true;
+    if (_refreshes.isNotEmpty) {
+      JournalWatch.unfollow(store.journals.directory.path, _journalsMoved);
+      _refreshes.clear();
+    }
+    for (final watch in _watches) {
+      watch.close(refusal);
+    }
+    _watches.clear();
+    for (final exists in [isExists, ..._existences]) {
+      exists.close(refusal);
+    }
+    _existences.clear();
+    for (final release in _releases) {
+      release();
+    }
+    _releases.clear();
+    store.close();
+  }
 
   /// The author of a tree that does not merge its writers, one program at a
   /// time, under the lock of its journal.
@@ -339,6 +470,7 @@ final class OdbTreeRoot {
   /// live model, and the first file of the tree starts the watch of its
   /// journals, so that a tree without live models watches nothing.
   void onReceived(String docPath, void Function() refresh) {
+    requireOpen();
     if (_refreshes.isEmpty) {
       JournalWatch.follow(store.journals.directory.path, _journalsMoved);
     }
@@ -349,6 +481,7 @@ final class OdbTreeRoot {
   /// models of every file followed; a file whose document did not change
   /// costs a comparison of its view.
   void _journalsMoved() {
+    if (_isClosed) return;
     for (final docPath in [..._refreshes.keys]) {
       _received(docPath);
     }
@@ -382,7 +515,10 @@ final class OdbTreeRoot {
 
   /// Throws a [StateError] while [folder] does not exist, which every read
   /// and write of the tree calls first: only `create` makes the folder.
+  ///
+  /// Throws an [OdbClosedError] once [close] ran.
   void requireExists() {
+    requireOpen();
     if (!isExists.value) {
       throw StateError('$folder does not exist: create the tree first.');
     }
@@ -404,18 +540,37 @@ final class OdbExists {
 
   /// The watch behind [stream].
   late final _watch = FileWatch<bool>(
-    () => FileStamp.ofNames([if (value) folder]),
-    () => value,
+    () => FileStamp.ofNames([if (_exists) folder]),
+    () => _exists,
   );
 
+  /// What [value] throws once [close] ran, `null` before.
+  Error Function()? _refusal;
+
   /// Whether the folder exists now.
-  bool get value => Directory(folder).existsSync();
+  ///
+  /// Throws the error [close] was given once it ran.
+  bool get value {
+    if (_refusal case final refusal?) throw refusal();
+    return _exists;
+  }
+
+  /// Whether the folder exists now, asked of the disk.
+  bool get _exists => Directory(folder).existsSync();
 
   /// Whether the folder exists: once as soon as a listener listens, then at
-  /// each change, compared every 250 ms while one listens.
+  /// each change, compared every 250 ms while one listens, until the tree
+  /// is closed.
   Stream<bool> get stream => _watch.stream;
 
   /// Tells the listeners of [stream] at once when the folder appeared or
   /// went, which a create calls after it made the folder.
   void compare() => _watch.compare();
+
+  /// Ends [stream] and makes every later use throw what [refusal] builds,
+  /// which the tree calls once it is closed.
+  void close(Error Function() refusal) {
+    _refusal ??= refusal;
+    _watch.close(refusal);
+  }
 }

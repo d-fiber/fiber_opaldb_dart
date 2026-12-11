@@ -61,7 +61,7 @@ String writeTree(TreeSpec tree, Map<String, TreeSpec> trees) {
     )
     ..writeln(
       'late final OdbExists _exists = '
-      '${tree.isRoot ? '_root.isExists' : 'OdbExists(_folder)'};',
+      '${tree.isRoot ? '_root.isExists' : '_root.existsOf(_folder)'};',
     );
   for (final part in tree.parts) {
     _writeMembers(source, part);
@@ -70,7 +70,7 @@ String writeTree(TreeSpec tree, Map<String, TreeSpec> trees) {
   _writeFiles(source, tree);
   source
     ..writeln(
-      'late final _watch = FileWatch<${name}Content>(() => '
+      'late final _watch = _root.watchOf<${name}Content>(() => '
       '_root.stampOf(_folder), _read);',
     )
     ..writeln(
@@ -105,6 +105,8 @@ String writeTree(TreeSpec tree, Map<String, TreeSpec> trees) {
         '$self._root.autosave.states;',
       )
       ..writeln('Future<void> flush() => $self._root.autosave.flush();')
+      ..writeln('Future<void> close() => $self._slot.close();')
+      ..writeln('bool get isClosed => $self._slot.isClosed;')
       ..writeln(
         'Future<bool> initialize({required String path, String? privateKey, '
         'OdbWriter? writer, '

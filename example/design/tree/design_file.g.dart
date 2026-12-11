@@ -1310,7 +1310,7 @@ final class $DesignFile implements DesignFile {
     }
   }
 
-  late final _watch = FileWatch<DesignFileContent>(
+  late final _watch = _root.watchOf<DesignFileContent>(
     () => _root.stampOf(_folder),
     _read,
   );
@@ -1334,6 +1334,8 @@ extension $DesignFileTree on DesignFile {
   Stream<OdbSaveState> get saveState =>
       (this as $DesignFile)._root.autosave.states;
   Future<void> flush() => (this as $DesignFile)._root.autosave.flush();
+  Future<void> close() => (this as $DesignFile)._slot.close();
+  bool get isClosed => (this as $DesignFile)._slot.isClosed;
   Future<bool> initialize({
     required String path,
     String? privateKey,
@@ -1464,7 +1466,7 @@ final class $DesignSystem implements DesignSystem {
   $DesignSystem(this._root, this._folder);
   final OdbTreeRoot _root;
   final String _folder;
-  late final OdbExists _exists = OdbExists(_folder);
+  late final OdbExists _exists = _root.existsOf(_folder);
   @override
   late final FileOdb<Styles> styles = FileOdb(
     _folder,
@@ -1491,7 +1493,7 @@ final class $DesignSystem implements DesignSystem {
     }
   }
 
-  late final _watch = FileWatch<DesignSystemContent>(
+  late final _watch = _root.watchOf<DesignSystemContent>(
     () => _root.stampOf(_folder),
     _read,
   );
@@ -1594,7 +1596,7 @@ final class $Page implements Page {
   $Page(this._root, this._folder);
   final OdbTreeRoot _root;
   final String _folder;
-  late final OdbExists _exists = OdbExists(_folder);
+  late final OdbExists _exists = _root.existsOf(_folder);
   @override
   late final FileOdb<Canvas> canvas = FileOdb(
     _folder,
@@ -1621,7 +1623,7 @@ final class $Page implements Page {
     }
   }
 
-  late final _watch = FileWatch<PageContent>(
+  late final _watch = _root.watchOf<PageContent>(
     () => _root.stampOf(_folder),
     _read,
   );

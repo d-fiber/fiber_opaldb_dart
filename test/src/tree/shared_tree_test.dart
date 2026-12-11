@@ -47,7 +47,9 @@ void main() {
   setUp(() async {
     folder = Directory.systemTemp.createTempSync('opaldb_shared');
     office = Office();
+    addTearDown(office.close);
     annex = Annex();
+    addTearDown(annex.close);
     expect(await office.initialize(path: folder.path, privateKey: key), isTrue);
     expect(await annex.initialize(path: folder.path, privateKey: key), isTrue);
   });

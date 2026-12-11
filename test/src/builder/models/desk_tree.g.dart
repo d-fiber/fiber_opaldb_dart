@@ -105,7 +105,7 @@ final class $Office implements Office {
     }
   }
 
-  late final _watch = FileWatch<OfficeContent>(
+  late final _watch = _root.watchOf<OfficeContent>(
     () => _root.stampOf(_folder),
     _read,
   );
@@ -128,6 +128,8 @@ extension $OfficeTree on Office {
   OdbFlag get isInitialized => (this as $Office)._slot.isInitialized;
   Stream<OdbSaveState> get saveState => (this as $Office)._root.autosave.states;
   Future<void> flush() => (this as $Office)._root.autosave.flush();
+  Future<void> close() => (this as $Office)._slot.close();
+  bool get isClosed => (this as $Office)._slot.isClosed;
   Future<bool> initialize({
     required String path,
     String? privateKey,

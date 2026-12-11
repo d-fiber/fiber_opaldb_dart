@@ -263,7 +263,7 @@ final class $Annex implements Annex {
     }
   }
 
-  late final _watch = FileWatch<AnnexContent>(
+  late final _watch = _root.watchOf<AnnexContent>(
     () => _root.stampOf(_folder),
     _read,
   );
@@ -286,6 +286,8 @@ extension $AnnexTree on Annex {
   OdbFlag get isInitialized => (this as $Annex)._slot.isInitialized;
   Stream<OdbSaveState> get saveState => (this as $Annex)._root.autosave.states;
   Future<void> flush() => (this as $Annex)._root.autosave.flush();
+  Future<void> close() => (this as $Annex)._slot.close();
+  bool get isClosed => (this as $Annex)._slot.isClosed;
   Future<bool> initialize({
     required String path,
     String? privateKey,
@@ -377,7 +379,7 @@ final class $Wing implements Wing {
   $Wing(this._root, this._folder);
   final OdbTreeRoot _root;
   final String _folder;
-  late final OdbExists _exists = OdbExists(_folder);
+  late final OdbExists _exists = _root.existsOf(_folder);
   @override
   late final FileOdb<Desk> desk = FileOdb(
     _folder,
@@ -397,7 +399,7 @@ final class $Wing implements Wing {
     yield desk;
   }
 
-  late final _watch = FileWatch<WingContent>(
+  late final _watch = _root.watchOf<WingContent>(
     () => _root.stampOf(_folder),
     _read,
   );

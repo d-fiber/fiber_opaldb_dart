@@ -58,6 +58,7 @@ String titleOf(Loan loan) => loan.book.value.title.value.text.value;
 
 Future<Library> opened(String path, [String? privateKey]) async {
   final library = Library();
+  addTearDown(library.close);
   expect(
     await library.initialize(path: path, privateKey: privateKey),
     isTrue,

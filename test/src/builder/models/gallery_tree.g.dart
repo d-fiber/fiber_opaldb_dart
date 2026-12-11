@@ -124,7 +124,7 @@ final class $Museum implements Museum {
     yield gallery;
   }
 
-  late final _watch = FileWatch<MuseumContent>(
+  late final _watch = _root.watchOf<MuseumContent>(
     () => _root.stampOf(_folder),
     _read,
   );
@@ -146,6 +146,8 @@ extension $MuseumTree on Museum {
   OdbFlag get isInitialized => (this as $Museum)._slot.isInitialized;
   Stream<OdbSaveState> get saveState => (this as $Museum)._root.autosave.states;
   Future<void> flush() => (this as $Museum)._root.autosave.flush();
+  Future<void> close() => (this as $Museum)._slot.close();
+  bool get isClosed => (this as $Museum)._slot.isClosed;
   Future<bool> initialize({
     required String path,
     String? privateKey,

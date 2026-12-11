@@ -214,6 +214,8 @@ const _extensionNames = {
   'readFrom',
   'saveState',
   'flush',
+  'close',
+  'isClosed',
   'remove',
   'isExists',
   'initialize',

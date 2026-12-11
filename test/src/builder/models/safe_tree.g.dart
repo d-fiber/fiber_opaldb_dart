@@ -188,7 +188,7 @@ final class $Vault implements Vault {
     yield safe;
   }
 
-  late final _watch = FileWatch<VaultContent>(
+  late final _watch = _root.watchOf<VaultContent>(
     () => _root.stampOf(_folder),
     _read,
   );
@@ -210,6 +210,8 @@ extension $VaultTree on Vault {
   OdbFlag get isInitialized => (this as $Vault)._slot.isInitialized;
   Stream<OdbSaveState> get saveState => (this as $Vault)._root.autosave.states;
   Future<void> flush() => (this as $Vault)._root.autosave.flush();
+  Future<void> close() => (this as $Vault)._slot.close();
+  bool get isClosed => (this as $Vault)._slot.isClosed;
   Future<bool> initialize({
     required String path,
     String? privateKey,

@@ -58,6 +58,7 @@ List<String> titles(Bookstore store) => [
 
 Future<Library> opened(String path, [String? privateKey]) async {
   final library = Library();
+  addTearDown(library.close);
   expect(
     await library.initialize(path: path, privateKey: privateKey),
     isTrue,
@@ -358,6 +359,7 @@ void main() {
       final name = p.basename(journalOf(folder.path).path);
       breakJournal();
       final fresh = Library();
+      addTearDown(fresh.close);
       await fresh.initialize(path: folder.path, privateKey: key);
       expect(
         fresh.bookstore.getSync,
@@ -944,6 +946,7 @@ members/{member}/borrowed/{key}.xml (optional)''');
   group('a tree before initialize', () {
     test('refuses every read, write and create', () async {
       final fresh = Library();
+      addTearDown(fresh.close);
       Matcher refusal() => throwsA(
         isA<StateError>().having(
           (error) => error.message,
@@ -966,6 +969,7 @@ members/{member}/borrowed/{key}.xml (optional)''');
 
     test('tells it is initialized as a value and as a stream', () async {
       final fresh = Library();
+      addTearDown(fresh.close);
       final seen = StreamIterator(fresh.isInitialized.stream);
       expect(await seen.moveNext(), isTrue);
       expect(seen.current, isFalse);

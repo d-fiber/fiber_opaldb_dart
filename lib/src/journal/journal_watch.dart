@@ -101,10 +101,34 @@ abstract final class JournalWatch {
     );
   }
 
+  /// Stops [moved] from running at the changes of the folder at [path],
+  /// which a tree calls once it is closed, and stops the watch of the folder
+  /// once nothing follows it any more: the system's watch, its comparisons
+  /// and the timers of a folder that went, so that a program that opens and
+  /// closes trees holds the watch of none it closed.
+  ///
+  /// A [moved] that does not follow the folder changes nothing.
+  static void unfollow(String path, void Function() moved) {
+    final followers = _followers[path];
+    if (followers == null || !followers.remove(moved)) return;
+    if (followers.isNotEmpty) return;
+    _followers.remove(path);
+    unawaited(_send(_Unwatch(path)));
+  }
+
+  /// The number of folders followed now, which a test reads to see that a
+  /// closed tree follows none.
+  @visibleForTesting
+  static int get followed => _followers.length;
+
   /// Asks the watching isolate, started first, to watch [folder].
-  static Future<void> _watch(_Folder folder) async {
+  static Future<void> _watch(_Folder folder) => _send(folder);
+
+  /// Sends [command] to the watching isolate, started first, after every
+  /// command sent before it.
+  static Future<void> _send(Object command) async {
     final commands = await (_commands ??= _start());
-    commands?.send(folder);
+    commands?.send(command);
   }
 
   /// Starts the watching isolate, and gives the port it takes folders on,
@@ -157,15 +181,19 @@ void _watchJournals(SendPort events) {
     });
   }
 
-  commands.handler = (Object? folder) {
-    if (folder is _Folder) {
-      _FolderWatch(
-        folder.path,
+  final watches = <String, _FolderWatch>{};
+  commands.handler = (Object? command) {
+    if (command is _Folder) {
+      watches.remove(command.path)?.stop();
+      watches[command.path] = _FolderWatch(
+        command.path,
         moved,
-        bySystem: folder.bySystem,
-        dropsEvents: folder.dropsEvents,
-      ).start();
-      moved(folder.path);
+        bySystem: command.bySystem,
+        dropsEvents: command.dropsEvents,
+      )..start();
+      moved(command.path);
+    } else if (command is _Unwatch) {
+      watches.remove(command.path)?.stop();
     }
   };
   events.send(commands.sendPort);
@@ -189,6 +217,16 @@ final class _Folder {
 
   /// Whether its events are dropped ([JournalWatch.dropsEvents]).
   final bool dropsEvents;
+}
+
+/// A folder the watching isolate stops watching, nothing following it any
+/// more.
+final class _Unwatch {
+  /// The command to stop watching the folder at [path].
+  const _Unwatch(this.path);
+
+  /// The path of the folder.
+  final String path;
 }
 
 /// The watch of one folder of journals, by the system when it can, by a
@@ -225,10 +263,30 @@ final class _FolderWatch {
   /// The stamp of the files of the folder at the last comparison.
   FileStamp _seen = FileStamp.missing;
 
+  /// The events of the system's watch of the folder, `null` while the
+  /// system does not watch it.
+  StreamSubscription<FileSystemEvent>? _events;
+
+  /// Whether [stop] ran, after which nothing starts again.
+  var _isStopped = false;
+
+  /// Stops every part of the watch: the events of the system, the
+  /// comparisons and the wait for a folder that went.
+  void stop() {
+    _isStopped = true;
+    unawaited(_events?.cancel());
+    _events = null;
+    _backstop?.cancel();
+    _backstop = null;
+    _timer?.cancel();
+    _timer = null;
+  }
+
   /// Watches the folder by the system when it exists and the system can,
   /// compares it every [FileWatch.period] when the system cannot, and waits
   /// for a folder that does not exist, or no longer does, to exist.
   void start() {
+    if (_isStopped) return;
     if (!_systemWatches) {
       _compare();
       return;
@@ -239,7 +297,7 @@ final class _FolderWatch {
     }
     _seen = _stampNow();
     _backstop = Timer.periodic(backstop, (_) => _checkStamp());
-    _folder.watch().listen(
+    _events = _folder.watch().listen(
       (_) {
         if (dropsEvents) return;
         _seen = _stampNow();
@@ -293,8 +351,10 @@ final class _FolderWatch {
   /// compares every [FileWatch.period] instead when it failed on a folder
   /// still there, and waits for a folder removed meanwhile to exist again.
   void _fallBack() {
+    _events = null;
     _backstop?.cancel();
     _backstop = null;
+    if (_isStopped) return;
     if (_folder.existsSync()) {
       _compare();
     } else {

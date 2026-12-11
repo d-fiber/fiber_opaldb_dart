@@ -620,7 +620,7 @@ final class $Edges implements Edges {
     }
   }
 
-  late final _watch = FileWatch<EdgesContent>(
+  late final _watch = _root.watchOf<EdgesContent>(
     () => _root.stampOf(_folder),
     _read,
   );
@@ -642,6 +642,8 @@ extension $EdgesTree on Edges {
   OdbFlag get isInitialized => (this as $Edges)._slot.isInitialized;
   Stream<OdbSaveState> get saveState => (this as $Edges)._root.autosave.states;
   Future<void> flush() => (this as $Edges)._root.autosave.flush();
+  Future<void> close() => (this as $Edges)._slot.close();
+  bool get isClosed => (this as $Edges)._slot.isClosed;
   Future<bool> initialize({
     required String path,
     String? privateKey,

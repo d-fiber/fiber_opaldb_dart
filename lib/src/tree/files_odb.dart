@@ -32,7 +32,6 @@ import 'package:opaldb/src/engine/odb_file_codec.dart';
 import 'package:opaldb/src/journal/journal_record.dart';
 import 'package:opaldb/src/journal/node_store.dart';
 import 'package:opaldb/src/tree/file_odb.dart';
-import 'package:opaldb/src/tree/file_watch.dart';
 import 'package:opaldb/src/tree/odb_tree_root.dart';
 import 'package:path/path.dart' as p;
 import 'package:unorm_dart/unorm_dart.dart' as unorm;
@@ -112,7 +111,7 @@ final class FilesOdb<M extends Object> {
   final _nodes = <String, FileOdb<M?>>{};
 
   /// The watch behind [stream].
-  late final _watch = FileWatch<Map<String, M>>(
+  late final _watch = (_root ?? _alone).watchOf<Map<String, M>>(
     () => _store.stamp,
     getSync,
   );

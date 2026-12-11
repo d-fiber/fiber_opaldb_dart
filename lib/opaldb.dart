@@ -107,6 +107,7 @@ export 'src/tree/file_watch.dart';
 export 'src/tree/files_odb.dart';
 export 'src/tree/folders_odb.dart';
 export 'src/tree/odb_autosave.dart';
+export 'src/tree/odb_closed_error.dart';
 export 'src/tree/odb_content.dart';
 export 'src/tree/odb_layout.dart';
 export 'src/tree/odb_migration.dart';

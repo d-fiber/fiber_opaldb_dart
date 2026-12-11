@@ -57,12 +57,14 @@ void main() {
 
   Future<v1.EvolutionV1> openFirst() async {
     final tree = v1.EvolutionV1();
+    addTearDown(tree.close);
     expect(await tree.initialize(path: folder.path, privateKey: key), isTrue);
     return tree;
   }
 
   Future<v2.EvolutionV2> openSecond() async {
     final tree = v2.EvolutionV2();
+    addTearDown(tree.close);
     expect(await tree.initialize(path: folder.path, privateKey: key), isTrue);
     return tree;
   }

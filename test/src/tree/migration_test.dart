@@ -82,6 +82,7 @@ void main() {
     OdbWriter? writer,
   }) async {
     final tree = v1.EvolutionV1();
+    addTearDown(tree.close);
     expect(
       await tree.initialize(
         path: folderOf(name),
@@ -99,6 +100,7 @@ void main() {
     OdbWriter? writer,
   }) async {
     final tree = v2.EvolutionV2();
+    addTearDown(tree.close);
     expect(
       await tree.initialize(
         path: folderOf(name),
@@ -222,6 +224,7 @@ void main() {
 
     test('refuses to write a tree a newer program created', () async {
       final second = v2.EvolutionV2();
+      addTearDown(second.close);
       await second.initialize(
         path: folderOf('tree'),
         privateKey: key,

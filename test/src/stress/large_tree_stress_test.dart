@@ -52,6 +52,7 @@ void main() {
 
   Future<Library> open() async {
     final library = Library();
+    addTearDown(library.close);
     expect(
       await library.initialize(path: folder.path, privateKey: key),
       isTrue,

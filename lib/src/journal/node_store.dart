@@ -234,6 +234,16 @@ final class NodeStore {
     return journals.syncInBackground();
   }
 
+  /// Lets go of everything the store read, its documents first, and of the
+  /// timer of the next sync, which the tree calls once it is closed, after
+  /// it flushed: a tree a program dropped holds no memory, and one the
+  /// program still holds holds no document.
+  void close() {
+    _syncTimer?.cancel();
+    _syncTimer = null;
+    _forgetRead();
+  }
+
   /// Sets the timer of the next sync, unless one is set already.
   void _syncSoon() => _syncTimer ??= Timer(syncAfter, () {
     _syncTimer = null;

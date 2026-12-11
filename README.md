@@ -70,6 +70,14 @@ git commit --no-edit
 
 **A newer version of the data.** A migration a newer program runs reaches every clone with the next pull; an older program there still reads the tree and refuses to write it with an `OdbVersionError`, until it is updated.
 
+## Closing a tree
+
+A tree holds what it read, the watch of its journals and the streams it handed out until you close it. `close` saves what waits, as `flush` does, then lets go of all of it: every stream of the tree, of its files and of its folders ends, and any later use throws an `OdbClosedError`. Build a new tree to use the folder again.
+
+```dart
+await library.close();
+```
+
 ## Requirements
 
 Dart 3.11 or later, and nothing else: no Rust, no C compiler, no Android NDK. The package holds its engine already compiled for every desktop and phone:

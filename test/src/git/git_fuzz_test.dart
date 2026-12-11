@@ -83,6 +83,7 @@ final class Player {
 Future<Library> openTree(GitClone clone, OdbWriter writer) async {
   Directory(clone.tree).createSync(recursive: true);
   final library = Library();
+  addTearDown(library.close);
   expect(await library.initialize(path: clone.tree, writer: writer), isTrue);
   return library;
 }
@@ -218,7 +219,7 @@ void main() {
           }
         } else {
           log.add('$index reopen');
-          await library.flush();
+          await library.close();
           player.library = await openTree(player.clone, writers[index]);
         }
         final fresh = await openTree(player.clone, writers[index]);
@@ -227,6 +228,7 @@ void main() {
           stateOf(fresh),
           reason: 'step $step of seed $seed: ${log.join(', ')}',
         );
+        await fresh.close();
       }
       for (final player in players) {
         if (player.isStashed) {

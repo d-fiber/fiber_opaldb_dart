@@ -30,7 +30,6 @@
 import 'dart:io';
 
 import 'package:meta/meta.dart';
-import 'package:opaldb/src/tree/file_watch.dart';
 import 'package:opaldb/src/tree/files_odb.dart';
 import 'package:opaldb/src/tree/odb_tree_root.dart';
 import 'package:opaldb/src/tree/write_lock.dart';
@@ -77,7 +76,7 @@ final class FoldersOdb<T> {
   final _trees = <String, T>{};
 
   /// The watch behind [stream].
-  late final _watch = FileWatch<List<String>>(
+  late final _watch = _tree.watchOf<List<String>>(
     () => _tree.store.stamp,
     () => keys,
   );

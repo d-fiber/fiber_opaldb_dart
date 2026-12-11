@@ -307,7 +307,7 @@ final class $EvolutionV1 implements EvolutionV1 {
     yield shelf;
   }
 
-  late final _watch = FileWatch<EvolutionV1Content>(
+  late final _watch = _root.watchOf<EvolutionV1Content>(
     () => _root.stampOf(_folder),
     _read,
   );
@@ -330,6 +330,8 @@ extension $EvolutionV1Tree on EvolutionV1 {
   Stream<OdbSaveState> get saveState =>
       (this as $EvolutionV1)._root.autosave.states;
   Future<void> flush() => (this as $EvolutionV1)._root.autosave.flush();
+  Future<void> close() => (this as $EvolutionV1)._slot.close();
+  bool get isClosed => (this as $EvolutionV1)._slot.isClosed;
   Future<bool> initialize({
     required String path,
     String? privateKey,

@@ -294,24 +294,28 @@ void main() {
     expect(inFolder(a, first), isTrue);
   });
 
-  test('empties the trash of a retired writer once each writer knows it', () {
-    final a = writer('a');
-    final b = writer('b');
-    showOnCover(a, fileOf('of a'), 'other.xml');
-    final first = fileOf('first');
-    b.refresh();
-    showOnCover(b, first);
-    showOnCover(b, fileOf('second'));
-    b.sweepNow();
-    expect(inTrashOf(b, 'b', first), isTrue);
-    final retireAfter = NodeStore.retireAfter;
-    addTearDown(() => NodeStore.retireAfter = retireAfter);
-    NodeStore.retireAfter = Duration.zero;
-    a
-      ..refresh()
-      ..sweepNow();
-    expect(inTrashOf(a, 'b', first), isFalse);
-  });
+  test(
+    'empties the trash of a retired writer once each writer knows it',
+    () async {
+      final a = writer('a');
+      final b = writer('b');
+      showOnCover(a, fileOf('of a'), 'other.xml');
+      final first = fileOf('first');
+      b.refresh();
+      showOnCover(b, first);
+      showOnCover(b, fileOf('second'));
+      b.sweepNow();
+      expect(inTrashOf(b, 'b', first), isTrue);
+      final retireAfter = NodeStore.retireAfter;
+      addTearDown(() => NodeStore.retireAfter = retireAfter);
+      NodeStore.retireAfter = Duration.zero;
+      await Future<void>.delayed(const Duration(milliseconds: 2));
+      a
+        ..refresh()
+        ..sweepNow();
+      expect(inTrashOf(a, 'b', first), isFalse);
+    },
+  );
 
   test('a writer back after a long silence finds the file it named', () {
     final a = writer('a');
@@ -361,6 +365,7 @@ void main() {
       'may still name', () async {
     Future<Museum> museum() async {
       final tree = Museum();
+      addTearDown(tree.close);
       expect(await tree.initialize(path: folder.path), isTrue);
       return tree;
     }

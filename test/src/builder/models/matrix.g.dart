@@ -880,7 +880,7 @@ final class $Matrix implements Matrix {
     yield vault;
   }
 
-  late final _watch = FileWatch<MatrixContent>(
+  late final _watch = _root.watchOf<MatrixContent>(
     () => _root.stampOf(_folder),
     _read,
   );
@@ -902,6 +902,8 @@ extension $MatrixTree on Matrix {
   OdbFlag get isInitialized => (this as $Matrix)._slot.isInitialized;
   Stream<OdbSaveState> get saveState => (this as $Matrix)._root.autosave.states;
   Future<void> flush() => (this as $Matrix)._root.autosave.flush();
+  Future<void> close() => (this as $Matrix)._slot.close();
+  bool get isClosed => (this as $Matrix)._slot.isClosed;
   Future<bool> initialize({
     required String path,
     String? privateKey,

@@ -76,6 +76,7 @@ void main() {
 
   Future<Library> writer(OdbWriter writer) async {
     final library = Library();
+    addTearDown(library.close);
     expect(
       await library.initialize(path: folder.path, writer: writer),
       isTrue,
@@ -173,6 +174,7 @@ void main() {
     final key = OdbKeyPair.generate().privateKey;
     Future<Library> sealing(OdbWriter writer) async {
       final library = Library();
+      addTearDown(library.close);
       expect(
         await library.initialize(
           path: folder.path,
@@ -270,7 +272,9 @@ void main() {
     test('reads and writes what every writer merged', () async {
       final key = OdbKeyPair.generate().privateKey;
       final a = Library();
+      addTearDown(a.close);
       final b = Library();
+      addTearDown(b.close);
       await a.initialize(path: folder.path, privateKey: key, writer: ray);
       await b.initialize(path: folder.path, privateKey: key, writer: ana);
       await a.bookstore.save(stocked(['one', 'two']));

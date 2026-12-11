@@ -122,7 +122,9 @@ final class FileOdb<T> {
        _root = root ?? OdbTreeRoot(folder),
        _sealed = sealed,
        _codec = codec,
-       _beforeCreate = beforeCreate;
+       _beforeCreate = beforeCreate {
+    _root.onClose(_release);
+  }
 
   /// The folder of the tree.
   final String folder;
@@ -202,7 +204,16 @@ final class FileOdb<T> {
   var _isFollowed = false;
 
   /// The watch behind [stream].
-  late final _watch = FileWatch<T>(() => stampNow, getSync);
+  late final _watch = _root.watchOf<T>(() => stampNow, getSync);
+
+  /// Lets go of the view read last and of the live models handed out,
+  /// which the tree calls once it is closed.
+  void _release() {
+    _view = null;
+    _live.clear();
+    _liveKept = 0;
+    _isFollowed = false;
+  }
 
   /// A model of the file as it is now, of its own, saved by itself.
   ///

@@ -137,9 +137,16 @@ final class OdbAutosave {
   /// Where the changes stand now.
   OdbSaveState get state => _state.value;
 
+  /// What a change of a live model throws once [close] ran, `null` before.
+  Error Function()? _refusal;
+
   /// Hears that [model] changed, which [save] writes, and starts a run of
   /// saves unless one is going on.
+  ///
+  /// Throws the error [close] was given once it ran: a change of a live
+  /// model of a closed tree would never be saved.
   void edited(Object model, Future<void> Function() save) {
+    if (_refusal case final refusal?) throw refusal();
     _waiting[model] = save;
     if (_running != null) return;
     _tell(const OdbUnsaved());
@@ -187,6 +194,15 @@ final class OdbAutosave {
       if (identical(idle, _store.assets.packer.idle)) break;
     }
     await _store.flushInBackground();
+  }
+
+  /// Saves what waits, as [flush] does, then ends the stream of [states]
+  /// and refuses every later change with what [refusal] builds, which the
+  /// tree calls once it is closed.
+  Future<void> close(Error Function() refusal) async {
+    await flush();
+    _refusal ??= refusal;
+    unawaited(_state.close());
   }
 
   /// Tells [state] to the listeners, unless it is the state already.

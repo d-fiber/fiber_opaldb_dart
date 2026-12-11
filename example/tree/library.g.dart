@@ -531,7 +531,7 @@ final class $Library implements Library {
     }
   }
 
-  late final _watch = FileWatch<LibraryContent>(
+  late final _watch = _root.watchOf<LibraryContent>(
     () => _root.stampOf(_folder),
     _read,
   );
@@ -555,6 +555,8 @@ extension $LibraryTree on Library {
   Stream<OdbSaveState> get saveState =>
       (this as $Library)._root.autosave.states;
   Future<void> flush() => (this as $Library)._root.autosave.flush();
+  Future<void> close() => (this as $Library)._slot.close();
+  bool get isClosed => (this as $Library)._slot.isClosed;
   Future<bool> initialize({
     required String path,
     String? privateKey,
@@ -698,7 +700,7 @@ final class $Shelves implements Shelves {
   $Shelves(this._root, this._folder);
   final OdbTreeRoot _root;
   final String _folder;
-  late final OdbExists _exists = OdbExists(_folder);
+  late final OdbExists _exists = _root.existsOf(_folder);
   @override
   late final FileOdb<Shelf> main = FileOdb(
     _folder,
@@ -713,7 +715,7 @@ final class $Shelves implements Shelves {
     yield main;
   }
 
-  late final _watch = FileWatch<ShelvesContent>(
+  late final _watch = _root.watchOf<ShelvesContent>(
     () => _root.stampOf(_folder),
     _read,
   );
@@ -785,7 +787,7 @@ final class $Member implements Member {
   $Member(this._root, this._folder);
   final OdbTreeRoot _root;
   final String _folder;
-  late final OdbExists _exists = OdbExists(_folder);
+  late final OdbExists _exists = _root.existsOf(_folder);
   @override
   late final FileOdb<Card> card = FileOdb(
     _folder,
@@ -819,7 +821,7 @@ final class $Member implements Member {
     }
   }
 
-  late final _watch = FileWatch<MemberContent>(
+  late final _watch = _root.watchOf<MemberContent>(
     () => _root.stampOf(_folder),
     _read,
   );
