@@ -203,21 +203,8 @@ final class WriteLock {
         p.basename(p.dirname(local)) != '.opaldb') {
       return;
     }
-    final ignore = File(p.join(local, '.gitignore'));
-    if (ignore.existsSync()) return;
-    try {
-      Directory(local).createSync(recursive: true);
-      File(p.join(local, '.gitignore.$pid.${_random.nextInt(1 << 32)}.tmp'))
-        ..writeAsStringSync('*\n')
-        ..renameSync(ignore.path);
-    } on FileSystemException {
-      return;
-    }
+    writeFileOnce(File(p.join(local, '.gitignore')), '*\n');
   }
-
-  /// The source of the names of the temporary files of [_ignoreLocalFolder],
-  /// which two programs may write at once.
-  static final _random = Random();
 
   /// The longest wait between two tries of a lock another holder has.
   static const _longestWait = Duration(milliseconds: 50);
@@ -225,6 +212,34 @@ final class WriteLock {
   /// The lock of each canonical path of this isolate.
   static final Map<String, WriteLock> _locks = {};
 }
+
+/// Writes [text] into [file] unless it exists, in one step, by a temporary
+/// file of a name of its own renamed over it: several programs may write
+/// the same [file] at once, and the last rename leaves the same text. A
+/// failure leaves [file] as it was, for the next call.
+///
+/// ```dart
+/// writeFileOnce(File('my.library/.gitattributes'), text);
+/// ```
+void writeFileOnce(File file, String text) {
+  if (file.existsSync()) return;
+  try {
+    file.parent.createSync(recursive: true);
+    File(
+        p.join(
+          file.parent.path,
+          '.${p.basename(file.path)}.$pid.${_random.nextInt(1 << 32)}.tmp',
+        ),
+      )
+      ..writeAsStringSync(text)
+      ..renameSync(file.path);
+  } on FileSystemException {
+    return;
+  }
+}
+
+/// The source of the names of the temporary files of [writeFileOnce].
+final _random = Random();
 
 /// Writes [text] into [file] in one step, as [replaceFileAtomically] does,
 /// and leaves alone a [file] that already holds [text], so its date does not

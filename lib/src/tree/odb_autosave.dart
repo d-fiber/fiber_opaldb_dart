@@ -167,14 +167,24 @@ final class OdbAutosave {
     _tell(failure ?? const OdbSaved());
   }
 
-  /// Waits for every change made so far to be saved, then forces the
-  /// journal to the disk, which a program calls before it quits or goes to
-  /// the background.
+  /// Waits for every change made so far to be saved and for every file of
+  /// `.assets` to take its lasting form, then forces the journal to the
+  /// disk, which a program calls before it quits, goes to the background,
+  /// or commits the folder to git: a commit then holds every write, and no
+  /// file of `.assets` changes while git reads it.
   ///
   /// It never throws: a save that failed shows in [state].
   Future<void> flush() async {
     for (var running = _running; running != null; running = _running) {
       await running;
+    }
+    for (
+      var idle = _store.assets.packer.idle;
+      ;
+      idle = _store.assets.packer.idle
+    ) {
+      await idle;
+      if (identical(idle, _store.assets.packer.idle)) break;
     }
     await _store.flushInBackground();
   }

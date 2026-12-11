@@ -46,6 +46,7 @@ import 'package:test/test.dart';
 import '../../../example/models/book.dart';
 import '../../../example/models/bookstore.dart';
 import '../../../example/tree/library.dart';
+import '../support/journals.dart';
 
 Book book(String title) => Book()
   ..title.setModel(Title()..text.set(title))
@@ -112,7 +113,11 @@ void main() {
   tearDown(() => folder.deleteSync(recursive: true));
 
   File journalIn(Directory tree) =>
-      File(p.join(tree.path, '.nodes', 'local.1.log'));
+      File(
+        p.join(tree.path, '.opaldb', 'local', 'writers', 'default.json'),
+      ).existsSync()
+      ? journalOf(tree.path)
+      : File(p.join(tree.path, '.nodes', 'planted.1.log'));
 
   Future<Library> opened(Directory tree) async {
     final library = Library();
@@ -278,7 +283,7 @@ void main() {
         final changed = copyOf(tree, 'flip$at');
         final bytes = Uint8List.fromList(full);
         bytes[at] ^= 0x20;
-        journalIn(changed).writeAsBytesSync(bytes);
+        final journal = journalIn(changed)..writeAsBytesSync(bytes);
         final reopened = await opened(changed);
         expect(
           reopened.bookstore.getSync,
@@ -286,7 +291,7 @@ void main() {
             isA<OdbReadError>().having(
               (error) => error.message,
               'message',
-              startsWith('local.1.log changed on the disk'),
+              startsWith('${p.basename(journal.path)} changed on the disk'),
             ),
           ),
           reason: 'byte $at changed',
@@ -301,20 +306,17 @@ void main() {
         final tree = await twoSaves();
         final reader = await opened(tree);
         expect(reader.bookstore.getSync().name.value, 'Downtown');
-        final before = journalIn(tree).lengthSync();
-        final writer = await opened(copyOf(tree, 'writer'));
+        final copy = copyOf(tree, 'writer');
+        final writer = await opened(copy);
         await writer.bookstore.update((store) => store.name.set('Uptown'));
-        final written = journalIn(
-          Directory(p.join(folder.path, 'writer')),
-        ).readAsBytesSync().sublist(before);
+        final source = journalIn(copy);
+        final written = source.readAsBytesSync();
         final half = written.length ~/ 2;
-        journalIn(
-          tree,
-        ).writeAsBytesSync(written.sublist(0, half), mode: FileMode.append);
+        final journal = File(
+          p.join(tree.path, '.nodes', p.basename(source.path)),
+        )..writeAsBytesSync(written.sublist(0, half));
         expect(reader.bookstore.getSync().name.value, 'Downtown');
-        journalIn(
-          tree,
-        ).writeAsBytesSync(written.sublist(half), mode: FileMode.append);
+        journal.writeAsBytesSync(written.sublist(half), mode: FileMode.append);
         expect(reader.bookstore.getSync().name.value, 'Uptown');
       },
     );
@@ -450,7 +452,7 @@ void main() {
           ..name.set('Downtown')
           ..books.addAllModels([for (var i = 0; i < 40; i++) book('b$i')]),
       );
-      return File(p.join(tree.path, '.nodes', 'local.2.log'));
+      return journalIn(tree);
     }
 
     test('refuses one changed anywhere, never dropping it', () async {
@@ -462,7 +464,7 @@ void main() {
         final bytes = Uint8List.fromList(full);
         bytes[at] ^= 0x01;
         File(
-          p.join(changed.path, '.nodes', 'local.2.log'),
+          p.join(changed.path, '.nodes', p.basename(journal.path)),
         ).writeAsBytesSync(bytes);
         expect(
           (await opened(changed)).bookstore.getSync,
@@ -497,7 +499,8 @@ void main() {
             ..name.set('Downtown')
             ..books.addAllModels([for (var i = 0; i < 40; i++) book('b$i')]),
         );
-        final old = journalIn(tree).readAsBytesSync();
+        final first = journalIn(tree);
+        final old = first.readAsBytesSync();
         final compactAt = NodeStore.compactAt;
         addTearDown(() => NodeStore.compactAt = compactAt);
         NodeStore.compactAt = 1;
@@ -507,10 +510,11 @@ void main() {
           for (final entity in nodes.listSync())
             if (entity is File) p.basename(entity.path),
         ];
-        expect(generations, contains('local.2.log'));
-        journalIn(tree).writeAsBytesSync(old);
+        final epoch = epochOf(tree.path);
+        expect(generations, contains('$epoch.2.log'));
+        first.writeAsBytesSync(old);
         File(
-          p.join(nodes.path, '.local.3.log.tmp'),
+          p.join(nodes.path, '.$epoch.3.log.tmp'),
         ).writeAsBytesSync([1, 2, 3]);
         final read = (await opened(tree)).bookstore.getSync();
         expect(read.name.value, 'Uptown');

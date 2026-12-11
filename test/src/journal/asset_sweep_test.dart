@@ -357,7 +357,8 @@ void main() {
     );
   });
 
-  test('a tree sweeps its files in the background when opened', () async {
+  test('a tree never removes a file on its own, which another branch of git '
+      'may still name', () async {
     Future<Museum> museum() async {
       final tree = Museum();
       expect(await tree.initialize(path: folder.path), isTrue);
@@ -369,13 +370,11 @@ void main() {
     final second = fileOf('second');
     await tree.gallery.save(Gallery()..cover.set(first));
     await tree.gallery.update((gallery) => gallery.cover.set(second));
-    await museum();
+    final again = await museum();
+    await again.flush();
+    await Future<void>.delayed(const Duration(seconds: 2));
     final assets = p.join(folder.path, '.assets');
-    await eventually(() => StoredAsset.find(assets, first.sha256) == null);
+    expect(StoredAsset.find(assets, first.sha256), isNotNull);
     expect(StoredAsset.find(assets, second.sha256), isNotNull);
-    expect(
-      (await museum()).gallery.getSync().cover.value!.readBytes(),
-      second.readBytes(),
-    );
   });
 }

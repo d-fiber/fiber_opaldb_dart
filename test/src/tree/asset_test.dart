@@ -57,7 +57,7 @@ void main() {
     if (!assets.existsSync()) return const [];
     return [
       for (final file in assets.listSync().whereType<File>())
-        p.basename(file.path),
+        if (!p.basename(file.path).startsWith('.')) p.basename(file.path),
     ]..sort();
   }
 
@@ -105,10 +105,12 @@ void main() {
     await tree.gallery.save(
       Gallery()..cover.set(OdbAsset.bytes(bytesOf('one'), name: 'one.bin')),
     );
+    await tree.flush();
     final files = File(
       p.join(folder.path, '.assets', assetsIn(folder).single),
     ).lastModifiedSync();
     await tree.gallery.update((gallery) => gallery.title.set('Uptown'));
+    await tree.flush();
     expect(assetsIn(folder), hasLength(1));
     expect(
       File(

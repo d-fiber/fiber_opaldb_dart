@@ -34,11 +34,13 @@ import 'package:opaldb/src/crypto/odb_crypto.dart';
 import 'package:opaldb/src/identity/odb_writer.dart';
 import 'package:opaldb/src/journal/journal_watch.dart';
 import 'package:opaldb/src/journal/node_store.dart';
+import 'package:opaldb/src/nodes/ops/node_anchor.dart';
 import 'package:opaldb/src/nodes/ops/node_op.dart';
 import 'package:opaldb/src/nodes/view/node_view.dart';
 import 'package:opaldb/src/tree/file_watch.dart';
 import 'package:opaldb/src/tree/odb_autosave.dart';
 import 'package:opaldb/src/tree/odb_migration.dart';
+import 'package:opaldb/src/tree/odb_repair.dart';
 import 'package:opaldb/src/tree/odb_snapshot.dart';
 import 'package:opaldb/src/tree/write_lock.dart';
 import 'package:opaldb/src/xml/reading.dart';
@@ -146,8 +148,8 @@ final class OdbTreeSlot {
     }
     final root = held ?? OdbTreeRoot(path, writer: writer);
     if (Directory(path).existsSync()) {
+      await OdbGitConflict.check(path);
       await WriteLock(root.store.lockPath).hold(root.store.join);
-      root.store.sweepAssets();
     }
     if (privateKey != null &&
         !await root.crypto.initialize(privateKey: privateKey)) {
@@ -215,11 +217,11 @@ final class OdbTreeRoot {
   OdbTreeRoot(this.folder, {this.writer})
     : crypto = OdbCrypto().boundTo(folder),
       isExists = OdbExists(folder),
-      store = NodeStore(folder, writer?.id ?? localWriter);
+      store = NodeStore.of(folder, author: writer?.id ?? defaultAuthor);
 
-  /// The writer of a tree that does not merge its writers, one program at a
+  /// The author of a tree that does not merge its writers, one program at a
   /// time, under the lock of its journal.
-  static const localWriter = 'local';
+  static const defaultAuthor = 'default';
 
   /// The writer this tree merges with the others, or `null` for a tree that
   /// does not merge.
@@ -270,7 +272,14 @@ final class OdbTreeRoot {
     final created = NodeCreateOp(store.clock.next(), null, {
       'version': version,
     });
-    store.append(path, [created, NodeRootOp(store.clock.next(), created.id)]);
+    store.append(
+      path,
+      anchoredCreation(
+        created,
+        last: store.doc(path).rootOp,
+        clock: store.clock,
+      ),
+    );
   }
 
   /// Runs each of [migrations], sorted by version, that the data has not

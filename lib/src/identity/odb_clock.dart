@@ -45,14 +45,19 @@ final class OdbClock {
   OdbClock(this.replica, {int Function()? now})
     : _now = now ?? (() => DateTime.now().millisecondsSinceEpoch);
 
-  /// The writer.
-  final String replica;
+  /// The writer, which a writer whose journal git rewound replaces by a
+  /// new one (`NodeStore`); the time and the counter go on from where they
+  /// were, so that no stamp ever comes back.
+  String replica;
 
   /// The time of the machine, in milliseconds.
   final int Function() _now;
 
   /// The last stamp made or observed.
   OdbStamp _last = OdbStamp.zero;
+
+  /// The latest stamp this clock gave or observed.
+  OdbStamp get latest => _last;
 
   /// How far ahead of the time of this machine a stamp read from another
   /// writer may be, one hour.

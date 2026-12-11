@@ -110,6 +110,7 @@ export 'src/tree/odb_autosave.dart';
 export 'src/tree/odb_content.dart';
 export 'src/tree/odb_layout.dart';
 export 'src/tree/odb_migration.dart';
+export 'src/tree/odb_repair.dart' show OdbGitConflict, OdbRepair;
 export 'src/tree/odb_snapshot.dart';
 export 'src/tree/odb_tree_root.dart';
 export 'src/xml/reading.dart';

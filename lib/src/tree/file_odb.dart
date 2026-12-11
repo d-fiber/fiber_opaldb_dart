@@ -41,6 +41,7 @@ import 'package:opaldb/src/journal/durable_temporary.dart';
 import 'package:opaldb/src/journal/node_store.dart';
 import 'package:opaldb/src/nodes/doc/node_doc.dart';
 import 'package:opaldb/src/nodes/doc/node_source.dart';
+import 'package:opaldb/src/nodes/ops/node_anchor.dart';
 import 'package:opaldb/src/nodes/ops/node_op.dart';
 import 'package:opaldb/src/nodes/view/node_view.dart';
 import 'package:opaldb/src/schema/odb_model_type.dart';
@@ -585,7 +586,9 @@ final class FileOdb<T> {
   /// required value.
   @internal
   FileChange<T>? prepare(T model, {required bool refuse}) {
-    final store = _store..refresh();
+    final store = _store
+      ..ensureEpoch()
+      ..refresh();
     _root.requireWritable();
     final doc = store.doc(docPath);
     if (model != null && !doc.exists) _beforeCreate?.call();
@@ -623,10 +626,11 @@ final class FileOdb<T> {
                 }),
               ]
             : codec.flatten(model, store.clock);
-        ops = [
-          ...created,
-          NodeRootOp(store.clock.next(), (created.first as NodeCreateOp).id),
-        ];
+        ops = anchoredCreation(
+          created.single as NodeCreateOp,
+          last: doc.rootOp,
+          clock: store.clock,
+        );
       } else {
         ops = codec.diff(view, model, store.clock);
       }

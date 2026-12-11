@@ -103,9 +103,12 @@ void main() {
         );
       }
       await library.flush();
-      final journal = Directory(
-        p.join(source, '.nodes'),
-      ).listSync().whereType<File>().single;
+      final journal =
+          Directory(
+            p.join(source, '.nodes'),
+          ).listSync().whereType<File>().singleWhere(
+            (file) => file.path.endsWith('.log'),
+          );
       final bytes = journal.readAsBytesSync();
       final outcomes = <String, int>{};
 

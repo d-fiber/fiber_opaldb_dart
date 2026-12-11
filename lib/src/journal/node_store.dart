@@ -41,8 +41,10 @@ import 'package:opaldb/src/journal/asset_sweep.dart';
 import 'package:opaldb/src/journal/journal_folder.dart';
 import 'package:opaldb/src/journal/journal_record.dart';
 import 'package:opaldb/src/journal/recent_removal.dart';
+import 'package:opaldb/src/journal/writer_epoch.dart';
 import 'package:opaldb/src/journal/writer_knowledge.dart';
 import 'package:opaldb/src/nodes/doc/node_doc.dart';
+import 'package:opaldb/src/nodes/ops/node_anchor.dart';
 import 'package:opaldb/src/nodes/ops/node_bytes.dart';
 import 'package:opaldb/src/nodes/ops/node_op.dart';
 import 'package:opaldb/src/nodes/ops/node_value.dart';
@@ -91,12 +93,20 @@ final class NodeStore {
   /// The files a stop left plain in `.assets` are packed in the
   /// background from here on, unless [packs] is `false`, which the store
   /// of a sweep, read in a background isolate, gives.
+  ///
+  /// With an [author], the store keeps the journals of that author in this
+  /// clone safe from git ([WriterEpoch]): [replica] is then the epoch the
+  /// author last wrote in this clone, or a new one, and changes whenever
+  /// git took the journal of the epoch back. Without one, [replica] names
+  /// the journal for good, which a test of the journals gives.
   NodeStore(
     this.folder,
-    this.replica, {
+    String replica, {
     int Function()? now,
     bool packs = true,
-  }) : _now = now ?? (() => DateTime.now().millisecondsSinceEpoch),
+    this.author,
+  }) : _replica = replica,
+       _now = now ?? (() => DateTime.now().millisecondsSinceEpoch),
        clock = OdbClock(replica, now: now),
        assets = AssetStore(p.join(folder, '.assets'), replica: replica),
        journals = JournalFolder(folder, replica),
@@ -104,6 +114,39 @@ final class NodeStore {
     if (packs) assets.packer.scan();
     assets.trash = _trash;
   }
+
+  /// The store of the tree in [folder] written by [author] in this clone,
+  /// whose journal is the epoch this clone last wrote for that author, or a
+  /// new one ([WriterEpoch]); nothing is written before the first write or
+  /// [join].
+  factory NodeStore.of(
+    String folder, {
+    required String author,
+    int Function()? now,
+  }) {
+    final epoch = WriterEpoch.read(_epochFileOf(folder, author));
+    return NodeStore(
+      folder,
+      epoch?.id ?? WriterEpoch.newId(),
+      now: now,
+      author: author,
+    );
+  }
+
+  /// The author whose journals this store keeps safe from git, the id of
+  /// the writer of a tree that merges, `default` for one that does not; or
+  /// `null` for a store whose [replica] names its journal for good.
+  final String? author;
+
+  /// The epoch of [author] this store last checked, or `null` before.
+  WriterEpoch? _epoch;
+
+  /// The file of the epoch of [author] in the tree in [folder].
+  static File _epochFileOf(String folder, String author) =>
+      File(p.join(folder, '.opaldb', 'local', 'writers', '$author.json'));
+
+  /// Whether [_writeGitFiles] ran for this store.
+  bool _isGitReady = false;
 
   /// The files each writer put aside in its trash, by writer, as the latest
   /// [TrashRecord] of its journal gives them; the store of the assets reads
@@ -197,8 +240,10 @@ final class NodeStore {
     unawaited(journals.syncInBackground());
   });
 
-  /// The id of this writer.
-  final String replica;
+  /// The id of this writer, which names its journal and every stamp it
+  /// gives.
+  String get replica => _replica;
+  String _replica;
 
   /// The clock of this writer, moved past every stamp read.
   final OdbClock clock;
@@ -273,9 +318,12 @@ final class NodeStore {
   File get own =>
       journals.journalOf(_generation ??= journals.latestGeneration());
 
-  /// The path of the journal of this writer, the same for every
-  /// generation, which its lock holds.
-  String get lockPath => journals.lockPath;
+  /// The path of the lock file of the journal of this writer, the same for
+  /// every generation and, with an [author], for every epoch.
+  String get lockPath => switch (author) {
+    final author? => WriteLock.fileOf(folder, name: 'writer.$author'),
+    null => journals.lockPath,
+  };
 
   /// The stamp of every journal, which moves when any of them grows.
   FileStamp get stamp => FileStamp.of(journals.latest());
@@ -333,10 +381,19 @@ final class NodeStore {
   /// Creates the journal of this writer when it has none, so that every
   /// writer of the folder knows of it, and holds back the removals it may
   /// not have read, even before it writes.
+  ///
+  /// A journal that does not read leaves the journal of this writer for
+  /// its first write, and the error for the first read of the file it
+  /// breaks.
   void join() {
+    _ensureEpoch();
     if (own.existsSync()) return;
     _knowledge.meet(replica);
-    _note(WritersRecord(_knowledge.writers));
+    try {
+      _note(WritersRecord(_knowledge.writers));
+    } on OdbReadError {
+      return;
+    }
   }
 
   /// Reads the records each journal gained since the last read, and
@@ -345,20 +402,18 @@ final class NodeStore {
   /// meanwhile completes its request first ([AssetStore.noticeArrivals]).
   ///
   /// Throws an [OdbReadError] naming a journal that holds a record which is
-  /// no operation.
+  /// no operation, again at each call until the journal changes.
   void refresh() {
     assets.noticeArrivals();
     _applyCaughtUp();
     final logs = journals.latest();
     final now = FileStamp.of(logs);
     if (now == _seen) return;
-    _seen = now;
-    if (_replaced(logs)) {
-      _docs.clear();
-      _reads.clear();
-      _trash.clear();
-      _knowledge.known.clear();
-      _ahead.clear();
+    if (_isRewound(logs)) {
+      _restart();
+      _replaced(logs);
+    } else if (_replaced(logs)) {
+      _forgetRead();
     }
     if (_reads.isEmpty) {
       final heads = JournalHeads.of(logs);
@@ -375,6 +430,7 @@ final class NodeStore {
     ]) {
       _readJournal(log);
     }
+    _seen = now;
   }
 
   /// Adds [ops], made by this writer on the file at [path], to its journal,
@@ -437,6 +493,7 @@ final class NodeStore {
       _gathered = null;
     }
     if (gathered.isEmpty) return;
+    _ensureEpoch();
     final journal = own;
     final read = _reads[journal.path] ??= _JournalRead(isOrdered: true);
     final out = NodeWriter();
@@ -457,7 +514,9 @@ final class NodeStore {
     final document = doc(path);
     for (final op in ops) {
       document.apply(op);
-      if (op.stamp.replica == replica) _knowledge.know(replica, op.latest);
+      if (op.stamp.replica == replica || op.stamp.isAnchor) {
+        _knowledge.know(replica, op.latest);
+      }
     }
   }
 
@@ -506,6 +565,7 @@ final class NodeStore {
   /// The next generation is written whole before the older ones go, so a
   /// writer stopped in between leaves two generations, which read as one.
   void compact() {
+    _ensureEpoch();
     refresh();
     final out = NodeWriter();
     final tables = JournalTables();
@@ -572,6 +632,7 @@ final class NodeStore {
     journals.replace(journals.journalOf(next), bytes);
     _generation = next;
     _compactedSize = bytes.length;
+    _noteEpoch(length: bytes.length, end: bytes);
     journals.removeAll([
       for (final generation in older) journals.journalOf(generation),
     ]);
@@ -583,7 +644,6 @@ final class NodeStore {
     _ahead.clear();
     _seen = FileStamp.missing;
     refresh();
-    sweepAssets();
   }
 
   /// Sweeps the files of `.assets` in the background, once a day at most
@@ -712,6 +772,7 @@ final class NodeStore {
   /// writer, on the disk before it returns, without applying them, and
   /// returns the length the journal had before.
   int _write(String path, List<NodeOp> ops) {
+    _ensureEpoch();
     refresh();
     final journal = own;
     final read = _reads[journal.path] ??= _JournalRead(isOrdered: true);
@@ -725,6 +786,7 @@ final class NodeStore {
   /// Writes [record], which is no operation, to the end of the journal of
   /// this writer.
   void _note(JournalRecord record) {
+    _ensureEpoch();
     refresh();
     final journal = own;
     final read = _reads[journal.path] ??= _JournalRead(isOrdered: true);
@@ -751,14 +813,148 @@ final class NodeStore {
   /// lock of the tree, so no other program is writing them. They are cut
   /// off first, since a batch appended after them would never be read.
   int _append(File journal, List<Uint8List> parts, _JournalRead read) {
-    if (journal.existsSync() && journal.lengthSync() > read.at) {
+    if (author == null &&
+        journal.existsSync() &&
+        journal.lengthSync() > read.at) {
       journals.truncate(journal, read.at);
     }
     final from = journals.append(journal, parts);
     _syncSoon();
     final length = parts.fold(0, (total, part) => total + part.length);
-    if (read.at == from) read.at = from + length;
+    final builder = BytesBuilder(copy: false);
+    parts.forEach(builder.add);
+    final end = builder.takeBytes();
+    if (read.at == from) {
+      read
+        ..at = from + length
+        ..ended(end);
+    }
+    _noteEpoch(length: from + length, end: end);
     return from;
+  }
+
+  /// Makes sure the journal this writer appends to is the one its epoch
+  /// last wrote, as that write left it, and starts a new epoch otherwise
+  /// ([WriterEpoch]); does nothing without an [author].
+  ///
+  /// Another program of the same author in this clone may have started a
+  /// new epoch meanwhile: this store then writes there too. The clock
+  /// goes on past the latest stamp any epoch of the author gave here, so
+  /// that a new epoch never gives a stamp an older one gave.
+  @internal
+  void ensureEpoch() => _ensureEpoch();
+
+  /// Makes sure the journal this writer appends to is the one its epoch
+  /// last wrote ([ensureEpoch]).
+  void _ensureEpoch() {
+    final author = this.author;
+    if (author == null) return;
+    _writeGitFiles();
+    final fingerprint = WriterEpoch.fingerprintOf(folder);
+    final file = _epochFileOf(folder, author);
+    final held = WriterEpoch.read(file);
+    if (held != null) clock.observe(held.clock);
+    final epoch =
+        held != null && held.fingerprint == fingerprint && held.isOn(journals)
+        ? held
+        : (WriterEpoch.fresh(fingerprint, clock: clock.latest)..write(file));
+    if (epoch.id != replica) _switchTo(epoch.id);
+    _epoch = epoch;
+  }
+
+  /// Notes in the epoch of this writer that its journal now stands
+  /// [length] bytes long, ending with [end]; does nothing without an
+  /// [author].
+  void _noteEpoch({required int length, required Uint8List end}) {
+    final author = this.author;
+    final epoch = _epoch;
+    if (author == null || epoch == null) return;
+    _epoch = epoch.after(
+      generation: _generation ?? journals.latestGeneration(),
+      length: length,
+      end: end,
+      clock: clock.latest,
+    )..write(_epochFileOf(folder, author));
+  }
+
+  /// Makes [id] the epoch this store writes and stamps with: its journal
+  /// is read by the next [refresh] like any other.
+  void _switchTo(String id) {
+    _replica = id;
+    clock.replica = id;
+    journals.replica = id;
+    _knowledge.replica = id;
+    _generation = null;
+    _compactedSize = 0;
+  }
+
+  /// Writes the `.gitignore` and the `.gitattributes` of `.nodes` and of
+  /// `.assets`, unless the folder holds them already: git then leaves out
+  /// the files a write keeps only for a moment and the previews each clone
+  /// makes again, and never merges, diffs or converts the ends of the lines
+  /// of a journal, which only grows, or of a file of `.assets`, which never
+  /// changes. The files of the developer, such as a `.gitignore` above the
+  /// tree, stay as they are.
+  ///
+  /// They come with the first write of the tree, those of `.assets` too,
+  /// so that a clone that pulls the tree before it writes never makes them
+  /// on its own: git refuses to pull a file over one it does not track,
+  /// even of the same bytes.
+  void _writeGitFiles() {
+    if (_isGitReady) return;
+    _isGitReady = true;
+    for (final MapEntry(key: path, value: text) in gitFiles.entries) {
+      writeFileOnce(File(p.join(folder, path)), text);
+    }
+  }
+
+  /// The files git reads in `.nodes` and `.assets`, by their path in the
+  /// tree, all of them committed, the same in every clone.
+  static const gitFiles = {
+    '.nodes/.gitignore': '.*\n!/.gitignore\n!/.gitattributes\n',
+    '.nodes/.gitattributes': '* binary\n',
+    '.assets/.gitignore':
+        '.*\n!/.gitignore\n!/.gitattributes\n*.preview\n*.writing\n',
+    '.assets/.gitattributes': '* binary\n',
+  };
+
+  /// Whether a journal read since the last [refresh] is no longer what was
+  /// read of it: gone, shorter, or with other bytes where the read ended,
+  /// as git leaves it after a checkout, a reset or a rebase.
+  bool _isRewound(List<File> logs) {
+    final latest = {for (final log in logs) log.path};
+    final writers = {for (final log in logs) JournalName.of(log)?.writer};
+    for (final MapEntry(key: path, value: read) in _reads.entries) {
+      if (read.at == 0) continue;
+      if (!latest.contains(path)) {
+        if (writers.contains(JournalName.of(File(path))?.writer)) continue;
+        return true;
+      }
+      try {
+        final file = File(path);
+        if (file.lengthSync() < read.at) return true;
+        if (read.tailLength == 0) continue;
+        final tail = JournalFolder.range(
+          file,
+          read.at - read.tailLength,
+          read.at,
+        );
+        if (crc32(tail) != read.tail) return true;
+      } on FileSystemException {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /// Forgets every journal read and everything learned from them, so that
+  /// the next read starts over from what the disk holds now.
+  void _restart() {
+    _forgetRead();
+    _knowledge.clear();
+    _generations.clear();
+    _generation = null;
+    _compactedSize = 0;
   }
 
   /// Reads the records [log] gained since it was last read.
@@ -767,6 +963,7 @@ final class NodeStore {
     final read = _reads[log.path] ??= _JournalRead(
       isOrdered: named?.generation == 1,
     );
+    final startedAt = read.at;
     final length = log.lengthSync();
     if (length < read.at) {
       _reads.remove(log.path);
@@ -820,6 +1017,9 @@ final class NodeStore {
       }
       input.at = end;
       read.at += end - start;
+    }
+    if (read.at > startedAt) {
+      read.ended(Uint8List.sublistView(bytes, 0, read.at - startedAt));
     }
   }
 
@@ -937,8 +1137,10 @@ final class NodeStore {
         clock.observe(op.latest);
         if (_isKnown(op) && !_holdsUnknown(op)) return;
         doc(path).apply(op);
-        if (op.stamp.replica == writer && read.isOrdered) {
-          _knowledge.know(writer!, op.latest);
+        if ((op.stamp.replica == writer || op.stamp.isAnchor) &&
+            writer != null &&
+            read.isOrdered) {
+          _knowledge.know(writer, op.latest);
         }
       case PageRecord(:final path, :final page):
         for (final stamp in page.latests) {
@@ -1129,6 +1331,20 @@ final class _JournalRead {
   bool isBatched = false;
 
   bool isOrdered;
+
+  /// How many bytes before [at] [tail] covers, 4 KiB at most.
+  int tailLength = 0;
+
+  /// The CRC-32 of the [tailLength] bytes before [at], which tells a
+  /// journal git replaced from the one read.
+  int tail = 0;
+
+  /// Notes that [end] are the bytes just before [at].
+  void ended(Uint8List end) {
+    final from = end.length > 4096 ? end.length - 4096 : 0;
+    tailLength = end.length - from;
+    tail = crc32(end, from);
+  }
 }
 
 /// The operations of one append [NodeStore.together] gathers.

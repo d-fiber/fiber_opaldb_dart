@@ -48,7 +48,7 @@ final class WriterKnowledge {
   WriterKnowledge(this.replica);
 
   /// The id of this writer, never retired.
-  final String replica;
+  String replica;
 
   /// For each writer, the stamp up to which this store holds every
   /// operation of that writer, or what replaced it.
@@ -68,7 +68,12 @@ final class WriterKnowledge {
       known.raise(stamp, writer: writer);
 
   /// Knows of [writer], with nothing compacted when it is new.
-  void meet(String writer) => writers.putIfAbsent(writer, () => {});
+  /// An anchor, the id of a root two writers may create alike, names no
+  /// writer and is not met.
+  void meet(String writer) {
+    if (writer.startsWith('~')) return;
+    writers.putIfAbsent(writer, () => {});
+  }
 
   /// Adds [others], what each writer knew when it last compacted, and
   /// says whether it learned something.
@@ -88,9 +93,19 @@ final class WriterKnowledge {
     return grew;
   }
 
+  /// Forgets everything, as a reading of the journals from their start
+  /// needs once git took back what they held.
+  void clear() {
+    known.clear();
+    writers.clear();
+    _lastSeen.clear();
+  }
+
   /// Notes that [writer] was at work at [stamp].
-  void see(String writer, OdbStamp stamp) =>
-      _lastSeen.raise(stamp, writer: writer);
+  void see(String writer, OdbStamp stamp) {
+    if (writer.startsWith('~')) return;
+    _lastSeen.raise(stamp, writer: writer);
+  }
 
   /// Whether [writer], another one, showed itself at work last before
   /// [silentBefore], a time in milliseconds, or never did, so that it no

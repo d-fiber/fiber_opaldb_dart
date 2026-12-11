@@ -67,15 +67,17 @@ final class JournalFolder {
   final Directory directory;
 
   /// The id of this writer, whose journals [journalOf] names.
-  final String replica;
+  String replica;
 
   /// The path of the lock file of the journal of this writer, which keeps
   /// two programs from writing it at once ([WriteLock.fileOf]).
   final String lockPath;
 
-  /// The file of the generation [generation] of the journal of this writer.
-  File journalOf(int generation) =>
-      File(p.join(directory.path, '$replica.$generation.log'));
+  /// The file of the generation [generation] of the journal of this writer,
+  /// or of the writer [replica] when given.
+  File journalOf(int generation, {String? replica}) => File(
+    p.join(directory.path, '${replica ?? this.replica}.$generation.log'),
+  );
 
   /// The latest generation of the journal of this writer on the disk, or 1
   /// for none.
@@ -88,7 +90,10 @@ final class JournalFolder {
   }
 
   /// The generations of the journal of this writer on the disk.
-  Iterable<int> ownGenerations() sync* {
+  Iterable<int> ownGenerations() => generationsOf(replica);
+
+  /// The generations of the journal of the writer [replica] on the disk.
+  Iterable<int> generationsOf(String replica) sync* {
     for (final log in all()) {
       if (JournalName.of(log) case JournalName(
         :final writer,

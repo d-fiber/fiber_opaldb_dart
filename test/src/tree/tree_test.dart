@@ -43,6 +43,7 @@ import '../../../example/models/loan.dart';
 import '../../../example/models/settings.dart';
 import '../../../example/models/shelf.dart';
 import '../../../example/tree/library.dart';
+import '../support/journals.dart';
 import '../support/waiting.dart';
 
 Book book(String title, {String author = 'Erik T. Ray'}) => Book()
@@ -90,7 +91,7 @@ void main() {
   ].fold(0, (total, size) => total + size);
 
   void breakJournal() {
-    final journal = File(p.join(folder.path, '.nodes', 'local.1.log'));
+    final journal = journalOf(folder.path);
     final bytes = journal.readAsBytesSync();
     final broken = [...bytes, ...bytes, ...bytes];
     broken[2 * bytes.length - 1] ^= 0xFF;
@@ -354,6 +355,7 @@ void main() {
 
     test('names the journal that does not read', () async {
       await library.bookstore.save(Bookstore()..books.addModel(book('a')));
+      final name = p.basename(journalOf(folder.path).path);
       breakJournal();
       final fresh = Library();
       await fresh.initialize(path: folder.path, privateKey: key);
@@ -363,7 +365,7 @@ void main() {
           isA<OdbReadError>().having(
             (error) => error.message,
             'message',
-            'local.1.log changed on the disk: some of its records no '
+            '$name changed on the disk: some of its records no '
                 'longer match their checksum.',
           ),
         ),

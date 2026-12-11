@@ -29,6 +29,41 @@ abstract interface class Shop {
 
 `dart run build_runner build` writes `shop.g.dart`. `books` then holds one file per book, `books/<key>.xml` in the tree, read with `get`, followed with `stream` and written with `save` or `update`; `exportXml` writes them as XML files under a folder of your choice.
 
+## Sharing with git
+
+git is how several people, or several machines of one person, share a tree: commit the folder, push, pull, merge, rebase and branch as with any code. opaldb gives git no conflict to solve: each clone writes journals of its own, which only grow, and the files of `.assets/` never change, so every merge takes each file whole from the side that changed it, and opaldb merges the journals when it reads them. Two clones that change the same field keep the later change; two clones that add entries to a list keep both; two clones that create the same file at once keep what both wrote.
+
+What to commit: the whole folder of the tree. opaldb writes, with the first write of a tree, a `.gitignore` and a `.gitattributes` in `.nodes/` and in `.assets/`, which you commit too. They keep out the temporary files and the previews each clone makes again, and mark every journal and file as binary, so that git never merges, diffs or converts the ends of their lines, even with `core.autocrlf`. What stays on the machine lives in `.opaldb/local/`, which ignores itself: the locks of the programs that write, and which journal this clone writes. Never commit it, and never copy it to another clone.
+
+```dart
+await library.flush(); // every save, and every file of .assets, on the disk
+```
+
+```sh
+git add my.library && git commit -m "Ana's changes"
+git pull    # a merge or a rebase
+git push
+```
+
+Call `flush` before git reads the folder, so that a commit holds every save; commit before you pull, since git refuses to pull a file over one it does not track yet, even of the same bytes, as the `.gitignore` of a tree two clones created on their own.
+
+A program may keep the tree open while git changes the folder: a checkout of another branch, a pull, a `reset --hard`, a `stash` and its `pop`, a revert of the last commit, a `clean -fdx` or a rebase. The tree then reads what the folder holds, the streams tell the change, and the next save goes on from there. A save after git took back writes of this clone goes to a new journal, so that no write ever lands in a journal another branch holds otherwise. Each `git worktree` and each copy of a clone writes journals of its own too.
+
+Reverting an older commit that wrote a journal, or picking one side of a journal in a conflict, would drop the writes the journal holds after it: undo a change by saving the old values again instead.
+
+**When git still reports a conflict.** A conflict in `.nodes/` means two clones wrote the same journal, which only happens when a folder was copied with `.opaldb/local/` in a way opaldb could not tell, as a restore of a whole disk. Opening the tree then throws an `OdbGitConflict` naming the files. Do not pick a side; run the repair, which keeps the writes of both sides, then finish the merge:
+
+```sh
+dart run opaldb:repair my.library
+git commit --no-edit
+```
+
+`OdbRepair.run('my.library')` does the same from code, and names what it could not resolve.
+
+**Files no tree names any more** stay in `.assets/`: another branch, or a clone that has not pulled yet, may still name them, so opaldb never deletes one on its own.
+
+**A newer version of the data.** A migration a newer program runs reaches every clone with the next pull; an older program there still reads the tree and refuses to write it with an `OdbVersionError`, until it is updated.
+
 ## Requirements
 
 Dart 3.11 or later, and nothing else: no Rust, no C compiler, no Android NDK. The package holds its engine already compiled for every desktop and phone:

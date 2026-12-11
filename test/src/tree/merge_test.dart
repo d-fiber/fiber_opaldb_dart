@@ -42,6 +42,7 @@ import '../../../example/models/loan.dart';
 import '../../../example/models/settings.dart';
 import '../../../example/models/shelf.dart';
 import '../../../example/tree/library.dart';
+import '../support/journals.dart';
 import '../support/waiting.dart';
 
 Book book(String title) => Book()
@@ -114,7 +115,14 @@ void main() {
     await b.bookstore.save(b.bookstore.getSync()..name.set('Uptown'));
     expect(
       filesIn(folder),
-      ['.nodes/${ana.id}.1.log', '.nodes/${ray.id}.1.log']..sort(),
+      [
+        '.assets/.gitattributes',
+        '.assets/.gitignore',
+        '.nodes/.gitattributes',
+        '.nodes/.gitignore',
+        for (final writer in [ana, ray])
+          '.nodes/${epochOf(folder.path, author: writer.id)}.1.log',
+      ]..sort(),
     );
   });
 
@@ -143,7 +151,7 @@ void main() {
     await a.bookstore.save(stocked(['one']));
     final b = await writer(ana);
     expect(titlesOf(b.bookstore.getSync()), ['one']);
-    final log = File(p.join(folder.path, '.nodes', '${ray.id}.1.log'));
+    final log = journalOf(folder.path, author: ray.id);
     final record = log.readAsBytesSync();
     log.writeAsBytesSync(
       record.sublist(0, record.length ~/ 2),
@@ -184,9 +192,7 @@ void main() {
     expect(b.loans.getSync()['l1']?.book.value.title.value.text.value, 'one');
     expect(
       latin1.decode(
-        File(
-          p.join(folder.path, '.nodes', '${ray.id}.1.log'),
-        ).readAsBytesSync(),
+        journalOf(folder.path, author: ray.id).readAsBytesSync(),
       ),
       isNot(contains('one')),
     );
@@ -317,13 +323,8 @@ void main() {
       NodeStore.retireAfter = const Duration(days: 30);
     });
 
-    List<File> journalsOf(OdbWriter writer) => [
-      for (final entity in Directory(p.join(folder.path, '.nodes')).listSync())
-        if (entity is File &&
-            p.basename(entity.path).startsWith('${writer.id}.') &&
-            entity.path.endsWith('.log'))
-          entity,
-    ];
+    List<File> journalsOfWriter(OdbWriter writer) =>
+        journalsOf(folder.path, author: writer.id);
 
     test('keeps each journal small while writers change one file', () async {
       final a = await writer(ray);
@@ -338,9 +339,12 @@ void main() {
         });
       }
       for (final writer in [ray, ana]) {
-        final journals = journalsOf(writer);
+        final journals = journalsOfWriter(writer);
         expect(journals, hasLength(1), reason: writer.id);
-        expect(p.basename(journals.single.path), isNot('${writer.id}.1.log'));
+        expect(
+          p.basename(journals.single.path),
+          isNot('${epochOf(folder.path, author: writer.id)}.1.log'),
+        );
         expect(
           journals.single.lengthSync(),
           lessThan(40000),
@@ -364,7 +368,10 @@ void main() {
       for (var round = 0; round < 100; round++) {
         await a.bookstore.update((store) => store.name.set('Name $round'));
       }
-      expect(p.basename(journalsOf(ray).single.path), isNot('${ray.id}.1.log'));
+      expect(
+        p.basename(journalsOfWriter(ray).single.path),
+        isNot('${epochOf(folder.path, author: ray.id)}.1.log'),
+      );
       await b.bookstore.save(fromB);
       expect(titlesOf(a.bookstore.getSync()), ['one', 'from b']);
       expect(b.bookstore.getSync().name.value, 'Name 99');
@@ -464,7 +471,7 @@ void main() {
     test('reads two generations left by a stopped writer as one', () async {
       final a = await writer(ray);
       await a.bookstore.save(stocked(['one']));
-      final first = journalsOf(ray).single;
+      final first = journalsOfWriter(ray).single;
       final kept = first.readAsBytesSync();
       for (var round = 0; round < 100; round++) {
         await a.bookstore.update((store) => store.name.set('Name $round'));

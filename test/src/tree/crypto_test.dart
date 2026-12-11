@@ -42,6 +42,7 @@ import '../../../example/models/book.dart';
 import '../../../example/models/loan.dart';
 import '../../../example/tree/library.dart';
 import '../builder/models/safe_tree.dart';
+import '../support/journals.dart';
 
 Uint8List checkedAgain(Uint8List bytes) {
   final input = NodeReader(bytes);
@@ -303,7 +304,7 @@ void main() {
 
   test('refuses a sealed text changed in the journal', () async {
     await (await open(key)).loans['ray'].save(loan('first'));
-    final journal = File(p.join(folder.path, '.nodes', 'local.1.log'));
+    final journal = journalOf(folder.path);
     final bytes = journal.readAsBytesSync();
     final at = latin1.decode(bytes).indexOf(sealedPrefix) + sealedPrefix.length;
     bytes[at] = bytes[at] == 0x41 ? 0x42 : 0x41;
@@ -484,9 +485,12 @@ void main() {
                 ..pin.set('$i'),
           ]),
       );
-      final journal = Directory(
-        p.join(folder.path, '.nodes'),
-      ).listSync().whereType<File>().single;
+      final journal =
+          Directory(
+            p.join(folder.path, '.nodes'),
+          ).listSync().whereType<File>().singleWhere(
+            (file) => file.path.endsWith('.log'),
+          );
       final bytes = journal.readAsBytesSync();
       final at =
           latin1.decode(bytes).indexOf(sealedPrefix) + sealedPrefix.length;
