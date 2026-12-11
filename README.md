@@ -4,7 +4,7 @@ A local database for Dart: plain classes kept in a tree of files, read and writt
 
 A tree lives in a folder, but its files are not on the disk one by one: each writer keeps its changes in a binary journal of its own under `.nodes/`, and opaldb reads every file of the tree from these journals, so that saving one book of a million writes that book alone. XML is the readable form of a model, which `toXml()` writes and `read<Model>` reads, and what `exportXml` writes when a person wants to read, diff or commit the tree; the tree never reads an export back. Several people can change the same tree at once: opaldb merges their journals, whether the folder is shared through git, a synced folder or a relay. A value can be sealed in its file, and the files a tree holds, such as images, are stored once under their SHA-256 in `.assets/`.
 
-opaldb runs on the Dart VM, in a command-line tool, a server or a desktop app. It does not run in a browser. Its native engine, written in Rust, comes already compiled with the package, so a project that depends on opaldb installs nothing else.
+opaldb runs on the Dart VM, in a command-line tool, a server, a desktop app or a Flutter app on iOS and Android. It does not run in a browser. Its native engine, written in Rust, comes already compiled with the package, so a project that depends on opaldb installs nothing else.
 
 ```dart
 import 'package:opaldb/opaldb.dart';
@@ -29,45 +29,19 @@ abstract interface class Shop {
 
 `dart run build_runner build` writes `shop.g.dart`. `books` then holds one file per book, `books/<key>.xml` in the tree, read with `get`, followed with `stream` and written with `save` or `update`; `exportXml` writes them as XML files under a folder of your choice.
 
-## Changing a model
-
-Data written by an older version of your models keeps reading, and an older program that still opens the same folder keeps working:
-
-- Rename a field and say what it was called: `final writer = StringOdb().renamedFrom('author');`. The journals keep the value under its first name, so nothing is lost and older programs still read it; the XML export uses the new name.
-- Give a field an XML name of its own with `.named('class')`, and the entries of a list theirs with `.entriesNamed('status')`.
-- Rename a class with a constant: `static const names = OdbNames(renamedFrom: ['tome']);`, and the values of an enum with `OdbEnumNames`, which also picks the value of a text it does not know.
-- Add a required field with a default, `final pages = IntOdb(100);`: data that lacks it reads the default.
-- For anything else, such as a field that changes type or splits in two, give `initialize` a migration. It runs once on the whole tree, and its changes are written at once with the new version of the data. A program older than that version still reads the tree, and refuses to write it.
-
-```dart
-await shop.initialize(
-  path: 'my.shop',
-  migrations: [
-    OdbMigration(
-      version: 1,
-      migrate: (OdbMigrating<ShopContent> migrating) {
-        for (final key in shop.books.keys) {
-          final book = migrating.content.books(key).value!;
-          final size = migrating.stored(book).valueOf('size');
-          if (size is String) book.pages.set(int.parse(size));
-        }
-      },
-    ),
-  ],
-);
-```
-
 ## Requirements
 
-Dart 3.11 or later, and nothing else: no Rust, no C compiler. The package holds its engine already compiled for every desktop:
+Dart 3.11 or later, and nothing else: no Rust, no C compiler, no Android NDK. The package holds its engine already compiled for every desktop and phone:
 
 | System | Architectures |
 | --- | --- |
 | macOS | arm64, x64 |
 | Linux (glibc 2.28 or later: Debian 10, Ubuntu 20.04, RHEL 8 and later) | x64, arm64 |
 | Windows | x64, arm64 |
+| iOS 15 or later | arm64 (iPhone), arm64 and x64 (simulator) |
+| Android 7.0 (API 24) or later | arm64-v8a, armeabi-v7a, x86_64 |
 
-The build hook of opaldb hands Dart the library of the machine it builds for, after checking it against the SHA-256 recorded next to it; a library that does not match is refused, not loaded. Android and iOS are not supported yet.
+The build hook of opaldb hands Dart the library of the target it builds for, after checking it against the SHA-256 recorded next to it; a library that does not match is refused, not loaded. Flutter bundles the library into the app: in a framework of its own on iOS, in the `lib/<abi>/` folder of the APK or the bundle on Android. The libraries of Android are aligned on 16 KB pages, as Google Play requires for Android 15, and need no C++ runtime. iOS 15 and API 24 are the oldest systems a Flutter app supports; an app that supports an older one builds the engine from its sources.
 
 ## Building the engine from its sources
 
@@ -88,11 +62,13 @@ The prebuilt libraries live in `native/prebuilt/<system>-<architecture>/`, each 
 
 ```sh
 dart run tool/prebuilt.dart build macos-arm64 macos-x64    # on a Mac
+dart run tool/prebuilt.dart build ios-arm64 ios-arm64-simulator ios-x64-simulator    # on a Mac, with Xcode
+dart run tool/prebuilt.dart build android-arm64 android-arm android-x64    # with the Android NDK
 dart run tool/prebuilt.dart build linux-x64 linux-arm64 windows-x64 windows-arm64
 dart run tool/prebuilt.dart check
 ```
 
-Linux is built with [cargo-zigbuild](https://github.com/rust-cross/cargo-zigbuild), so that the library loads on old glibc versions, and Windows too when built from another system; both need `zig` and `cargo-zigbuild` on the path. The `prebuilt` workflow builds every target on its own system and commits the libraries. `check`, which runs on every pull request and in `dart test`, fails while a library was built from other sources than those of `native/`.
+Linux is built with [cargo-zigbuild](https://github.com/rust-cross/cargo-zigbuild), so that the library loads on old glibc versions, and Windows too when built from another system; both need `zig` and `cargo-zigbuild` on the path. Android is linked by the clang of the Android NDK, found through `ANDROID_NDK_HOME` or in the `ndk/` folder of the Android SDK. The `prebuilt` workflow builds every target on its own system and commits the libraries. `check`, which runs on every pull request and in `dart test`, fails while a library was built from other sources than those of `native/`, or breaks what its system asks of it: the 16 KB pages of Android, the platform and the `@rpath` install name of Apple.
 
 ## Examples
 
