@@ -1,5 +1,5 @@
 name: opaldb
-description: Dart classes written to XML and read back by code that build_runner generates from annotations on their fields, and the tree of XML files a project keeps them in.
+description: A local database for Dart, plain classes kept in a tree of files merged from per-writer journals, read and written by code that build_runner generates, with XML as their readable form.
 version: 1.0.0
 publish_to: none
 repository: https://github.com/d-fiber/opaldb

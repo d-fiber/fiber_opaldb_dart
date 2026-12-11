@@ -36,7 +36,7 @@ import 'package:opaldb/src/tree/odb_tree_root.dart';
 import 'package:path/path.dart' as p;
 import 'package:xml/xml.dart';
 
-/// The XML files of a tree that hold one model each, one file per key.
+/// The files of a tree that hold one model each, one file per key.
 ///
 /// A list of models that grows without bound, or that people edit one by one,
 /// lives better as one file per entry than as one file that every change

@@ -47,7 +47,7 @@ import 'package:path/path.dart' as p;
 /// the isolates and the processes, an exclusive lock on a file of the
 /// system's temporary folder, named after the path, makes them wait too.
 /// The lock file stays out of the tree, so the tree holds nothing but its
-/// XML files.
+/// own files.
 ///
 /// The lock is the engine's (`opaldb_lock_take` of `opaldb-ffi`), a lock
 /// of the open file, `fcntl(F_OFD_SETLK)`: the lock of the process that

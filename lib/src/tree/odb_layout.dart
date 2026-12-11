@@ -56,7 +56,7 @@ final class OdbLayout {
   /// The files of the tree, in the order of the declarations.
   final List<OdbLayoutFile> files;
 
-  /// The XML files under [folder] that no file of this layout matches, with
+  /// The files under [folder] that no file of this layout matches, with
   /// `/`, sorted; hidden files are left out.
   List<String> unknownFiles(String folder) {
     final root = Directory(folder);

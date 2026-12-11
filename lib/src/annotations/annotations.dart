@@ -35,13 +35,14 @@ import 'package:opaldb/src/tree/file_odb.dart';
 import 'package:opaldb/src/tree/files_odb.dart';
 import 'package:opaldb/src/tree/folders_odb.dart';
 
-/// Marks the root of a tree of a project's XML files: which file or folder
+/// Marks the root of a tree of a project's files: which file or folder
 /// holds which model. It is the only annotation of `opaldb`.
 ///
-/// A project kept as a folder of XML files reads, follows and writes each of
+/// A project kept as a tree of files reads, follows and writes each of
 /// them the same way, and declaring the tree once keeps its shape, and the
 /// shape of every model it holds, in one place. Each abstract member names a
-/// part of the folder, its path coming from the member's name:
+/// part of the tree, its path coming from the member's name: the path of a
+/// file within the journals of the tree, and where `exportXml` writes it:
 ///
 /// | The member | The part | Its path |
 /// | --- | --- | --- |

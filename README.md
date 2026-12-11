@@ -1,8 +1,8 @@
 # opaldb
 
-Dart classes written to XML and read back by code that build_runner generates, and the tree of XML files a project keeps them in.
+A local database for Dart: plain classes kept in a tree of files, read and written by code that build_runner generates.
 
-A tree lives in a folder of plain XML files that a person can read, diff and commit. Several people can change the same tree at once: each writer keeps a journal of its changes, and opaldb merges them, whether the folder is shared through git, a synced folder or a relay. A value can be sealed in its file, and the files a tree holds, such as images, are stored once under their SHA-256.
+A tree lives in a folder, but its files are not on the disk one by one: each writer keeps its changes in a binary journal of its own under `.nodes/`, and opaldb reads every file of the tree from these journals, so that saving one book of a million writes that book alone. XML is the readable form of a model, which `toXml()` writes and `read<Model>` reads, and what `exportXml` writes when a person wants to read, diff or commit the tree; the tree never reads an export back. Several people can change the same tree at once: opaldb merges their journals, whether the folder is shared through git, a synced folder or a relay. A value can be sealed in its file, and the files a tree holds, such as images, are stored once under their SHA-256 in `.assets/`.
 
 opaldb runs on the Dart VM, in a command-line tool, a server or a desktop app. It does not run in a browser: its native engine, written in Rust, is built by a build hook, which needs Rust and a C compiler on the machine.
 
@@ -27,7 +27,7 @@ abstract interface class Shop {
 }
 ```
 
-`dart run build_runner build` writes `shop.g.dart`. `books` is then a folder `books/` with one file `<key>.xml` per book, read with `get`, followed with `stream` and written with `save` or `update`.
+`dart run build_runner build` writes `shop.g.dart`. `books` then holds one file per book, `books/<key>.xml` in the tree, read with `get`, followed with `stream` and written with `save` or `update`; `exportXml` writes them as XML files under a folder of your choice.
 
 ## Setup
 

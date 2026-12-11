@@ -27,8 +27,14 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-/// Dart classes written to XML and read back, and the tree of XML files a
-/// project keeps them in.
+/// A local database for Dart: plain classes kept in a tree of files, read
+/// and written by code that build_runner generates.
+///
+/// A tree lives in a folder, where each writer keeps its changes in a binary
+/// journal of its own under `.nodes/`, and every file of the tree is read
+/// from these journals. XML is the readable form of a model, which `toXml()`
+/// writes and `read<Model>` reads, and what `exportXml` writes when a person
+/// wants to read, diff or commit the tree.
 ///
 /// A class marked `OpalDB` declares a tree of files and folders, each
 /// named after its member: a `FileOdb` per file, a class per folder, a
