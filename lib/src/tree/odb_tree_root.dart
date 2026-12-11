@@ -37,6 +37,7 @@ import 'package:opaldb/src/journal/node_store.dart';
 import 'package:opaldb/src/sync/odb_sync.dart';
 import 'package:opaldb/src/tree/file_watch.dart';
 import 'package:opaldb/src/tree/odb_autosave.dart';
+import 'package:opaldb/src/tree/write_lock.dart';
 import 'package:opaldb/src/xml/reading.dart';
 import 'package:path/path.dart' as p;
 import 'package:rxdart/rxdart.dart';
@@ -130,9 +131,8 @@ final class OdbTreeSlot {
     final root = held ?? OdbTreeRoot(path, writer: writer);
     root.store.assets.limit = assetLimit;
     if (Directory(path).existsSync()) {
-      root.store
-        ..join()
-        ..sweepAssets();
+      await WriteLock(root.store.lockPath).hold(root.store.join);
+      root.store.sweepAssets();
     }
     if (privateKey != null &&
         !await root.crypto.initialize(privateKey: privateKey)) {

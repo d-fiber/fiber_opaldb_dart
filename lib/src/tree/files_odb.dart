@@ -124,6 +124,12 @@ final class FilesOdb<M extends Object> {
   /// The keys of the entries, sorted: those of the files of the tree that
   /// exist and that [pattern] names.
   ///
+  /// The paths outside [folder] are left out by their start before the
+  /// pattern is tried: a tree of ten thousand folders per key, each with
+  /// files per key of its own, reads the keys of each, and measuring every
+  /// path of the tree against each folder made reading the tree take
+  /// minutes.
+  ///
   /// Throws a [StateError] while the folder of the tree does not exist.
   List<String> get keys {
     _root?.requireExists();
@@ -131,10 +137,11 @@ final class FilesOdb<M extends Object> {
     final from = p.posix.joinAll(
       p.split(p.relative(folder, from: (_root ?? _alone).folder)),
     );
+    final prefix = from == '.' ? '' : '$from/';
     final keys = <String>[];
     for (final path in store.paths) {
-      final relative = from == '.' ? path : p.posix.relative(path, from: from);
-      final key = _match.firstMatch(relative)?.group(1);
+      if (!path.startsWith(prefix)) continue;
+      final key = _match.firstMatch(path.substring(prefix.length))?.group(1);
       if (key != null && !key.startsWith('.')) keys.add(key);
     }
     return keys..sort();

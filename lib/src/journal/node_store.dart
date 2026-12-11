@@ -50,6 +50,7 @@ import 'package:opaldb/src/nodes/ops/node_value.dart';
 import 'package:opaldb/src/nodes/ops/node_writers.dart';
 import 'package:opaldb/src/nodes/pages/node_page.dart';
 import 'package:opaldb/src/tree/file_watch.dart';
+import 'package:opaldb/src/tree/write_lock.dart';
 import 'package:opaldb/src/xml/reading.dart';
 import 'package:path/path.dart' as p;
 
@@ -342,9 +343,22 @@ final class NodeStore {
   /// Adds [known], what another side told it held once this store received
   /// what that side sent, to what this store knows.
   void learn(Map<String, OdbStamp> known) {
+    _observeOwn(known);
     for (final MapEntry(key: writer, value: stamp) in known.entries) {
       _knowledge.know(writer, stamp);
     }
+  }
+
+  /// Moves the clock past what [known] says of this writer, so that no
+  /// stamp it gives next falls within what is known of it already.
+  ///
+  /// A compaction keeps what this writer knew of itself, but drops a write
+  /// another writer's removal made void: once restarted, the clock reads no
+  /// operation of that stamp. A clock set back meanwhile, or the same writer
+  /// on a machine whose clock is behind, would then stamp a new write within
+  /// what every side counts as known, and each would skip it as held.
+  void _observeOwn(Map<String, OdbStamp> known) {
+    if (known[replica] case final own?) clock.observe(own);
   }
 
   /// The files in which a side that knows [known] may lack a removal a
@@ -761,9 +775,20 @@ final class NodeStore {
     unawaited(
       Isolate.run(
         () => NodeStore(folder, replica, packs: false).sweepFacts(),
-      ).then(_sweepWith, onError: (Object _) {}),
+      ).then(_sweepLocked, onError: (Object _) {}),
     );
   }
+
+  /// Sweeps `.assets` with [facts] under the lock of the journal of this
+  /// writer, which a save holds too, since another program of the same
+  /// writer may be writing that journal when the trash is noted in it.
+  ///
+  /// It is a method of its own rather than a closure of [sweepAssets]:
+  /// a closure there that names `this` would put the store in the context
+  /// the closure sent to the background isolate shares, which no isolate
+  /// can receive, and the sweep would never run.
+  Future<void> _sweepLocked(AssetSweepFacts facts) =>
+      WriteLock(lockPath).hold(() => _sweepWith(facts));
 
   /// Sweeps `.assets` at once with what the journals say now, as a sweep
   /// in the background does, which a test runs to see each step.
@@ -1148,6 +1173,7 @@ final class NodeStore {
       case BatchRecord():
         break;
       case KnownRecord(:final known):
+        _observeOwn(known);
         if (_absorbing == null) learn(known);
         if (writer != null) {
           _knowledge.join({writer: known});

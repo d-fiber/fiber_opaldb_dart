@@ -62,14 +62,41 @@ import 'package:path/path.dart' as p;
 /// await WriteLock('my.library/bookstore.xml').hold(() => write());
 /// ```
 final class WriteLock {
-  /// The lock of [path], the same instance for every spelling of it.
+  /// The lock of [path], the same instance for every spelling of it, a
+  /// link to one of its folders included.
   factory WriteLock(String path) {
-    final canonical = p.canonicalize(path);
+    final canonical = p.canonicalize(_resolved(path));
     return _locks.putIfAbsent(canonical, () => WriteLock._(canonical));
   }
 
   /// The lock of the canonical [_path].
   WriteLock._(this._path);
+
+  /// [path] with every link of its longest part that exists resolved, and
+  /// the letters of that part as the disk writes them.
+  ///
+  /// The lock is named after its path: a tree opened through a link to its
+  /// folder, or `/tmp` and `/private/tmp` on macOS, or another case of its
+  /// letters on a disk that ignores case, would otherwise take a lock of
+  /// its own for the same journal, and two saves would both read before
+  /// either wrote, the second erasing the first. The journal itself may
+  /// not exist yet, so the part after the longest that exists is kept as
+  /// written.
+  static String _resolved(String path) {
+    var existing = p.normalize(p.absolute(path));
+    final missing = <String>[];
+    while (true) {
+      try {
+        final real = Directory(existing).resolveSymbolicLinksSync();
+        return p.joinAll([real, ...missing.reversed]);
+      } on FileSystemException {
+        final parent = p.dirname(existing);
+        if (parent == existing) return path;
+        missing.add(p.basename(existing));
+        existing = parent;
+      }
+    }
+  }
 
   /// The canonical path the lock guards.
   final String _path;

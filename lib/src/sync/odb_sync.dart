@@ -28,6 +28,7 @@
 // in legal action.
 
 import 'dart:async';
+import 'dart:collection';
 
 import 'package:opaldb/src/identity/odb_stamp.dart';
 import 'package:opaldb/src/identity/odb_writer.dart';
@@ -36,6 +37,7 @@ import 'package:opaldb/src/sync/meeting.dart';
 import 'package:opaldb/src/sync/meeting_line.dart';
 import 'package:opaldb/src/sync/odb_channel.dart';
 import 'package:opaldb/src/sync/odb_sync_state.dart';
+import 'package:opaldb/src/tree/write_lock.dart';
 import 'package:opaldb/src/xml/reading.dart';
 import 'package:rxdart/rxdart.dart';
 
@@ -120,6 +122,10 @@ final class OdbSync {
   /// Two sides that met before send each other only what changed since;
   /// a side that holds nothing, a new server, receives everything.
   ///
+  /// A line received is taken under the lock of the journal of this
+  /// writer, which its saves hold too, so that another isolate or program
+  /// of the same writer saving at once loses nothing.
+  ///
   /// The connection counts in [states] until it is closed or the lines of
   /// [OdbChannel.receive] end, a server gone: this writer is then offline
   /// for [states], while it still sends what it writes.
@@ -152,6 +158,50 @@ final class OdbSync {
       _tellState();
     }
 
+    void take(String text) {
+      try {
+        switch (MeetingLine.parse(text)) {
+          case GapLine():
+            unawaited(connection.close());
+          case final line?:
+            meeting.answer(line);
+            if (line case DoneLine(:final known)) {
+              _received = known[_journal.replica] ?? _received;
+              _tellState();
+            }
+          case null:
+            if (_journal.take(text) case final path?) {
+              meeting.askMissing();
+              _changes.add(path);
+            }
+        }
+      } on OdbReadError catch (error, stack) {
+        _changes.addError(error, stack);
+      }
+    }
+
+    // The lines received wait here for the lock of the journal of this
+    // writer, then are taken in order under it: another isolate or program
+    // of the same writer may be saving into that journal, and a line taken
+    // without the lock would cut or overwrite what that save is writing.
+    final received = Queue<String>();
+    Future<void>? draining;
+    Future<void> drain() async {
+      try {
+        while (received.isNotEmpty) {
+          await WriteLock(_journal.lockPath).hold(() {
+            while (received.isNotEmpty) {
+              take(received.removeFirst());
+            }
+          });
+        }
+      } on Object catch (error, stack) {
+        _changes.addError(error, stack);
+      } finally {
+        draining = null;
+      }
+    }
+
     connection = OdbConnection(
       onClose: uncount,
       [
@@ -168,25 +218,8 @@ final class OdbSync {
           });
         }),
         numbered.receive.listen((text) {
-          try {
-            switch (MeetingLine.parse(text)) {
-              case GapLine():
-                unawaited(connection.close());
-              case final line?:
-                meeting.answer(line);
-                if (line case DoneLine(:final known)) {
-                  _received = known[_journal.replica] ?? _received;
-                  _tellState();
-                }
-              case null:
-                if (_journal.take(text) case final path?) {
-                  meeting.askMissing();
-                  _changes.add(path);
-                }
-            }
-          } on OdbReadError catch (error, stack) {
-            _changes.addError(error, stack);
-          }
+          received.add(text);
+          draining ??= drain();
         }, onDone: uncount),
       ],
     );
