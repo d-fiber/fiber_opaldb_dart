@@ -37,9 +37,8 @@ import 'package:opaldb/src/tree/file_watch.dart';
 /// The watch of the folders of journals of this program, which tells each
 /// tree that follows one when another program wrote in it.
 ///
-/// A live model receives the changes a server brings as they arrive, but a
-/// program that writes the same folder on the same disk, with no server in
-/// between, tells nothing: without a watch the model stays on what it read,
+/// A program that writes the same folder on the same disk, or git that
+/// pulls, checks out or resets it, tells nothing: without a watch the model stays on what it read,
 /// and in a tree that does not merge its writers its next save is refused.
 /// The writes themselves are the signal: each save appends to a journal
 /// of `.nodes/`, so the watch listens to that folder through the watch of

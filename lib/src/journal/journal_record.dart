@@ -380,7 +380,7 @@ final class KnownRecord extends JournalRecord {
 /// the stamp it put it aside at: the whole list, which replaces the one an
 /// earlier record of the journal gave.
 ///
-/// A writer of a folder that git, Dropbox or Syncthing syncs never removes
+/// A writer of a folder that git syncs never removes
 /// a file another may still name: it puts it aside, and says so here, in
 /// the journal every other writer reads, so that knowing the stamp of this
 /// record is knowing the file is aside. Each writer that names the file

@@ -36,7 +36,7 @@ import 'package:opaldb/src/identity/odb_stamp.dart';
 /// A removal is forgotten only once every writer at work compacted knowing
 /// it, and a writer silent too long is retired so that it stops holding
 /// removals back: both questions read these three tables, which change
-/// together as journals and channels are read.
+/// together as journals are read.
 ///
 /// ```dart
 /// final writers = WriterKnowledge('a')..meet('b');

@@ -327,23 +327,18 @@ extension $EvolutionV1Tree on EvolutionV1 {
   Stream<EvolutionV1Content> get stream => (this as $EvolutionV1)._watch.stream;
   OdbExists get isExists => (this as $EvolutionV1)._exists;
   OdbFlag get isInitialized => (this as $EvolutionV1)._slot.isInitialized;
-  OdbSync get sync => (this as $EvolutionV1)._root.sync;
   Stream<OdbSaveState> get saveState =>
       (this as $EvolutionV1)._root.autosave.states;
   Future<void> flush() => (this as $EvolutionV1)._root.autosave.flush();
-  Stream<OdbSyncState> get syncState =>
-      (this as $EvolutionV1)._root.sync.states;
   Future<bool> initialize({
     required String path,
     String? privateKey,
     OdbWriter? writer,
-    int? assetLimit,
     List<OdbMigration<EvolutionV1Content>> migrations = const [],
   }) => (this as $EvolutionV1)._slot.initialize(
     path: path,
     privateKey: privateKey,
     writer: writer,
-    assetLimit: assetLimit,
     migrations: migrations,
     readContent: (snapshot) {
       final tree = this as $EvolutionV1;

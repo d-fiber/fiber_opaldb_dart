@@ -36,7 +36,6 @@ import 'package:opaldb/src/journal/journal_watch.dart';
 import 'package:opaldb/src/journal/node_store.dart';
 import 'package:opaldb/src/nodes/ops/node_op.dart';
 import 'package:opaldb/src/nodes/view/node_view.dart';
-import 'package:opaldb/src/sync/odb_sync.dart';
 import 'package:opaldb/src/tree/file_watch.dart';
 import 'package:opaldb/src/tree/odb_autosave.dart';
 import 'package:opaldb/src/tree/odb_migration.dart';
@@ -98,17 +97,9 @@ final class OdbTreeSlot {
   /// merges the changes of every writer instead of refusing them: each save
   /// adds its operations to the journal of the writer's id, each read
   /// merges the journals of the others (« La fusion de plusieurs
-  /// écrivains »), and a server connected by `sync.connect` takes the
-  /// writer's operations once it proved it holds its key. Without it, the
-  /// tree writes one journal of its own and a save refuses a file another
-  /// program changed since its read.
-  ///
-  /// With [assetLimit], the number of bytes the files of the tree may take
-  /// in its `.assets` folder, a writer connected to a server forgets the
-  /// files it read the longest ago beyond it, those the server holds only,
-  /// and fetches them again when they are read (`OdbAsset.fetch`); their
-  /// previews stay. Without it, nothing is forgotten. A tree initialized
-  /// again takes the new limit.
+  /// écrivains »), which git brings. Without it, the tree writes one
+  /// journal of its own and a save refuses a file another program changed
+  /// since its read.
   ///
   /// With [migrations], the steps that bring data written by an older
   /// program to the shape of this one, those the data of the folder has not
@@ -124,7 +115,6 @@ final class OdbTreeSlot {
     required String path,
     String? privateKey,
     OdbWriter? writer,
-    int? assetLimit,
     List<OdbMigration<C>> migrations = const [],
     C Function(OdbSnapshot snapshot)? readContent,
   }) async {
@@ -155,7 +145,6 @@ final class OdbTreeSlot {
       );
     }
     final root = held ?? OdbTreeRoot(path, writer: writer);
-    root.store.assets.limit = assetLimit;
     if (Directory(path).existsSync()) {
       await WriteLock(root.store.lockPath).hold(root.store.join);
       root.store.sweepAssets();
@@ -291,7 +280,7 @@ final class OdbTreeRoot {
   ///
   /// A folder that does not exist yet runs none, and `create` notes the
   /// last version; nor does a folder that holds no file yet, whose data a
-  /// server may bring later, written in any version.
+  /// pull may bring later, written in any version.
   Future<void> migrate<C>(
     List<OdbMigration<C>> migrations,
     C Function(OdbSnapshot snapshot) readContent,
@@ -331,32 +320,13 @@ final class OdbTreeRoot {
   /// caller's code of the turn that changed it ran.
   late final autosave = OdbAutosave(store);
 
-  /// The channels of this writer to a server.
-  ///
-  /// Throws a [StateError] for a tree that does not merge its writers,
-  /// initialized without `writer`.
-  ///
-  /// Each change a server brings is given at once to the live models of
-  /// its file ([onReceived]).
-  late final OdbSync sync = switch (writer) {
-    final writer? => OdbSync(
-      store,
-      writer,
-    )..changes.listen(_received, onError: (Object _) {}),
-    null => throw StateError(
-      '$folder does not merge its writers: initialize it with a writer to '
-      'connect it.',
-    ),
-  };
-
   /// What each file with live models does once changes of other writers
   /// reached it, by the path of its document in [store].
   final _refreshes = <String, List<void Function()>>{};
 
   /// Makes [refresh] run each time changes of other writers reach the
-  /// document at [docPath]: those a server brings, as they arrive, and
-  /// those another program on this disk writes into the journals, once the
-  /// system tells it ([JournalWatch]). A file asks it once it handed out a
+  /// document at [docPath]: those another program or git writes into the
+  /// journals, once the system tells it ([JournalWatch]). A file asks it once it handed out a
   /// live model, and the first file of the tree starts the watch of its
   /// journals, so that a tree without live models watches nothing.
   void onReceived(String docPath, void Function() refresh) {
@@ -375,8 +345,8 @@ final class OdbTreeRoot {
     }
   }
 
-  /// Gives the changes a server brought of the document at [docPath] to
-  /// its live models; a file whose nodes do not read is left as it is, the
+  /// Gives the changes that reached the document at [docPath] to its live
+  /// models; a file whose nodes do not read is left as it is, the
   /// next read of it throwing.
   void _received(String docPath) {
     for (final refresh in [...?_refreshes[docPath]]) {

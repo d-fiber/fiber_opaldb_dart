@@ -117,6 +117,9 @@ final class OdbCrypto {
   /// The file of the public key.
   File get _file => File(p.join(_folder!, keyFile));
 
+  /// The lock file of [_file] ([WriteLock.fileOf]).
+  String get _lockPath => WriteLock.fileOf(_folder!, name: 'crypto');
+
   /// The public key `crypto.xml` holds, or `null` when it is missing.
   ///
   /// Throws a [FormatException] when the file holds no public key.
@@ -166,7 +169,7 @@ final class OdbCrypto {
   ///
   /// Throws a [StateError] when neither is there, as [requireSealing] says.
   @internal
-  Future<void> ensurePublicKey() => WriteLock(_file.path).hold(() {
+  Future<void> ensurePublicKey() => WriteLock(_lockPath).hold(() {
     requireSealing();
     if (publicKey != null) return;
     _writePublicKey(OdbKeyPair.of(privateKey!).publicKey);
@@ -175,7 +178,7 @@ final class OdbCrypto {
   /// Writes the public key of [pair] and holds its private key, which a
   /// rotation does once every file is sealed with it.
   @internal
-  Future<void> replace(OdbKeyPair pair) => WriteLock(_file.path).hold(() {
+  Future<void> replace(OdbKeyPair pair) => WriteLock(_lockPath).hold(() {
     _writePublicKey(pair.publicKey);
     _state.privateKey = pair.privateKey;
   });
@@ -183,7 +186,7 @@ final class OdbCrypto {
   /// Removes `crypto.xml` and forgets the private key, which a reset does
   /// once every sealed value is gone.
   @internal
-  Future<void> forget() => WriteLock(_file.path).hold(() {
+  Future<void> forget() => WriteLock(_lockPath).hold(() {
     if (_file.existsSync()) _file.deleteSync();
     _state.privateKey = null;
   });

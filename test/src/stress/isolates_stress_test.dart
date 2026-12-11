@@ -37,7 +37,7 @@ import 'package:test/test.dart';
 
 import '../../../example/tree/library.dart';
 import '../support/waiting.dart';
-import 'relay_peer_stress_test.dart' show Wire, book;
+import '../tree/merge_test.dart' show book;
 
 /// Adds [count] books titled `<tag>-<n>` to the library in [folder] as the
 /// writer of [privateKey], one update each.
@@ -71,8 +71,8 @@ void main() {
   setUp(() => root = Directory.systemTemp.createTempSync('opaldb_isolates'));
   tearDown(() => removeFolder(root));
 
-  test('a writer that saves in one isolate while the same writer receives '
-      'lines of a relay in another keeps both', () async {
+  test('a writer that saves in one isolate while another writer of the '
+      'same folder saves in this one keeps both', () async {
     // Arrange
     final ray = await OdbWriter.generate();
     final ana = await OdbWriter.generate();
@@ -81,18 +81,10 @@ void main() {
     await first.initialize(path: folder, writer: ray);
     Directory(folder).createSync();
     await first.bookstore.save(first.bookstore.getSync()..name.set('shop'));
-    final relay = OdbRelay(p.join(root.path, 'relay'));
     final listening = Library();
     await listening.initialize(path: folder, writer: ray);
-    final toRay = Wire();
-    relay.connect(toRay.server);
-    listening.sync.connect(toRay.writer);
     final other = Library();
-    final otherFolder = Directory(p.join(root.path, 'ana'))..createSync();
-    await other.initialize(path: otherFolder.path, writer: ana);
-    final toAna = Wire();
-    relay.connect(toAna.server);
-    other.sync.connect(toAna.writer);
+    await other.initialize(path: folder, writer: ana);
     await eventually(() => other.bookstore.getSync().name.value == 'shop');
 
     // Act

@@ -78,8 +78,7 @@ final class AssetPacker {
   Future<void> get idle => _last;
 
   /// The SHA-256 of each picture whose preview this packer made, as soon
-  /// as it is on the disk, which a relay hears of to send the preview to
-  /// the writers that wait for it.
+  /// as it is on the disk.
   Stream<String> get previewed => _previewed.stream;
 
   /// The SHA-256 of each file this packer kept in a packed form, once the

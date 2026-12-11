@@ -45,7 +45,7 @@ import 'package:path/path.dart' as p;
 /// bytes once in `<tree>/.assets/<sha256>`, a file that never changes, and
 /// its journals hold the description only, so that a picture saved with a
 /// thousand changes of the book around it is written once, and a folder
-/// synced by git, Dropbox or Syncthing copies it without a conflict. Two
+/// synced by git copies it without a conflict. Two
 /// files of the same bytes are one file of the tree.
 ///
 /// An asset made here by [OdbAsset.bytes] or [OdbAsset.file] holds its
@@ -268,8 +268,8 @@ final class OdbAsset {
   ].join();
 
   /// Whether the bytes can be read here: this asset holds them, or its file,
-  /// or the tree it was read from holds them already, which a folder still
-  /// syncing or a server still sending may not do yet.
+  /// or the tree it was read from holds them already, which a tree whose
+  /// pull has not brought them yet may not do.
   bool get isAvailable =>
       _bytes != null ||
       _file != null ||
@@ -280,11 +280,9 @@ final class OdbAsset {
   /// screen shows at once, the way a design tool shows a lighter version
   /// of each picture until the full one is needed.
   ///
-  /// The tree makes it in the background once the file is saved or
-  /// received, so it is `null` until then, for an asset not saved yet, and
-  /// for a file that is no picture, a PDF or a page of HTML. A writer that
-  /// does not hold the file yet shows the preview its server made from the
-  /// bytes it checked, until it makes its own.
+  /// The tree makes it in the background once the file is saved, so it is
+  /// `null` until then, for an asset not saved yet, and for a file that is
+  /// no picture, a PDF or a page of HTML.
   ///
   /// ```dart
   /// final cover = library.bookstore.getSync().cover.value!;
@@ -293,28 +291,20 @@ final class OdbAsset {
   Uint8List? readPreview() {
     final folder = _folder;
     if (folder == null) return null;
-    for (final file in [
-      previewFile(folder, sha256),
-      receivedPreviewFile(folder, sha256),
-    ]) {
-      try {
-        return file.readAsBytesSync();
-      } on FileSystemException {
-        continue;
-      }
+    try {
+      return previewFile(folder, sha256).readAsBytesSync();
+    } on FileSystemException {
+      return null;
     }
-    return null;
   }
 
-  /// Makes the bytes of this file come into the tree it was read from, from
-  /// the server the tree is connected to, and completes once they are
-  /// there; at once for a file the tree holds, or an asset made here.
+  /// Waits for the bytes of this file to be in the tree it was read from,
+  /// and completes once they are there; at once for a file the tree holds,
+  /// or an asset made here.
   ///
-  /// A writer connected to a relay receives the preview of each picture
-  /// and fetches a file itself only when it is read, the way a design tool
-  /// loads the full version of a picture only for what is shown, so that
-  /// the copy of a large file stays light. A tree with no connection asks
-  /// at its next one, and the returned future waits until then.
+  /// A journal pulled before the files it names, a commit that left them
+  /// out for instance, names a file the tree does not hold yet: the
+  /// returned future waits until a pull brings it.
   ///
   /// ```dart
   /// await cover.fetch();
@@ -409,7 +399,7 @@ final class OdbAsset {
         'first, or wait for the writer that saved them to sync them.',
       );
     }
-    return stored..markRead();
+    return stored;
   }
 
   /// A plain file of the bytes [stored] stands for, in the temporary

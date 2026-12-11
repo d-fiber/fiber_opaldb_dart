@@ -27,42 +27,15 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-/// Where the changes of this writer stand with the server: all received,
-/// some not yet, or no connection open.
-///
-/// A save is on the disk of this writer first (`OdbSaveState`); this state
-/// tells the other half, whether a server holds it too, which the server
-/// says by telling what it knows of this writer after the lines it took. A
-/// screen shows both: "Saved" offline, "Synced" once the server has it.
-///
-/// ```dart
-/// library.syncState.listen((state) => cloud.icon = switch (state) {
-///   OdbSynced() => Icons.cloud_done,
-///   OdbUnsynced() => Icons.cloud_upload,
-///   OdbOffline() => Icons.cloud_off,
-/// });
-/// ```
-sealed class OdbSyncState {
-  /// A state.
-  const OdbSyncState();
-}
+import 'dart:io';
 
-/// A server connected holds every change this writer made.
-final class OdbSynced extends OdbSyncState {
-  /// The state of a writer whose changes a server holds.
-  const OdbSynced();
-}
+import 'package:opaldb/src/tree/write_lock.dart';
 
-/// A server is connected, and some change of this writer is on its way, or
-/// not confirmed yet.
-final class OdbUnsynced extends OdbSyncState {
-  /// The state of a writer with changes a server does not hold yet.
-  const OdbUnsynced();
-}
-
-/// No connection is open: the changes stay on this writer's disk, and leave
-/// at the next connection.
-final class OdbOffline extends OdbSyncState {
-  /// The state of a writer without any connection.
-  const OdbOffline();
+Future<void> main(List<String> arguments) async {
+  final [path, milliseconds] = arguments;
+  await WriteLock(path).hold(() async {
+    stdout.writeln('held');
+    await stdout.flush();
+    await Future<void>.delayed(Duration(milliseconds: int.parse(milliseconds)));
+  });
 }

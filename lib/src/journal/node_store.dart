@@ -28,7 +28,6 @@
 // in legal action.
 
 import 'dart:async';
-import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
 import 'dart:typed_data';
@@ -47,7 +46,6 @@ import 'package:opaldb/src/nodes/doc/node_doc.dart';
 import 'package:opaldb/src/nodes/ops/node_bytes.dart';
 import 'package:opaldb/src/nodes/ops/node_op.dart';
 import 'package:opaldb/src/nodes/ops/node_value.dart';
-import 'package:opaldb/src/nodes/ops/node_writers.dart';
 import 'package:opaldb/src/nodes/pages/node_page.dart';
 import 'package:opaldb/src/tree/file_watch.dart';
 import 'package:opaldb/src/tree/write_lock.dart';
@@ -59,13 +57,12 @@ import 'package:path/path.dart' as p;
 ///
 /// Each writer adds its operations to a file of its own,
 /// `.nodes/<writer>.<generation>.log`, and never touches the others, so a
-/// folder synced by git, Dropbox or Syncthing never holds a file two
-/// writers changed. A journal is binary: each record is its length, then
+/// folder shared through git never holds a file two writers changed. A journal is binary: each record is its length, then
 /// either an operation with the path of its file in the tree, a file and a
 /// writer being named in full the first time and by their index after, or
 /// one of the two lines of what a writer knows. [refresh] reads what each
 /// journal gained since it last read it, and only that; a record cut short,
-/// that a sync has not finished copying, waits for the next read.
+/// that a writer has not finished writing, waits for the next read.
 ///
 /// A journal does not grow without end: once it holds twice what it held
 /// after its last compaction, and at least [compactAt] bytes, [append]
@@ -75,9 +72,8 @@ import 'package:path/path.dart' as p;
 /// writer is read, and a new one makes every journal read again.
 ///
 /// A journal knows, for each writer, up to which stamp it holds every
-/// operation of that writer or what replaced it ([known]), so that two
-/// sides that meet send each other only what the other lacks
-/// ([linesAfter]), and an operation it knows is not applied again. The
+/// operation of that writer or what replaced it ([known]), so that an
+/// operation it knows is not applied again. The
 /// removal of a node is forgotten at a compaction once every writer it
 /// knows of ([writers]) compacted knowing the removal and the creation of
 /// the node.
@@ -122,9 +118,7 @@ final class NodeStore {
   /// it read them. A writer silent longer is retired: a compaction forgets
   /// a removal it did not read, and absorbs its journal, so that what that
   /// journal still holds never comes back, however a reader orders the
-  /// journals; a side
-  /// that comes back through a channel lacking a removal so forgotten is
-  /// told so, and takes the whole state again ([lacksForgotten]).
+  /// journals.
   @visibleForTesting
   static Duration retireAfter = const Duration(days: 30);
 
@@ -175,9 +169,8 @@ final class NodeStore {
   /// store.flush(); // survives a power cut from here
   /// ```
   ///
-  /// It holds the program until the disk answers, which a relay wants
-  /// before it confirms what it holds; a program with an interface calls
-  /// [flushInBackground].
+  /// It holds the program until the disk answers; a program with an
+  /// interface calls [flushInBackground].
   void flush() {
     _syncTimer?.cancel();
     _syncTimer = null;
@@ -238,14 +231,6 @@ final class NodeStore {
   /// writer holds itself costs nothing.
   var _absorbed = <String, List<Map<String, OdbStamp>>>{};
 
-  /// What a side this store met through a channel knew when it told this
-  /// one it lacks a removal forgotten in some files ([absorb]), with those
-  /// files: every record of every journal on them within it is skipped
-  /// until the next compaction, which the state the side then sends
-  /// replaces, and nothing read meanwhile counts as known, since that
-  /// state brings what was skipped; `null` otherwise.
-  _Absorbing? _absorbing;
-
   /// For each file, by its path, and each writer, its latest removal there
   /// a compaction forgot while a retired writer had not read it, which a
   /// side lacking it takes the whole state of that file again for.
@@ -281,22 +266,6 @@ final class NodeStore {
   /// The size of the journal of this writer when it was last compacted, or
   /// written first in this run.
   int _compactedSize = 0;
-
-  /// The controller of [written].
-  final _written = StreamController<String>.broadcast(sync: true);
-
-  /// The controller of [compacted].
-  final _compacted = StreamController<void>.broadcast(sync: true);
-
-  /// Each line this writer writes by [append], as it is written, which a
-  /// channel sends to a server; a line written while nobody listens is not
-  /// made, a channel that connects later sending what the other side lacks
-  /// from the journal.
-  Stream<String> get written => _written.stream;
-
-  /// An event each time this writer compacted its journal, after which a
-  /// channel tells the writers it knows of again.
-  Stream<void> get compacted => _compacted.stream;
 
   /// The folder of the journals.
 
@@ -361,58 +330,6 @@ final class NodeStore {
     if (known[replica] case final own?) clock.observe(own);
   }
 
-  /// The files in which a side that knows [known] may lack a removal a
-  /// compaction of this store forgot while a retired writer had not read
-  /// it, so that the side must take the whole state of those files again
-  /// ([absorb]) rather than the operations after what it knows; empty for
-  /// a side that lacks none.
-  ///
-  /// ```dart
-  /// relay.lacksForgotten(store.known); // {'bookstore.xml'} for a laptop away a month
-  /// ```
-  Set<String> lacksForgotten(Map<String, OdbStamp> known) {
-    refresh();
-    return {
-      for (final MapEntry(key: path, value: removals) in _forgotten.entries)
-        if (removals.values.any((removal) => !known.covers(removal))) path,
-    };
-  }
-
-  /// Reads every journal again without what [known], the knowledge of a
-  /// side that forgot removals this store may still hold in the files of
-  /// [paths], covers in those files, so that a node removed there does not
-  /// stay here; the side then sends the whole state of those files, and
-  /// [endAbsorbing] keeps the result.
-  ///
-  /// What this writer made since, beyond [known], stays, and so does every
-  /// other file.
-  void absorb(Map<String, OdbStamp> known, Set<String> paths) {
-    _absorbing = _Absorbing({...known}, {...paths});
-    _docs.clear();
-    _reads.clear();
-    _trash.clear();
-    _knowledge.known.clear();
-    _ahead.clear();
-    _seen = FileStamp.missing;
-    refresh();
-  }
-
-  /// Compacts the journal of this writer once the state a side sent after
-  /// [absorb] arrived, so that the journals no longer hold what it
-  /// replaced; does nothing otherwise.
-  void endAbsorbing() {
-    if (_absorbing != null) compact();
-  }
-
-  /// Adds [writers], the writers another side knows of with what each knew
-  /// when it last compacted, to those this store knows of, and keeps them
-  /// in its journal when it learns something; says whether it did.
-  bool meet(Map<String, Map<String, OdbStamp>> writers) {
-    final grew = _knowledge.join(writers);
-    if (grew) _note(WritersRecord(_knowledge.writers));
-    return grew;
-  }
-
   /// Creates the journal of this writer when it has none, so that every
   /// writer of the folder knows of it, and holds back the removals it may
   /// not have read, even before it writes.
@@ -464,10 +381,6 @@ final class NodeStore {
   /// written to the disk before it returns, and applies them; compacts the
   /// journal once it grew enough.
   ///
-  /// The line of each operation is made for [written] only while a channel
-  /// listens: the save of a list of a million books would otherwise build
-  /// a text of a hundred megabytes that nobody reads.
-  ///
   /// The compaction a journal grown enough asks for comes last, once the
   /// operations are dropped: the save of a list of a million books holds
   /// some eight hundred megabytes of them, which would otherwise stay
@@ -491,13 +404,6 @@ final class NodeStore {
       return;
     }
     _keep(path, ops);
-    if (_written.hasListener) {
-      for (final op in ops) {
-        _written.add(lineOf(path, op));
-      }
-    }
-    // ignore: parameter_assignments
-    ops = const [];
     _compactIfDue();
   }
 
@@ -540,13 +446,6 @@ final class NodeStore {
       }
     }
     final from = _append(journal, _batched(out.written), read);
-    if (_written.hasListener) {
-      for (final _Gathered(:path, :ops) in gathered) {
-        for (final op in ops) {
-          _written.add(lineOf(path, op));
-        }
-      }
-    }
     if (_compactedSize == 0) _compactedSize = from;
     gathered.clear();
     _compactIfDue();
@@ -571,123 +470,6 @@ final class NodeStore {
     _knowledge.known.clear();
     _ahead.clear();
     _seen = FileStamp.missing;
-  }
-
-  /// Keeps the operation of [line], received from another writer, in the
-  /// journal of this writer and applies it, and returns the path of its
-  /// file; returns `null`, and keeps nothing, for an operation it holds
-  /// already. An operation stamped too far ahead of the time of this
-  /// machine ([OdbClock.isAhead]) is kept and waits, applied by the first
-  /// [refresh] after the time catches up.
-  ///
-  /// Throws an [OdbReadError] for a line that is no operation.
-  String? take(String line) {
-    final kept = _takeOf(line, null);
-    return kept.ops.isEmpty ? null : kept.path;
-  }
-
-  /// Keeps, as [take] does, the operations of [line] that [author] made,
-  /// a writer that proved it holds the key of that id, and gives the lines
-  /// of those it kept, which a server sends the other sides instead of
-  /// [line].
-  ///
-  /// An authenticated side speaks for itself only: a line it sends that
-  /// holds the operations of another writer, a model of another that
-  /// holds a new entry of its own, keeps that entry and drops the rest, so
-  /// that no side writes under the id of another through a server.
-  ///
-  /// Throws an [OdbReadError] for a line that is no operation.
-  ///
-  /// ```dart
-  /// relay.takeFrom(line, writer.id); // the lines of writer.id's operations
-  /// ```
-  List<String> takeFrom(String line, String author) {
-    final _Kept(:path, :ops) = _takeOf(line, author);
-    return [for (final op in ops) lineOf(path, op)];
-  }
-
-  /// The path of the operation of [line] and the operations of it this
-  /// store kept and applied: those it did not know, made by [author] when
-  /// one is given.
-  _Kept _takeOf(String line, String? author) {
-    refresh();
-    final OpRecord(:path, op: received) = _parseLine(line);
-    if (_isKnown(received) && !_holdsUnknown(received)) {
-      return _Kept(path, const []);
-    }
-    final document = doc(path);
-    final ops = [
-      for (final op in _unknownOf(received))
-        for (final kept in author == null ? [op] : _authoredBy(op, author))
-          if (!document.hasApplied(kept) || _holdsNew(document, kept)) kept,
-    ];
-    if (ops.isEmpty) return _Kept(path, ops);
-    ops.forEach(assets.noteMissing);
-    final latest = ops
-        .map((op) => op.latest)
-        .reduce((a, b) => a.isAfter(b) ? a : b);
-    if (clock.isAhead(latest)) {
-      for (final op in ops) {
-        _ahead.add(OpRecord(path, op));
-      }
-      _write(path, ops);
-      return _Kept(path, ops);
-    }
-    clock.observe(latest);
-    _keep(path, ops);
-    _compactIfDue();
-    return _Kept(path, ops);
-  }
-
-  /// The operations of [op] that [author] made: [op] when it did, with only
-  /// the creations of [author] it holds, and the creations of [author] a
-  /// creation of another held, on their own.
-  static List<NodeOp> _authoredBy(NodeOp op, String author) {
-    if (op is! NodeCreateOp) {
-      return op.stamp.replica == author ? [op] : const [];
-    }
-    final promoted = <NodeOp>[];
-    final inner = <NodeCreateOp>[];
-    for (final held in op.inner) {
-      final pieces = _authoredBy(held, author);
-      if (held.stamp.replica == author) {
-        inner.add(pieces.first as NodeCreateOp);
-        promoted.addAll(pieces.skip(1));
-      } else {
-        promoted.addAll(pieces);
-      }
-    }
-    if (op.stamp.replica != author) return [...inner, ...promoted];
-    return [NodeCreateOp(op.stamp, op.place, op.values, inner), ...promoted];
-  }
-
-  /// The operations of [op] this store does not know: [op] itself, but for
-  /// each creation it holds that this store knows, which goes, the
-  /// creations unknown it held coming on their own.
-  ///
-  /// A side that has not heard of a removal yet sends a model it holds
-  /// with everything inside it, a book removed and forgotten here among
-  /// them, when one entry of it is new; the book is known here, held or
-  /// replaced, and must not come back.
-  ///
-  /// ```dart
-  /// _unknownOf(createOfStore); // [createOfStore without its known books]
-  /// ```
-  List<NodeOp> _unknownOf(NodeOp op) {
-    if (op is! NodeCreateOp) return [op];
-    final promoted = <NodeOp>[];
-    final inner = <NodeCreateOp>[];
-    for (final held in op.inner) {
-      final pieces = _unknownOf(held);
-      if (_isKnown(held)) {
-        promoted.addAll(pieces);
-      } else {
-        inner.add(pieces.first as NodeCreateOp);
-        promoted.addAll(pieces.skip(1));
-      }
-    }
-    if (_isKnown(op)) return [...inner, ...promoted];
-    return [NodeCreateOp(op.stamp, op.place, op.values, inner), ...promoted];
   }
 
   /// Keeps [record] in [_ahead] when its latest stamp is too far ahead of
@@ -715,36 +497,6 @@ final class NodeStore {
     }
   }
 
-  /// The lines of the operations this store holds, compacted, that a side
-  /// which knows [known] lacks: those stamped after what it knows of their
-  /// writer.
-  ///
-  /// A page not decoded whose every writer the side knows past is skipped
-  /// without being decoded, so that meeting a side that already read a
-  /// list of a million books decodes none of them.
-  ///
-  /// ```dart
-  /// store.linesAfter(const {}); // everything
-  /// store.linesAfter(store.known); // nothing
-  /// ```
-  ///
-  /// The files of [whole] are sent whole, for a side told it lacks a
-  /// removal forgotten there ([lacksForgotten]).
-  Iterable<String> linesAfter(
-    Map<String, OdbStamp> known, {
-    Set<String> whole = const {},
-  }) sync* {
-    refresh();
-    for (final MapEntry(key: path, value: document) in _docs.entries) {
-      final after = whole.contains(path) ? const <String, OdbStamp>{} : known;
-      for (final op in document.compactedSkipping(
-        (page) => page.isKnownBy(after),
-      )) {
-        if (_lacks(after, op)) yield lineOf(path, op);
-      }
-    }
-  }
-
   /// Writes the next generation of the journal of this writer, the
   /// operations that give every document as this writer sees it and those
   /// that wait for the time of this machine to catch up, removes the older
@@ -757,17 +509,11 @@ final class NodeStore {
     refresh();
     final out = NodeWriter();
     final tables = JournalTables();
-    final absorbing = _absorbing;
     final retired = {
       for (final writer in _knowledge.writers.keys)
         if (_isRetired(writer)) writer,
       for (final writer in _absorbed.keys)
         if (writer != replica) writer,
-      if (absorbing != null)
-        for (final log in journals.latest())
-          if (JournalName.of(log)?.writer case final writer?
-              when writer != replica)
-            writer,
     };
     for (final MapEntry(key: path, value: document) in _docs.entries) {
       document.readPagesWhere(_forgetsIn);
@@ -835,10 +581,8 @@ final class NodeStore {
     _trash.clear();
     _knowledge.known.clear();
     _ahead.clear();
-    _absorbing = null;
     _seen = FileStamp.missing;
     refresh();
-    _compacted.add(null);
     sweepAssets();
   }
 
@@ -942,50 +686,6 @@ final class NodeStore {
       if (!path.startsWith(prefix)) continue;
       append(path, [NodeRootOp(clock.next(), null)]);
     }
-  }
-
-  /// The line of a channel that carries [op], made on the file at [path]:
-  /// its record, writers and path named in full, in base64.
-  static String lineOf(String path, NodeOp op) {
-    final out = NodeWriter()..text(path);
-    op.write(out, NodeWriters());
-    return base64.encode(out.toBytes());
-  }
-
-  /// The operation of [line] and the path of its file, which [lineOf]
-  /// wrote, as the record a journal would keep of it.
-  ///
-  /// Throws an [OdbReadError] for a line that is no operation, or whose
-  /// path leaves the tree.
-  static OpRecord _parseLine(String line) {
-    try {
-      final input = NodeReader(base64.decode(line));
-      final path = input.text();
-      final op = NodeOp.read(input, NodeWriters());
-      if (!input.isDone || !JournalRecord.isTreePath(path)) {
-        throw const FormatException();
-      }
-      return OpRecord(path, op);
-    } on FormatException {
-      throw OdbReadError('a line received is no operation.');
-      // ignore: avoid_catching_errors
-    } on StackOverflowError {
-      throw OdbReadError('a line received is no operation.');
-    }
-  }
-
-  /// Whether a creation [op], applied before to [document], holds a
-  /// creation it lacks.
-  static bool _holdsNew(NodeDoc document, NodeOp op) =>
-      op is NodeCreateOp &&
-      op.inner.any(
-        (inner) => !document.hasApplied(inner) || _holdsNew(document, inner),
-      );
-
-  /// Whether a side that knows [known] lacks [op] or part of it.
-  static bool _lacks(Map<String, OdbStamp> known, NodeOp op) {
-    if (!known.covers(op.stamp)) return true;
-    return op is NodeCreateOp && op.inner.any((inner) => _lacks(known, inner));
   }
 
   /// Writes [ops] on the file at [path] to the end of the journal of this
@@ -1230,16 +930,14 @@ final class NodeStore {
           ..meet(op.stamp.replica)
           ..see(op.stamp.replica, op.stamp);
         if (writer != null) _knowledge.see(writer, op.latest);
-        if (_isAbsorbed(writer, path, [op.stamp, ..._innerStamps(op)])) {
+        if (_isAbsorbed(writer, [op.stamp, ..._innerStamps(op)])) {
           return;
         }
         if (_waits(record)) return;
         clock.observe(op.latest);
         if (_isKnown(op) && !_holdsUnknown(op)) return;
         doc(path).apply(op);
-        if (op.stamp.replica == writer &&
-            read.isOrdered &&
-            _absorbing == null) {
+        if (op.stamp.replica == writer && read.isOrdered) {
           _knowledge.know(writer!, op.latest);
         }
       case PageRecord(:final path, :final page):
@@ -1249,7 +947,7 @@ final class NodeStore {
             ..see(stamp.replica, stamp);
         }
         if (writer != null) _knowledge.see(writer, page.latest);
-        if (_isAbsorbed(writer, path, page.latests)) return;
+        if (_isAbsorbed(writer, page.latests)) return;
         if (_waits(record)) return;
         clock.observe(page.latest);
         doc(path).addPage(page);
@@ -1257,7 +955,7 @@ final class NodeStore {
         break;
       case KnownRecord(:final known):
         _observeOwn(known);
-        if (_absorbing == null) learn(known);
+        learn(known);
         if (writer != null) {
           _knowledge.join({writer: known});
           for (final stamp in known.values) {
@@ -1272,7 +970,7 @@ final class NodeStore {
       case TrashRecord(:final trashed):
         if (writer == null) return;
         _trash[writer] = {...trashed};
-        if (read.isOrdered && _absorbing == null && trashed.isNotEmpty) {
+        if (read.isOrdered && trashed.isNotEmpty) {
           _knowledge.know(
             writer,
             trashed.values.reduce((a, b) => a.isAfter(b) ? a : b),
@@ -1366,15 +1064,10 @@ final class NodeStore {
   }
 
   /// Whether a record of the journal of [writer] whose stamps are [stamps]
-  /// lies within what a compaction that absorbed that journal knew, or
-  /// within what a side this store is taking the state of knew.
-  bool _isAbsorbed(String? writer, String path, Iterable<OdbStamp> stamps) {
-    final absorbing = _absorbing;
-    final contexts = [
-      if (absorbing != null && absorbing.paths.contains(path)) absorbing.known,
-      ...?_absorbed[writer],
-    ];
-    if (writer == null || contexts.isEmpty) return false;
+  /// lies within what a compaction that absorbed that journal knew.
+  bool _isAbsorbed(String? writer, Iterable<OdbStamp> stamps) {
+    final contexts = _absorbed[writer];
+    if (writer == null || contexts == null) return false;
     return contexts.any(
       (context) => stamps.every(context.covers),
     );
@@ -1447,37 +1140,5 @@ final class _Gathered {
   final String path;
 
   /// The operations.
-  final List<NodeOp> ops;
-}
-
-/// What a side met through a channel knew when it told [NodeStore] it
-/// lacks a removal forgotten in some files, which [NodeStore.absorb] keeps
-/// until the state the side then sends is compacted.
-///
-/// While it is held, a record of any journal on one of [paths] that [known]
-/// covers is skipped, so that a node removed on that side does not stay
-/// here.
-final class _Absorbing {
-  /// The knowledge [known] of a side, on the files at [paths].
-  const _Absorbing(this.known, this.paths);
-
-  /// What the side knew of each writer, by the id of the writer.
-  final Map<String, OdbStamp> known;
-
-  /// The paths of the files whose records within [known] are skipped.
-  final Set<String> paths;
-}
-
-/// The operations of one line received that [NodeStore] kept and applied,
-/// with the path of their file, which [NodeStore.take] and
-/// [NodeStore.takeFrom] answer from.
-final class _Kept {
-  /// The operations [ops] kept on the file at [path].
-  const _Kept(this.path, this.ops);
-
-  /// The path of the file in the tree, with `/`.
-  final String path;
-
-  /// The operations kept, none when the store held them all already.
   final List<NodeOp> ops;
 }

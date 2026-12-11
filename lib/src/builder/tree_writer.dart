@@ -100,22 +100,18 @@ String writeTree(TreeSpec tree, Map<String, TreeSpec> trees) {
   if (tree.isRoot) {
     source
       ..writeln('OdbFlag get isInitialized => $self._slot.isInitialized;')
-      ..writeln('OdbSync get sync => $self._root.sync;')
       ..writeln(
         'Stream<OdbSaveState> get saveState => '
         '$self._root.autosave.states;',
       )
       ..writeln('Future<void> flush() => $self._root.autosave.flush();')
       ..writeln(
-        'Stream<OdbSyncState> get syncState => $self._root.sync.states;',
-      )
-      ..writeln(
         'Future<bool> initialize({required String path, String? privateKey, '
-        'OdbWriter? writer, int? assetLimit, '
+        'OdbWriter? writer, '
         'List<OdbMigration<${name}Content>> migrations = const []}) => '
         '$self._slot.initialize( '
         'path: path, privateKey: privateKey, writer: writer, '
-        'assetLimit: assetLimit, migrations: migrations, '
+        'migrations: migrations, '
         'readContent: (snapshot) { final tree = this as $type; '
         'final content = ${name}Content.readFrom(tree, snapshot); '
         'snapshot.collectWith((write) => content._writeTo(tree, write)); '

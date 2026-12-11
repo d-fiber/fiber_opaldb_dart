@@ -39,6 +39,7 @@ import 'package:opaldb/src/journal/journal_record.dart';
 import 'package:opaldb/src/journal/recent_removal.dart';
 import 'package:opaldb/src/nodes/ops/node_bytes.dart';
 import 'package:opaldb/src/nodes/ops/node_value.dart';
+import 'package:opaldb/src/tree/write_lock.dart';
 import 'package:opaldb/src/xml/reading.dart';
 import 'package:path/path.dart' as p;
 
@@ -59,7 +60,8 @@ final class JournalFolder {
   /// The journals of the tree in [treeFolder], this writer being
   /// [replica].
   JournalFolder(String treeFolder, this.replica)
-    : directory = Directory(p.join(treeFolder, '.nodes'));
+    : directory = Directory(p.join(treeFolder, '.nodes')),
+      lockPath = WriteLock.fileOf(treeFolder, name: 'journal.$replica');
 
   /// The folder of the journals.
   final Directory directory;
@@ -67,9 +69,9 @@ final class JournalFolder {
   /// The id of this writer, whose journals [journalOf] names.
   final String replica;
 
-  /// The path of the lock of the journal of this writer, which keeps two
-  /// programs from writing it at once.
-  String get lockPath => p.join(directory.path, replica);
+  /// The path of the lock file of the journal of this writer, which keeps
+  /// two programs from writing it at once ([WriteLock.fileOf]).
+  final String lockPath;
 
   /// The file of the generation [generation] of the journal of this writer.
   File journalOf(int generation) =>

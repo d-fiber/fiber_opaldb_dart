@@ -39,7 +39,8 @@ library;
 
 import 'dart:ffi';
 
-/// Takes the lock of the tree file [path] when no other holder has it,
+/// Takes the lock of the lock file [path], made with its folders when
+/// missing, when no other holder has it,
 /// writes into [held] the number that names it and gives one; gives zero
 /// when another holder has it, and a negative code for a failure.
 @Native<Int32 Function(Pointer<Char>, Pointer<Uint64>)>(

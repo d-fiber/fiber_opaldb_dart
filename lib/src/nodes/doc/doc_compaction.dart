@@ -325,7 +325,7 @@ extension _DocCompaction on NodeDoc {
 
   /// Whether a node above [id] was removed, which leaves [id] out of every
   /// model, whatever it describes, so that a compaction made without the
-  /// model, as a relay makes it, drops it too; [held] keeps the answers of
+  /// model drops it too; [held] keeps the answers of
   /// one compaction. A compaction asks it only of a document that holds a
   /// removal: a fresh list of a million books would otherwise walk the
   /// parent of each node for nothing.

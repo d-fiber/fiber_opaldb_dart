@@ -58,7 +58,9 @@ List<String> titlesOf(Bookstore store) => [
 
 List<String> filesIn(Directory folder) => [
   for (final entity in folder.listSync(recursive: true))
-    if (entity is File) p.relative(entity.path, from: folder.path),
+    if (entity is File &&
+        !p.isWithin(p.join(folder.path, '.opaldb'), entity.path))
+      p.relative(entity.path, from: folder.path),
 ]..sort();
 
 void main() {

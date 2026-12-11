@@ -144,21 +144,17 @@ extension $MuseumTree on Museum {
   Stream<MuseumContent> get stream => (this as $Museum)._watch.stream;
   OdbExists get isExists => (this as $Museum)._exists;
   OdbFlag get isInitialized => (this as $Museum)._slot.isInitialized;
-  OdbSync get sync => (this as $Museum)._root.sync;
   Stream<OdbSaveState> get saveState => (this as $Museum)._root.autosave.states;
   Future<void> flush() => (this as $Museum)._root.autosave.flush();
-  Stream<OdbSyncState> get syncState => (this as $Museum)._root.sync.states;
   Future<bool> initialize({
     required String path,
     String? privateKey,
     OdbWriter? writer,
-    int? assetLimit,
     List<OdbMigration<MuseumContent>> migrations = const [],
   }) => (this as $Museum)._slot.initialize(
     path: path,
     privateKey: privateKey,
     writer: writer,
-    assetLimit: assetLimit,
     migrations: migrations,
     readContent: (snapshot) {
       final tree = this as $Museum;

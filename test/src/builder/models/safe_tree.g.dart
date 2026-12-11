@@ -208,21 +208,17 @@ extension $VaultTree on Vault {
   Stream<VaultContent> get stream => (this as $Vault)._watch.stream;
   OdbExists get isExists => (this as $Vault)._exists;
   OdbFlag get isInitialized => (this as $Vault)._slot.isInitialized;
-  OdbSync get sync => (this as $Vault)._root.sync;
   Stream<OdbSaveState> get saveState => (this as $Vault)._root.autosave.states;
   Future<void> flush() => (this as $Vault)._root.autosave.flush();
-  Stream<OdbSyncState> get syncState => (this as $Vault)._root.sync.states;
   Future<bool> initialize({
     required String path,
     String? privateKey,
     OdbWriter? writer,
-    int? assetLimit,
     List<OdbMigration<VaultContent>> migrations = const [],
   }) => (this as $Vault)._slot.initialize(
     path: path,
     privateKey: privateKey,
     writer: writer,
-    assetLimit: assetLimit,
     migrations: migrations,
     readContent: (snapshot) {
       final tree = this as $Vault;

@@ -284,21 +284,17 @@ extension $AnnexTree on Annex {
   Stream<AnnexContent> get stream => (this as $Annex)._watch.stream;
   OdbExists get isExists => (this as $Annex)._exists;
   OdbFlag get isInitialized => (this as $Annex)._slot.isInitialized;
-  OdbSync get sync => (this as $Annex)._root.sync;
   Stream<OdbSaveState> get saveState => (this as $Annex)._root.autosave.states;
   Future<void> flush() => (this as $Annex)._root.autosave.flush();
-  Stream<OdbSyncState> get syncState => (this as $Annex)._root.sync.states;
   Future<bool> initialize({
     required String path,
     String? privateKey,
     OdbWriter? writer,
-    int? assetLimit,
     List<OdbMigration<AnnexContent>> migrations = const [],
   }) => (this as $Annex)._slot.initialize(
     path: path,
     privateKey: privateKey,
     writer: writer,
-    assetLimit: assetLimit,
     migrations: migrations,
     readContent: (snapshot) {
       final tree = this as $Annex;

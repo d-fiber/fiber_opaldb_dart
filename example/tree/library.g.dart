@@ -552,22 +552,18 @@ extension $LibraryTree on Library {
   Stream<LibraryContent> get stream => (this as $Library)._watch.stream;
   OdbExists get isExists => (this as $Library)._exists;
   OdbFlag get isInitialized => (this as $Library)._slot.isInitialized;
-  OdbSync get sync => (this as $Library)._root.sync;
   Stream<OdbSaveState> get saveState =>
       (this as $Library)._root.autosave.states;
   Future<void> flush() => (this as $Library)._root.autosave.flush();
-  Stream<OdbSyncState> get syncState => (this as $Library)._root.sync.states;
   Future<bool> initialize({
     required String path,
     String? privateKey,
     OdbWriter? writer,
-    int? assetLimit,
     List<OdbMigration<LibraryContent>> migrations = const [],
   }) => (this as $Library)._slot.initialize(
     path: path,
     privateKey: privateKey,
     writer: writer,
-    assetLimit: assetLimit,
     migrations: migrations,
     readContent: (snapshot) {
       final tree = this as $Library;

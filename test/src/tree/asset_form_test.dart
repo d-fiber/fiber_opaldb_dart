@@ -34,7 +34,6 @@ import 'dart:typed_data';
 import 'package:crypto/crypto.dart' as crypto;
 import 'package:image/image.dart' as img;
 import 'package:opaldb/opaldb.dart';
-import 'package:opaldb/src/journal/asset_store.dart';
 import 'package:opaldb/src/media/asset_form.dart';
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
@@ -208,25 +207,5 @@ void main() {
       (await museum()).gallery.getSync().cover.value!.readPreview(),
       isNull,
     );
-  });
-
-  test('refuses a packed form whose bytes stand for another file', () async {
-    final store = AssetStore(assets());
-    final jpeg = img.encodeJpg(picture(32, 32));
-    final sha256 = sha256Of(jpeg);
-    final forged = Uint8List.fromList(utf8.encode('not a lepton file at all'));
-    expect(
-      await store.take(
-        AssetChunk(
-          sha256: sha256,
-          at: 0,
-          size: forged.length,
-          bytes: forged,
-          form: AssetForm.lepton,
-        ),
-      ),
-      isNull,
-    );
-    expect(store.holds(sha256), isFalse);
   });
 }

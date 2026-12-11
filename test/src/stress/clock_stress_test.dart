@@ -84,18 +84,12 @@ void main() {
     // Arrange
     final ray = storeOf('ray');
     create(ray, 'one');
-    final ana = NodeStore('${folder.path}/ana', 'ana', now: () => now)..join();
-    for (final line in ray.linesAfter(const {})) {
-      ana.take(line);
-    }
+    final ana = storeOf('ana')..refresh();
     now = start + 10;
     final root = ana.doc('bookstore.xml').root!;
     ana.append('bookstore.xml', [NodeRemoveOp(ana.clock.next(), root)]);
     now = start + 100;
     rename(ray, 'two');
-    for (final line in ana.linesAfter(const {})) {
-      ray.take(line);
-    }
     ray.compact();
 
     // Act

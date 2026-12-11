@@ -41,8 +41,8 @@ export 'design_file.g.dart';
 /// describes it, its design system, a folder per page, and who may open it.
 ///
 /// Each designer keeps a copy of the folder on their machine and edits it
-/// live; the copies meet through a relay, and every change of each one
-/// reaches the others in place, merged field by field. Splitting the file
+/// live; the copies meet through git, and every change of each one
+/// reaches the others at the next pull, merged field by field. Splitting the file
 /// by page, by comment and by component keeps what one change rewrites
 /// small, and what a designer reads limited to the page they work on.
 ///

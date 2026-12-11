@@ -126,32 +126,6 @@ void main() {
     expect(inFolder(store, first), isFalse);
   });
 
-  test('stops the chunks of a file that shrinks while it is read', () {
-    final store = writer('a');
-    final sha256 = 'a' * 64;
-    final stored = File(p.join(store.assets.folder, sha256))
-      ..parent.createSync(recursive: true)
-      ..writeAsBytesSync(List.filled(AssetStore.chunkSize * 2, 7));
-    final chunks = store.assets.chunks(sha256).iterator..moveNext();
-    stored.writeAsBytesSync([7]);
-    var more = 0;
-    while (more < 10 && chunks.moveNext()) {
-      more++;
-    }
-    expect(more, lessThan(10));
-  });
-
-  test('gives no chunk of a file that does not open', () {
-    final store = writer('a');
-    final sha256 = 'b' * 64;
-    final locked = File(p.join(store.assets.folder, sha256))
-      ..parent.createSync(recursive: true)
-      ..writeAsBytesSync([7]);
-    Process.runSync('chmod', ['000', locked.path]);
-    addTearDown(() => Process.runSync('chmod', ['600', locked.path]));
-    expect(store.assets.chunks(sha256), isEmpty);
-  });
-
   test('never removes a file outside the tree that a forged pin names', () {
     final store = writer('a');
     final victim = File(p.join(folder.path, 'victim'))
@@ -320,27 +294,6 @@ void main() {
     expect(inFolder(a, first), isTrue);
   });
 
-  test('a writer removes a file the relay holds without waiting', () {
-    final a = writer('a');
-    final b = writer('b');
-    showOnCover(b, fileOf('of b'), 'other.xml');
-    a.refresh();
-    final first = fileOf('first');
-    showOnCover(a, first);
-    showOnCover(a, fileOf('second'));
-    a.assets.confirm({first.sha256});
-    a.sweepNow();
-    expect(inFolder(a, first), isFalse);
-    expect(holds(a, first), isTrue, reason: 'a protects what it named');
-    b
-      ..refresh()
-      ..compact();
-    a
-      ..refresh()
-      ..sweepNow();
-    expect(holds(a, first), isFalse);
-  });
-
   test('empties the trash of a retired writer once each writer knows it', () {
     final a = writer('a');
     final b = writer('b');
@@ -382,20 +335,6 @@ void main() {
       ..refresh()
       ..sweepNow();
     expect(inFolder(a, first), isTrue);
-  });
-
-  test('a relay waits for every writer even for a file it holds', () {
-    final relay = writer('relay');
-    showOnCover(writer('b'), fileOf('of b'), 'other.xml');
-    relay.refresh();
-    final first = fileOf('first');
-    showOnCover(relay, first);
-    showOnCover(relay, fileOf('second'));
-    relay.assets
-      ..eager = true
-      ..confirm({first.sha256});
-    relay.sweepNow();
-    expect(holds(relay, first), isTrue);
   });
 
   test('keeps a file unnamed for less than the grace, then forgets it is', () {

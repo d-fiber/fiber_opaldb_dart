@@ -35,7 +35,7 @@ import 'package:test/test.dart';
 /// the test when it is not within ten seconds.
 ///
 /// A tree does part of its work in the background, a packing, a preview,
-/// a line that crosses a relay, so a test waits for what it checks rather
+/// the read of a journal a pull brought, so a test waits for what it checks rather
 /// than for a number of turns of the event loop, which a loaded machine
 /// may not give it.
 ///

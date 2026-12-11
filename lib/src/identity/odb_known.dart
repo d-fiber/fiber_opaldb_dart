@@ -32,8 +32,8 @@ import 'package:opaldb/src/identity/odb_stamp.dart';
 /// What a side knows of each writer: for each writer id, the stamp up to
 /// which it holds every operation of that writer.
 ///
-/// The same two questions come back wherever a journal, a page, a meeting
-/// or a compaction compares two sides: does this side know a stamp, and
+/// The same two questions come back wherever a journal, a page or a
+/// compaction compares two sides: does this side know a stamp, and
 /// keep the later of two stamps of a writer. Asked here, they read the
 /// same everywhere, and a change of the rule changes them all.
 ///

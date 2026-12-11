@@ -1331,22 +1331,18 @@ extension $DesignFileTree on DesignFile {
   Stream<DesignFileContent> get stream => (this as $DesignFile)._watch.stream;
   OdbExists get isExists => (this as $DesignFile)._exists;
   OdbFlag get isInitialized => (this as $DesignFile)._slot.isInitialized;
-  OdbSync get sync => (this as $DesignFile)._root.sync;
   Stream<OdbSaveState> get saveState =>
       (this as $DesignFile)._root.autosave.states;
   Future<void> flush() => (this as $DesignFile)._root.autosave.flush();
-  Stream<OdbSyncState> get syncState => (this as $DesignFile)._root.sync.states;
   Future<bool> initialize({
     required String path,
     String? privateKey,
     OdbWriter? writer,
-    int? assetLimit,
     List<OdbMigration<DesignFileContent>> migrations = const [],
   }) => (this as $DesignFile)._slot.initialize(
     path: path,
     privateKey: privateKey,
     writer: writer,
-    assetLimit: assetLimit,
     migrations: migrations,
     readContent: (snapshot) {
       final tree = this as $DesignFile;

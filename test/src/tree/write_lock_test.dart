@@ -27,6 +27,8 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
+import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
 
@@ -134,4 +136,66 @@ void main() {
     );
     expect(await WriteLock(path).hold(() => 'held again'), 'held again');
   });
+
+  test(
+    'keeps the lock files of a tree in its local folder, which git ignores',
+    () async {
+      // Arrange
+      final tree = p.join(folder.path, 'my.library');
+      await Process.run('git', ['init', '--quiet', tree]);
+
+      // Act
+      await WriteLock(WriteLock.fileOf(tree, name: 'journal.a')).hold(() {});
+      final status = await Process.run('git', [
+        'status',
+        '--porcelain',
+        '--untracked-files=all',
+      ], workingDirectory: tree);
+
+      // Assert
+      expect(
+        File(
+          p.join(tree, '.opaldb', 'local', 'locks', 'journal.a.lock'),
+        ).existsSync(),
+        isTrue,
+      );
+      expect(
+        File(p.join(tree, '.opaldb', 'local', '.gitignore')).readAsStringSync(),
+        '*\n',
+      );
+      expect(status.stdout, isEmpty);
+    },
+  );
+
+  test('another program waits for the lock this one holds', () async {
+    // Arrange
+    final path = WriteLock.fileOf(folder.path, name: 'journal.a');
+    final script = (await Isolate.resolvePackageUri(
+      Uri.parse('package:opaldb/opaldb.dart'),
+    ))!.resolve('../test/src/support/hold_lock.dart');
+    final other = await Process.start(Platform.resolvedExecutable, [
+      'run',
+      script.toFilePath(),
+      path,
+      '1500',
+    ]);
+    final lines = other.stdout
+        .transform(utf8.decoder)
+        .transform(const LineSplitter());
+    final held = Completer<void>();
+    final listening = lines.listen((line) {
+      if (line == 'held' && !held.isCompleted) held.complete();
+    });
+
+    // Act
+    await held.future.timeout(const Duration(minutes: 2));
+    final asked = DateTime.now();
+    await WriteLock(path).hold(() {});
+    final waited = DateTime.now().difference(asked);
+
+    // Assert
+    expect(await other.exitCode, 0);
+    await listening.cancel();
+    expect(waited, greaterThan(const Duration(milliseconds: 500)));
+  }, timeout: const Timeout(Duration(minutes: 3)));
 }

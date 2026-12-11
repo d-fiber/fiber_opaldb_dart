@@ -99,8 +99,8 @@ final class NodeSealed {
 }
 
 /// A file a field holds, kept as the text that describes it (`OdbAsset`):
-/// a kind of value of its own, so that a server tells from an operation
-/// the files it names without opening a model, and sends them with it.
+/// a kind of value of its own, so that a sweep tells from an operation the
+/// files it names without opening a model.
 @immutable
 final class NodeAsset {
   /// The file [text] describes.

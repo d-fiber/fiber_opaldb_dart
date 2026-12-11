@@ -77,8 +77,7 @@ final class AssetSweepFacts {
   final Map<String, Map<String, OdbStamp>> trash;
 
   /// The other writers at work: every writer known but the one that swept
-  /// and those retired. A folder they share is synced by git, Dropbox or
-  /// Syncthing, where a file removed here is removed for them too.
+  /// and those retired. A folder they share is synced by git, where a file removed here is removed for them too.
   Set<String> get othersAtWork => {
     for (final writer in writers.keys)
       if (writer != replica && !retired.contains(writer)) writer,

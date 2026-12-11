@@ -194,8 +194,8 @@ final class FileOdb<T> {
   /// twice what is alive.
   var _liveKept = 0;
 
-  /// Whether the tree refreshes this file each time a server brings a
-  /// change of it, which the first live model asks.
+  /// Whether the tree refreshes this file each time the journals move
+  /// under it, which the first live model asks.
   var _isFollowed = false;
 
   /// The watch behind [stream].
@@ -206,8 +206,8 @@ final class FileOdb<T> {
   /// The model is live: each change of one of its fields, or of a model it
   /// holds, is saved once the caller's code of this turn ran, without any
   /// call, and the tree's `saveState` tells where the saves stand. The
-  /// changes of other writers come into it in place, those a server brings
-  /// as they arrive and those another model of this file saves, once it
+  /// changes of other writers come into it in place, those a pull or another
+  /// program writes as they arrive and those another model of this file saves, once it
   /// holds no change of its own unsaved: a change of its own is saved
   /// first, merged with theirs, and the model then holds both. The objects
   /// it holds stay the same, a book a screen holds included, unless another
@@ -314,8 +314,8 @@ final class FileOdb<T> {
   /// as their plain bytes, into [assets], `assets/` next to the XML by
   /// default, each as `<sha256>/<name>`: the XML names a file by its
   /// SHA-256, which finds its folder. A file the tree does not hold yet is
-  /// fetched first, so an export of a writer that never read a file waits
-  /// for its server.
+  /// waited for first, so an export waits for a file a pull has not
+  /// brought yet.
   ///
   /// ```dart
   /// await library.bookstore.exportXml(path: 'export/bookstore.xml');
@@ -665,8 +665,8 @@ final class FileOdb<T> {
 
   /// Gives each live model of this file that holds no change unsaved the
   /// file as it is now, in place, when it was read or refreshed before the
-  /// last change: what a tree calls once a server brought changes of other
-  /// writers to this file, and what a save of this file does for the other
+  /// last change: what a tree calls once the journals brought changes of
+  /// other writers to this file, and what a save of this file does for the other
   /// models of it.
   ///
   /// A model with a change of its own unsaved is left alone: its save,
@@ -706,7 +706,7 @@ final class FileOdb<T> {
 
   /// Keeps [model], a live model handed out, for [_refreshLive], and drops
   /// those gone once the list doubled; the first one also asks the tree to
-  /// refresh this file each time a server brings a change of it.
+  /// refresh this file each time the journals bring a change of it.
   void _keepLive(Object model) {
     if (!_isFollowed) {
       _isFollowed = true;

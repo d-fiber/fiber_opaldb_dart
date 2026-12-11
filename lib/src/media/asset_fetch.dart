@@ -29,8 +29,8 @@
 
 import 'package:meta/meta.dart';
 
-/// How a tree fetches the file of a SHA-256 from the server it is
-/// connected to, completing once the file is in its `.assets` folder.
+/// How a tree waits for the file of a SHA-256, completing once the file
+/// is in its `.assets` folder.
 @internal
 typedef AssetFetcher = Future<void> Function(String sha256);
 

@@ -39,7 +39,7 @@ void main() {
     expect(
       lines,
       contains(
-        'Back online, Ray sees the brand colour #5B3DF5, and Ana the reply: '
+        'After the merge, Ray sees the brand colour #5B3DF5, and Ana the reply: '
         '"Shorter now, and it holds on two lines."',
       ),
     );

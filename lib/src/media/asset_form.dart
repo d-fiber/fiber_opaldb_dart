@@ -45,7 +45,7 @@ import 'package:path/path.dart' as p;
 /// quick as a copy; the packer then keeps it in the lightest of these
 /// forms, the plain file removed once the form is written and checked.
 /// The form is the suffix of the name of the file, so that a folder synced
-/// by git, Dropbox or Syncthing carries it with no other record, and a
+/// by git carries it with no other record, and a
 /// reader finds whichever form is there.
 ///
 /// ```dart
@@ -72,7 +72,7 @@ enum AssetForm {
   /// The form of [code] and [suffix].
   const AssetForm(this.code, this.suffix);
 
-  /// The code of the form in the native library and on a channel.
+  /// The code of the form in the native library.
   final int code;
 
   /// What the name of a file of `.assets` ends with after its SHA-256.
@@ -153,17 +153,6 @@ final class StoredAsset {
     });
   }
 
-  /// Notes that this file was read now, its time of change set to now, so
-  /// that a tree with a limit forgets it last; a file gone meanwhile is
-  /// left alone.
-  void markRead() {
-    try {
-      file.setLastModifiedSync(DateTime.now());
-    } on FileSystemException {
-      return;
-    }
-  }
-
   /// Writes the plain bytes this file stands for into [target], whole
   /// once it is there, stopping past [size], the size its asset declares,
   /// when it is given, and past the [OdbMediaLimits] in force.
@@ -234,18 +223,11 @@ const previewSide = 512;
 
 /// The file of the preview of the file [sha256] in [folder], made here
 /// from the bytes of the file, which may not exist: a file that is no
-/// picture has none, and a picture gets one in the background once saved,
-/// received or fetched.
+/// picture has none, and a picture gets one in the background once saved
+/// or pulled.
 @internal
 File previewFile(String folder, String sha256) =>
     File(p.join(folder, '$sha256.preview'));
-
-/// The file of a preview of the file [sha256] in [folder] that the server
-/// of a writer sent, before the writer holds the file itself: shown until
-/// [previewAsset] makes one from the bytes, which removes it.
-@internal
-File receivedPreviewFile(String folder, String sha256) =>
-    File(p.join(folder, '$sha256.preview.relay'));
 
 /// Whether [file] is a preview the media library would have made: a WebP
 /// that decodes, at most [previewSide] pixels on each side.
@@ -292,10 +274,6 @@ bool previewAsset(String folder, String sha256) {
       if (code < 0) _fail('make the preview of', code, stored.file.path);
       return code == 1;
     });
-    if (made) {
-      final received = receivedPreviewFile(folder, sha256);
-      if (received.existsSync()) received.deleteSync();
-    }
     return made;
   } finally {
     scratch?.deleteSync(recursive: true);

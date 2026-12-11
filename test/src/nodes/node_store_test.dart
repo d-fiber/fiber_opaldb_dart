@@ -130,14 +130,15 @@ void main() {
     expect(store.journals.hasUnsynced, isFalse);
   });
 
+  void writeAhead(int wall) => NodeStore(
+    folder.path,
+    'z',
+    now: () => wall,
+  ).append('bookstore.xml', storeAt(wall));
+
   test('holds a write stamped more than an hour ahead until its time', () {
-    final store = storeOf('a');
-    for (final op in storeAt(start + 2 * hour)) {
-      expect(
-        store.take(NodeStore.lineOf('bookstore.xml', op)),
-        'bookstore.xml',
-      );
-    }
+    writeAhead(start + 2 * hour);
+    final store = storeOf('a')..refresh();
     expect(store.doc('bookstore.xml').exists, isFalse);
     expect(store.clock.next().wall, start, reason: 'the clock stays put');
     store.compact();
@@ -155,10 +156,8 @@ void main() {
   });
 
   test('applies a write stamped less than an hour ahead at once', () {
-    final store = storeOf('a');
-    for (final op in storeAt(start + hour ~/ 2)) {
-      store.take(NodeStore.lineOf('bookstore.xml', op));
-    }
+    writeAhead(start + hour ~/ 2);
+    final store = storeOf('a')..refresh();
     expect(store.doc('bookstore.xml').exists, isTrue);
   });
 

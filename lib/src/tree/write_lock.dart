@@ -30,6 +30,7 @@
 import 'dart:async';
 import 'dart:ffi';
 import 'dart:io';
+import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:ffi/ffi.dart';
@@ -44,10 +45,16 @@ import 'package:path/path.dart' as p;
 /// writers doing that at once would both see the old date and the second
 /// would erase the first's change. The lock makes the comparison and the write
 /// one step. Within an isolate, the holders of a path wait in turn; across
-/// the isolates and the processes, an exclusive lock on a file of the
-/// system's temporary folder, named after the path, makes them wait too.
-/// The lock file stays out of the tree, so the tree holds nothing but its
-/// own files.
+/// the isolates and the processes, an exclusive lock on the lock file at
+/// that path makes them wait too.
+///
+/// A tree keeps its lock files in `.opaldb/local/locks/` ([fileOf]), which
+/// a `.gitignore` of its own keeps out of git: the lock lives with the
+/// folder it guards, inside the sandbox of an app on iOS and Android, and
+/// every program that opens the folder takes the same one, whatever its
+/// temporary folder. A lock file that `git clean -fdx` removes while a
+/// holder waits for it is not trusted: the engine locks the file the path
+/// names once the lock is taken.
 ///
 /// The lock is the engine's (`opaldb_lock_take` of `opaldb-ffi`), a lock
 /// of the open file, `fcntl(F_OFD_SETLK)`: the lock of the process that
@@ -59,12 +66,13 @@ import 'package:path/path.dart' as p;
 /// moment later while another holder has it.
 ///
 /// ```dart
-/// await WriteLock('my.library/bookstore.xml').hold(() => write());
+/// await WriteLock(WriteLock.fileOf('my.library', name: 'crypto')).hold(write);
 /// ```
 final class WriteLock {
-  /// The lock of [path], the same instance for every spelling of it, a
-  /// link to one of its folders included, and on macOS two cases or two
-  /// normalizations of one name, which the file system spells alike.
+  /// The lock of the lock file at [path], the same instance for every
+  /// spelling of it, a link to one of its folders included, and on macOS
+  /// two cases or two normalizations of one name, which the file system
+  /// spells alike.
   factory WriteLock(String path) {
     final canonical = p.canonicalize(_resolved(path));
     return _locks.putIfAbsent(canonical, () => WriteLock._(canonical));
@@ -72,6 +80,27 @@ final class WriteLock {
 
   /// The lock of the canonical [_path].
   WriteLock._(this._path);
+
+  /// The lock file [name] of the tree in [treeFolder]:
+  /// `.opaldb/local/locks/<name>.lock`.
+  ///
+  /// `.opaldb/local/` holds what stays on this machine, and a lock taken
+  /// on such a file first writes `.opaldb/local/.gitignore`, which ignores
+  /// the whole folder, itself included, so that nothing of it is ever
+  /// committed, without touching a `.gitignore` of the developer.
+  ///
+  /// ```dart
+  /// WriteLock.fileOf('my.library', name: 'crypto');
+  /// // 'my.library/.opaldb/local/locks/crypto.lock'
+  /// ```
+  static String fileOf(String treeFolder, {required String name}) =>
+      p.join(treeFolder, '.opaldb', _localFolder, _locksFolder, '$name.lock');
+
+  /// The folder of a tree that stays on this machine, under `.opaldb`.
+  static const _localFolder = 'local';
+
+  /// The folder of the lock files, under [_localFolder].
+  static const _locksFolder = 'locks';
 
   /// [path] with every link of its longest part that exists resolved, and
   /// the letters of that part as the disk writes them.
@@ -135,6 +164,10 @@ final class WriteLock {
   /// Throws a [FileSystemException] when the lock file cannot be created
   /// or locked.
   Future<int> _take() async {
+    if (!_isIgnored) {
+      _ignoreLocalFolder();
+      _isIgnored = true;
+    }
     var wait = const Duration(milliseconds: 1);
     while (true) {
       final taken = using((arena) {
@@ -156,6 +189,35 @@ final class WriteLock {
       if (wait < _longestWait) wait *= 2;
     }
   }
+
+  /// Whether [_ignoreLocalFolder] ran for this lock.
+  bool _isIgnored = false;
+
+  /// Writes the `.gitignore` of the local folder of a tree when [_path]
+  /// lies in it ([fileOf]), unless it is there already.
+  void _ignoreLocalFolder() {
+    final locks = p.dirname(_path);
+    final local = p.dirname(locks);
+    if (p.basename(locks) != _locksFolder ||
+        p.basename(local) != _localFolder ||
+        p.basename(p.dirname(local)) != '.opaldb') {
+      return;
+    }
+    final ignore = File(p.join(local, '.gitignore'));
+    if (ignore.existsSync()) return;
+    try {
+      Directory(local).createSync(recursive: true);
+      File(p.join(local, '.gitignore.$pid.${_random.nextInt(1 << 32)}.tmp'))
+        ..writeAsStringSync('*\n')
+        ..renameSync(ignore.path);
+    } on FileSystemException {
+      return;
+    }
+  }
+
+  /// The source of the names of the temporary files of [_ignoreLocalFolder],
+  /// which two programs may write at once.
+  static final _random = Random();
 
   /// The longest wait between two tries of a lock another holder has.
   static const _longestWait = Duration(milliseconds: 50);

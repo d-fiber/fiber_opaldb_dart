@@ -1489,7 +1489,7 @@ abstract interface class _Drawer {
       'refuses a member named after the extension or the class of a tree',
       () async {
         for (final name in [
-          'sync',
+          'flush',
           'exportXml',
           'treeFiles',
           'treeSealedFiles',

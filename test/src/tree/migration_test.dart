@@ -277,45 +277,6 @@ void main() {
         expect(volumes.map((volume) => volume.pages.value), [320, 100]);
       }
     });
-
-    test('meet through a relay, which carries the version', () async {
-      final ana = await OdbWriter.generate();
-      final ray = await OdbWriter.generate();
-      final relay = OdbRelay(folderOf('relay'));
-      OdbConnection plug(OdbSync sync) {
-        final toServer = StreamController<String>();
-        final toWriter = StreamController<String>();
-        relay.connect(
-          OdbChannel(send: toWriter.add, receive: toServer.stream),
-        );
-        return sync.connect(
-          OdbChannel(send: toServer.add, receive: toWriter.stream),
-        );
-      }
-
-      await createFirst(name: 'ana', writer: ana);
-      final older = await openFirst(name: 'ana', writer: ana);
-      plug(older.sync);
-      Directory(folderOf('ray')).createSync();
-      final early = await openFirst(name: 'ray', writer: ray);
-      plug(early.sync);
-      await pumpEventQueue();
-      expect(early.shelf.getSync().tomes, hasLength(2));
-
-      final newer = await openSecond(
-        [Pages().migration],
-        name: 'ray',
-        writer: ray,
-      );
-      plug(newer.sync);
-      await pumpEventQueue();
-
-      expect(newer.shelf.getSync().volumes.first.pages.value, 320);
-      await expectLater(
-        older.shelf.update((shelf) => shelf.label.set('Cellar')),
-        throwsA(isA<OdbVersionError>()),
-      );
-    });
   });
 
   group('the XML a migrated tree exports', () {

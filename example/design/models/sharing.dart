@@ -45,9 +45,9 @@ enum Role {
 /// link, kept sealed.
 ///
 /// The link opens the file to whoever holds it, so it stays sealed in the
-/// file by the public key of the tree: a relay that carries the changes and
-/// a designer without the private key both see a sealed text, never the
-/// link.
+/// file by the public key of the tree: the git remote that carries the
+/// changes and a designer without the private key both see a sealed text,
+/// never the link.
 final class Sharing {
   /// Sharing without anyone yet.
   Sharing();

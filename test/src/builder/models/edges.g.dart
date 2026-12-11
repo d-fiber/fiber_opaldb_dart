@@ -640,21 +640,17 @@ extension $EdgesTree on Edges {
   Stream<EdgesContent> get stream => (this as $Edges)._watch.stream;
   OdbExists get isExists => (this as $Edges)._exists;
   OdbFlag get isInitialized => (this as $Edges)._slot.isInitialized;
-  OdbSync get sync => (this as $Edges)._root.sync;
   Stream<OdbSaveState> get saveState => (this as $Edges)._root.autosave.states;
   Future<void> flush() => (this as $Edges)._root.autosave.flush();
-  Stream<OdbSyncState> get syncState => (this as $Edges)._root.sync.states;
   Future<bool> initialize({
     required String path,
     String? privateKey,
     OdbWriter? writer,
-    int? assetLimit,
     List<OdbMigration<EdgesContent>> migrations = const [],
   }) => (this as $Edges)._slot.initialize(
     path: path,
     privateKey: privateKey,
     writer: writer,
-    assetLimit: assetLimit,
     migrations: migrations,
     readContent: (snapshot) {
       final tree = this as $Edges;
