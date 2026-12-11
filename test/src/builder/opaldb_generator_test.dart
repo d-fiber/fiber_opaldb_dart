@@ -199,6 +199,23 @@ abstract interface class Tree {
     );
   });
 
+  test('writes the same library from the same sources, twice', () async {
+    final sources = {
+      'probe|lib/shop.dart': shopLibrary,
+      'probe|lib/a.dart': shopTree('a'),
+      'probe|lib/b.dart': shopTree('b'),
+    };
+
+    final first = await buildAll(sources);
+    final second = await buildAll(sources);
+
+    expect(first.errors, isEmpty);
+    for (final output in ['probe|lib/a.g.dart', 'probe|lib/b.g.dart']) {
+      expect(first.of(output), isNotEmpty);
+      expect(second.of(output), first.of(output));
+    }
+  }, timeout: const Timeout.factor(2));
+
   group('a model', () {
     test('refuses a nullable field class', () async {
       await expectRefusal(r'''
@@ -1093,4 +1110,295 @@ abstract interface class Tree {
       );
     });
   });
+
+  group('a name the generated library writes', () {
+    String probe(
+      String declarations, {
+      String member = 'FileOdb<Holder> get holder;',
+    }) =>
+        '''
+$declarations
+
+@OpalDB()
+abstract interface class Probe {
+  factory Probe() = \$Probe;
+  $member
+}
+''';
+
+    test('refuses a field whose name holds a dollar', () async {
+      await expectRefusal(
+        probe(r'''
+class Holder {
+  final $code = StringOdb();
+}
+'''),
+        r'`Holder.$code` holds a `$`, which the name of its XML can not hold',
+      );
+    });
+
+    test('refuses a model whose name holds a dollar', () async {
+      await expectRefusal(
+        probe(r'''
+class Holder {
+  final inner = ObjectOdb<Cash$>();
+}
+
+class Cash$ {
+  final amount = IntOdb();
+}
+'''),
+        r'`Cash$` holds a `$`, which the name of its element, `cash$`',
+      );
+    });
+
+    test('refuses a field named after a generated member', () async {
+      for (final name in ['toModel', 'toXml', 'sealedPlaces']) {
+        await expectRefusal(
+          probe('''
+class Holder {
+  final $name = StringOdb();
+}
+'''),
+          '`Holder.$name` takes the name of `$name`, which the generated code '
+          'gives the model or its description',
+        );
+      }
+    });
+
+    test('refuses a private model, enum or class written by hand', () async {
+      await expectRefusal(
+        probe(
+          'class _Hidden {}',
+          member: 'FileOdb<_Hidden> get hidden;',
+        ),
+        '`_Hidden` is private, which the generated library',
+      );
+      await expectRefusal(
+        probe('''
+enum _Mood { calm }
+
+class Holder {
+  final mood = EnumOdb<_Mood>();
+}
+'''),
+        '`Holder.mood` holds `_Mood`, which is private',
+      );
+      await expectRefusal(
+        probe('''
+class _Code {
+  _Code();
+  factory _Code.fromXml(XmlElement element) => _Code();
+  XmlElement toXml() => XmlElement.tag('code');
+}
+
+class Holder {
+  final codes = MapOdb<String, _Code>();
+}
+'''),
+        '`Holder.codes` holds `_Code`, which is private',
+      );
+    });
+
+    test('refuses a private member of a tree or one with a dollar', () async {
+      await expectRefusal(
+        probe('class Holder {}', member: 'FileOdb<Holder> get _holder;'),
+        '`Probe._holder` is private, which the generated class',
+      );
+      await expectRefusal(
+        probe('class Holder {}', member: r'FileOdb<Holder> get $holder;'),
+        r'`Probe.$holder` holds a `$`, which its path can not hold',
+      );
+    });
+
+    test('refuses a private folder class', () async {
+      await expectRefusal(
+        probe('''
+class Holder {}
+
+abstract interface class _Drawer {
+  FileOdb<Holder> get holder;
+}
+''', member: '_Drawer get drawer;'),
+        '`_Drawer` is private',
+      );
+    });
+
+    test(
+      'refuses a member named after the extension or the class of a tree',
+      () async {
+        for (final name in [
+          'sync',
+          'exportXml',
+          'treeFiles',
+          'treeSealedFiles',
+        ]) {
+          await expectRefusal(
+            probe('class Holder {}', member: 'FileOdb<Holder> get $name;'),
+            '`Probe.$name` takes the name `$name`, which the extension of the '
+            'tree already takes',
+          );
+        }
+      },
+    );
+
+    test('refuses two parts whose paths differ by their case only', () async {
+      await expectRefusal(
+        probe(
+          '''
+class Holder {}
+
+abstract interface class Drawer {
+  FileOdb<Holder> get holder;
+}
+''',
+          member: '''
+  FileOdb<Holder> get notes;
+  // ignore: non_constant_identifier_names
+  FileOdb<Holder> get Notes;
+''',
+        ),
+        '`Probe.notes` and `Probe.Notes` both write under notes.xml',
+      );
+      await expectRefusal(
+        probe(
+          '''
+class Holder {}
+
+abstract interface class Drawer {
+  FileOdb<Holder> get holder;
+}
+''',
+          member: '''
+  FilesOdb<Holder> get Drawers;
+  Drawer drawer(String key);
+''',
+        ),
+        '`Probe.Drawers` and `Probe.drawer` both write under Drawers',
+      );
+    });
+
+    test('refuses two classes of one name from two libraries', () async {
+      final outputs = await buildAll({
+        'probe|lib/first.dart': '''
+import 'package:opaldb/opaldb.dart';
+
+class Item {
+  final name = StringOdb();
+}
+''',
+        'probe|lib/second.dart': '''
+import 'package:opaldb/opaldb.dart';
+
+enum Item { one }
+''',
+        'probe|lib/model.dart': r'''
+import 'package:opaldb/opaldb.dart';
+
+import 'first.dart' as first;
+import 'model.g.dart';
+import 'second.dart' as second;
+
+export 'model.g.dart';
+
+class Holder {
+  final item = ObjectOdb<first.Item>();
+  final kinds = ListOdb<second.Item>();
+}
+
+@OpalDB()
+abstract interface class Probe {
+  factory Probe() = $Probe;
+  FileOdb<Holder> get holder;
+}
+''',
+      });
+      expect(
+        outputs.errors.join('\n'),
+        contains(
+          '`Item` of `package:probe/second.dart` and `Item` of '
+          '`package:probe/first.dart` share a name',
+        ),
+      );
+    });
+
+    test('refuses a class named as a generated class', () async {
+      await expectRefusal(
+        probe('''
+class Holder {
+  final note = ObjectOdb<HolderOf>();
+}
+
+class HolderOf {
+  final text = StringOdb();
+}
+'''),
+        '`HolderOf` is the name the generated library gives a class of '
+        '`Holder`, which `HolderOf` of `package:probe/model.dart` already '
+        'takes',
+      );
+      await expectRefusal(
+        probe(
+          'class ProbeContent {}',
+          member: 'FileOdb<ProbeContent> get content;',
+        ),
+        '`ProbeContent` is the name the generated library gives a class of '
+        '`Probe`',
+      );
+    });
+
+    test(
+      'writes the fields a mixin declares, before those of the class',
+      () async {
+        final result = await build(
+          probe('''
+mixin Stamped {
+  final revision = IntOdb().attribute();
+}
+
+class Base {
+  final id = StringOdb().attribute();
+}
+
+class Holder extends Base with Stamped {
+  final name = StringOdb();
+}
+'''),
+        );
+        expect(result.errors, isEmpty);
+        expect(
+          squeezed(result.part).indexOf("'id'"),
+          lessThan(squeezed(result.part).indexOf("'revision'")),
+        );
+        expect(
+          squeezed(result.part).indexOf("'revision'"),
+          lessThan(squeezed(result.part).indexOf("'name'")),
+        );
+        expect(
+          result.part,
+          holds(
+            'const HolderOf({required this.id, required this.revision, required this.name});',
+          ),
+        );
+      },
+    );
+
+    test('names the entries of a list named s after the list', () async {
+      final result = await build(
+        probe('''
+class Holder {
+  final s = ListOdb<String>();
+}
+'''),
+      );
+      expect(result.errors, isEmpty);
+      expect(
+        result.part,
+        holds(
+          "OdbValueListField<Holder, String>('s', (Holder model) => model.s, "
+          "'s', const OdbStringCodec())",
+        ),
+      );
+    });
+  }, timeout: const Timeout.factor(4));
 }

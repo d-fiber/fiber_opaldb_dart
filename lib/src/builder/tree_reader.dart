@@ -219,6 +219,10 @@ const _extensionNames = {
   'isExists',
   'initialize',
   'isInitialized',
+  'sync',
+  'exportXml',
+  'treeFiles',
+  'treeSealedFiles',
 };
 
 /// The reader of the trees of one library, which reads the members of each
@@ -262,6 +266,8 @@ final class _TreeReader {
   List<TreePart> partsOf(ClassElement element) {
     if (_parts[element] case final parts?) return parts;
     _reading.add(element);
+    checkPublic(element);
+    _checkCodeName(element, element.name!);
     final isRoot = _builder.hasAnnotationOf(element);
     if (isRoot) {
       _checkRoot(element);
@@ -359,6 +365,7 @@ final class _TreeReader {
   /// The part a getter names, by its type, at the path its name gives.
   TreePart _getterPart(GetterElement getter) {
     final name = getter.name!;
+    _checkMemberName(getter);
     if (!getter.isAbstract) {
       _refuse(getter, 'is written by the generator: leave it abstract');
     }
@@ -382,6 +389,7 @@ final class _TreeReader {
   /// The part a method names, a folder per key.
   TreePart _methodPart(MethodElement method) {
     final name = method.name!;
+    _checkMemberName(method);
     final parameters = method.formalParameters;
     final tree = _folderOf(method.returnType);
     if (!method.isAbstract ||
@@ -447,6 +455,7 @@ final class _TreeReader {
         'model: hold a class of yours',
       );
     }
+    checkPublic(model.element! as InterfaceElement);
     final isOptional = model.nullabilitySuffix == NullabilitySuffix.question;
     final constructor = (model.element! as InterfaceElement).unnamedConstructor;
     if (!isOptional &&
@@ -484,6 +493,7 @@ final class _TreeReader {
         'model: hold a class of yours',
       );
     }
+    checkPublic(model.element! as InterfaceElement);
     return TreePart(
       name: getter.name!,
       kind: TreePartKind.files,
@@ -497,14 +507,20 @@ final class _TreeReader {
 
   /// Refuses two parts at one path, a part inside the folder another one
   /// owns, and a getter of the extension that a member already takes.
+  ///
+  /// Two paths are compared without their case: the file systems of macOS
+  /// and Windows take `Notes.xml` and `notes.xml` for one file, where the
+  /// two parts would write over each other.
   void _checkOverlaps(ClassElement element, List<TreePart> parts) {
     final name = element.name!;
     for (var index = 0; index < parts.length; index++) {
       final part = parts[index];
+      final path = part.path.toLowerCase();
+      final owned = part.ownedFolder?.toLowerCase();
       for (final other in parts.skip(index + 1)) {
         final clash =
-            part.path == other.path ||
-            (part.ownedFolder != null && part.ownedFolder == other.ownedFolder);
+            path == other.path.toLowerCase() ||
+            (owned != null && owned == other.ownedFolder?.toLowerCase());
         if (clash) {
           throw InvalidGenerationSourceError(
             '`$name.${part.name}` and `$name.${other.name}` both write under '
@@ -566,6 +582,36 @@ final class _TreeReader {
       }
     }
   }
+}
+
+/// Refuses [member] of a tree when the generated class could not implement
+/// it, a private member of another library, or when its name holds a `$`,
+/// which the generated code would read inside the text of its path as the
+/// start of an interpolation.
+void _checkMemberName(ExecutableElement member) {
+  final name = member.name!;
+  if (name.startsWith('_')) {
+    _refuse(
+      member,
+      'is private, which the generated class, in a library of its own, can '
+      'not implement: make it public',
+    );
+  }
+  if (name.contains(r'$')) {
+    _refuse(member, r'holds a `$`, which its path can not hold: rename it');
+  }
+}
+
+/// Refuses the tree class [element] whose [name] holds a `$`, which the
+/// generated code would read inside its texts as the start of an
+/// interpolation.
+void _checkCodeName(ClassElement element, String name) {
+  if (!name.contains(r'$')) return;
+  throw InvalidGenerationSourceError(
+    '`$name` holds a `\$`, which the generated code names it by in its '
+    'texts: rename the class.',
+    element: element,
+  );
 }
 
 /// Whether [element] has an unnamed factory constructor that takes nothing.

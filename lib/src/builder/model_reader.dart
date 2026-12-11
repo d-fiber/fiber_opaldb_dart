@@ -46,6 +46,7 @@ final class ModelSpec {
     required this.fields,
     required this.holdsSealed,
     required this.libraries,
+    this.types = const {},
   });
 
   /// The class of the model, by which two trees tell they reach the same
@@ -71,6 +72,11 @@ final class ModelSpec {
   /// an enum or a class written by hand, which the generated library that
   /// writes the model imports to name them.
   final Set<LibraryElement> libraries;
+
+  /// The classes and enums of the project its fields hold, a model, an enum
+  /// or a class written by hand, which the generated library names by their
+  /// names alone.
+  final Set<InterfaceElement> types;
 }
 
 /// Reads the model [element], a class a tree holds, and every class it
@@ -97,11 +103,17 @@ List<ModelSpec> readModels(
     final current = queue.removeAt(0);
     _checkBuildable(current);
     final libraries = {current.library};
+    final types = <InterfaceElement>{};
     for (final field in _declaredFields(current)) {
       final found = _holderOf(field);
       if (found == null) continue;
       for (final type in [found.entry, ?found.key]) {
         if (type.element?.library case final library?) libraries.add(library);
+        if (type.element case final InterfaceElement held
+            when !held.library.isInSdk &&
+                !held.library.uri.toString().startsWith('package:opaldb/')) {
+          types.add(held);
+        }
       }
     }
     final fields = [
@@ -117,6 +129,7 @@ List<ModelSpec> readModels(
         fields: fields,
         holdsSealed: holdsSealed(current),
         libraries: libraries,
+        types: types,
       ),
     );
     for (final field in fields) {
@@ -231,6 +244,28 @@ final class _HeldField {
   bool get isObject => holderClass.isObject;
 }
 
+/// The members the generated code adds to a model or to its description,
+/// `toXml()` and `sealedPlaces` by the extension `$<Model>Odb`, `toModel()`
+/// by `<Model>Of`, which a field of the same name would hide or clash with.
+const _generatedMembers = {'toXml', 'sealedPlaces', 'toModel'};
+
+/// Refuses [element], a class or an enum the generated library names, when
+/// it is private: the generated code is a library of its own, which can not
+/// reach it. [owner], `Book.shade`, names the field that holds it, where
+/// the error points.
+void checkPublic(InterfaceElement element, {FieldElement? owner}) {
+  final name = element.name!;
+  if (!name.startsWith('_')) return;
+  final subject = owner == null
+      ? '`$name`'
+      : '`${owner.enclosingElement.name}.${owner.name}` holds `$name`, which';
+  throw InvalidGenerationSourceError(
+    '$subject is private, which the generated library, a library of its '
+    'own, can not name: make it public.',
+    element: owner ?? element,
+  );
+}
+
 /// [name] with its first letter lowered, the element of a class.
 String _lowered(String name) => '${name[0].toLowerCase()}${name.substring(1)}';
 
@@ -238,6 +273,14 @@ String _lowered(String name) => '${name[0].toLowerCase()}${name.substring(1)}';
 /// parameters, or without an unnamed constructor that takes no argument.
 void _checkBuildable(ClassElement element) {
   final name = element.name!;
+  checkPublic(element);
+  if (name.contains(r'$')) {
+    throw InvalidGenerationSourceError(
+      '`$name` holds a `\$`, which the name of its element, `${_lowered(name)}`, '
+      'can not hold: rename the class.',
+      element: element,
+    );
+  }
   if (element.typeParameters.isNotEmpty) {
     throw InvalidGenerationSourceError(
       '`$name`: a model has no type parameters.',
@@ -257,9 +300,13 @@ void _checkBuildable(ClassElement element) {
   }
 }
 
-/// The instance fields declared by [element] and its superclasses, theirs
-/// first, without private fields and getters, which hold no state of their
-/// own.
+/// The instance fields declared by [element], its superclasses and the
+/// mixins each of them applies, in the order the language builds them: a
+/// superclass first, then its mixins, then the class itself; without
+/// private fields and getters, which hold no state of their own.
+///
+/// A field a mixin declares is a field of the model like any other: left
+/// out, it would be dropped from the file without a word.
 List<FieldElement> _declaredFields(ClassElement element) {
   final classes = <InterfaceElement>[];
   for (
@@ -267,7 +314,11 @@ List<FieldElement> _declaredFields(ClassElement element) {
     current != null && !current.library.isDartCore;
     current = current.supertype?.element
   ) {
-    classes.insert(0, current);
+    classes.insertAll(0, [
+      for (final mixin in current.mixins)
+        if (!mixin.element.library.isDartCore) mixin.element,
+      current,
+    ]);
   }
   return [
     for (final declaring in classes)
@@ -287,6 +338,24 @@ FieldSpec? _xmlField(FieldElement field) {
   _checkBuilt(field, marks);
   final isAttribute = marks.isAttribute;
   final name = field.name!;
+  if (name.contains(r'$')) {
+    _refuse(
+      field,
+      r'holds a `$`, which the name of its XML can not hold: rename the field',
+    );
+  }
+  if (_generatedMembers.contains(name)) {
+    _refuse(
+      field,
+      'takes the name of `$name`, which the generated code gives the model '
+      'or its description: rename the field',
+    );
+  }
+  for (final type in [entry, ?key]) {
+    if (type.element case final InterfaceElement held?) {
+      checkPublic(held, owner: field);
+    }
+  }
   final isSealed = marks.isSealed;
   final kind = holder == Holder.map ? 'map' : 'list';
   final isMany = holder == Holder.list || holder == Holder.map;
@@ -449,8 +518,10 @@ String _entryName(ModelRef model) => _lowered(model.className);
 
 /// [name] in the singular, the element of each value of a list: `tags` gives
 /// `tag`, `entries` gives `entry`, `boxes` gives `box`; a name that does not
-/// end in `s` stays as it is.
+/// end in `s` stays as it is, and so does a name its singular would leave
+/// empty, `s`, since an element needs a name.
 String _singular(String name) {
+  if (name == 's') return name;
   if (name.endsWith('ies') && name.length > 3) {
     return '${name.substring(0, name.length - 3)}y';
   }

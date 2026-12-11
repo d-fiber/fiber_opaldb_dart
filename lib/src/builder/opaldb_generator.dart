@@ -87,6 +87,7 @@ final class OpaldbGenerator extends Generator {
     final trees = readTrees(library.element, roots);
     final byName = {for (final tree in trees) tree.className: tree};
     final reached = _modelsOf(trees);
+    _checkNames(reached, trees);
     final others = await _otherTrees(buildStep);
     final shared = <String, List<String>>{};
     final models = <ModelSpec>[];
@@ -161,6 +162,55 @@ final class OpaldbGenerator extends Generator {
       '`${tree.className}Of`: hold it the same way in both trees.',
       element: tree.element,
     );
+  }
+
+  /// Refuses two classes or enums of one name that [models] and [trees]
+  /// reach from two libraries, and a class whose name a generated class
+  /// takes: the generated library names each of them by its name alone, and
+  /// declares `<Model>Of`, `<Folder>Of`, `<Tree>Content` and `$<Tree>`
+  /// beside them, so either would leave it a library that does not compile.
+  static void _checkNames(List<ModelSpec> models, List<TreeSpec> trees) {
+    final declared = <String, InterfaceElement>{};
+    void declare(InterfaceElement element) {
+      final name = element.name!;
+      final other = declared.putIfAbsent(name, () => element);
+      if (_key(other) == _key(element)) return;
+      throw InvalidGenerationSourceError(
+        '`$name` of `${element.library.uri}` and `$name` of '
+        '`${other.library.uri}` share a name, by which the generated library '
+        'names both: rename one of them.',
+        element: element,
+      );
+    }
+
+    for (final model in models) {
+      declare(model.element);
+      model.types.forEach(declare);
+    }
+    for (final tree in trees) {
+      declare(tree.element);
+      for (final part in tree.parts) {
+        if (part.model case final model?) declare(model);
+      }
+    }
+    final generated = {
+      for (final model in models) '${model.className}Of': model.className,
+      for (final tree in trees) ...{
+        '${tree.className}Content': tree.className,
+        '\$${tree.className}': tree.className,
+        if (!tree.isRoot) '${tree.className}Of': tree.className,
+      },
+    };
+    for (final MapEntry(key: name, value: owner) in generated.entries) {
+      if (declared[name] case final taken?) {
+        throw InvalidGenerationSourceError(
+          '`$name` is the name the generated library gives a class of '
+          '`$owner`, which `$name` of `${taken.library.uri}` already takes: '
+          'rename one of them.',
+          element: taken,
+        );
+      }
+    }
   }
 
   /// The classes of [library] marked `OpalDB`, the roots of its trees.
@@ -303,7 +353,8 @@ final class _Owner {
 
 /// The key that names [element] the same in every library of a build: the
 /// URI of its library and its name.
-String _key(ClassElement element) => '${element.library.uri}#${element.name}';
+String _key(InterfaceElement element) =>
+    '${element.library.uri}#${element.name}';
 
 /// The order of two libraries that declare trees, for the owner of a
 /// model: one in `lib/` first, since any other library may import it, then

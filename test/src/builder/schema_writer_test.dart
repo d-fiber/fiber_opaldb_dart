@@ -36,6 +36,7 @@ import '../../../example/design/tree/design_file.dart' as design;
 import '../../../example/tree/library.dart' as books;
 import 'models/annex_tree.dart' as annex;
 import 'models/desk_tree.dart' as desk;
+import 'models/edges.dart' as edges;
 import 'models/gallery_tree.dart' as gallery;
 import 'models/matrix.dart' as matrix;
 import 'models/safe_tree.dart' as safe;
@@ -348,5 +349,19 @@ void main() {
   test('the schemas of the gallery and the safe say what they hold', () {
     expectSchema(gallery.$MuseumSchema, [gallery.$GalleryOdb.odbType]);
     expectSchema(safe.$VaultSchema, [safe.$SafeOdb.odbType]);
+  });
+
+  test('the schema of the edges says what its descriptors say', () {
+    expectSchema(edges.$EdgesSchema, [
+      edges.$WordsOdb.odbType,
+      edges.$NodeOdb.odbType,
+      edges.$ExtremesOdb.odbType,
+    ]);
+    final words = readSchema(edges.$EdgesSchema).first;
+    expect(
+      words.fields.take(3).map((field) => field.split(' ')[1]),
+      ['id', 'revision', 'required'],
+      reason: 'the fields of the superclass and the mixin come first',
+    );
   });
 }
