@@ -33,8 +33,7 @@ import 'package:test/test.dart';
 const largest = 9223372036854775807;
 const smallest = -9223372036854775807 - 1;
 
-int signedBack(int value) =>
-    NodeReader((NodeWriter()..sint(value)).toBytes()).sint();
+int signedBack(int value) => NodeReader((NodeWriter()..sint(value)).toBytes()).sint();
 
 void main() {
   test('gives back every whole number of 64 bits', () {

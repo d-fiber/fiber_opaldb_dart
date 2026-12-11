@@ -33,26 +33,27 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:meta/meta.dart';
-import 'package:opaldb/src/crypto/odb_crypto.dart';
-import 'package:opaldb/src/crypto/odb_seal.dart';
-import 'package:opaldb/src/engine/odb_file_codec.dart';
-import 'package:opaldb/src/fields/values/odb_asset.dart';
-import 'package:opaldb/src/journal/durable_temporary.dart';
-import 'package:opaldb/src/journal/node_store.dart';
-import 'package:opaldb/src/nodes/doc/node_doc.dart';
-import 'package:opaldb/src/nodes/doc/node_source.dart';
-import 'package:opaldb/src/nodes/ops/node_anchor.dart';
-import 'package:opaldb/src/nodes/ops/node_op.dart';
-import 'package:opaldb/src/nodes/view/node_view.dart';
-import 'package:opaldb/src/schema/odb_model_type.dart';
-import 'package:opaldb/src/tree/file_watch.dart';
-import 'package:opaldb/src/tree/odb_tree_root.dart';
-import 'package:opaldb/src/tree/write_lock.dart';
-import 'package:opaldb/src/xml/odb_entity_mapping.dart';
-import 'package:opaldb/src/xml/reading.dart';
-import 'package:opaldb/src/xml/xml_line_ends.dart';
 import 'package:path/path.dart' as p;
 import 'package:xml/xml.dart';
+
+import '../crypto/odb_crypto.dart';
+import '../crypto/odb_seal.dart';
+import '../engine/odb_file_codec.dart';
+import '../fields/values/odb_asset.dart';
+import '../journal/durable_temporary.dart';
+import '../journal/node_store.dart';
+import '../nodes/doc/node_doc.dart';
+import '../nodes/doc/node_source.dart';
+import '../nodes/ops/node_anchor.dart';
+import '../nodes/ops/node_op.dart';
+import '../nodes/view/node_view.dart';
+import '../schema/odb_model_type.dart';
+import '../xml/odb_entity_mapping.dart';
+import '../xml/reading.dart';
+import '../xml/xml_line_ends.dart';
+import 'file_watch.dart';
+import 'odb_tree_root.dart';
+import 'write_lock.dart';
 
 /// One file of a tree, read as a model and written back.
 ///
@@ -344,13 +345,9 @@ final class FileOdb<T> {
       return;
     }
     final codec = _codec;
-    final written = codec == null
-        ? xmlFileText(_write(model))
-        : utf8.decode(codec.render(model));
+    final written = codec == null ? xmlFileText(_write(model)) : utf8.decode(codec.render(model));
     final version = _root.storedVersion;
-    final text = version == 0
-        ? written
-        : written.replaceFirst('?>\n', '?>\n<?opaldb schema="$version"?>\n');
+    final text = version == 0 ? written : written.replaceFirst('?>\n', '?>\n<?opaldb schema="$version"?>\n');
     target.parent.createSync(recursive: true);
     writeFileAtomically(target, text);
     await _exportAssets(assets ?? p.join(target.parent.path, 'assets'));
@@ -395,9 +392,7 @@ final class FileOdb<T> {
   /// for `null` or a model this node did not read, which the read of a
   /// whole tree keeps to refuse a conflict.
   @internal
-  FileStamp readStampOf(T model) => model == null
-      ? FileStamp.missing
-      : _readAt[model as Object] ?? FileStamp.missing;
+  FileStamp readStampOf(T model) => model == null ? FileStamp.missing : _readAt[model as Object] ?? FileStamp.missing;
 
   /// Whether [model] holds what the file held when this node handed it
   /// out, unchanged since, which the write of a whole tree leaves alone.
@@ -425,9 +420,7 @@ final class FileOdb<T> {
       ).any((place) => !place.field.isSealed && place.clear() != null);
     }
     if (_sealed == null) return false;
-    return codec
-        .changedSealsOf(model as Object)
-        .any((seal) => !seal.field.isSealed && seal.clear() != null);
+    return codec.changedSealsOf(model as Object).any((seal) => !seal.field.isSealed && seal.clear() != null);
   }
 
   /// Writes the public key of the tree's keys into `crypto.xml` when it is
@@ -490,8 +483,7 @@ final class FileOdb<T> {
   /// The sealed fields of [model], which the key operations of the tree
   /// walk.
   @internal
-  List<OdbSealedPlace> sealedPlacesOf(T model) =>
-      model == null || _sealed == null ? const [] : _sealed(model);
+  List<OdbSealedPlace> sealedPlacesOf(T model) => model == null || _sealed == null ? const [] : _sealed(model);
 
   /// A model of the file whose sealed fields stay closed, which a reset of
   /// the tree reads without any key.
@@ -606,9 +598,7 @@ final class FileOdb<T> {
     final doc = store.doc(docPath);
     if (model != null && !doc.exists) _beforeCreate?.call();
     if (refuse && !merges) {
-      final readAt = model == null
-          ? null
-          : _readAt[model as Object] ?? FileStamp.missing;
+      final readAt = model == null ? null : _readAt[model as Object] ?? FileStamp.missing;
       if (readAt != null && readAt != stampNow) {
         throw OdbConflict(
           '$path changed since this model was read: read it again and redo '
@@ -626,11 +616,7 @@ final class FileOdb<T> {
       _seal(model);
       final view = _viewOf[model as Object];
       final current = _view;
-      isForeign =
-          view != null &&
-          (current == null ||
-              !identical(current.view, view) ||
-              current.length != doc.length);
+      isForeign = view != null && (current == null || !identical(current.view, view) || current.length != doc.length);
       if (view == null || !doc.exists || codec == null) {
         final created = codec == null
             ? [
@@ -757,9 +743,7 @@ final class FileOdb<T> {
   Uint8List? _rendered(T model) {
     final codec = _codec;
     try {
-      return codec == null
-          ? utf8.encode(xmlFileText(_write(model)))
-          : codec.render(model as Object);
+      return codec == null ? utf8.encode(xmlFileText(_write(model))) : codec.render(model as Object);
       // ignore: avoid_catching_errors
     } on StateError {
       return null;
@@ -856,23 +840,20 @@ String xmlFileText(XmlElement root) =>
 
 /// Whether [node] holds text, which [xmlFileText] does not indent.
 bool _holdsText(XmlNode node) =>
-    node is XmlElement &&
-    node.children.any((child) => child is XmlText || child is XmlCDATA);
+    node is XmlElement && node.children.any((child) => child is XmlText || child is XmlCDATA);
 
 /// The folder at [path], written with `/`, inside [folder].
 ///
 /// ```dart
 /// folderAt('my.library', 'shelves'); // 'my.library/shelves'
 /// ```
-String folderAt(String folder, String path) =>
-    p.joinAll([folder, ...p.posix.split(path)]);
+String folderAt(String folder, String path) => p.joinAll([folder, ...p.posix.split(path)]);
 
 /// The operations a save of one file adds, checked before the write of a
 /// whole tree writes any of them.
 final class FileChange<T> {
   /// The change of [_model] by [_ops].
-  FileChange._(this._model, this._ops, {required bool isForeign})
-    : _isForeign = isForeign;
+  FileChange._(this._model, this._ops, {required bool isForeign}) : _isForeign = isForeign;
 
   /// The model saved, `null` for a removal.
   final T _model;

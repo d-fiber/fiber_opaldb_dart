@@ -28,7 +28,7 @@
 // in legal action.
 
 import 'package:meta/meta.dart';
-import 'package:opaldb/src/nodes/ops/node_value.dart';
+import 'node_value.dart';
 
 /// A node as a field lists it: an entry of a list with its position key,
 /// or the value of a key of a map with the text of that key, the key of

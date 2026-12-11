@@ -30,13 +30,14 @@
 import 'dart:io';
 
 import 'package:meta/meta.dart';
-import 'package:opaldb/src/crypto/odb_seal.dart';
-import 'package:opaldb/src/fields/values/sealed_value.dart';
-import 'package:opaldb/src/tree/file_odb.dart';
-import 'package:opaldb/src/tree/write_lock.dart';
-import 'package:opaldb/src/xml/xml_line_ends.dart';
 import 'package:path/path.dart' as p;
 import 'package:xml/xml.dart';
+
+import '../fields/values/sealed_value.dart';
+import '../tree/file_odb.dart';
+import '../tree/write_lock.dart';
+import '../xml/xml_line_ends.dart';
+import 'odb_seal.dart';
 
 /// The keys of a tree whose models hold fields marked `.sealed()`.
 ///
@@ -112,8 +113,7 @@ final class OdbCrypto {
   /// These keys for the tree at [folder], unless a tree took them already:
   /// the folders of a tree share the public key of its root.
   @internal
-  OdbCrypto boundTo(String folder) =>
-      _folder == null ? OdbCrypto._(_state, folder) : this;
+  OdbCrypto boundTo(String folder) => _folder == null ? OdbCrypto._(_state, folder) : this;
 
   /// The file of the public key.
   File get _file => File(p.join(_folder!, keyFile));
@@ -130,8 +130,7 @@ final class OdbCrypto {
     final key = XmlDocument.parse(
       xmlLineEnds(_file.readAsStringSync()),
     ).rootElement.getAttribute('publicKey');
-    return key ??
-        (throw const FormatException('$keyFile holds no publicKey attribute.'));
+    return key ?? (throw const FormatException('$keyFile holds no publicKey attribute.'));
   }
 
   /// The private key that opens this tree, or `null` when none is held.

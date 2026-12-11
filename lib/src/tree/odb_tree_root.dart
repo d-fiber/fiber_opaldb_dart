@@ -30,23 +30,24 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:opaldb/src/crypto/odb_crypto.dart';
-import 'package:opaldb/src/identity/odb_writer.dart';
-import 'package:opaldb/src/journal/journal_watch.dart';
-import 'package:opaldb/src/journal/node_store.dart';
-import 'package:opaldb/src/nodes/ops/node_anchor.dart';
-import 'package:opaldb/src/nodes/ops/node_op.dart';
-import 'package:opaldb/src/nodes/view/node_view.dart';
-import 'package:opaldb/src/tree/file_watch.dart';
-import 'package:opaldb/src/tree/odb_autosave.dart';
-import 'package:opaldb/src/tree/odb_closed_error.dart';
-import 'package:opaldb/src/tree/odb_migration.dart';
-import 'package:opaldb/src/tree/odb_repair.dart';
-import 'package:opaldb/src/tree/odb_snapshot.dart';
-import 'package:opaldb/src/tree/write_lock.dart';
-import 'package:opaldb/src/xml/reading.dart';
 import 'package:path/path.dart' as p;
 import 'package:rxdart/rxdart.dart';
+
+import '../crypto/odb_crypto.dart';
+import '../identity/odb_writer.dart';
+import '../journal/journal_watch.dart';
+import '../journal/node_store.dart';
+import '../nodes/ops/node_anchor.dart';
+import '../nodes/ops/node_op.dart';
+import '../nodes/view/node_view.dart';
+import '../xml/reading.dart';
+import 'file_watch.dart';
+import 'odb_autosave.dart';
+import 'odb_closed_error.dart';
+import 'odb_migration.dart';
+import 'odb_repair.dart';
+import 'odb_snapshot.dart';
+import 'write_lock.dart';
 
 /// The place of a tree before and after `initialize`: the root it was given,
 /// and whether it has one.
@@ -150,11 +151,9 @@ final class OdbTreeSlot {
     List<OdbMigration<C>> migrations = const [],
     C Function(OdbSnapshot snapshot)? readContent,
   }) async {
-    final steps = [...migrations]
-      ..sort((a, b) => a.version.compareTo(b.version));
+    final steps = [...migrations]..sort((a, b) => a.version.compareTo(b.version));
     for (final (index, step) in steps.indexed) {
-      if (step.version < 1 ||
-          (index > 0 && steps[index - 1].version == step.version)) {
+      if (step.version < 1 || (index > 0 && steps[index - 1].version == step.version)) {
         throw ArgumentError.value(
           step.version,
           'migrations',
@@ -182,8 +181,7 @@ final class OdbTreeSlot {
       await OdbGitConflict.check(path);
       await WriteLock(root.store.lockPath).hold(root.store.join);
     }
-    if (privateKey != null &&
-        !await root.crypto.initialize(privateKey: privateKey)) {
+    if (privateKey != null && !await root.crypto.initialize(privateKey: privateKey)) {
       return false;
     }
     root.codeVersion = steps.isEmpty ? 0 : steps.last.version;

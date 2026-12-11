@@ -168,9 +168,7 @@ final class ListOdb<E> extends Iterable<E> {
       for (var at = 0; at < length; at++) {
         final index = offset + at;
         if (index < start) continue;
-        final candidate = added == null
-            ? _reached[_pieceStarts[piece] + at]
-            : added[at];
+        final candidate = added == null ? _reached[_pieceStarts[piece] + at] : added[at];
         if (candidate == entry) return index;
       }
       offset += length;
@@ -264,8 +262,7 @@ final class ListOdb<E> extends Iterable<E> {
   }
 
   /// Removes every entry [test] accepts.
-  void removeWhere(bool Function(E entry) test) =>
-      _keepWhere((entry) => !test(entry));
+  void removeWhere(bool Function(E entry) test) => _keepWhere((entry) => !test(entry));
 
   /// Keeps only the entries [test] accepts.
   void retainWhere(bool Function(E entry) test) => _keepWhere(test);
@@ -285,9 +282,7 @@ final class ListOdb<E> extends Iterable<E> {
       ..sort((a, b) {
         final first = entries[a];
         final second = entries[b];
-        return compare == null
-            ? (first as Comparable<Object?>).compareTo(second)
-            : compare(first, second);
+        return compare == null ? (first as Comparable<Object?>).compareTo(second) : compare(first, second);
       });
     _changed();
     _rebuild(all.inOrder(order));
@@ -456,9 +451,7 @@ final class ListOdb<E> extends Iterable<E> {
     final piece = _pieceOf(index);
     final offset = index - _pieceOffsets![piece];
     final added = _pieceEntries[piece];
-    return added == null
-        ? _reached[_pieceStarts[piece] + offset]
-        : added[offset];
+    return added == null ? _reached[_pieceStarts[piece] + offset] : added[offset];
   }
 
   /// The index in [source] of the entry at [index], -1 for an entry added
@@ -467,9 +460,7 @@ final class ListOdb<E> extends Iterable<E> {
   int originAt(int index) {
     final piece = _pieceOf(index);
     final start = _pieceStarts[piece];
-    return start == _addedHere
-        ? _addedHere
-        : start + index - _pieceOffsets![piece];
+    return start == _addedHere ? _addedHere : start + index - _pieceOffsets![piece];
   }
 
   /// The entry [origin] of [_source], built the first time it is reached.
@@ -606,9 +597,7 @@ final class ListOdb<E> extends Iterable<E> {
       }
       final last = _pieceStarts.length - 1;
       reached[origin] = entry;
-      if (last >= 0 &&
-          _pieceEntries[last] == null &&
-          _pieceStarts[last] + _pieceLengths[last] == origin) {
+      if (last >= 0 && _pieceEntries[last] == null && _pieceStarts[last] + _pieceLengths[last] == origin) {
         _pieceLengths[last]++;
         _length++;
       } else {
@@ -702,8 +691,7 @@ final class _ListOdbIterator<E> implements Iterator<E> {
   bool moveNext() {
     final list = _list;
     _offset++;
-    while (_piece < list._pieceStarts.length &&
-        _offset >= list._pieceLengths[_piece]) {
+    while (_piece < list._pieceStarts.length && _offset >= list._pieceLengths[_piece]) {
       _piece++;
       _offset = 0;
     }
@@ -712,9 +700,7 @@ final class _ListOdbIterator<E> implements Iterator<E> {
       return false;
     }
     final added = list._pieceEntries[_piece];
-    _current = added == null
-        ? list._taken(list._pieceStarts[_piece] + _offset)
-        : added[_offset];
+    _current = added == null ? list._taken(list._pieceStarts[_piece] + _offset) : added[_offset];
     return true;
   }
 }

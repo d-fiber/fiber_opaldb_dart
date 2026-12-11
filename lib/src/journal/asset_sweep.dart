@@ -28,7 +28,7 @@
 // in legal action.
 
 import 'package:meta/meta.dart';
-import 'package:opaldb/src/identity/odb_stamp.dart';
+import '../identity/odb_stamp.dart';
 
 /// What a tree knows when it sweeps the files of its `.assets`: the files
 /// its documents still name, and what each writer knew, so that a file no

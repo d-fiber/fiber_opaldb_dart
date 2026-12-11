@@ -31,15 +31,16 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:opaldb/src/fields/values/file_digest.dart';
-import 'package:opaldb/src/fields/values/odb_asset.dart';
-import 'package:opaldb/src/identity/odb_stamp.dart';
-import 'package:opaldb/src/journal/asset_sweep.dart';
-import 'package:opaldb/src/journal/durable_temporary.dart';
-import 'package:opaldb/src/media/asset_fetch.dart';
-import 'package:opaldb/src/media/asset_form.dart';
-import 'package:opaldb/src/media/asset_packer.dart';
 import 'package:path/path.dart' as p;
+
+import '../fields/values/file_digest.dart';
+import '../fields/values/odb_asset.dart';
+import '../identity/odb_stamp.dart';
+import '../media/asset_fetch.dart';
+import '../media/asset_form.dart';
+import '../media/asset_packer.dart';
+import 'asset_sweep.dart';
+import 'durable_temporary.dart';
 
 /// The bytes of the files of a tree (`OdbAsset`), each in a file of
 /// [folder] named by its SHA-256, in the form it is kept in, and its
@@ -56,8 +57,7 @@ import 'package:path/path.dart' as p;
 final class AssetStore {
   /// The files of the tree whose bytes live in [folder], kept by the writer
   /// [replica].
-  AssetStore(this.folder, {this.replica = 'local'})
-    : packer = AssetPacker(folder) {
+  AssetStore(this.folder, {this.replica = 'local'}) : packer = AssetPacker(folder) {
     registerFetcher(folder, request);
     packer.packed.listen(_relinkPin);
   }
@@ -92,8 +92,7 @@ final class AssetStore {
 
   /// Whether this tree holds the bytes of the file whose SHA-256 is
   /// [sha256]; `false` for a text that is no SHA-256.
-  bool holds(String sha256) =>
-      _isSha256(sha256) && StoredAsset.find(folder, sha256) != null;
+  bool holds(String sha256) => _isSha256(sha256) && StoredAsset.find(folder, sha256) != null;
 
   /// Writes the bytes of [asset] into [folder], unless it holds them in any
   /// form, then packs them in the background.
@@ -200,8 +199,7 @@ final class AssetStore {
       }
     }
     _writeOrphans(orphans);
-    for (final MapEntry<String, OdbStamp>(key: sha256, value: at)
-        in trash.entries.toList()) {
+    for (final MapEntry<String, OdbStamp>(key: sha256, value: at) in trash.entries.toList()) {
       if (facts.referenced.contains(sha256)) {
         _bringBack(sha256);
         trash.remove(sha256);
@@ -213,9 +211,7 @@ final class AssetStore {
       }
     }
     for (final MapEntry(key: writer, value: kept) in facts.trash.entries) {
-      if (writer == replica ||
-          !facts.retired.contains(writer) ||
-          !_isWriterName(writer)) {
+      if (writer == replica || !facts.retired.contains(writer) || !_isWriterName(writer)) {
         continue;
       }
       for (final MapEntry(key: sha256, value: at) in kept.entries) {
@@ -232,8 +228,7 @@ final class AssetStore {
     final released = [
       for (final MapEntry(key: sha256, value: at) in pinned.entries)
         if (facts.isKnownByAll(at) &&
-            (StoredAsset.findIn(folder, sha256) != null ||
-                !facts.referenced.contains(sha256)))
+            (StoredAsset.findIn(folder, sha256) != null || !facts.referenced.contains(sha256)))
           sha256,
     ];
     if (released.isNotEmpty) {
@@ -350,8 +345,7 @@ final class AssetStore {
   /// Moves every form of the file [sha256] into the trash of this writer,
   /// its previews removed, since they are made again from the file.
   void _putAside(String sha256) {
-    final trash = Directory(p.join(_stateFolder, 'trash'))
-      ..createSync(recursive: true);
+    final trash = Directory(p.join(_stateFolder, 'trash'))..createSync(recursive: true);
     for (final form in AssetForm.values) {
       final file = File(p.join(folder, '$sha256${form.suffix}'));
       if (file.existsSync()) {
@@ -453,10 +447,7 @@ final class AssetStore {
   /// `..`, and without a separator of paths or a zero byte, so that a
   /// trash a forged journal names never lies outside the tree.
   static bool _isWriterName(String writer) =>
-      writer.isNotEmpty &&
-      writer != '.' &&
-      writer != '..' &&
-      !writer.contains(_pathBreak);
+      writer.isNotEmpty && writer != '.' && writer != '..' && !writer.contains(_pathBreak);
 
   /// A separator of paths, on any system, or a zero byte.
   static final _pathBreak = RegExp(r'[/\\\x00]');

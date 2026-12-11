@@ -59,8 +59,7 @@ List<String> titlesOf(Bookstore store) => [
 
 List<String> filesIn(Directory folder) => [
   for (final entity in folder.listSync(recursive: true))
-    if (entity is File &&
-        !p.isWithin(p.join(folder.path, '.opaldb'), entity.path))
+    if (entity is File && !p.isWithin(p.join(folder.path, '.opaldb'), entity.path))
       p.relative(entity.path, from: folder.path),
 ]..sort();
 
@@ -121,8 +120,7 @@ void main() {
         '.assets/.gitignore',
         '.nodes/.gitattributes',
         '.nodes/.gitignore',
-        for (final writer in [ana, ray])
-          '.nodes/${epochOf(folder.path, author: writer.id)}.1.log',
+        for (final writer in [ana, ray]) '.nodes/${epochOf(folder.path, author: writer.id)}.1.log',
       ]..sort(),
     );
   });
@@ -327,8 +325,7 @@ void main() {
       NodeStore.retireAfter = const Duration(days: 30);
     });
 
-    List<File> journalsOfWriter(OdbWriter writer) =>
-        journalsOf(folder.path, author: writer.id);
+    List<File> journalsOfWriter(OdbWriter writer) => journalsOf(folder.path, author: writer.id);
 
     test('keeps each journal small while writers change one file', () async {
       final a = await writer(ray);
@@ -381,12 +378,10 @@ void main() {
       expect(b.bookstore.getSync().name.value, 'Name 99');
     });
 
-    int removals() => (NodeStore(folder.path, 'reader')..refresh())
-        .doc('bookstore.xml')
-        .nodes
-        .values
-        .where((node) => node.isRemoved)
-        .length;
+    int removals() => (NodeStore(
+      folder.path,
+      'reader',
+    )..refresh()).doc('bookstore.xml').nodes.values.where((node) => node.isRemoved).length;
 
     Future<void> churn(Library library, int rounds) async {
       for (var round = 0; round < rounds; round++) {

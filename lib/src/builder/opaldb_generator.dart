@@ -30,14 +30,15 @@
 import 'package:analyzer/dart/element/element.dart';
 import 'package:build/build.dart';
 import 'package:glob/glob.dart';
-import 'package:opaldb/src/annotations/annotations.dart';
-import 'package:opaldb/src/builder/model_reader.dart';
-import 'package:opaldb/src/builder/model_writer.dart';
-import 'package:opaldb/src/builder/schema_writer.dart';
-import 'package:opaldb/src/builder/tree_reader.dart';
-import 'package:opaldb/src/builder/tree_writer.dart';
 import 'package:path/path.dart' as p;
 import 'package:source_gen/source_gen.dart';
+
+import '../annotations/annotations.dart';
+import 'model_reader.dart';
+import 'model_writer.dart';
+import 'schema_writer.dart';
+import 'tree_reader.dart';
+import 'tree_writer.dart';
 
 /// Writes the library `<file>.g.dart` of each library that declares a tree
 /// marked `OpalDB`: the class that implements each tree and each folder
@@ -297,8 +298,7 @@ final class OpaldbGenerator extends Generator {
         return _Owner(
           '${found.library.uri}',
           (folder) => switch (namespace?.get2('${folder.name}Of')) {
-            final ClassElement description =>
-              description.getField('key') != null,
+            final ClassElement description => description.getField('key') != null,
             _ => false,
           },
         );
@@ -353,8 +353,7 @@ final class _Owner {
 
 /// The key that names [element] the same in every library of a build: the
 /// URI of its library and its name.
-String _key(InterfaceElement element) =>
-    '${element.library.uri}#${element.name}';
+String _key(InterfaceElement element) => '${element.library.uri}#${element.name}';
 
 /// The order of two libraries that declare trees, for the owner of a
 /// model: one in `lib/` first, since any other library may import it, then
@@ -393,8 +392,7 @@ String _imports(
 ) {
   final packages = <String>{'package:opaldb/opaldb.dart'};
   final paths = <String>{};
-  void add(String uri) =>
-      (uri.startsWith('package:') ? packages : paths).add(uri);
+  void add(String uri) => (uri.startsWith('package:') ? packages : paths).add(uri);
   for (final library in libraries) {
     final uri = library.uri;
     if (uri.isScheme('dart') || uri.toString().startsWith('package:opaldb/')) {
@@ -402,24 +400,21 @@ String _imports(
     }
     if (uri.isScheme('package')) {
       add('$uri');
-    } else if (uri.isScheme('asset') &&
-        uri.pathSegments.first == input.package) {
+    } else if (uri.isScheme('asset') && uri.pathSegments.first == input.package) {
       final path = uri.pathSegments.skip(1).join('/');
       add(p.url.relative(path, from: p.url.dirname(input.path)));
     }
   }
   shared.keys.forEach(add);
   final exports = [...shared.keys]..sort(_directiveOrder);
-  String import(String uri) => shared.containsKey(uri)
-      ? "// ignore: unnecessary_import\nimport '$uri';"
-      : "import '$uri';";
+  String import(String uri) =>
+      shared.containsKey(uri) ? "// ignore: unnecessary_import\nimport '$uri';" : "import '$uri';";
   return [
     for (final uri in [...packages]..sort()) import(uri),
     if (paths.isNotEmpty) '',
     for (final path in [...paths]..sort()) import(path),
     if (exports.isNotEmpty) '',
-    for (final uri in exports)
-      "export '$uri' show ${(shared[uri]!.toSet().toList()..sort()).join(', ')};",
+    for (final uri in exports) "export '$uri' show ${(shared[uri]!.toSet().toList()..sort()).join(', ')};",
   ].join('\n');
 }
 

@@ -29,9 +29,9 @@
 
 import 'dart:collection';
 
-import 'package:opaldb/src/nodes/ops/node_entry.dart';
-import 'package:opaldb/src/nodes/pages/node_page.dart';
-import 'package:opaldb/src/xml/reading.dart';
+import '../../xml/reading.dart';
+import '../ops/node_entry.dart';
+import '../pages/node_page.dart';
 
 /// The order of a list some of whose pages are not decoded: the entries
 /// decoded, and between them the pages, each counted by its head and
@@ -110,8 +110,7 @@ final class PagedOrder extends ListBase<NodeEntry> {
   }
 
   @override
-  void operator []=(int index, NodeEntry value) =>
-      throw UnsupportedError('An order never changes');
+  void operator []=(int index, NodeEntry value) => throw UnsupportedError('An order never changes');
 }
 
 /// A run of consecutive entries of a [PagedOrder]: entries decoded, or a

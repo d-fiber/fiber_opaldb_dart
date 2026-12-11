@@ -64,8 +64,7 @@ Future<List<String>> titlesIn(String folder, {OdbWriter? writer}) async {
   addTearDown(library.close);
   expect(await library.initialize(path: folder, writer: writer), isTrue);
   return [
-    for (final book in library.bookstore.getSync().books)
-      book.title.value.text.value,
+    for (final book in library.bookstore.getSync().books) book.title.value.text.value,
   ];
 }
 
@@ -171,9 +170,7 @@ void main() {
     () async {
       for (var round = 0; round < 6; round++) {
         // Arrange
-        final before = Directory(folder.path).existsSync()
-            ? await titlesIn(folder.path)
-            : <String>[];
+        final before = Directory(folder.path).existsSync() ? await titlesIn(folder.path) : <String>[];
         final process = await Process.start(_program, [
           folder.path,
           'forever',
@@ -181,9 +178,7 @@ void main() {
           '0',
         ]);
         final ready = Completer<void>();
-        process.stdout
-            .transform(utf8.decoder)
-            .listen((text) => ready.isCompleted ? null : ready.complete());
+        process.stdout.transform(utf8.decoder).listen((text) => ready.isCompleted ? null : ready.complete());
         unawaited(process.stderr.drain<void>());
         await ready.future;
         await Future<void>.delayed(Duration(milliseconds: 20 + 37 * round));

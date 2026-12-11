@@ -27,11 +27,11 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'package:opaldb/src/identity/odb_stamp.dart';
-import 'package:opaldb/src/nodes/doc/doc_shape.dart';
-import 'package:opaldb/src/nodes/ops/node_entry.dart';
-import 'package:opaldb/src/nodes/ops/node_op.dart';
-import 'package:opaldb/src/nodes/ops/node_value.dart';
+import '../../identity/odb_stamp.dart';
+import '../ops/node_entry.dart';
+import '../ops/node_op.dart';
+import '../ops/node_value.dart';
+import 'doc_shape.dart';
 
 /// A document of nodes as a view reads it and a store applies operations
 /// to it, whichever side holds it: `NodeDoc` in Dart, or `NativeNodeDoc`

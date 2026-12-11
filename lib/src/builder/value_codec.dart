@@ -29,7 +29,7 @@
 
 import 'package:analyzer/dart/element/element.dart';
 import 'package:analyzer/dart/element/type.dart';
-import 'package:opaldb/src/builder/names_reader.dart';
+import 'names_reader.dart';
 
 /// The codec of `opaldb` that writes one value type as text and reads it
 /// back, named in the descriptor the generator writes for each field.
@@ -44,11 +44,7 @@ import 'package:opaldb/src/builder/names_reader.dart';
 /// ```
 final class ValueCodec {
   /// The codec of [kind], which takes no argument: `const OdbIntCodec()`.
-  const ValueCodec.plain(this.kind)
-    : enumName = '',
-      enumValues = const [],
-      enumStored = const [],
-      enumNames = null;
+  const ValueCodec.plain(this.kind) : enumName = '', enumValues = const [], enumStored = const [], enumNames = null;
 
   /// The codec of the enum [enumName], whose values are written as
   /// [enumValues] in XML and kept as [enumStored] in the journals, as its

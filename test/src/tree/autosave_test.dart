@@ -72,8 +72,7 @@ void main() {
 
   tearDown(() => folder.deleteSync(recursive: true));
 
-  Future<Bookstore> reread() async =>
-      (await opened(folder.path)).bookstore.getSync();
+  Future<Bookstore> reread() async => (await opened(folder.path)).bookstore.getSync();
 
   test('saves a change of a model read from a file without any call', () async {
     library.bookstore.getSync().name.set('Uptown');

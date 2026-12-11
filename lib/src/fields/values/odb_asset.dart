@@ -32,11 +32,12 @@ import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart' as crypto;
 import 'package:meta/meta.dart';
-import 'package:opaldb/src/fields/values/file_digest.dart';
-import 'package:opaldb/src/journal/durable_temporary.dart';
-import 'package:opaldb/src/media/asset_fetch.dart';
-import 'package:opaldb/src/media/asset_form.dart';
 import 'package:path/path.dart' as p;
+
+import '../../journal/durable_temporary.dart';
+import '../../media/asset_fetch.dart';
+import '../../media/asset_form.dart';
+import 'file_digest.dart';
 
 /// A file a model holds: its name, its media type, its size and the
 /// SHA-256 of its bytes, which name it in the tree.
@@ -104,8 +105,7 @@ final class OdbAsset {
     String type = defaultType,
   }) {
     if (_startsAsPng(bytes)) {
-      final source = File(p.join(_staging.path, '${_unique()}.source'))
-        ..writeAsBytesSync(bytes);
+      final source = File(p.join(_staging.path, '${_unique()}.source'))..writeAsBytesSync(bytes);
       try {
         if (_canonical(source, name, type) case final asset?) return asset;
       } finally {
@@ -193,13 +193,11 @@ final class OdbAsset {
   /// copies them into a tree, in the temporary folder of the system,
   /// which clears it.
   static Directory get _staging =>
-      Directory(p.join(Directory.systemTemp.path, 'opaldb-staging'))
-        ..createSync(recursive: true);
+      Directory(p.join(Directory.systemTemp.path, 'opaldb-staging'))..createSync(recursive: true);
 
   /// A name no other file of the staging folder takes, from this process
   /// and the time.
-  static String _unique() =>
-      '$pid-${DateTime.now().microsecondsSinceEpoch}-${_count++}';
+  static String _unique() => '$pid-${DateTime.now().microsecondsSinceEpoch}-${_count++}';
 
   /// The number of names [_unique] gave in this isolate.
   static int _count = 0;
@@ -271,9 +269,7 @@ final class OdbAsset {
   /// or the tree it was read from holds them already, which a tree whose
   /// pull has not brought them yet may not do.
   bool get isAvailable =>
-      _bytes != null ||
-      _file != null ||
-      (_folder != null && StoredAsset.find(_folder, sha256) != null);
+      _bytes != null || _file != null || (_folder != null && StoredAsset.find(_folder, sha256) != null);
 
   /// The preview of this file when it is a picture: a lossy WebP at most
   /// 512 pixels on its longer side, a few tens of kilobytes, which a
@@ -487,11 +483,7 @@ final class OdbAsset {
 
   @override
   bool operator ==(Object other) =>
-      other is OdbAsset &&
-      other.sha256 == sha256 &&
-      other.size == size &&
-      other.name == name &&
-      other.type == type;
+      other is OdbAsset && other.sha256 == sha256 && other.size == size && other.name == name && other.type == type;
 
   @override
   int get hashCode => Object.hash(sha256, size, name, type);

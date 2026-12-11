@@ -52,9 +52,7 @@ Future<void> main(List<String> arguments) async {
   final [folder, mode, tag, count, ...rest] = arguments;
   Directory(folder).createSync(recursive: true);
   final library = Library();
-  final writer = rest.isEmpty
-      ? null
-      : await OdbWriter.fromPrivateKey(rest.first);
+  final writer = rest.isEmpty ? null : await OdbWriter.fromPrivateKey(rest.first);
   if (!await library.initialize(path: folder, writer: writer)) exit(2);
   switch (mode) {
     case 'add':
@@ -70,8 +68,7 @@ Future<void> main(List<String> arguments) async {
     case 'count':
       for (var index = 0; index < int.parse(count); index++) {
         await library.bookstore.update(
-          (store) =>
-              store.name.set('${int.parse(store.name.value ?? '0') + 1}'),
+          (store) => store.name.set('${int.parse(store.name.value ?? '0') + 1}'),
         );
       }
     case 'forever':

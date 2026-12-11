@@ -82,8 +82,7 @@ void main() {
 
     // Act
     await Future.wait([
-      for (var index = 0; index < sizes.length; index++)
-        Isolate.run(() => _writeWhole(target, index, sizes[index])),
+      for (var index = 0; index < sizes.length; index++) Isolate.run(() => _writeWhole(target, index, sizes[index])),
     ]);
 
     // Assert
@@ -106,8 +105,7 @@ void main() {
 
     // Act
     await Future.wait([
-      for (final source in sources)
-        Isolate.run(() => _linkOrCopy(source.path, target)),
+      for (final source in sources) Isolate.run(() => _linkOrCopy(source.path, target)),
     ]);
 
     // Assert
@@ -121,8 +119,7 @@ void main() {
     final old = File(p.join(folder.path, 'a.zst.writing'))
       ..writeAsStringSync('left by an earlier version')
       ..setLastModifiedSync(DateTime.now().subtract(const Duration(days: 2)));
-    final live = DurableTemporary.beside(p.join(folder.path, 'a.zst'))
-      ..writeAsStringSync('still written');
+    final live = DurableTemporary.beside(p.join(folder.path, 'a.zst'))..writeAsStringSync('still written');
     final target = File(p.join(folder.path, 'a.zst'))
       ..writeAsStringSync('the file itself')
       ..setLastModifiedSync(DateTime.now().subtract(const Duration(days: 2)));
@@ -152,5 +149,4 @@ void _writeWhole(String target, int value, int size) {
 }
 
 /// Links or copies [source] into [target].
-void _linkOrCopy(String source, String target) =>
-    linkOrCopy(File(source), File(target));
+void _linkOrCopy(String source, String target) => linkOrCopy(File(source), File(target));

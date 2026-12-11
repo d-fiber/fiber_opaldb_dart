@@ -27,7 +27,7 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'package:opaldb/src/builder/value_codec.dart';
+import 'value_codec.dart';
 
 /// Where a field is written in its model's element.
 enum Role {

@@ -48,9 +48,7 @@ external int opaldbPageDeflateBound(int length);
 /// the pages, writes them at [output], which has room for [capacity]
 /// bytes, and their number at [written], and gives zero; gives a negative
 /// code, writing nothing, for a null pointer or an output too small.
-@Native<
-  Int32 Function(Pointer<Uint8>, Size, Pointer<Uint8>, Size, Pointer<Uint64>)
->(
+@Native<Int32 Function(Pointer<Uint8>, Size, Pointer<Uint8>, Size, Pointer<Uint64>)>(
   symbol: 'opaldb_page_deflate',
   isLeaf: true,
 )

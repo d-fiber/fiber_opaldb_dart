@@ -29,7 +29,7 @@
 
 import 'dart:io';
 
-import 'package:opaldb/src/media/native.dart';
+import 'native.dart';
 
 /// How much a stored file may unpack to and how many pixels a picture may
 /// hold, for the whole process, so that a small file from a peer never

@@ -27,16 +27,16 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'package:opaldb/src/identity/odb_clock.dart';
-import 'package:opaldb/src/identity/odb_positions.dart';
-import 'package:opaldb/src/nodes/ops/node_op.dart';
-import 'package:opaldb/src/nodes/ops/node_value.dart';
-import 'package:opaldb/src/nodes/ops/node_values_map.dart';
-import 'package:opaldb/src/nodes/view/model_node_ids.dart';
-import 'package:opaldb/src/nodes/view/node_values.dart';
-import 'package:opaldb/src/schema/odb_field.dart';
-import 'package:opaldb/src/schema/odb_model_type.dart';
-import 'package:opaldb/src/xml/odb_entity_mapping.dart';
+import '../../identity/odb_clock.dart';
+import '../../identity/odb_positions.dart';
+import '../../schema/odb_field.dart';
+import '../../schema/odb_model_type.dart';
+import '../../xml/odb_entity_mapping.dart';
+import '../ops/node_op.dart';
+import '../ops/node_value.dart';
+import '../ops/node_values_map.dart';
+import 'model_node_ids.dart';
+import 'node_values.dart';
 
 /// The operations that create [model], of [kind], and everything it holds,
 /// at [place], or as a root without place, each stamped by [clock].
@@ -114,8 +114,7 @@ final class _Flattening<M extends Object> implements OdbFieldVisitor<M, void> {
   final values = NodeValues();
 
   /// The place [key] of the field [field] of this node.
-  NodePlace _placeIn(OdbField<M> field, String key) =>
-      NodePlace(id, field.storedName, key);
+  NodePlace _placeIn(OdbField<M> field, String key) => NodePlace(id, field.storedName, key);
 
   @override
   void value<T extends Object>(OdbValueField<M, T> field) {

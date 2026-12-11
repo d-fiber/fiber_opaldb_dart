@@ -93,17 +93,12 @@ final class OdbStamp implements Comparable<OdbStamp> {
   /// [compareTo] it took a fifth of a save of a million books.
   @override
   bool operator ==(Object other) =>
-      other is OdbStamp &&
-      wall == other.wall &&
-      counter == other.counter &&
-      replica == other.replica;
+      other is OdbStamp && wall == other.wall && counter == other.counter && replica == other.replica;
 
   /// A hash of the three fields, mixed by multiplications rather than by
   /// `Object.hash`, which a map of a million nodes calls at each lookup.
   @override
-  int get hashCode =>
-      ((wall * 0x9E3779B1 + counter) * 0x85EBCA77 ^ replica.hashCode) &
-      0x3FFFFFFF;
+  int get hashCode => ((wall * 0x9E3779B1 + counter) * 0x85EBCA77 ^ replica.hashCode) & 0x3FFFFFFF;
 
   @override
   String toString() => '$wall:$counter:$replica';

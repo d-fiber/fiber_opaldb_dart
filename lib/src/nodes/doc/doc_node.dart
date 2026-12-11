@@ -27,8 +27,8 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'package:opaldb/src/identity/odb_stamp.dart';
-import 'package:opaldb/src/nodes/ops/node_value.dart';
+import '../../identity/odb_stamp.dart';
+import '../ops/node_value.dart';
 
 /// One node of a document: its place, its values, and whether it was
 /// removed, each with the stamp of the write that holds it.

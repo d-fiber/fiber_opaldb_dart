@@ -29,24 +29,24 @@
 
 import 'dart:typed_data';
 
-import 'package:opaldb/src/crypto/odb_crypto.dart';
-import 'package:opaldb/src/engine/odb_changed_seals.dart';
-import 'package:opaldb/src/engine/odb_model_cleanness.dart';
-import 'package:opaldb/src/engine/odb_model_rebase.dart';
-import 'package:opaldb/src/engine/odb_model_refresh.dart';
-import 'package:opaldb/src/engine/odb_new_assets.dart';
-import 'package:opaldb/src/fields/values/odb_asset.dart';
-import 'package:opaldb/src/identity/odb_clock.dart';
-import 'package:opaldb/src/nodes/doc/node_source.dart';
-import 'package:opaldb/src/nodes/ops/node_op.dart';
-import 'package:opaldb/src/nodes/ops/node_value.dart';
-import 'package:opaldb/src/nodes/view/node_diff.dart';
-import 'package:opaldb/src/nodes/view/node_flatten.dart';
-import 'package:opaldb/src/nodes/view/node_reach.dart';
-import 'package:opaldb/src/nodes/view/node_view.dart';
-import 'package:opaldb/src/schema/odb_model_type.dart';
-import 'package:opaldb/src/xml/xml_model_rendering.dart';
-import 'package:opaldb/src/xml/xml_sealed_places.dart';
+import '../crypto/odb_crypto.dart';
+import '../fields/values/odb_asset.dart';
+import '../identity/odb_clock.dart';
+import '../nodes/doc/node_source.dart';
+import '../nodes/ops/node_op.dart';
+import '../nodes/ops/node_value.dart';
+import '../nodes/view/node_diff.dart';
+import '../nodes/view/node_flatten.dart';
+import '../nodes/view/node_reach.dart';
+import '../nodes/view/node_view.dart';
+import '../schema/odb_model_type.dart';
+import '../xml/xml_model_rendering.dart';
+import '../xml/xml_sealed_places.dart';
+import 'odb_changed_seals.dart';
+import 'odb_model_cleanness.dart';
+import 'odb_model_rebase.dart';
+import 'odb_model_refresh.dart';
+import 'odb_new_assets.dart';
 
 /// The engine of `opaldb` bound to the root [type] of a file, which a
 /// `FileOdb` reads, writes and seals its models through.
@@ -86,8 +86,7 @@ final class OdbFileCodec<M extends Object> {
   /// A model of the root read from [view], of its own, for a caller
   /// ([NodeView.read]): its sealed fields closed, and each field calling
   /// [onEdited] at a change, for a model the tree hands out live.
-  Object read(NodeView<Object> view, {void Function()? onEdited}) =>
-      (view as NodeView<M>).read(onEdited: onEdited);
+  Object read(NodeView<Object> view, {void Function()? onEdited}) => (view as NodeView<M>).read(onEdited: onEdited);
 
   /// The operations that turn [view] into [model], a model read from it
   /// that a caller changed, stamped by [clock].
@@ -96,8 +95,7 @@ final class OdbFileCodec<M extends Object> {
 
   /// The creations of [model], a root, and of everything it holds, stamped
   /// by [clock].
-  List<NodeOp> flatten(Object model, OdbClock clock) =>
-      flattenNodes<M>(type, model as M, null, clock);
+  List<NodeOp> flatten(Object model, OdbClock clock) => flattenNodes<M>(type, model as M, null, clock);
 
   /// The nodes the model of [doc] reaches, which a compaction keeps.
   Set<NodeId> reached(NodeSource doc) => reachedNodes<M>(type, doc);
@@ -140,6 +138,5 @@ final class OdbFileCodec<M extends Object> {
   List<OdbAsset> newAssetsOf(Object model) => newAssets<M>(type, model as M);
 
   /// The sealed fields of [model] that may hold a value to seal.
-  List<OdbChangedSeal> changedSealsOf(Object model) =>
-      changedSeals<M>(type, model as M, type.storedName!);
+  List<OdbChangedSeal> changedSealsOf(Object model) => changedSeals<M>(type, model as M, type.storedName!);
 }

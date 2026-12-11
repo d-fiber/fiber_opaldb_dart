@@ -41,8 +41,7 @@ import '../support/waiting.dart';
 
 /// The XML each library gives of its bookstore, one per library.
 Set<String> textsOf(Iterable<Library> libraries) => {
-  for (final library in libraries)
-    xmlFileText(library.bookstore.getSync().toXml()),
+  for (final library in libraries) xmlFileText(library.bookstore.getSync().toXml()),
 };
 
 void main() {
@@ -81,8 +80,7 @@ void main() {
         final random = Random(seed);
         final change = Change(seed);
         final libraries = [
-          for (var index = 0; index < 3; index++)
-            await open(path, writers[index]),
+          for (var index = 0; index < 3; index++) await open(path, writers[index]),
         ];
         await libraries[0].bookstore.save(change.draw.bookstore());
 

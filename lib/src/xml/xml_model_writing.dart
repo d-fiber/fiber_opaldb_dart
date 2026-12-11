@@ -27,14 +27,15 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'package:opaldb/src/fields/values/sealed_value.dart';
-import 'package:opaldb/src/schema/odb_field.dart';
-import 'package:opaldb/src/schema/odb_map_names.dart';
-import 'package:opaldb/src/schema/odb_model_type.dart';
-import 'package:opaldb/src/schema/odb_value_codec.dart';
-import 'package:opaldb/src/xml/field_texts.dart';
-import 'package:opaldb/src/xml/writing.dart';
 import 'package:xml/xml.dart';
+
+import '../fields/values/sealed_value.dart';
+import '../schema/odb_field.dart';
+import '../schema/odb_map_names.dart';
+import '../schema/odb_model_type.dart';
+import '../schema/odb_value_codec.dart';
+import 'field_texts.dart';
+import 'writing.dart';
 
 /// The element of [model], of [type], named [name] or, for a root, after
 /// its own element.
@@ -105,8 +106,7 @@ XmlElement _valueElement<T extends Object>(
 };
 
 /// Collects the attributes and the children of [model].
-final class _ElementWriter<M extends Object>
-    implements OdbFieldVisitor<M, void> {
+final class _ElementWriter<M extends Object> implements OdbFieldVisitor<M, void> {
   /// The writer of [model], of [type], under the names [isStored] says.
   _ElementWriter(this.type, this.model, {required this.isStored});
 
@@ -196,38 +196,36 @@ final class _ElementWriter<M extends Object>
   }
 
   @override
-  void valueList<V extends Object>(OdbValueListField<M, V> field) =>
-      children.add(
-        XmlElement.tag(
-          field.nameIn(isStored: isStored),
-          children: [
-            for (final entry in field.holderOf(model))
-              _valueElement(
-                field.entryName,
-                field.codec,
-                entry,
-                isStored: isStored,
-              ),
-          ],
-        ),
-      );
+  void valueList<V extends Object>(OdbValueListField<M, V> field) => children.add(
+    XmlElement.tag(
+      field.nameIn(isStored: isStored),
+      children: [
+        for (final entry in field.holderOf(model))
+          _valueElement(
+            field.entryName,
+            field.codec,
+            entry,
+            isStored: isStored,
+          ),
+      ],
+    ),
+  );
 
   @override
-  void modelList<C extends Object>(OdbModelListField<M, C> field) =>
-      children.add(
-        XmlElement.tag(
-          field.nameIn(isStored: isStored),
-          children: [
-            for (final entry in field.holderOf(model))
-              writeKind(
-                field.kind,
-                entry,
-                field.entryNameIn(isStored: isStored),
-                isStored: isStored,
-              ),
-          ],
-        ),
-      );
+  void modelList<C extends Object>(OdbModelListField<M, C> field) => children.add(
+    XmlElement.tag(
+      field.nameIn(isStored: isStored),
+      children: [
+        for (final entry in field.holderOf(model))
+          writeKind(
+            field.kind,
+            entry,
+            field.entryNameIn(isStored: isStored),
+            isStored: isStored,
+          ),
+      ],
+    ),
+  );
 
   @override
   void valueMap<K extends Object, V extends Object>(

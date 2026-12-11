@@ -27,11 +27,11 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'package:opaldb/src/nodes/doc/node_doc.dart';
-import 'package:opaldb/src/nodes/doc/node_source.dart';
-import 'package:opaldb/src/nodes/ops/node_value.dart';
-import 'package:opaldb/src/schema/odb_field.dart';
-import 'package:opaldb/src/schema/odb_model_type.dart';
+import '../../schema/odb_field.dart';
+import '../../schema/odb_model_type.dart';
+import '../doc/node_doc.dart';
+import '../doc/node_source.dart';
+import '../ops/node_value.dart';
 
 /// The ids of every node decoded that the model of the root of [doc], of
 /// [type], reaches: the root, the model of each object field, each entry

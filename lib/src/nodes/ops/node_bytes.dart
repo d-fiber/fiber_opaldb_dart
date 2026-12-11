@@ -195,8 +195,7 @@ final class NodeWriter {
   Uint8List get written => Uint8List.sublistView(_buffer, 0, _length);
 
   /// The bytes written.
-  Uint8List toBytes() =>
-      Uint8List.fromList(Uint8List.sublistView(_buffer, 0, _length));
+  Uint8List toBytes() => Uint8List.fromList(Uint8List.sublistView(_buffer, 0, _length));
 }
 
 /// Bytes read one value after the other, as [NodeWriter] writes them.
@@ -337,12 +336,7 @@ int _sliced(Uint8List bytes, int start, int stop) {
   var crc = 0xFFFFFFFF;
   var at = start;
   while (at + 8 <= stop) {
-    final low =
-        crc ^
-        (bytes[at] |
-            bytes[at + 1] << 8 |
-            bytes[at + 2] << 16 |
-            bytes[at + 3] << 24);
+    final low = crc ^ (bytes[at] | bytes[at + 1] << 8 | bytes[at + 2] << 16 | bytes[at + 3] << 24);
     crc =
         t7[low & 0xFF] ^
         t6[(low >> 8) & 0xFF] ^
@@ -396,18 +390,11 @@ final class _NativeCrc {
       );
       final process = DynamicLibrary.process();
       return _NativeCrc(
-        zlib.lookupFunction<
-          Uint64 Function(Uint64, Pointer<Uint8>, Uint32),
-          int Function(int, Pointer<Uint8>, int)
-        >('crc32'),
-        process.lookupFunction<
-          Pointer<Uint8> Function(IntPtr),
-          Pointer<Uint8> Function(int)
-        >('malloc'),
-        process.lookupFunction<
-          Void Function(Pointer<Uint8>),
-          void Function(Pointer<Uint8>)
-        >('free'),
+        zlib.lookupFunction<Uint64 Function(Uint64, Pointer<Uint8>, Uint32), int Function(int, Pointer<Uint8>, int)>(
+          'crc32',
+        ),
+        process.lookupFunction<Pointer<Uint8> Function(IntPtr), Pointer<Uint8> Function(int)>('malloc'),
+        process.lookupFunction<Void Function(Pointer<Uint8>), void Function(Pointer<Uint8>)>('free'),
       );
     } on Object {
       return null;

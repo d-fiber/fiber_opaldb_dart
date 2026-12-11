@@ -52,8 +52,7 @@ void main() {
   });
 
   test('forces a file whose path holds letters beyond ASCII', () {
-    final file = File(p.join(folder.path, 'élan ünï.log'))
-      ..writeAsBytesSync([3]);
+    final file = File(p.join(folder.path, 'élan ünï.log'))..writeAsBytesSync([3]);
     expect(DiskSync.file(file), !Platform.isWindows);
   });
 }

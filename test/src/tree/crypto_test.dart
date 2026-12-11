@@ -49,8 +49,7 @@ Uint8List checkedAgain(Uint8List bytes) {
   while (!input.isDone) {
     final size = input.uint();
     final start = input.at;
-    if (bytes[start] == BatchRecord.tag ||
-        bytes[start] == BatchRecord.wholeTag) {
+    if (bytes[start] == BatchRecord.tag || bytes[start] == BatchRecord.wholeTag) {
       final head = NodeReader(bytes, start + 1);
       final length = head.uint();
       final crcAt = head.at;
@@ -498,8 +497,7 @@ void main() {
             (file) => file.path.endsWith('.log'),
           );
       final bytes = journal.readAsBytesSync();
-      final at =
-          latin1.decode(bytes).indexOf(sealedPrefix) + sealedPrefix.length;
+      final at = latin1.decode(bytes).indexOf(sealedPrefix) + sealedPrefix.length;
       bytes[at] = bytes[at] == 0x41 ? 0x42 : 0x41;
       journal.writeAsBytesSync(checkedAgain(bytes));
       final safe = (await vaultWith(key)).safe.getSync();

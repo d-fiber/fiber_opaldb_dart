@@ -32,13 +32,13 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
-import 'package:opaldb/src/identity/odb_stamp.dart';
-import 'package:opaldb/src/nodes/ops/node_bytes.dart';
-import 'package:opaldb/src/nodes/ops/node_entry.dart';
-import 'package:opaldb/src/nodes/ops/node_op.dart';
-import 'package:opaldb/src/nodes/ops/node_value.dart';
-import 'package:opaldb/src/nodes/ops/node_writers.dart';
-import 'package:opaldb/src/nodes/pages/native.dart';
+import '../../identity/odb_stamp.dart';
+import '../ops/node_bytes.dart';
+import '../ops/node_entry.dart';
+import '../ops/node_op.dart';
+import '../ops/node_value.dart';
+import '../ops/node_writers.dart';
+import 'native.dart';
 
 /// A run of consecutive entries of one list of a document, with everything
 /// they hold, kept as the bytes a compaction wrote until a read needs them.
@@ -138,8 +138,7 @@ final class NodePage {
     final count = input.uint();
     final removals = input.uint();
     final latests = [
-      for (var index = input.uint(); index > 0; index--)
-        writers.readStamp(input),
+      for (var index = input.uint(); index > 0; index--) writers.readStamp(input),
     ];
     final filter = NodeIdFilter.readFrom(input);
     final digest = input.take(32);
@@ -256,12 +255,10 @@ final class NodePage {
   });
 
   /// Whether [key] lies between the first and the last key of the page.
-  bool covers(String key) =>
-      first.compareTo(key) <= 0 && key.compareTo(last) <= 0;
+  bool covers(String key) => first.compareTo(key) <= 0 && key.compareTo(last) <= 0;
 
   /// Whether the keys of the page and those of [other] meet.
-  bool meets(NodePage other) =>
-      first.compareTo(other.last) <= 0 && other.first.compareTo(last) <= 0;
+  bool meets(NodePage other) => first.compareTo(other.last) <= 0 && other.first.compareTo(last) <= 0;
 
   /// Writes the head and the body of this page, the parent through
   /// [writers] of the journal.
@@ -332,8 +329,7 @@ final class NodePage {
   static final _inflate = ZLibDecoder(raw: true);
 
   /// The digest of [body], 32 bytes.
-  static Uint8List digestOf(Uint8List body) =>
-      Uint8List.fromList(sha256.convert(body).bytes);
+  static Uint8List digestOf(Uint8List body) => Uint8List.fromList(sha256.convert(body).bytes);
 
   /// Keeps in [latests], by writer, the latest stamp of [op] and of the
   /// creations it holds.
@@ -357,9 +353,7 @@ final class NodePage {
         for (final held in inner) {
           _idsOf(held, ids);
         }
-      case NodeSetOp(:final node) ||
-          NodePlaceOp(:final node) ||
-          NodeRemoveOp(:final node):
+      case NodeSetOp(:final node) || NodePlaceOp(:final node) || NodeRemoveOp(:final node):
         ids.add(node);
       case NodeRootOp():
     }

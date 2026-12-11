@@ -53,13 +53,11 @@ Book book(String title) => Book()
 
 List<String> titlesOf(Library library) => [
   if (library.bookstore.exists)
-    for (final entry in library.bookstore.getSync().books)
-      entry.title.value.text.value,
+    for (final entry in library.bookstore.getSync().books) entry.title.value.text.value,
 ];
 
-String stateOf(Library library) => library.bookstore.exists
-    ? library.bookstore.getSync().toXml().toXmlString()
-    : 'none';
+String stateOf(Library library) =>
+    library.bookstore.exists ? library.bookstore.getSync().toXml().toXmlString() : 'none';
 
 Future<void> add(Library library, String title) => library.bookstore.exists
     ? library.bookstore.update((store) => store.books.addModel(book(title)))
@@ -192,10 +190,7 @@ void main() {
     expect(store.name.value, anyOf('By a', 'By b'));
     expect(titlesOf(libraries[0]), unorderedEquals(['one', 'two', 'c']));
     expect(
-      store.books
-          .firstWhere((entry) => entry.title.value.text.value == 'two')
-          .author
-          .value,
+      store.books.firstWhere((entry) => entry.title.value.text.value == 'two').author.value,
       'Author b',
     );
   });
@@ -507,8 +502,7 @@ void main() {
             version: 1,
             migrate: (migrating) {
               for (final volume in migrating.content.shelf.value.volumes) {
-                if (migrating.stored(volume).valueOf('size')
-                    case final String size) {
+                if (migrating.stored(volume).valueOf('size') case final String size) {
                   volume.pages.set(int.parse(size));
                 }
               }

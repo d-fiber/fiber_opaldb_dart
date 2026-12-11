@@ -31,12 +31,12 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:meta/meta.dart';
-import 'package:opaldb/src/fields/collections/list_odb.dart';
-import 'package:opaldb/src/fields/collections/map_odb.dart';
-import 'package:opaldb/src/fields/values/sealed_value.dart';
-import 'package:opaldb/src/schema/odb_map_names.dart';
-import 'package:opaldb/src/schema/odb_model_type.dart';
-import 'package:opaldb/src/schema/odb_value_codec.dart';
+import '../fields/collections/list_odb.dart';
+import '../fields/collections/map_odb.dart';
+import '../fields/values/sealed_value.dart';
+import 'odb_map_names.dart';
+import 'odb_model_type.dart';
+import 'odb_value_codec.dart';
 
 /// One field of a model as its file holds it: an attribute, a value or model
 /// element, a list or a map.
@@ -47,8 +47,7 @@ sealed class OdbField<M extends Object> {
   /// The field [name] of the class, written as the attribute or element
   /// [xmlName], its name in the files once [earlierNames] in turn, the
   /// latest first.
-  OdbField(this.name, {String? xmlName, this.earlierNames = const []})
-    : xmlName = xmlName ?? name;
+  OdbField(this.name, {String? xmlName, this.earlierNames = const []}) : xmlName = xmlName ?? name;
 
   /// The Dart name of the field, which a refusal names.
   final String name;
@@ -70,9 +69,7 @@ sealed class OdbField<M extends Object> {
   /// older programs that still know the field by its first name included,
   /// reads and writes the same value, and a value sealed before a rename
   /// still opens.
-  late final String storedName = earlierNames.isEmpty
-      ? xmlName
-      : earlierNames.last;
+  late final String storedName = earlierNames.isEmpty ? xmlName : earlierNames.last;
 
   /// Every name a read finds the field under, in the order it looks for
   /// them: [xmlName], then [earlierNames], the latest first.
@@ -93,9 +90,7 @@ sealed class OdbField<M extends Object> {
 
   /// The UTF-8 of [storedName], the bytes of [nameBytes] for a field
   /// written under its stored name.
-  late final Uint8List storedBytes = isStoredAsWritten
-      ? nameBytes
-      : utf8.encode(storedName);
+  late final Uint8List storedBytes = isStoredAsWritten ? nameBytes : utf8.encode(storedName);
 
   /// The name the field writes in the form [isStored] says: [storedName]
   /// in the XML the journals keep, a model sealed whole, [xmlName] in the
@@ -160,8 +155,7 @@ abstract interface class OdbFieldVisitor<M extends Object, R> {
 }
 
 /// A value: an attribute, or an element that holds its text.
-final class OdbValueField<M extends Object, T extends Object>
-    extends OdbField<M> {
+final class OdbValueField<M extends Object, T extends Object> extends OdbField<M> {
   /// The field [name] of a model, reached by [holderOf] and written by
   /// [codec], as an element unless [isAttribute], required unless
   /// [isRequired] is false, sealed when [isSealed].
@@ -198,8 +192,7 @@ final class OdbValueField<M extends Object, T extends Object>
   /// `@` (`loan@token`), that of an element as [OdbField.bindingIn] says.
   @override
   @internal
-  String bindingIn(String path) =>
-      isAttribute ? '$path@$storedName' : super.bindingIn(path);
+  String bindingIn(String path) => isAttribute ? '$path@$storedName' : super.bindingIn(path);
 
   /// The text of the value [model] holds in the clear, which a seal seals,
   /// or `null` when it holds none or is not open.
@@ -215,8 +208,7 @@ final class OdbValueField<M extends Object, T extends Object>
 
 /// A model held by an `ObjectOdb` or its optional field, written as the
 /// element of the field.
-final class OdbObjectField<M extends Object, C extends Object>
-    extends OdbField<M> {
+final class OdbObjectField<M extends Object, C extends Object> extends OdbField<M> {
   /// The field [name] of a model, reached by [holderOf], holding a model
   /// of [kind], required unless [isRequired] is false, sealed whole when
   /// [isSealed].
@@ -249,8 +241,7 @@ final class OdbObjectField<M extends Object, C extends Object>
 }
 
 /// A list of values, `<field><entry>text</entry>...</field>`.
-final class OdbValueListField<M extends Object, E extends Object>
-    extends OdbField<M> {
+final class OdbValueListField<M extends Object, E extends Object> extends OdbField<M> {
   /// The field [name] of a model, reached by [holderOf], each entry an
   /// element [entryName] written by [codec].
   OdbValueListField(
@@ -279,8 +270,7 @@ final class OdbValueListField<M extends Object, E extends Object>
 }
 
 /// A list of models, `<field><entry ...>...</entry>...</field>`.
-final class OdbModelListField<M extends Object, E extends Object>
-    extends OdbField<M> {
+final class OdbModelListField<M extends Object, E extends Object> extends OdbField<M> {
   /// The field [name] of a model, reached by [holderOf], each entry an
   /// element [entryName] holding a model of [kind].
   OdbModelListField(
@@ -308,16 +298,14 @@ final class OdbModelListField<M extends Object, E extends Object>
   /// in the stored form, the first name of the class of the entries, so
   /// that a sealed text bound under an entry stays where it was bound.
   @internal
-  String entryNameIn({required bool isStored}) =>
-      isStored ? kind.asType?.storedName ?? entryName : entryName;
+  String entryNameIn({required bool isStored}) => isStored ? kind.asType?.storedName ?? entryName : entryName;
 
   /// The place, from [path], of each entry, whose sealed fields are bound
   /// under it: `bookstore/books/book`, after the first name of the class
   /// of the entries, which neither a rename of the class nor
   /// `.entriesNamed(...)` moves.
   @internal
-  String entryBindingIn(String path) =>
-      '${bindingIn(path)}/${entryNameIn(isStored: true)}';
+  String entryBindingIn(String path) => '${bindingIn(path)}/${entryNameIn(isStored: true)}';
 
   @override
   R accept<R>(OdbFieldVisitor<M, R> visitor) => visitor.modelList(this);
@@ -325,12 +313,7 @@ final class OdbModelListField<M extends Object, E extends Object>
 
 /// A map of values,
 /// `<field><entry><key>k</key><value>v</value></entry>...</field>`.
-final class OdbValueMapField<
-  M extends Object,
-  K extends Object,
-  V extends Object
->
-    extends OdbField<M> {
+final class OdbValueMapField<M extends Object, K extends Object, V extends Object> extends OdbField<M> {
   /// The field [name] of a model, reached by [holderOf], its keys written by
   /// [keyCodec] and its values by [codec].
   OdbValueMapField(
@@ -357,12 +340,7 @@ final class OdbValueMapField<
 
 /// A map of models, each `<value>` holding the attributes and children of
 /// its model.
-final class OdbModelMapField<
-  M extends Object,
-  K extends Object,
-  V extends Object
->
-    extends OdbField<M> {
+final class OdbModelMapField<M extends Object, K extends Object, V extends Object> extends OdbField<M> {
   /// The field [name] of a model, reached by [holderOf], its keys written by
   /// [keyCodec] and its values models of [kind].
   OdbModelMapField(
@@ -386,8 +364,7 @@ final class OdbModelMapField<
   /// The place, from [path], of each value, whose sealed fields are bound
   /// under it: `library/loans/entry/value`.
   @internal
-  String valueBindingIn(String path) =>
-      '${bindingIn(path)}/$xmlMapEntryName/$xmlMapValueName';
+  String valueBindingIn(String path) => '${bindingIn(path)}/$xmlMapEntryName/$xmlMapValueName';
 
   @override
   R accept<R>(OdbFieldVisitor<M, R> visitor) => visitor.modelMap(this);

@@ -400,8 +400,7 @@ void main() {
     Bookstore stocked(int count) => Bookstore()
       ..name.set('Downtown')
       ..books.addAllModels([
-        for (var index = 0; index < count; index++)
-          book('Book $index', author: 'Author ${index % 7}'),
+        for (var index = 0; index < count; index++) book('Book $index', author: 'Author ${index % 7}'),
       ]);
 
     String expected(Bookstore store) => xmlFileText(store.toXml());
@@ -457,8 +456,7 @@ void main() {
       await library.bookstore.save(store);
       expect(
         [
-          for (var index = 0; index < 1000; index++)
-            store.books.reachedAt(index),
+          for (var index = 0; index < 1000; index++) store.books.reachedAt(index),
         ].nonNulls,
         isEmpty,
       );

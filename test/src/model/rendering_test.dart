@@ -89,8 +89,7 @@ final class Draw {
 
   String text() => _random.nextInt(3) == 0
       ? String.fromCharCodes([
-          for (var i = 0; i < _random.nextInt(12); i++)
-            _random.nextInt(0x3000) + 1,
+          for (var i = 0; i < _random.nextInt(12); i++) _random.nextInt(0x3000) + 1,
         ])
       : awkward[_random.nextInt(awkward.length)];
 
@@ -165,8 +164,7 @@ final class Draw {
     ..outline.setModel(maybe(() => section(0)))
     ..scores.set({for (var i = 0; i < whole(4); i++) text(): whole(100)})
     ..opened.set({
-      for (var i = 0; i < whole(3); i++)
-        shade(): DateTime.utc(2000 + whole(30), 1 + whole(12)),
+      for (var i = 0; i < whole(3); i++) shade(): DateTime.utc(2000 + whole(30), 1 + whole(12)),
     })
     ..rates.setModels({for (var i = 0; i < whole(4); i++) whole(50): amount()})
     ..contents.setModel(maybe(() => chapter(0)));
@@ -416,8 +414,7 @@ void main() {
               ..title.setModel(Title()..text.set('b$i'))
               ..author.set('a'),
         ]);
-      final copy = readThroughNodes($BookstoreOdb.odbType, store)
-        ..name.set('Downtown');
+      final copy = readThroughNodes($BookstoreOdb.odbType, store)..name.set('Downtown');
       expect(
         [for (var i = 0; i < 1000; i++) copy.books.reachedAt(i)].nonNulls,
         isEmpty,

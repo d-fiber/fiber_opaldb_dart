@@ -27,8 +27,8 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'package:opaldb/src/identity/odb_stamp.dart';
-import 'package:opaldb/src/nodes/ops/node_bytes.dart';
+import '../../identity/odb_stamp.dart';
+import 'node_bytes.dart';
 
 /// The writers and the names of fields a file of operations names, each by
 /// its index, so that a stamp takes a few bytes instead of the 22

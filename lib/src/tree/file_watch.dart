@@ -44,8 +44,7 @@ extension type const FileStamp._(String _text) implements Object {
   factory FileStamp.of(Iterable<File> files) {
     final parts = [
       for (final file in files)
-        if (file.statSync() case final stat
-            when stat.type != FileSystemEntityType.notFound)
+        if (file.statSync() case final stat when stat.type != FileSystemEntityType.notFound)
           '${file.path}:${stat.modified.microsecondsSinceEpoch}:${stat.size}',
     ];
     return parts.isEmpty ? missing : FileStamp._(parts.join('\n'));
@@ -53,8 +52,7 @@ extension type const FileStamp._(String _text) implements Object {
 
   /// The stamp of the entries [names] of a folder, which moves when one is
   /// added or removed, not when a file inside one changes.
-  factory FileStamp.ofNames(Iterable<String> names) =>
-      names.isEmpty ? missing : FileStamp._(names.join('\n'));
+  factory FileStamp.ofNames(Iterable<String> names) => names.isEmpty ? missing : FileStamp._(names.join('\n'));
 
   /// The stamp of files that are not there.
   static const missing = FileStamp._('');

@@ -27,11 +27,11 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'package:opaldb/src/fields/collections/list_odb.dart';
-import 'package:opaldb/src/fields/values/odb_asset.dart';
-import 'package:opaldb/src/schema/odb_field.dart';
-import 'package:opaldb/src/schema/odb_model_type.dart';
-import 'package:opaldb/src/schema/odb_value_codec.dart';
+import '../fields/collections/list_odb.dart';
+import '../fields/values/odb_asset.dart';
+import '../schema/odb_field.dart';
+import '../schema/odb_model_type.dart';
+import '../schema/odb_value_codec.dart';
 
 /// The files of [model], of [type], and of the models it holds, made here
 /// and not yet in a tree (`OdbAsset.bytes`, `OdbAsset.file`): a save writes
@@ -73,8 +73,7 @@ final class _NewAssets<M extends Object> implements OdbFieldVisitor<M, void> {
   }
 
   /// The entries of [list] it built: all of them for a list built here.
-  static Iterable<E> _built<E>(ListOdb<E> list) =>
-      list.source == null ? list : list.builtEntries;
+  static Iterable<E> _built<E>(ListOdb<E> list) => list.source == null ? list : list.builtEntries;
 
   @override
   void value<T extends Object>(OdbValueField<M, T> field) {

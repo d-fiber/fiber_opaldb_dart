@@ -27,20 +27,20 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'package:opaldb/src/identity/odb_stamp.dart';
-import 'package:opaldb/src/nodes/doc/doc_fields.dart';
-import 'package:opaldb/src/nodes/doc/doc_node.dart';
-import 'package:opaldb/src/nodes/doc/doc_shape.dart';
-import 'package:opaldb/src/nodes/doc/node_source.dart';
-import 'package:opaldb/src/nodes/doc/paged_order.dart';
-import 'package:opaldb/src/nodes/doc/undecoded_pages.dart';
-import 'package:opaldb/src/nodes/ops/node_entry.dart';
-import 'package:opaldb/src/nodes/ops/node_field.dart';
-import 'package:opaldb/src/nodes/ops/node_op.dart';
-import 'package:opaldb/src/nodes/ops/node_value.dart';
-import 'package:opaldb/src/nodes/ops/node_values_map.dart';
-import 'package:opaldb/src/nodes/pages/node_page.dart';
-import 'package:opaldb/src/xml/reading.dart';
+import '../../identity/odb_stamp.dart';
+import '../../xml/reading.dart';
+import '../ops/node_entry.dart';
+import '../ops/node_field.dart';
+import '../ops/node_op.dart';
+import '../ops/node_value.dart';
+import '../ops/node_values_map.dart';
+import '../pages/node_page.dart';
+import 'doc_fields.dart';
+import 'doc_node.dart';
+import 'doc_shape.dart';
+import 'node_source.dart';
+import 'paged_order.dart';
+import 'undecoded_pages.dart';
 
 part 'doc_compaction.dart';
 part 'doc_pages.dart';
@@ -200,9 +200,7 @@ final class NodeDoc implements NodeSource {
       live[node.id] = false;
       final parent = node.parent;
       final holder = parent == null ? null : _nodes[parent];
-      final result =
-          !node.isRemoved &&
-          (parent == null ? node.id == root : holder == null || isLive(holder));
+      final result = !node.isRemoved && (parent == null ? node.id == root : holder == null || isLive(holder));
       live[node.id] = result;
       return result;
     }
@@ -239,12 +237,9 @@ final class NodeDoc implements NodeSource {
   /// Whether [op] would change nothing, every page it may reach decoded.
   bool _holds(NodeOp op) => switch (op) {
     NodeCreateOp(:final id) => _nodes[id]?.isCreated ?? false,
-    NodeSetOp(:final node, :final field) =>
-      (_nodes[node]?.stampOf(field)?.compareTo(op.stamp) ?? -1) >= 0,
-    NodePlaceOp(:final node) =>
-      (_nodes[node]?.placedAt?.compareTo(op.stamp) ?? -1) >= 0,
-    NodeRemoveOp(:final node) =>
-      _nodes[node]?.removed?.isAfter(op.stamp) == false,
+    NodeSetOp(:final node, :final field) => (_nodes[node]?.stampOf(field)?.compareTo(op.stamp) ?? -1) >= 0,
+    NodePlaceOp(:final node) => (_nodes[node]?.placedAt?.compareTo(op.stamp) ?? -1) >= 0,
+    NodeRemoveOp(:final node) => _nodes[node]?.removed?.isAfter(op.stamp) == false,
     NodeRootOp() => _root != null && !op.stamp.isAfter(_root!.stamp),
   };
 
@@ -275,8 +270,7 @@ final class NodeDoc implements NodeSource {
   /// A compaction walks the model by it, and keeps the pages it leaves out
   /// as they are.
   @override
-  List<NodeEntry> decodedOrderOf(NodeId node, String field) =>
-      _fields.orderOf(node, field);
+  List<NodeEntry> decodedOrderOf(NodeId node, String field) => _fields.orderOf(node, field);
 
   /// The node the object field [field] of [node] holds, or the key [key] of
   /// the map [field]: the one placed there last, `null` when it was
@@ -290,13 +284,11 @@ final class NodeDoc implements NodeSource {
   /// The nodes decoded that [node] holds, not removed, under each field but
   /// those named in [known], whatever field they lie in, which reads no
   /// page.
-  List<NodeId> decodedHeldOutside(NodeId node, Set<String> known) =>
-      _fields.heldOutside(node, known);
+  List<NodeId> decodedHeldOutside(NodeId node, Set<String> known) => _fields.heldOutside(node, known);
 
   /// The node [slotOf] gives among the nodes decoded, which reads no page.
   @override
-  NodeId? decodedSlotOf(NodeId node, String field, [String key = '']) =>
-      _fields.slotOf(node, field, key);
+  NodeId? decodedSlotOf(NodeId node, String field, [String key = '']) => _fields.slotOf(node, field, key);
 
   /// The keys of the map [field] of [node] that hold a value, each with
   /// its node, in the order of the writes that placed them.
@@ -308,16 +300,14 @@ final class NodeDoc implements NodeSource {
 
   /// The keys [keysOf] gives among the nodes decoded, which reads no page.
   @override
-  List<NodeEntry> decodedKeysOf(NodeId node, String field) =>
-      _fields.keysOf(node, field);
+  List<NodeEntry> decodedKeysOf(NodeId node, String field) => _fields.keysOf(node, field);
 
   /// What [node] holds for [shape], each field answered when it is asked,
   /// through [valueOf] and [slotOf]: in Dart a read costs no crossing, and
   /// copying every value first made a view read about fifteen per cent
   /// slower.
   @override
-  NodeRead readNode(NodeId node, NodeShape shape) =>
-      _DocRead(this, node, shape);
+  NodeRead readNode(NodeId node, NodeShape shape) => _DocRead(this, node, shape);
 
   /// One: a read of a node costs no crossing, and a list read entry by
   /// entry decodes only the pages of the entries a caller reaches.

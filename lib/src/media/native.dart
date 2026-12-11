@@ -118,9 +118,7 @@ external int opaldbLink(Pointer<Char> source, Pointer<Char> target);
 /// Writes into [target] the canonical PNG of the PNG [source] and into
 /// [sha256] and [size] its digest, and gives one; gives zero without
 /// writing for a file with no canonical form.
-@Native<
-  Int32 Function(Pointer<Char>, Pointer<Char>, Pointer<Uint8>, Pointer<Uint64>)
->(symbol: 'opaldb_canonical_png')
+@Native<Int32 Function(Pointer<Char>, Pointer<Char>, Pointer<Uint8>, Pointer<Uint64>)>(symbol: 'opaldb_canonical_png')
 external int opaldbCanonicalPng(
   Pointer<Char> source,
   Pointer<Char> target,

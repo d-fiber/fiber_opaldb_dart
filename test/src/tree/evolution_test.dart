@@ -185,8 +185,7 @@ void main() {
 
     test('outlives the compactions of the older program', () async {
       final second = await openSecond();
-      final shelf = second.shelf.getSync()
-        ..volumes.addModel(v2.Volume()..writer.set('Ana'));
+      final shelf = second.shelf.getSync()..volumes.addModel(v2.Volume()..writer.set('Ana'));
       shelf.volumes.single.pages.set(320);
       shelf.place.value.room.set('attic');
       await second.shelf.save(shelf);

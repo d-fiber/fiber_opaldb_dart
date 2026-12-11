@@ -27,7 +27,7 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'package:opaldb/src/identity/odb_stamp.dart';
+import 'odb_stamp.dart';
 
 /// What a side knows of each writer: for each writer id, the stamp up to
 /// which it holds every operation of that writer.

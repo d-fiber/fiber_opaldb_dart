@@ -92,12 +92,10 @@ final class GitClone {
 
   /// Runs git with [arguments] in the clone, and gives what it printed;
   /// throws when git fails, unless [isChecked] is off.
-  String git(List<String> arguments, {bool isChecked = true}) =>
-      runGit(path, arguments, isChecked: isChecked);
+  String git(List<String> arguments, {bool isChecked = true}) => runGit(path, arguments, isChecked: isChecked);
 
   /// Whether the remote holds a commit yet.
-  bool get hasRemoteCommits =>
-      git(['ls-remote', '--heads', 'origin']).trim().isNotEmpty;
+  bool get hasRemoteCommits => git(['ls-remote', '--heads', 'origin']).trim().isNotEmpty;
 
   /// Adds and commits everything, when anything changed.
   void commitAll(String message) {

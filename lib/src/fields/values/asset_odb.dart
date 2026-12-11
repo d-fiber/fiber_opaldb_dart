@@ -27,8 +27,8 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'package:opaldb/src/fields/values/odb_asset.dart';
-import 'package:opaldb/src/fields/values/value_odb.dart';
+import 'odb_asset.dart';
+import 'value_odb.dart';
 
 /// A field that holds a file, written as the element of its name, its
 /// type, its size and its SHA-256, the bytes kept in the tree apart
@@ -49,6 +49,5 @@ final class AssetOdb extends ValueOdb<OdbAsset> {
   AssetOdb([super.value]);
 
   /// A file field that may hold no file, its element then left out.
-  static OptionalOdb<OdbAsset> optional([OdbAsset? value]) =>
-      OptionalOdb(value);
+  static OptionalOdb<OdbAsset> optional([OdbAsset? value]) => OptionalOdb(value);
 }

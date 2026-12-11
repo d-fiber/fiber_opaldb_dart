@@ -169,10 +169,7 @@ final class OdbBytes {
         _ascii('&amp;');
       } else if (unit == _lessThan) {
         _ascii('&lt;');
-      } else if (unit == _tab ||
-          unit == _newLine ||
-          unit == _carriageReturn ||
-          _isDiscouraged(unit)) {
+      } else if (unit == _tab || unit == _newLine || unit == _carriageReturn || _isDiscouraged(unit)) {
         _reference(unit);
       } else if (unit < 0x80) {
         _bytes[length++] = unit;
@@ -207,8 +204,7 @@ final class OdbBytes {
 
   /// Writes the numeric reference of [unit], `&#x1F;`, as `package:xml`
   /// writes a discouraged character: hexadecimal, in capitals.
-  void _reference(int unit) =>
-      _ascii('&#x${unit.toRadixString(16).toUpperCase()};');
+  void _reference(int unit) => _ascii('&#x${unit.toRadixString(16).toUpperCase()};');
 
   /// Encodes the character of [text] at [index], beyond 0x7F, in UTF-8, and
   /// returns the index of its last code unit: a surrogate pair is one

@@ -27,11 +27,11 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'package:opaldb/src/identity/odb_stamp.dart';
-import 'package:opaldb/src/nodes/ops/node_bytes.dart';
-import 'package:opaldb/src/nodes/ops/node_value.dart';
-import 'package:opaldb/src/nodes/ops/node_values_map.dart';
-import 'package:opaldb/src/nodes/ops/node_writers.dart';
+import '../../identity/odb_stamp.dart';
+import 'node_bytes.dart';
+import 'node_value.dart';
+import 'node_values_map.dart';
+import 'node_writers.dart';
 
 /// One change a writer made to a document of nodes, which every writer
 /// applies the same way, in any order, any number of times.
@@ -323,8 +323,7 @@ final class NodeRemoveOp extends NodeOp {
   int get _kind => _code;
 
   @override
-  void _writeBody(NodeWriter out, NodeWriters writers) =>
-      writers.writeStamp(out, node);
+  void _writeBody(NodeWriter out, NodeWriters writers) => writers.writeStamp(out, node);
 }
 
 /// Makes [root], a node created without place, the model of its file, or

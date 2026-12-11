@@ -58,9 +58,7 @@ final class OdbEntityMapping extends XmlDefaultEntityMapping {
   @override
   String encodeText(String input) {
     final encoded = super.encodeText(input);
-    return encoded.contains('\r')
-        ? encoded.replaceAll('\r', _carriageReturn)
-        : encoded;
+    return encoded.contains('\r') ? encoded.replaceAll('\r', _carriageReturn) : encoded;
   }
 
   /// The reference a carriage return is written as, in capitals as

@@ -34,6 +34,4 @@
 /// doing it here first makes a document read the same with every version,
 /// and as the native engine reads it. A carriage return written `&#xD;` is
 /// left alone, so it reads as itself.
-String xmlLineEnds(String text) => text.contains('\r')
-    ? text.replaceAll('\r\n', '\n').replaceAll('\r', '\n')
-    : text;
+String xmlLineEnds(String text) => text.contains('\r') ? text.replaceAll('\r\n', '\n').replaceAll('\r', '\n') : text;

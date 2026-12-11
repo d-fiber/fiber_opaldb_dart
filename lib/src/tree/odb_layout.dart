@@ -29,10 +29,11 @@
 
 import 'dart:io';
 
-import 'package:opaldb/src/tree/file_odb.dart';
-import 'package:opaldb/src/tree/odb_tree_root.dart';
-import 'package:opaldb/src/tree/write_lock.dart';
 import 'package:path/path.dart' as p;
+
+import 'file_odb.dart';
+import 'odb_tree_root.dart';
+import 'write_lock.dart';
 
 /// The files a tree reads, every one with its path, which the generator
 /// writes from the classes of the tree.
@@ -66,8 +67,7 @@ final class OdbLayout {
     return [
       for (final entity in root.listSync(recursive: true))
         if (entity is File)
-          if (p.posix.joinAll(p.split(p.relative(entity.path, from: folder)))
-              case final path
+          if (p.posix.joinAll(p.split(p.relative(entity.path, from: folder))) case final path
               when !path.split('/').any((part) => part.startsWith('.')) &&
                   !patterns.any((pattern) => pattern.hasMatch(path)))
             path,
@@ -168,8 +168,7 @@ Future<void> createFiles(
   String folder,
   List<OdbNewFile<Object?>> files,
 ) async {
-  String named(FileOdb<Object?> node) =>
-      p.posix.joinAll(p.split(p.relative(node.file.path, from: folder)));
+  String named(FileOdb<Object?> node) => p.posix.joinAll(p.split(p.relative(node.file.path, from: folder)));
   final given = <String>{};
   for (final OdbNewFile(:node) in files) {
     if (!given.add(node.file.path)) {

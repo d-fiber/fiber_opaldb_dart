@@ -56,8 +56,7 @@ import '../model/rendering_test.dart' show Change, Draw;
 import '../support/twin_doc.dart';
 
 final class Writer<M extends Object> {
-  Writer(this.type, String id, List<NodeOp> start, {int Function()? now})
-    : clock = OdbClock(id, now: now) {
+  Writer(this.type, String id, List<NodeOp> start, {int Function()? now}) : clock = OdbClock(id, now: now) {
     start.forEach(doc.apply);
   }
 
@@ -172,8 +171,7 @@ void main() {
         final change = Change(seed);
         final start = created($BookstoreOdb.odbType, change.draw.bookstore());
         final writers = [
-          for (final id in ['a', 'b', 'c'])
-            Writer($BookstoreOdb.odbType, id, start),
+          for (final id in ['a', 'b', 'c']) Writer($BookstoreOdb.odbType, id, start),
         ];
         for (var round = 0; round < 3; round++) {
           for (final writer in writers) {
@@ -195,8 +193,7 @@ void main() {
         final change = Change(seed);
         final start = created($ShapesOdb.odbType, Draw(seed).shapes());
         final writers = [
-          for (final id in ['a', 'b', 'c'])
-            Writer($ShapesOdb.odbType, id, start),
+          for (final id in ['a', 'b', 'c']) Writer($ShapesOdb.odbType, id, start),
         ];
         for (var round = 0; round < 3; round++) {
           for (final writer in writers) {
@@ -220,8 +217,7 @@ void main() {
         final change = Change(seed);
         final start = created($BookstoreOdb.odbType, change.draw.bookstore());
         final writers = [
-          for (final id in ['a', 'b', 'c'])
-            Writer($BookstoreOdb.odbType, id, start, now: () => 5000),
+          for (final id in ['a', 'b', 'c']) Writer($BookstoreOdb.odbType, id, start, now: () => 5000),
         ];
         for (var round = 0; round < 4; round++) {
           for (final writer in writers) {
@@ -244,8 +240,7 @@ void main() {
         final change = Change(seed);
         final start = created($ShapesOdb.odbType, Draw(seed).shapes());
         final writers = [
-          for (final id in ['a', 'b'])
-            Writer($ShapesOdb.odbType, id, start, now: () => 5000),
+          for (final id in ['a', 'b']) Writer($ShapesOdb.odbType, id, start, now: () => 5000),
         ];
         for (var round = 0; round < 3; round++) {
           for (final writer in writers) {
@@ -291,8 +286,7 @@ void main() {
           ..change((copy) => copy.books.addModel(book('extra $round', 'x')))
           ..change((copy) => copy.books.removeAt(copy.books.length - 1))
           ..change(
-            (copy) =>
-                copy.books[0].title.setModel(Title()..text.set('t$round')),
+            (copy) => copy.books[0].title.setModel(Title()..text.set('t$round')),
           );
       }
       final before = writer.made.length + start.length;
@@ -300,8 +294,7 @@ void main() {
       expect(writer.made.length, lessThan(before));
       expect(writer.made.whereType<NodeSetOp>(), hasLength(1));
       expect(writer.made.whereType<NodeRemoveOp>(), hasLength(50));
-      int creations(Iterable<NodeCreateOp> ops) =>
-          ops.fold(0, (total, op) => total + 1 + creations(op.inner));
+      int creations(Iterable<NodeCreateOp> ops) => ops.fold(0, (total, op) => total + 1 + creations(op.inner));
       expect(
         creations(writer.made.whereType<NodeCreateOp>()),
         1 + 2 * 2 + 50,
@@ -319,8 +312,7 @@ void main() {
         final change = Change(seed);
         final start = created($BookstoreOdb.odbType, change.draw.bookstore());
         final writers = [
-          for (final id in ['a', 'b', 'c'])
-            Writer($BookstoreOdb.odbType, id, start, now: () => 5000),
+          for (final id in ['a', 'b', 'c']) Writer($BookstoreOdb.odbType, id, start, now: () => 5000),
         ];
         for (var round = 0; round < 4; round++) {
           for (final writer in writers) {
@@ -343,8 +335,7 @@ void main() {
         final change = Change(seed);
         final start = created($ShapesOdb.odbType, Draw(seed).shapes());
         final writers = [
-          for (final id in ['a', 'b'])
-            Writer($ShapesOdb.odbType, id, start, now: () => 5000),
+          for (final id in ['a', 'b']) Writer($ShapesOdb.odbType, id, start, now: () => 5000),
         ];
         for (var round = 0; round < 3; round++) {
           for (final writer in writers) {
@@ -370,10 +361,9 @@ void main() {
           store([for (var i = 0; i < 30; i++) 'b$i']),
         ),
       );
-      final NodeCompaction(ops: rest, :pages) = writer.doc.dart
-          .compactedInPages(
-            pageSize: 5,
-          );
+      final NodeCompaction(ops: rest, :pages) = writer.doc.dart.compactedInPages(
+        pageSize: 5,
+      );
       expect(pages.length, greaterThan(1));
       final doc = NodeDoc();
       rest.forEach(doc.apply);
@@ -394,10 +384,9 @@ void main() {
           store([for (var i = 0; i < 30; i++) 'b$i']),
         ),
       );
-      final NodeCompaction(ops: rest, :pages) = writer.doc.dart
-          .compactedInPages(
-            pageSize: 5,
-          );
+      final NodeCompaction(ops: rest, :pages) = writer.doc.dart.compactedInPages(
+        pageSize: 5,
+      );
       final doc = NodeDoc();
       rest.forEach(doc.apply);
       pages.map(pageRoundTrip).forEach(doc.addPage);
@@ -417,10 +406,9 @@ void main() {
           store([for (var i = 0; i < 30; i++) 'b$i']),
         ),
       );
-      final NodeCompaction(ops: rest, :pages) = writer.doc.dart
-          .compactedInPages(
-            pageSize: 5,
-          );
+      final NodeCompaction(ops: rest, :pages) = writer.doc.dart.compactedInPages(
+        pageSize: 5,
+      );
       final doc = NodeDoc();
       rest.forEach(doc.apply);
       pages.map(pageRoundTrip).forEach(doc.addPage);
@@ -436,10 +424,9 @@ void main() {
       );
       final writer = Writer($BookstoreOdb.odbType, 'a', start, now: () => 5000);
       final other = Writer($BookstoreOdb.odbType, 'b', start, now: () => 5000);
-      final NodeCompaction(ops: rest, :pages) = writer.doc.dart
-          .compactedInPages(
-            pageSize: 5,
-          );
+      final NodeCompaction(ops: rest, :pages) = writer.doc.dart.compactedInPages(
+        pageSize: 5,
+      );
       final changes = other.change((copy) {
         copy.books[3].author.set('Ray');
         copy.books.removeAt(20);
@@ -471,10 +458,9 @@ void main() {
       );
       final writer = Writer($BookstoreOdb.odbType, 'a', start, now: () => 5000);
       final other = Writer($BookstoreOdb.odbType, 'b', start, now: () => 6000);
-      final NodeCompaction(ops: rest, :pages) = writer.doc.dart
-          .compactedInPages(
-            pageSize: 5,
-          );
+      final NodeCompaction(ops: rest, :pages) = writer.doc.dart.compactedInPages(
+        pageSize: 5,
+      );
       final changes = other.change((copy) {
         for (final at in [3, 17, 28]) {
           copy.books[at].author.set('Ray $at');
@@ -638,8 +624,7 @@ void main() {
       final other = Writer($BookstoreOdb.odbType, 'b', start, now: () => 5000)
         ..change((copy) => copy.books.insertModel(3, book('new', 'Ana')));
       Set<String> digestsOf(Writer<Bookstore> writer) => {
-        for (final page in writer.doc.dart.compactedInPages(pageSize: 10).pages)
-          String.fromCharCodes(page.digest),
+        for (final page in writer.doc.dart.compactedInPages(pageSize: 10).pages) String.fromCharCodes(page.digest),
       };
       final mine = digestsOf(writer);
       final theirs = digestsOf(other);
@@ -662,8 +647,7 @@ void main() {
             now: () => 5000,
           )..change(
             (copy) => copy.books.removeWhere(
-              (book) =>
-                  ['b0', 'b1', 'b2'].contains(book.title.value.text.value),
+              (book) => ['b0', 'b1', 'b2'].contains(book.title.value.text.value),
             ),
           );
       final NodeCompaction(:pages) = writer.doc.dart.compactedInPages(
@@ -829,8 +813,7 @@ void main() {
     test('keeps a sort and an insert made at once', () {
       a.change(
         (copy) => copy.books.sort(
-          (x, y) =>
-              y.title.value.text.value.compareTo(x.title.value.text.value),
+          (x, y) => y.title.value.text.value.compareTo(x.title.value.text.value),
         ),
       );
       b.change((copy) => copy.books.addModel(book('four', 'x')));
@@ -873,8 +856,7 @@ void main() {
 
     test('refuse bytes that are no operation', () {
       expect(
-        () =>
-            NodeOp.read(NodeReader(Uint8List.fromList([9, 0])), NodeWriters()),
+        () => NodeOp.read(NodeReader(Uint8List.fromList([9, 0])), NodeWriters()),
         throwsFormatException,
       );
     });

@@ -27,8 +27,8 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'package:opaldb/src/schema/odb_field.dart';
-import 'package:opaldb/src/schema/odb_model_type.dart';
+import '../schema/odb_field.dart';
+import '../schema/odb_model_type.dart';
 
 /// Whether [model], of [type], holds what the document of its file held
 /// when it was read: no field set, no list or map changed, and so for each
@@ -51,8 +51,7 @@ final class _Cleanness<M extends Object> implements OdbFieldVisitor<M, bool> {
   final M model;
 
   @override
-  bool value<T extends Object>(OdbValueField<M, T> field) =>
-      !field.holderOf(model).isChanged;
+  bool value<T extends Object>(OdbValueField<M, T> field) => !field.holderOf(model).isChanged;
 
   @override
   bool object<C extends Object>(OdbObjectField<M, C> field) {
@@ -89,17 +88,14 @@ final class _Cleanness<M extends Object> implements OdbFieldVisitor<M, bool> {
     OdbModelMapField<M, K, V> field,
   ) {
     final map = field.holderOf(model);
-    return !map.isChanged &&
-        map.isRead &&
-        map.values.every((value) => _isCleanKind(field.kind, value));
+    return !map.isChanged && map.isRead && map.values.every((value) => _isCleanKind(field.kind, value));
   }
 }
 
 /// Whether a list, which [isChanged] and [source] describe, reads the
 /// entries of its document and none was added, removed or moved since;
 /// one built here, without a [source], never is.
-bool _isUntouchedCopy(bool isChanged, Object? source) =>
-    !isChanged && source != null;
+bool _isUntouchedCopy(bool isChanged, Object? source) => !isChanged && source != null;
 
 /// Whether [model], of [kind], is clean; a class written by hand always
 /// is, since a save writes it only when it is set anew (`diffNodes`), which

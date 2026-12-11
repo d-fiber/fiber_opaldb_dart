@@ -63,12 +63,10 @@ void main() {
         '<books>$book</books>',
         '</bookstore>',
       ].join('\r\n'),
-      'unknown element':
-          '<bookstore><extra/><books>$book<shelf/></books></bookstore>',
+      'unknown element': '<bookstore><extra/><books>$book<shelf/></books></bookstore>',
       'unknown attribute': '<bookstore name="a" color="red"/>',
       'duplicated attribute': '<bookstore name="a" name="b"/>',
-      'duplicated field':
-          '<bookstore><books>$book</books><books>$book</books></bookstore>',
+      'duplicated field': '<bookstore><books>$book</books><books>$book</books></bookstore>',
       'missing author':
           '<bookstore><books><book><title><text>x</text></title></book>'
           '</books></bookstore>',
@@ -76,8 +74,7 @@ void main() {
           '<bookstore><books><book><author>x</author></book></books>'
           '</bookstore>',
       'other root': '<library/>',
-      'text where a model is':
-          '<bookstore><books><book>text</book></books></bookstore>',
+      'text where a model is': '<bookstore><books><book>text</book></books></bookstore>',
       'entities': [
         '<bookstore name="&amp;&lt;&#x1F600;">',
         '<books>$book</books></bookstore>',
@@ -89,8 +86,7 @@ void main() {
       'undeclared entity': '<bookstore name="&nope;"/>',
       'cut': '<bookstore name="a"><books>',
       'empty': '',
-      'latin1 declared':
-          '<?xml version="1.0" encoding="ISO-8859-1"?><bookstore name="é"/>',
+      'latin1 declared': '<?xml version="1.0" encoding="ISO-8859-1"?><bookstore name="é"/>',
     };
 
     // Act

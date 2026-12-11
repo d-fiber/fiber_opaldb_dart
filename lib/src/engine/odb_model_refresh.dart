@@ -27,12 +27,12 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'package:opaldb/src/nodes/ops/node_value.dart';
-import 'package:opaldb/src/nodes/view/model_node_ids.dart';
-import 'package:opaldb/src/nodes/view/node_view.dart';
-import 'package:opaldb/src/schema/odb_field.dart';
-import 'package:opaldb/src/schema/odb_model_type.dart';
-import 'package:opaldb/src/xml/xml_opened_models.dart';
+import '../nodes/ops/node_value.dart';
+import '../nodes/view/model_node_ids.dart';
+import '../nodes/view/node_view.dart';
+import '../schema/odb_field.dart';
+import '../schema/odb_model_type.dart';
+import '../xml/xml_opened_models.dart';
 
 /// Makes [model], of [type], a model read from [view] in place: the
 /// changes another writer made since [model] was read appear in it, and
@@ -123,17 +123,14 @@ final class _Refresher<M extends Object> implements OdbFieldVisitor<M, void> {
   }
 
   @override
-  void value<T extends Object>(OdbValueField<M, T> field) =>
-      _reader.value(field);
+  void value<T extends Object>(OdbValueField<M, T> field) => _reader.value(field);
 
   @override
   void object<C extends Object>(OdbObjectField<M, C> field) {
     final to = field.holderOf(model);
     if (field.isSealed) {
       final stored = view.doc.valueOf(id, field.storedName);
-      final text = stored is NodeSealed && stored.text.isNotEmpty
-          ? stored.text
-          : null;
+      final text = stored is NodeSealed && stored.text.isNotEmpty ? stored.text : null;
       if (to.sealedText == null || to.sealedText != text) {
         keepOpened(to);
         to.readSealed(text ?? '', onEdited);
@@ -159,8 +156,7 @@ final class _Refresher<M extends Object> implements OdbFieldVisitor<M, void> {
   }
 
   @override
-  void valueList<V extends Object>(OdbValueListField<M, V> field) =>
-      _reader.valueList(field);
+  void valueList<V extends Object>(OdbValueListField<M, V> field) => _reader.valueList(field);
 
   @override
   void modelList<C extends Object>(OdbModelListField<M, C> field) {
@@ -194,8 +190,7 @@ final class _Refresher<M extends Object> implements OdbFieldVisitor<M, void> {
     final kind = field.kind;
     final held = {for (final MapEntry(:key, :value) in to.entries) key: value};
     final read = <K, V>{};
-    for (final MapEntry(key: text, value: node)
-        in view.keysOf(id, field.storedName).entries) {
+    for (final MapEntry(key: text, value: node) in view.keysOf(id, field.storedName).entries) {
       final key = field.keyCodec.read(text, 'a key of ${field.name}');
       read[key] = _kept(kind, held[key], node);
     }
@@ -208,7 +203,5 @@ final class _Refresher<M extends Object> implements OdbFieldVisitor<M, void> {
   /// from [node], the node that key now holds, or a model built from
   /// [node] when there was none or it does not stay ([_reuses]).
   C _kept<C extends Object>(OdbModelKind<C> kind, C? held, NodeId node) =>
-      held != null && _reuses(kind, held, node)
-      ? held
-      : view.buildKind(kind, node, onEdited);
+      held != null && _reuses(kind, held, node) ? held : view.buildKind(kind, node, onEdited);
 }

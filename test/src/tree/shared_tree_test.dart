@@ -35,8 +35,7 @@ import 'package:test/test.dart';
 import '../builder/models/annex_tree.dart';
 import '../builder/models/desk_tree.dart';
 
-Desk deskLabelled(String label) =>
-    Desk()..drawer.setModel(Drawer()..label.set(label));
+Desk deskLabelled(String label) => Desk()..drawer.setModel(Drawer()..label.set(label));
 
 void main() {
   late Directory folder;

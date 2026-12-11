@@ -41,8 +41,7 @@ final _fetchers = <String, List<AssetFetcher>>{};
 
 /// Makes [fetcher] fetch the files of [folder], a folder of `.assets`.
 @internal
-void registerFetcher(String folder, AssetFetcher fetcher) =>
-    (_fetchers[folder] ??= []).insert(0, fetcher);
+void registerFetcher(String folder, AssetFetcher fetcher) => (_fetchers[folder] ??= []).insert(0, fetcher);
 
 /// Asks every tree open on [folder] to fetch the file [sha256], and
 /// completes once one of them holds it.

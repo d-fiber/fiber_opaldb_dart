@@ -27,8 +27,8 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'package:opaldb/src/identity/odb_known.dart';
-import 'package:opaldb/src/identity/odb_stamp.dart';
+import '../identity/odb_known.dart';
+import '../identity/odb_stamp.dart';
 
 /// What a store knows of the writers of its tree: what it holds of each,
 /// what each knew when it last compacted, and when each was last at work.
@@ -64,8 +64,7 @@ final class WriterKnowledge {
   final _lastSeen = <String, OdbStamp>{};
 
   /// Knows every operation of [writer] up to [stamp].
-  void know(String writer, OdbStamp stamp) =>
-      known.raise(stamp, writer: writer);
+  void know(String writer, OdbStamp stamp) => known.raise(stamp, writer: writer);
 
   /// Knows of [writer], with nothing compacted when it is new.
   /// An anchor, the id of a root two writers may create alike, names no

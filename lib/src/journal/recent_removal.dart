@@ -28,7 +28,7 @@
 // in legal action.
 
 import 'package:meta/meta.dart';
-import 'package:opaldb/src/identity/odb_stamp.dart';
+import '../identity/odb_stamp.dart';
 
 /// A node whose removal a compaction forgot lately: the removal, and the
 /// time it was forgotten at, which every generation lists so that no
@@ -58,8 +58,7 @@ final class RecentRemoval {
   final int at;
 
   @override
-  bool operator ==(Object other) =>
-      other is RecentRemoval && other.removal == removal && other.at == at;
+  bool operator ==(Object other) => other is RecentRemoval && other.removal == removal && other.at == at;
 
   @override
   int get hashCode => Object.hash(removal, at);

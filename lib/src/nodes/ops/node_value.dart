@@ -28,8 +28,8 @@
 // in legal action.
 
 import 'package:meta/meta.dart';
-import 'package:opaldb/src/identity/odb_stamp.dart';
-import 'package:opaldb/src/nodes/ops/node_bytes.dart';
+import '../../identity/odb_stamp.dart';
+import 'node_bytes.dart';
 
 /// The id of a node: the stamp of the operation that created it, unlike
 /// any other since it carries the writer that made it.
@@ -61,10 +61,7 @@ final class NodePlace {
 
   @override
   bool operator ==(Object other) =>
-      other is NodePlace &&
-      other.parent == parent &&
-      other.field == field &&
-      other.key == key;
+      other is NodePlace && other.parent == parent && other.field == field && other.key == key;
 
   @override
   int get hashCode => Object.hash(parent, field, key);

@@ -27,12 +27,13 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'package:opaldb/src/schema/odb_field.dart';
-import 'package:opaldb/src/schema/odb_map_names.dart';
-import 'package:opaldb/src/schema/odb_model_type.dart';
-import 'package:opaldb/src/schema/odb_value_codec.dart';
-import 'package:opaldb/src/xml/reading.dart';
 import 'package:xml/xml.dart';
+
+import '../schema/odb_field.dart';
+import '../schema/odb_map_names.dart';
+import '../schema/odb_model_type.dart';
+import '../schema/odb_value_codec.dart';
+import 'reading.dart';
 
 /// The model of [type] that [element] holds, read from its attributes and
 /// children; the name of [element] itself is not checked.
@@ -68,11 +69,10 @@ M readXmlModel<M extends Object>(OdbModelType<M> type, XmlElement element) {
 }
 
 /// The model of [kind] that [element] holds.
-C readKind<C extends Object>(OdbModelKind<C> kind, XmlElement element) =>
-    switch (kind) {
-      final OdbModelType<C> type => readXmlModel(type, element),
-      final OdbHandModel<C> hand => hand.fromXml(element),
-    };
+C readKind<C extends Object>(OdbModelKind<C> kind, XmlElement element) => switch (kind) {
+  final OdbModelType<C> type => readXmlModel(type, element),
+  final OdbHandModel<C> hand => hand.fromXml(element),
+};
 
 /// Gives [model] each field that is not sealed, read from [element].
 final class _FieldReader<M extends Object> implements OdbFieldVisitor<M, void> {
@@ -99,9 +99,7 @@ final class _FieldReader<M extends Object> implements OdbFieldVisitor<M, void> {
   /// when a required one is, its default.
   T? _value<T extends Object>(OdbValueField<M, T> field) {
     final name = field.xmlName;
-    final byDefault = field.isRequired
-        ? field.holderOf(model).clearValue
-        : null;
+    final byDefault = field.isRequired ? field.holderOf(model).clearValue : null;
     if (field.isAttribute) {
       final text = _attribute(element, field.readNames);
       if (text == null) {
@@ -198,8 +196,7 @@ final class _FieldReader<M extends Object> implements OdbFieldVisitor<M, void> {
 }
 
 /// Gives each sealed field of [model] the sealed text [element] holds.
-final class _SealedReader<M extends Object>
-    implements OdbFieldVisitor<M, void> {
+final class _SealedReader<M extends Object> implements OdbFieldVisitor<M, void> {
   /// The reader of the sealed fields of [model] from [element].
   _SealedReader(this.model, this.element);
 
@@ -298,9 +295,7 @@ XmlElement? _child<M extends Object>(
 /// `null` when an optional one is absent.
 XmlElement? _childNamed(bool isRequired, XmlElement element, String name) =>
     element.getElement(name) ??
-    (isRequired
-        ? throw OdbReadError('<${element.localName}> has no <$name> element.')
-        : null);
+    (isRequired ? throw OdbReadError('<${element.localName}> has no <$name> element.') : null);
 
 /// Calls [action] on each child element of [parent], an entry of a list
 /// whatever its name, in the order of the file, and on none when [parent]
@@ -314,11 +309,7 @@ void _forEachChild(
   XmlElement? parent,
   void Function(XmlElement child) action,
 ) {
-  for (
-    var child = parent?.firstElementChild;
-    child != null;
-    child = child.nextElementSibling
-  ) {
+  for (var child = parent?.firstElementChild; child != null; child = child.nextElementSibling) {
     action(child);
   }
 }
@@ -334,11 +325,7 @@ void _forEachNamed(
   String name,
   void Function(XmlElement child) action,
 ) {
-  for (
-    var child = parent?.getElement(name);
-    child != null;
-    child = _nextOf(child, name)
-  ) {
+  for (var child = parent?.getElement(name); child != null; child = _nextOf(child, name)) {
     action(child);
   }
 }
@@ -346,11 +333,7 @@ void _forEachNamed(
 /// The next sibling of [element] named [name], or `null`, which walks the
 /// children of an element without building a list of them.
 XmlElement? _nextOf(XmlElement element, String name) {
-  for (
-    var next = element.nextElementSibling;
-    next != null;
-    next = next.nextElementSibling
-  ) {
+  for (var next = element.nextElementSibling; next != null; next = next.nextElementSibling) {
     if (next.name.qualified == name) return next;
   }
   return null;

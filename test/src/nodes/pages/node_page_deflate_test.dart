@@ -376,8 +376,7 @@ final compressedBody = Uint8List.fromList([
 Uint8List bookLines(int count) => Uint8List.fromList(
   utf8.encode(
     [
-      for (var index = 0; index < count; index++)
-        'Book number $index by Author ${index % 977}\n',
+      for (var index = 0; index < count; index++) 'Book number $index by Author ${index % 977}\n',
     ].join(),
   ),
 );

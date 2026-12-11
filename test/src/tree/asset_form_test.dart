@@ -57,8 +57,7 @@ img.Image picture(int width, int height) {
 
 String sha256Of(List<int> bytes) => crypto.sha256.convert(bytes).toString();
 
-Future<List<int>> streamed(OdbAsset asset) =>
-    asset.openRead().fold<List<int>>([], (all, chunk) => all..addAll(chunk));
+Future<List<int>> streamed(OdbAsset asset) => asset.openRead().fold<List<int>>([], (all, chunk) => all..addAll(chunk));
 
 void main() {
   late Directory folder;
@@ -107,8 +106,7 @@ void main() {
     final page = Uint8List.fromList(
       utf8.encode(
         [
-          for (var row = 0; row < 3000; row++)
-            '<li class="layer">Layer $row of the launch page</li>',
+          for (var row = 0; row < 3000; row++) '<li class="layer">Layer $row of the launch page</li>',
         ].join('\n'),
       ),
     );
@@ -162,8 +160,7 @@ void main() {
     final tree = await museum();
     var state = 0x9e3779b9;
     final noise = Uint8List.fromList([
-      for (var i = 0; i < 200000; i++)
-        (state = (state * 1103515245 + 12345) & 0x7fffffff) >> 16 & 0xff,
+      for (var i = 0; i < 200000; i++) (state = (state * 1103515245 + 12345) & 0x7fffffff) >> 16 & 0xff,
     ]);
     final asset = OdbAsset.bytes(noise, name: 'noise.bin');
     await tree.gallery.save(Gallery()..cover.set(asset));

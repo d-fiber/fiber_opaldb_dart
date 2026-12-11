@@ -108,8 +108,7 @@ void main() {
     addTearDown(read.close);
     await read.initialize(path: folder, writer: await OdbWriter.generate());
     final titles = [
-      for (final entry in read.bookstore.getSync().books)
-        entry.title.value.text.value,
+      for (final entry in read.bookstore.getSync().books) entry.title.value.text.value,
     ];
     expect(titles.where((title) => title.startsWith('ray-')), hasLength(150));
     expect(titles.where((title) => title.startsWith('ana-')), hasLength(150));

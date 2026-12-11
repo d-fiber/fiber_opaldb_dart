@@ -48,8 +48,7 @@ NodeDoc docOf(int count) {
   return doc;
 }
 
-NodeView<Bookstore> viewOf(NodeDoc doc) =>
-    NodeView.of($BookstoreOdb.odbType, doc)!;
+NodeView<Bookstore> viewOf(NodeDoc doc) => NodeView.of($BookstoreOdb.odbType, doc)!;
 
 int builtBooks(Bookstore store) => store.books.builtEntries.length;
 

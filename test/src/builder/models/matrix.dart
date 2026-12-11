@@ -129,8 +129,7 @@ final class Code {
   Code(this.value);
 
   /// Reads a code from its element.
-  factory Code.fromXml(XmlElement element) =>
-      Code(requireAttribute(element, 'value'));
+  factory Code.fromXml(XmlElement element) => Code(requireAttribute(element, 'value'));
 
   /// The code.
   final String value;

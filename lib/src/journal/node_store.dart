@@ -33,26 +33,27 @@ import 'dart:isolate';
 import 'dart:typed_data';
 
 import 'package:meta/meta.dart';
-import 'package:opaldb/src/identity/odb_clock.dart';
-import 'package:opaldb/src/identity/odb_known.dart';
-import 'package:opaldb/src/identity/odb_stamp.dart';
-import 'package:opaldb/src/journal/asset_store.dart';
-import 'package:opaldb/src/journal/asset_sweep.dart';
-import 'package:opaldb/src/journal/journal_folder.dart';
-import 'package:opaldb/src/journal/journal_record.dart';
-import 'package:opaldb/src/journal/recent_removal.dart';
-import 'package:opaldb/src/journal/writer_epoch.dart';
-import 'package:opaldb/src/journal/writer_knowledge.dart';
-import 'package:opaldb/src/nodes/doc/node_doc.dart';
-import 'package:opaldb/src/nodes/ops/node_anchor.dart';
-import 'package:opaldb/src/nodes/ops/node_bytes.dart';
-import 'package:opaldb/src/nodes/ops/node_op.dart';
-import 'package:opaldb/src/nodes/ops/node_value.dart';
-import 'package:opaldb/src/nodes/pages/node_page.dart';
-import 'package:opaldb/src/tree/file_watch.dart';
-import 'package:opaldb/src/tree/write_lock.dart';
-import 'package:opaldb/src/xml/reading.dart';
 import 'package:path/path.dart' as p;
+
+import '../identity/odb_clock.dart';
+import '../identity/odb_known.dart';
+import '../identity/odb_stamp.dart';
+import '../nodes/doc/node_doc.dart';
+import '../nodes/ops/node_anchor.dart';
+import '../nodes/ops/node_bytes.dart';
+import '../nodes/ops/node_op.dart';
+import '../nodes/ops/node_value.dart';
+import '../nodes/pages/node_page.dart';
+import '../tree/file_watch.dart';
+import '../tree/write_lock.dart';
+import '../xml/reading.dart';
+import 'asset_store.dart';
+import 'asset_sweep.dart';
+import 'journal_folder.dart';
+import 'journal_record.dart';
+import 'recent_removal.dart';
+import 'writer_epoch.dart';
+import 'writer_knowledge.dart';
 
 /// The journals of every writer of a tree, and the document of nodes of
 /// each of its files that they make.
@@ -325,8 +326,7 @@ final class NodeStore {
   /// The folder of the journals.
 
   /// The journal this writer appends to, its latest generation.
-  File get own =>
-      journals.journalOf(_generation ??= journals.latestGeneration());
+  File get own => journals.journalOf(_generation ??= journals.latestGeneration());
 
   /// The path of the lock file of the journal of this writer, the same for
   /// every generation and, with an [author], for every epoch.
@@ -346,8 +346,7 @@ final class NodeStore {
   /// For each writer this store knows of, what it knew when it last
   /// compacted its journal, empty for one that never did.
   Map<String, Map<String, OdbStamp>> get writers => {
-    for (final MapEntry(:key, :value) in _knowledge.writers.entries)
-      key: Map.unmodifiable(value),
+    for (final MapEntry(:key, :value) in _knowledge.writers.entries) key: Map.unmodifiable(value),
   };
 
   /// The document of the file at [path] in the tree, empty until an
@@ -364,8 +363,7 @@ final class NodeStore {
 
   /// Tells a compaction which nodes the model of the document at [path]
   /// reaches, by [reached], so that it drops the writes to the others.
-  void know(String path, Set<NodeId> Function(NodeDoc doc) reached) =>
-      _reached[path] = reached;
+  void know(String path, Set<NodeId> Function(NodeDoc doc) reached) => _reached[path] = reached;
 
   /// Adds [known], what another side told it held once this store received
   /// what that side sent, to what this store knows.
@@ -684,8 +682,7 @@ final class NodeStore {
   /// a closure there that names `this` would put the store in the context
   /// the closure sent to the background isolate shares, which no isolate
   /// can receive, and the sweep would never run.
-  Future<void> _sweepLocked(AssetSweepFacts facts) =>
-      WriteLock(lockPath).hold(() => _sweepWith(facts));
+  Future<void> _sweepLocked(AssetSweepFacts facts) => WriteLock(lockPath).hold(() => _sweepWith(facts));
 
   /// Sweeps `.assets` at once with what the journals say now, as a sweep
   /// in the background does, which a test runs to see each step.
@@ -717,8 +714,7 @@ final class NodeStore {
       },
       known: {..._knowledge.known},
       writers: {
-        for (final MapEntry(:key, :value) in _knowledge.writers.entries)
-          key: {...value},
+        for (final MapEntry(:key, :value) in _knowledge.writers.entries) key: {...value},
       },
       retired: {
         for (final writer in _knowledge.writers.keys)
@@ -823,9 +819,7 @@ final class NodeStore {
   /// lock of the tree, so no other program is writing them. They are cut
   /// off first, since a batch appended after them would never be read.
   int _append(File journal, List<Uint8List> parts, _JournalRead read) {
-    if (author == null &&
-        journal.existsSync() &&
-        journal.lengthSync() > read.at) {
+    if (author == null && journal.existsSync() && journal.lengthSync() > read.at) {
       journals.truncate(journal, read.at);
     }
     final from = journals.append(journal, parts);
@@ -864,8 +858,7 @@ final class NodeStore {
     final file = _epochFileOf(folder, author);
     final held = WriterEpoch.read(file);
     if (held != null) clock.observe(held.clock);
-    final epoch =
-        held != null && held.fingerprint == fingerprint && held.isOn(journals)
+    final epoch = held != null && held.fingerprint == fingerprint && held.isOn(journals)
         ? held
         : (WriterEpoch.fresh(fingerprint, clock: clock.latest)..write(file));
     if (epoch.id != replica) _switchTo(epoch.id);
@@ -923,8 +916,7 @@ final class NodeStore {
   static const gitFiles = {
     '.nodes/.gitignore': '.*\n!/.gitignore\n!/.gitattributes\n',
     '.nodes/.gitattributes': '* binary\n',
-    '.assets/.gitignore':
-        '.*\n!/.gitignore\n!/.gitattributes\n*.preview\n*.writing\n',
+    '.assets/.gitignore': '.*\n!/.gitignore\n!/.gitattributes\n*.preview\n*.writing\n',
     '.assets/.gitattributes': '* binary\n',
   };
 
@@ -989,13 +981,9 @@ final class NodeStore {
     while (!input.isDone) {
       final start = input.at;
       final body = _frameOf(input);
-      final isBatch =
-          body != null &&
-          (body.first == BatchRecord.tag || body.first == BatchRecord.wholeTag);
+      final isBatch = body != null && (body.first == BatchRecord.tag || body.first == BatchRecord.wholeTag);
       if (read.isBatched && !isBatch || body == null) {
-        if (read.isBatched
-            ? !_batchAfter(bytes, start + 1)
-            : _isTail(bytes, start)) {
+        if (read.isBatched ? !_batchAfter(bytes, start + 1) : _isTail(bytes, start)) {
           break;
         }
         throw _changed(source);
@@ -1050,8 +1038,7 @@ final class NodeStore {
     for (var at = from; at < bytes.length; at++) {
       final input = NodeReader(bytes, at);
       final body = _frameOf(input);
-      if (body == null ||
-          body.first != BatchRecord.tag && body.first != BatchRecord.wholeTag) {
+      if (body == null || body.first != BatchRecord.tag && body.first != BatchRecord.wholeTag) {
         continue;
       }
       try {
@@ -1147,9 +1134,7 @@ final class NodeStore {
         clock.observe(op.latest);
         if (_isKnown(op) && !_holdsUnknown(op)) return;
         doc(path).apply(op);
-        if ((op.stamp.replica == writer || op.stamp.isAnchor) &&
-            writer != null &&
-            read.isOrdered) {
+        if ((op.stamp.replica == writer || op.stamp.isAnchor) && writer != null && read.isOrdered) {
           _knowledge.know(writer, op.latest);
         }
       case PageRecord(:final path, :final page):
@@ -1209,10 +1194,7 @@ final class NodeStore {
       page.removals > 0 &&
       page.isKnownBy(_knowledge.known) &&
       _knowledge.writers.entries.every(
-        (writer) =>
-            writer.key == replica ||
-            page.isKnownBy(writer.value) ||
-            _isRetired(writer.key),
+        (writer) => writer.key == replica || page.isKnownBy(writer.value) || _isRetired(writer.key),
       );
 
   /// Whether every writer known is past [removal]: compacted knowing it and
@@ -1220,13 +1202,11 @@ final class NodeStore {
   /// more, and each ignores it if an older copy brings it back.
   bool _isForgotten(String path, NodeRemoveOp removal) {
     final created = removal.node;
-    bool knows(Map<String, OdbStamp> known) =>
-        known.covers(removal.stamp) && known.covers(created);
+    bool knows(Map<String, OdbStamp> known) => known.covers(removal.stamp) && known.covers(created);
 
     if (!knows(_knowledge.known)) return false;
     var heldBack = false;
-    for (final MapEntry(key: writer, value: known)
-        in _knowledge.writers.entries) {
+    for (final MapEntry(key: writer, value: known) in _knowledge.writers.entries) {
       if (writer == replica || knows(known)) continue;
       if (!_isRetired(writer)) return false;
       heldBack = true;
@@ -1265,10 +1245,7 @@ final class NodeStore {
         (_, held) =>
             held.at <= since &&
             _knowledge.writers.entries.every(
-              (writer) =>
-                  writer.key == replica ||
-                  _isRetired(writer.key) ||
-                  writer.value.covers(held.removal),
+              (writer) => writer.key == replica || _isRetired(writer.key) || writer.value.covers(held.removal),
             ),
       );
     }

@@ -32,11 +32,12 @@ import 'dart:io';
 
 import 'package:ffi/ffi.dart';
 import 'package:meta/meta.dart';
-import 'package:opaldb/src/fields/values/file_digest.dart';
-import 'package:opaldb/src/journal/durable_temporary.dart';
-import 'package:opaldb/src/media/media_limits.dart';
-import 'package:opaldb/src/media/native.dart';
 import 'package:path/path.dart' as p;
+
+import '../fields/values/file_digest.dart';
+import '../journal/durable_temporary.dart';
+import 'media_limits.dart';
+import 'native.dart';
 
 /// The form the bytes of a file of a tree are kept in, in its `.assets`
 /// folder, each lossless.
@@ -100,8 +101,7 @@ final class StoredAsset {
   /// of because another put it aside (`.state/<writer>/trash` and
   /// `.state/<writer>/pins`), is found too when the folder holds it nowhere
   /// else: its bytes are still here, and a reader reads them.
-  static StoredAsset? find(String folder, String sha256) =>
-      findIn(folder, sha256) ?? _kept(folder, sha256);
+  static StoredAsset? find(String folder, String sha256) => findIn(folder, sha256) ?? _kept(folder, sha256);
 
   /// The file of [sha256] in [folder] itself, whatever its form, or `null`.
   static StoredAsset? findIn(String folder, String sha256) {
@@ -226,8 +226,7 @@ const previewSide = 512;
 /// picture has none, and a picture gets one in the background once saved
 /// or pulled.
 @internal
-File previewFile(String folder, String sha256) =>
-    File(p.join(folder, '$sha256.preview'));
+File previewFile(String folder, String sha256) => File(p.join(folder, '$sha256.preview'));
 
 /// Whether [file] is a preview the media library would have made: a WebP
 /// that decodes, at most [previewSide] pixels on each side.
@@ -257,12 +256,8 @@ bool previewAsset(String folder, String sha256) {
   if (target.existsSync()) return true;
   final stored = StoredAsset.find(folder, sha256);
   if (stored == null) return false;
-  final scratch = stored.form == AssetForm.raw
-      ? null
-      : Directory.systemTemp.createTempSync('opaldb-preview');
-  final plain = scratch == null
-      ? stored.file
-      : File(p.join(scratch.path, sha256));
+  final scratch = stored.form == AssetForm.raw ? null : Directory.systemTemp.createTempSync('opaldb-preview');
+  final plain = scratch == null ? stored.file : File(p.join(scratch.path, sha256));
   try {
     if (stored.form != AssetForm.raw) stored.unpackTo(plain);
     final made = using((arena) {
@@ -288,8 +283,7 @@ bool previewAsset(String folder, String sha256) {
 @internal
 void linkOrCopy(File source, File target) {
   final linked = using(
-    (arena) =>
-        opaldbLink(_path(source.path, arena), _path(target.path, arena)) == 1,
+    (arena) => opaldbLink(_path(source.path, arena), _path(target.path, arena)) == 1,
   );
   if (linked) return;
   final partial = DurableTemporary.beside(target.path);
@@ -346,8 +340,7 @@ bool _isPng(File file) {
 }
 
 /// [path] as a text ending in a zero byte, freed with [arena].
-Pointer<Char> _path(String path, Arena arena) =>
-    path.toNativeUtf8(allocator: arena).cast();
+Pointer<Char> _path(String path, Arena arena) => path.toNativeUtf8(allocator: arena).cast();
 
 /// [bytes] in lowercase hexadecimal.
 String _hex(List<int> bytes) => [

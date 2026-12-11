@@ -27,8 +27,8 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'package:opaldb/src/builder/field_spec.dart';
-import 'package:opaldb/src/builder/model_reader.dart';
+import 'field_spec.dart';
+import 'model_reader.dart';
 
 /// The source of `<Model>Of`, the class that describes [model] by named
 /// arguments, one per field, and builds it by `toModel()`, for a caller that
@@ -85,9 +85,7 @@ String writeBuilder(ModelSpec model) {
     };
   }
 
-  final parameters = ordered.isEmpty
-      ? ''
-      : '{${ordered.map(parameter).join()}}';
+  final parameters = ordered.isEmpty ? '' : '{${ordered.map(parameter).join()}}';
   return [
     'final class ${name}Of {',
     'const ${name}Of($parameters);',
@@ -131,8 +129,7 @@ bool _isDescribed(FieldSpec field) => switch (field.model) {
 };
 
 /// The type a `<Model>Of` takes for [field], or for each entry of its list.
-String _describedType(FieldSpec field) =>
-    _isDescribed(field) ? '${field.typeName}Of' : field.typeName;
+String _describedType(FieldSpec field) => _isDescribed(field) ? '${field.typeName}Of' : field.typeName;
 
 /// The cascade of `toModel()` that gives the model [field].
 String _filled(FieldSpec field) {
@@ -142,8 +139,7 @@ String _filled(FieldSpec field) {
   return switch (field.holder) {
     Holder.value => '..$name.$setter($name.toModel())',
     Holder.optional => '..$name.$setter($name?.toModel())',
-    Holder.list =>
-      '..$name.$setter([for (final entry in $name) entry.toModel()])',
+    Holder.list => '..$name.$setter([for (final entry in $name) entry.toModel()])',
     Holder.map =>
       '..$name.$setter({for (final entry in $name.entries) '
           'entry.key: entry.value.toModel()})',
@@ -162,8 +158,7 @@ List<String> publicNames(String name) => [
   'read$name',
   '\$${name}Odb',
   '${name}Of',
-  for (final kind in ['Field', 'Optional', 'List', 'Map', 'MapEntry'])
-    '\$${name}Of$kind',
+  for (final kind in ['Field', 'Optional', 'List', 'Map', 'MapEntry']) '\$${name}Of$kind',
 ];
 
 /// The source of the descriptor of [model], `_$<Class>Type`, which the
@@ -238,8 +233,7 @@ String _field(String owner, FieldSpec field) {
   final kind = field.model == null ? null : _kind(field.model!);
   final names = [
     if (field.xmlName != name) "xmlName: '${field.xmlName}'",
-    if (field.earlierNames.isNotEmpty)
-      "earlierNames: [${field.earlierNames.map((each) => "'$each'").join(', ')}]",
+    if (field.earlierNames.isNotEmpty) "earlierNames: [${field.earlierNames.map((each) => "'$each'").join(', ')}]",
   ].map((each) => ', $each').join();
   return switch (field.holder) {
     Holder.list when kind == null =>

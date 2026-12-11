@@ -27,11 +27,11 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'package:opaldb/src/fields/values/sealed_value.dart';
-import 'package:opaldb/src/schema/odb_field.dart';
-import 'package:opaldb/src/schema/odb_model_type.dart';
-import 'package:opaldb/src/xml/odb_entity_mapping.dart';
-import 'package:opaldb/src/xml/xml_model_writing.dart';
+import '../fields/values/sealed_value.dart';
+import '../schema/odb_field.dart';
+import '../schema/odb_model_type.dart';
+import 'odb_entity_mapping.dart';
+import 'xml_model_writing.dart';
 
 /// Makes [model], the model a field sealed whole holds once opened, tell
 /// [holder] each change made inside it: [holder] then holds its value in
@@ -131,8 +131,7 @@ final class _Follower<M extends Object> implements OdbFieldVisitor<M, void> {
   }
 
   @override
-  void value<T extends Object>(OdbValueField<M, T> field) =>
-      field.holderOf(model).onEdited = edited;
+  void value<T extends Object>(OdbValueField<M, T> field) => field.holderOf(model).onEdited = edited;
 
   @override
   void object<C extends Object>(OdbObjectField<M, C> field) {
@@ -141,8 +140,7 @@ final class _Follower<M extends Object> implements OdbFieldVisitor<M, void> {
   }
 
   @override
-  void valueList<V extends Object>(OdbValueListField<M, V> field) =>
-      field.holderOf(model).onEdited = edited;
+  void valueList<V extends Object>(OdbValueListField<M, V> field) => field.holderOf(model).onEdited = edited;
 
   @override
   void modelList<C extends Object>(OdbModelListField<M, C> field) {
@@ -221,8 +219,7 @@ final class _Filler<M extends Object> implements OdbFieldVisitor<M, void> {
   void valueMap<K extends Object, V extends Object>(
     OdbValueMapField<M, K, V> field,
   ) => field.holderOf(model).readFrom({
-    for (final MapEntry(:key, :value) in field.holderOf(fresh).entries)
-      key: value,
+    for (final MapEntry(:key, :value) in field.holderOf(fresh).entries) key: value,
   });
 
   @override

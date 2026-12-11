@@ -27,9 +27,9 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'package:opaldb/src/nodes/ops/node_bytes.dart';
-import 'package:opaldb/src/nodes/ops/node_value.dart';
-import 'package:opaldb/src/nodes/ops/node_writers.dart';
+import '../ops/node_bytes.dart';
+import '../ops/node_value.dart';
+import '../ops/node_writers.dart';
 
 /// The fields a view reads of a node of one model, in the order it reads
 /// them: each value field, and each object field with the shape of the
@@ -66,17 +66,14 @@ final class NodeShape {
 
   /// The index of each field in [fields], by its name.
   late final Map<String, int> _indexes = {
-    for (var index = 0; index < fields.length; index++)
-      fields[index].name: index,
+    for (var index = 0; index < fields.length; index++) fields[index].name: index,
   };
 
   /// The index in [fields] of the field [name], which a [NodeRead] keeps
   /// its value at.
   ///
   /// Throws an [ArgumentError] for a field this shape does not read.
-  int indexOf(String name) =>
-      _indexes[name] ??
-      (throw ArgumentError.value(name, 'name', 'is no field of this shape'));
+  int indexOf(String name) => _indexes[name] ?? (throw ArgumentError.value(name, 'name', 'is no field of this shape'));
 
   /// Writes this shape as the engine reads it: the number of its fields,
   /// then for each a zero and its name, or a one, its name and the shape

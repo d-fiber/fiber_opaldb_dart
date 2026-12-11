@@ -28,9 +28,9 @@
 // in legal action.
 
 import 'package:meta/meta.dart';
-import 'package:opaldb/src/fields/collections/list_odb.dart';
-import 'package:opaldb/src/fields/collections/map_odb.dart';
-import 'package:opaldb/src/fields/values/sealed_value.dart';
+import '../collections/list_odb.dart';
+import '../collections/map_odb.dart';
+import 'sealed_value.dart';
 
 /// The marks of a field of a model, which say how its file writes it:
 /// `.attribute()`, `.sealed()`, `.named(...)` and `.renamedFrom(...)`,

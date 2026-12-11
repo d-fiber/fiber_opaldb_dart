@@ -27,11 +27,11 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'package:opaldb/src/nodes/ops/node_value.dart';
-import 'package:opaldb/src/nodes/view/node_view.dart';
-import 'package:opaldb/src/schema/odb_field.dart';
-import 'package:opaldb/src/schema/odb_model_type.dart';
-import 'package:opaldb/src/xml/xml_opened_models.dart';
+import '../nodes/ops/node_value.dart';
+import '../nodes/view/node_view.dart';
+import '../schema/odb_field.dart';
+import '../schema/odb_model_type.dart';
+import '../xml/xml_opened_models.dart';
 
 /// Makes [model], of [type], saved, a model read from [view], the view of
 /// the document after its save: each field holds what the document now
@@ -126,8 +126,7 @@ final class _Rebaser<M extends Object> implements OdbFieldVisitor<M, void> {
     final name = field.name;
     list.rebase(
       entries,
-      take: (origin) =>
-          view.readEntry(codec, entries.target.idAt(origin), name),
+      take: (origin) => view.readEntry(codec, entries.target.idAt(origin), name),
     );
     if (onEdited case final onEdited?) list.onEdited = onEdited;
   }

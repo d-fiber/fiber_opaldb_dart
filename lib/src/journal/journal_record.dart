@@ -30,13 +30,13 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:opaldb/src/identity/odb_stamp.dart';
-import 'package:opaldb/src/journal/recent_removal.dart';
-import 'package:opaldb/src/nodes/ops/node_bytes.dart';
-import 'package:opaldb/src/nodes/ops/node_op.dart';
-import 'package:opaldb/src/nodes/ops/node_value.dart';
-import 'package:opaldb/src/nodes/ops/node_writers.dart';
-import 'package:opaldb/src/nodes/pages/node_page.dart';
+import '../identity/odb_stamp.dart';
+import '../nodes/ops/node_bytes.dart';
+import '../nodes/ops/node_op.dart';
+import '../nodes/ops/node_value.dart';
+import '../nodes/ops/node_writers.dart';
+import '../nodes/pages/node_page.dart';
+import 'recent_removal.dart';
 
 /// One record of a journal, framed by its length and opened by its kind.
 ///
@@ -124,8 +124,7 @@ sealed class JournalRecord {
   static Map<String, OdbStamp> readKnown(NodeReader input) {
     final count = input.uint();
     return {
-      for (var index = 0; index < count; index++)
-        input.text(): OdbStamp.parse(input.text()),
+      for (var index = 0; index < count; index++) input.text(): OdbStamp.parse(input.text()),
     };
   }
 
@@ -145,8 +144,7 @@ sealed class JournalRecord {
   static Map<String, Map<String, OdbStamp>> _readWriters(NodeReader input) {
     final count = input.uint();
     return {
-      for (var index = 0; index < count; index++)
-        input.text(): readKnown(input),
+      for (var index = 0; index < count; index++) input.text(): readKnown(input),
     };
   }
 
@@ -171,8 +169,7 @@ sealed class JournalRecord {
   /// JournalRecord.isTreePath('C:ray.xml'); // false, a drive on Windows
   /// JournalRecord.isTreePath('members/aux.xml'); // false, a device
   /// ```
-  static bool isTreePath(String path) =>
-      path.isNotEmpty && path.split('/').every(isPortableName);
+  static bool isTreePath(String path) => path.isNotEmpty && path.split('/').every(isPortableName);
 
   /// Whether [path], read from a journal on the disk, names a file inside
   /// the tree: [isTreePath] on Windows, where a name it refuses would name
@@ -186,9 +183,7 @@ sealed class JournalRecord {
     return path.isNotEmpty &&
         !path.contains(r'\') &&
         !path.contains('\u0000') &&
-        path
-            .split('/')
-            .every((part) => part.isNotEmpty && part != '.' && part != '..');
+        path.split('/').every((part) => part.isNotEmpty && part != '.' && part != '..');
   }
 
   /// Whether [part], one name of a path, is a name of a file every system
@@ -215,9 +210,7 @@ sealed class JournalRecord {
     }
     if (part.endsWith('.') || part.endsWith(' ')) return false;
     final dot = part.indexOf('.');
-    final stem = (dot < 0 ? part : part.substring(0, dot))
-        .trimRight()
-        .toUpperCase();
+    final stem = (dot < 0 ? part : part.substring(0, dot)).trimRight().toUpperCase();
     return !_devices.hasMatch(stem);
   }
 
@@ -372,8 +365,7 @@ final class KnownRecord extends JournalRecord {
   int get kind => tag;
 
   @override
-  void _writeBody(NodeWriter out, JournalTables tables) =>
-      JournalRecord.writeKnown(out, known);
+  void _writeBody(NodeWriter out, JournalTables tables) => JournalRecord.writeKnown(out, known);
 }
 
 /// The files the writer of the journal put aside in its trash, each with
@@ -400,8 +392,7 @@ final class TrashRecord extends JournalRecord {
   int get kind => tag;
 
   @override
-  void _writeBody(NodeWriter out, JournalTables tables) =>
-      JournalRecord.writeKnown(out, trashed);
+  void _writeBody(NodeWriter out, JournalTables tables) => JournalRecord.writeKnown(out, trashed);
 }
 
 /// The writers known, with what each knew when it last compacted.
@@ -419,8 +410,7 @@ final class WritersRecord extends JournalRecord {
   int get kind => tag;
 
   @override
-  void _writeBody(NodeWriter out, JournalTables tables) =>
-      JournalRecord._writeWriters(out, writers);
+  void _writeBody(NodeWriter out, JournalTables tables) => JournalRecord._writeWriters(out, writers);
 }
 
 /// The first record of a generation, which a reader takes before any
@@ -450,8 +440,7 @@ final class HeadRecord extends JournalRecord {
     };
     final known = JournalRecord.readKnown(input);
     final forgotten = {
-      for (var index = input.uint(); index > 0; index--)
-        input.text(): JournalRecord.readKnown(input),
+      for (var index = input.uint(); index > 0; index--) input.text(): JournalRecord.readKnown(input),
     };
     final recent = <String, Map<NodeId, RecentRemoval>>{};
     for (var index = input.uint(); index > 0; index--) {

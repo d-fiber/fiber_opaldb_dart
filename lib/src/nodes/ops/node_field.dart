@@ -28,7 +28,7 @@
 // in legal action.
 
 import 'package:meta/meta.dart';
-import 'package:opaldb/src/nodes/ops/node_value.dart';
+import 'node_value.dart';
 
 /// A field of a node: the node and the name of the field, as the XML
 /// names it, without the key of a place in it.
@@ -55,8 +55,7 @@ final class NodeField {
   final String name;
 
   @override
-  bool operator ==(Object other) =>
-      other is NodeField && other.node == node && other.name == name;
+  bool operator ==(Object other) => other is NodeField && other.node == node && other.name == name;
 
   @override
   int get hashCode => Object.hash(node, name);

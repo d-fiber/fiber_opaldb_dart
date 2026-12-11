@@ -73,8 +73,7 @@ void main() {
 
   tearDown(() => folder.deleteSync(recursive: true));
 
-  NodeStore storeOf(String replica) =>
-      NodeStore(folder.path, replica, now: () => now)..join();
+  NodeStore storeOf(String replica) => NodeStore(folder.path, replica, now: () => now)..join();
 
   test('forces from an isolate, ten flushes made together sharing two '
       'syncs at most', () async {
@@ -162,8 +161,7 @@ void main() {
   });
 
   group('a folder still syncing', () {
-    Directory journalsIn(String name) =>
-        Directory(p.join(folder.path, name, '.nodes'));
+    Directory journalsIn(String name) => Directory(p.join(folder.path, name, '.nodes'));
 
     void copyJournals(String from, String to) {
       final target = journalsIn(to)..createSync(recursive: true);
@@ -218,8 +216,7 @@ void main() {
       expect(aliveTitles(late.doc('f.xml')), ['kept', 'doomed']);
       late.compact();
       copyJournals('x', 'late');
-      final reader = NodeStore(p.join(folder.path, 'late'), 'reader')
-        ..refresh();
+      final reader = NodeStore(p.join(folder.path, 'late'), 'reader')..refresh();
       expect(aliveTitles(reader.doc('f.xml')), ['kept']);
       late.refresh();
       expect(aliveTitles(late.doc('f.xml')), ['kept']);
@@ -240,15 +237,13 @@ void main() {
     test('end with every write that wins, whatever they compact', () {
       for (var seed = 0; seed < 200; seed++) {
         final random = Random(seed);
-        final seedFolder = Directory(p.join(folder.path, '$seed'))
-          ..createSync();
-        NodeStore writerOf(String replica) =>
-            NodeStore(seedFolder.path, replica)
-              ..join()
-              ..know(
-                'f.xml',
-                (doc) => reachedNodes($BookstoreOdb.odbType, doc),
-              );
+        final seedFolder = Directory(p.join(folder.path, '$seed'))..createSync();
+        NodeStore writerOf(String replica) => NodeStore(seedFolder.path, replica)
+          ..join()
+          ..know(
+            'f.xml',
+            (doc) => reachedNodes($BookstoreOdb.odbType, doc),
+          );
         final a = writerOf('z');
         final b = writerOf('a');
         final start = flattenNodes(
@@ -293,9 +288,7 @@ void main() {
         final doc = (NodeStore(seedFolder.path, 'reader')..refresh()).doc(
           'f.xml',
         );
-        final alive = doc.nodes.values
-            .where((node) => node.isCreated && !node.isRemoved)
-            .length;
+        final alive = doc.nodes.values.where((node) => node.isCreated && !node.isRemoved).length;
         expect(alive, 5 + added.length, reason: 'seed $seed');
         expect(doc.valueOf(doc.root!, 'name'), name, reason: 'seed $seed');
       }

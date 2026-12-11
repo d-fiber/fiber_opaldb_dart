@@ -27,9 +27,9 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'package:opaldb/src/fields/values/odb_asset.dart';
-import 'package:opaldb/src/schema/odb_names.dart';
-import 'package:opaldb/src/xml/reading.dart';
+import '../fields/values/odb_asset.dart';
+import '../xml/reading.dart';
+import 'odb_names.dart';
 
 /// How one value is written as text and read back: the text of an
 /// attribute, of a value element, of a key or of a list entry.
@@ -59,8 +59,7 @@ abstract base class OdbValueCodec<T extends Object> {
 
   /// The text of [value] in the form [isStored] says: [format] in the XML
   /// the journals keep, a model sealed whole, [formatXml] otherwise.
-  String formatIn(T value, {required bool isStored}) =>
-      isStored ? format(value) : formatXml(value);
+  String formatIn(T value, {required bool isStored}) => isStored ? format(value) : formatXml(value);
 
   /// The value of [text]; throws a `FormatException` when the text holds no
   /// value of the type.
@@ -138,11 +137,7 @@ final class OdbAssetCodec extends OdbValueCodec<OdbAsset> {
     final name = attribute(_name);
     final size = int.tryParse(attribute(_size) ?? '');
     final sha256 = attribute(_sha256);
-    if (name == null ||
-        size == null ||
-        size < 0 ||
-        sha256 == null ||
-        !OdbAsset.isSha256(sha256)) {
+    if (name == null || size == null || size < 0 || sha256 == null || !OdbAsset.isSha256(sha256)) {
       throw OdbReadError(
         '$place holds no file: it needs a name, a size and a sha256.',
       );
@@ -278,8 +273,7 @@ final class OdbEnumCodec<E extends Enum> extends OdbValueCodec<E> {
   @override
   String format(E value) {
     String? first;
-    for (final MapEntry(key: text, value: named)
-        in names?.renamedFrom.entries ?? const <MapEntry<String, Never>>[]) {
+    for (final MapEntry(key: text, value: named) in names?.renamedFrom.entries ?? const <MapEntry<String, Never>>[]) {
       if (named == value) first = text;
     }
     return first ?? formatXml(value);

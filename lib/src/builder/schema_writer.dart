@@ -29,10 +29,10 @@
 
 import 'dart:convert';
 
-import 'package:opaldb/src/builder/field_spec.dart';
-import 'package:opaldb/src/builder/model_reader.dart';
-import 'package:opaldb/src/builder/tree_reader.dart';
-import 'package:opaldb/src/builder/value_codec.dart';
+import 'field_spec.dart';
+import 'model_reader.dart';
+import 'tree_reader.dart';
+import 'value_codec.dart';
 
 /// The source of `$<Root>Schema`, the schema of every model the tree
 /// [root] reaches, its folders in [trees] included, as the engine of
@@ -196,8 +196,7 @@ void _writeField(_SchemaBytes out, FieldSpec field, Map<String, int> index) {
   final kind = switch (field.holder) {
     Holder.list => model == null ? _FieldKind.valueList : _FieldKind.modelList,
     Holder.map => model == null ? _FieldKind.valueMap : _FieldKind.modelMap,
-    Holder.value ||
-    Holder.optional => model == null ? _FieldKind.value : _FieldKind.object,
+    Holder.value || Holder.optional => model == null ? _FieldKind.value : _FieldKind.object,
   };
   out
     ..byte(kind.index)

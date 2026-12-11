@@ -29,8 +29,9 @@
 
 import 'dart:async';
 
-import 'package:opaldb/src/journal/node_store.dart';
 import 'package:rxdart/rxdart.dart';
+
+import '../journal/node_store.dart';
 
 /// Where the changes of a tree stand: all saved, some waiting, a save
 /// running, or the last save refused.
@@ -185,11 +186,7 @@ final class OdbAutosave {
     for (var running = _running; running != null; running = _running) {
       await running;
     }
-    for (
-      var idle = _store.assets.packer.idle;
-      ;
-      idle = _store.assets.packer.idle
-    ) {
+    for (var idle = _store.assets.packer.idle; ; idle = _store.assets.packer.idle) {
       await idle;
       if (identical(idle, _store.assets.packer.idle)) break;
     }

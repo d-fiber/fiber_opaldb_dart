@@ -30,9 +30,10 @@
 import 'package:analyzer/dart/element/element.dart';
 import 'package:analyzer/dart/element/nullability_suffix.dart';
 import 'package:analyzer/dart/element/type.dart';
-import 'package:opaldb/src/annotations/annotations.dart';
-import 'package:opaldb/src/builder/model_reader.dart';
 import 'package:source_gen/source_gen.dart';
+
+import '../annotations/annotations.dart';
+import 'model_reader.dart';
 
 /// The part of a tree one member names.
 enum TreePartKind {
@@ -247,8 +248,7 @@ final class _TreeReader {
     final sealed = parts.any((part) => part.holdsSealed);
     final isRoot = _builder.hasAnnotationOf(element);
     final layout = [
-      if (sealed && isRoot)
-        LayoutLine('crypto.xml', 'OdbCrypto', isOptional: true),
+      if (sealed && isRoot) LayoutLine('crypto.xml', 'OdbCrypto', isOptional: true),
     ];
     _walk(element, '', false, layout);
     return TreeSpec(
@@ -485,8 +485,7 @@ final class _TreeReader {
   /// The part of a `FilesOdb<M>` getter.
   TreePart _filesPart(GetterElement getter, DartType model) {
     final className = modelName(model);
-    if (className == null ||
-        model.nullabilitySuffix != NullabilitySuffix.none) {
+    if (className == null || model.nullabilitySuffix != NullabilitySuffix.none) {
       _refuse(
         getter,
         'gives a FilesOdb of `${model.getDisplayString()}`, which is no '
@@ -518,9 +517,7 @@ final class _TreeReader {
       final path = part.path.toLowerCase();
       final owned = part.ownedFolder?.toLowerCase();
       for (final other in parts.skip(index + 1)) {
-        final clash =
-            path == other.path.toLowerCase() ||
-            (owned != null && owned == other.ownedFolder?.toLowerCase());
+        final clash = path == other.path.toLowerCase() || (owned != null && owned == other.ownedFolder?.toLowerCase());
         if (clash) {
           throw InvalidGenerationSourceError(
             '`$name.${part.name}` and `$name.${other.name}` both write under '
@@ -532,9 +529,7 @@ final class _TreeReader {
     }
     final names = {for (final part in parts) part.name};
     for (final part in parts) {
-      final taken = part.kind == TreePartKind.folders
-          ? part.keysGetter
-          : part.name;
+      final taken = part.kind == TreePartKind.folders ? part.keysGetter : part.name;
       final owner = _extensionNames.contains(taken)
           ? 'the extension of the tree'
           : part.kind == TreePartKind.folders && names.contains(taken)
@@ -616,8 +611,7 @@ void _checkCodeName(ClassElement element, String name) {
 
 /// Whether [element] has an unnamed factory constructor that takes nothing.
 bool _hasFactory(ClassElement element) => switch (element.unnamedConstructor) {
-  final constructor? =>
-    constructor.isFactory && constructor.formalParameters.isEmpty,
+  final constructor? => constructor.isFactory && constructor.formalParameters.isEmpty,
   null => false,
 };
 
@@ -626,17 +620,13 @@ bool _hasFactory(ClassElement element) => switch (element.unnamedConstructor) {
 /// nothing.
 bool _sealedModel(DartType model) {
   final element = model.element;
-  return element is ClassElement &&
-      !isHandWritten(element) &&
-      holdsSealed(element);
+  return element is ClassElement && !isHandWritten(element) && holdsSealed(element);
 }
 
 /// The class of [type] when it can be a folder: an abstract class without
 /// type arguments, written outside the SDK and this package.
 ClassElement? _folderOf(DartType type) {
-  if (type is! InterfaceType ||
-      type.nullabilitySuffix != NullabilitySuffix.none ||
-      type.typeArguments.isNotEmpty) {
+  if (type is! InterfaceType || type.nullabilitySuffix != NullabilitySuffix.none || type.typeArguments.isNotEmpty) {
     return null;
   }
   final element = type.element;
@@ -662,8 +652,7 @@ DartType? _argumentOf(DartType type, String name) {
 }
 
 /// Stops the build on [member], whose name starts the sentence [reason].
-Never _refuse(ExecutableElement member, String reason) =>
-    throw InvalidGenerationSourceError(
-      '`${member.enclosingElement!.name}.${member.name}` $reason.',
-      element: member,
-    );
+Never _refuse(ExecutableElement member, String reason) => throw InvalidGenerationSourceError(
+  '`${member.enclosingElement!.name}.${member.name}` $reason.',
+  element: member,
+);

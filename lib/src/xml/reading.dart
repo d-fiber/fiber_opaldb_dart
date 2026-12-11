@@ -27,8 +27,9 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'package:opaldb/src/fields/values/sealed_value.dart';
 import 'package:xml/xml.dart';
+
+import '../fields/values/sealed_value.dart';
 
 /// The failure of a read on an element that does not hold its model: a
 /// missing attribute or element, or a text its type cannot read.
@@ -65,8 +66,7 @@ final class OdbReadError implements Exception {
 /// requireAttribute(XmlDocument.parse('<a x="1"/>').rootElement, 'x'); // '1'
 /// ```
 String requireAttribute(XmlElement element, String name) =>
-    element.getAttribute(name) ??
-    (throw OdbReadError('<${element.localName}> has no attribute $name.'));
+    element.getAttribute(name) ?? (throw OdbReadError('<${element.localName}> has no attribute $name.'));
 
 /// Reads the first child element of [element] named [name], which must be
 /// there.
@@ -75,8 +75,7 @@ String requireAttribute(XmlElement element, String name) =>
 /// requireChild(XmlDocument.parse('<a><b/></a>').rootElement, 'b'); // <b/>
 /// ```
 XmlElement requireChild(XmlElement element, String name) =>
-    element.getElement(name) ??
-    (throw OdbReadError('<${element.localName}> has no <$name> element.'));
+    element.getElement(name) ?? (throw OdbReadError('<${element.localName}> has no <$name> element.'));
 
 /// The text directly under [element]: its text and CDATA nodes joined, child
 /// elements and their text left out.
@@ -88,10 +87,8 @@ XmlElement requireChild(XmlElement element, String name) =>
 /// ```dart
 /// innerText(XmlDocument.parse('<t>a<![CDATA[<b>]]></t>').rootElement); // 'a<b>'
 /// ```
-String innerText(XmlElement element) => element.children
-    .where((node) => node is XmlText || node is XmlCDATA)
-    .map((node) => node.value)
-    .join();
+String innerText(XmlElement element) =>
+    element.children.where((node) => node is XmlText || node is XmlCDATA).map((node) => node.value).join();
 
 /// Reads [text] by [parse], and names [place] in the [OdbReadError] it throws
 /// when [parse] refuses the text.
@@ -163,13 +160,11 @@ T Function(String text) enumParser<T extends Enum>(List<T> values) =>
 /// readSealed(loan.book, 'opaldb:v1:...');
 /// loan.book.isOpen; // false
 /// ```
-void readSealed(SealedValue<Object> field, String text) =>
-    field.keepSealed(text);
+void readSealed(SealedValue<Object> field, String text) => field.keepSealed(text);
 
 /// Gives [field] its [value], opened from its sealed text, which the engine
 /// calls when the tree opens it.
-void openSealed<T extends Object>(SealedValue<T> field, T? value) =>
-    field.openWith(value);
+void openSealed<T extends Object>(SealedValue<T> field, T? value) => field.openWith(value);
 
 /// The value [field] holds in the clear, or `null` when it holds none or is
 /// not open, which the engine seals.

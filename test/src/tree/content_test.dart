@@ -148,8 +148,7 @@ void main() {
     });
 
     test('refuses a required value left unset, writing nothing', () async {
-      final content = library.getSync()
-        ..settings.set(const SettingsOf(lends: true));
+      final content = library.getSync()..settings.set(const SettingsOf(lends: true));
       content.bookstore.value.books.addModel(Book());
       expect(
         await saved(),
@@ -412,10 +411,7 @@ void main() {
       final contents = StreamIterator(library.stream);
       expect(await contents.moveNext(), isTrue);
       expect(contents.current.member('ray').card.value.name.value, 'Ray');
-      await library
-          .member('ray')
-          .card
-          .update((card) => card.name.set('Raymond'));
+      await library.member('ray').card.update((card) => card.name.set('Raymond'));
       expect(
         await contents.moveNext().timeout(const Duration(seconds: 5)),
         isTrue,

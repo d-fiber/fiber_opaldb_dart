@@ -27,8 +27,8 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'package:opaldb/src/tree/files_odb.dart';
-import 'package:opaldb/src/tree/odb_snapshot.dart';
+import 'files_odb.dart';
+import 'odb_snapshot.dart';
 
 /// One file of the content of a tree: its model [value], replaced by [set]
 /// from a description.
@@ -283,10 +283,8 @@ void registerContent(
 
 /// Gives [write] the files [content], a content of the folder [tree],
 /// holds now, which the content that holds it calls at each save.
-void writeContent(Object content, Object tree, OdbTreeWrite write) =>
-    _writes[content]!(tree, write);
+void writeContent(Object content, Object tree, OdbTreeWrite write) => _writes[content]!(tree, write);
 
 /// Makes [content], and each part it holds, call [onEdited] at each change
 /// from now on, which the content that holds it calls once read.
-void liveContent(Object content, void Function() onEdited) =>
-    _lives[content]!(onEdited);
+void liveContent(Object content, void Function() onEdited) => _lives[content]!(onEdited);

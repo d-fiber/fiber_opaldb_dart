@@ -81,8 +81,7 @@
 /// ```
 library;
 
-export 'package:xml/xml.dart'
-    show XmlAttribute, XmlDocument, XmlElement, XmlName, XmlText;
+export 'package:xml/xml.dart' show XmlAttribute, XmlDocument, XmlElement, XmlName, XmlText;
 
 export 'src/annotations/annotations.dart';
 export 'src/crypto/odb_crypto.dart';

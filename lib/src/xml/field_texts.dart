@@ -35,8 +35,8 @@
 /// same texts through `requireValue` and `sealedTextOf`.
 library;
 
-import 'package:opaldb/src/fields/values/sealed_value.dart';
-import 'package:opaldb/src/xml/writing.dart';
+import '../fields/values/sealed_value.dart';
+import 'writing.dart';
 
 /// The refusal of the field [label] (`Book.title`), required, that holds
 /// no value, since a file written without it would not read back.
@@ -45,8 +45,7 @@ import 'package:opaldb/src/xml/writing.dart';
 /// throw unsetFieldError('Book.title');
 /// // StateError: Book.title holds no value: set it before writing.
 /// ```
-StateError unsetFieldError(String label) =>
-    StateError('$label holds no value: set it before writing.');
+StateError unsetFieldError(String label) => StateError('$label holds no value: set it before writing.');
 
 /// The sealed text a sealed [field], named [label] in a refusal, writes:
 /// its sealed text, an empty text for a required field that holds none, or

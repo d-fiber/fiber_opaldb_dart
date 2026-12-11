@@ -29,11 +29,11 @@
 
 import 'dart:convert';
 
-import 'package:opaldb/src/fields/values/sealed_value.dart';
-import 'package:opaldb/src/schema/odb_field.dart';
-import 'package:opaldb/src/schema/odb_model_type.dart';
-import 'package:opaldb/src/xml/odb_bytes.dart';
-import 'package:opaldb/src/xml/xml_model_rendering.dart';
+import '../fields/values/sealed_value.dart';
+import '../schema/odb_field.dart';
+import '../schema/odb_model_type.dart';
+import '../xml/odb_bytes.dart';
+import '../xml/xml_model_rendering.dart';
 
 /// The sealed fields of [model], of [type], and of the models it holds
 /// that may hold a value to seal: those set since the read, in the entries
@@ -77,8 +77,7 @@ List<OdbChangedSeal> _changedSealsOfKind<C extends Object>(
 };
 
 /// Finds the sealed fields that may hold a value to seal.
-final class _ChangedSeals<M extends Object>
-    implements OdbFieldVisitor<M, void> {
+final class _ChangedSeals<M extends Object> implements OdbFieldVisitor<M, void> {
   /// The finder in [model] at [path].
   _ChangedSeals(this.model, this.path);
 

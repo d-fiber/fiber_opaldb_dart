@@ -171,8 +171,7 @@ void main() {
     final assets = Directory(p.join(export, 'assets'));
     expect(
       [
-        for (final file in assets.listSync(recursive: true).whereType<File>())
-          p.relative(file.path, from: assets.path),
+        for (final file in assets.listSync(recursive: true).whereType<File>()) p.relative(file.path, from: assets.path),
       ]..sort(),
       [
         p.join(page.sha256, 'page.html'),

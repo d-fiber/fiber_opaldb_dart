@@ -27,7 +27,7 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'package:opaldb/src/nodes/ops/node_value.dart';
+import '../ops/node_value.dart';
 
 /// The node each model of a file stands for, by the model.
 ///
@@ -74,5 +74,4 @@ void noteNodeText(Object model, String? text) {
 }
 
 /// Whether an Expando can hold the node of [model].
-bool _keepsNode(Object model) =>
-    model is! String && model is! num && model is! bool;
+bool _keepsNode(Object model) => model is! String && model is! num && model is! bool;

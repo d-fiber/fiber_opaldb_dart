@@ -68,9 +68,7 @@ ClassNames classNamesOf(ClassElement element) {
   final value = _valueOf(constant);
   final named = value.getField('named')?.toStringValue();
   final earlier = [
-    for (final each
-        in value.getField('renamedFrom')?.toListValue() ?? const <DartObject>[])
-      each.toStringValue()!,
+    for (final each in value.getField('renamedFrom')?.toListValue() ?? const <DartObject>[]) each.toStringValue()!,
   ];
   final label = '`$name.${constant.name}`';
   final xmlName = named ?? lowered;
@@ -122,16 +120,12 @@ EnumNames enumNamesOf(EnumElement element) {
   final value = _valueOf(constant);
   final named = <String, String>{
     for (final MapEntry(:key, value: text)
-        in (value.getField('named')?.toMapValue() ??
-                const <DartObject?, DartObject?>{})
-            .entries)
+        in (value.getField('named')?.toMapValue() ?? const <DartObject?, DartObject?>{}).entries)
       _enumValueName(key!): text!.toStringValue()!,
   };
   final earlier = <String, String>{
     for (final MapEntry(key: text, :value)
-        in (value.getField('renamedFrom')?.toMapValue() ??
-                const <DartObject?, DartObject?>{})
-            .entries)
+        in (value.getField('renamedFrom')?.toMapValue() ?? const <DartObject?, DartObject?>{}).entries)
       text!.toStringValue()!: _enumValueName(value!),
   };
   final xmlTexts = [for (final value in values) named[value] ?? value];
@@ -159,11 +153,7 @@ EnumNames enumNamesOf(EnumElement element) {
   }
   final storedTexts = [
     for (final (index, value) in values.indexed)
-      earlier.entries
-              .where((entry) => entry.value == value)
-              .map((entry) => entry.key)
-              .lastOrNull ??
-          xmlTexts[index],
+      earlier.entries.where((entry) => entry.value == value).map((entry) => entry.key).lastOrNull ?? xmlTexts[index],
   ];
   return EnumNames(constant.name, xmlTexts, storedTexts);
 }
@@ -256,5 +246,4 @@ DartObject _valueOf(FieldElement constant) =>
     ));
 
 /// The name of the value of an enum [value] stands for.
-String _enumValueName(DartObject value) =>
-    value.variable?.name ?? value.getField('_name')!.toStringValue()!;
+String _enumValueName(DartObject value) => value.variable?.name ?? value.getField('_name')!.toStringValue()!;

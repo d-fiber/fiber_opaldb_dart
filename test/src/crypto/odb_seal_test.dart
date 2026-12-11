@@ -71,8 +71,7 @@ void main() {
   });
 
   test('seals the same text differently each time', () {
-    String seal() =>
-        sealText('a', publicKey: pair.publicKey, binding: 'loan/book');
+    String seal() => sealText('a', publicKey: pair.publicKey, binding: 'loan/book');
     expect(seal(), isNot(seal()));
   });
 

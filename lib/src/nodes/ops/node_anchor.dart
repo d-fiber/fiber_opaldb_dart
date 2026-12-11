@@ -28,10 +28,10 @@
 // in legal action.
 
 import 'package:meta/meta.dart';
-import 'package:opaldb/src/identity/odb_clock.dart';
-import 'package:opaldb/src/identity/odb_stamp.dart';
-import 'package:opaldb/src/nodes/ops/node_op.dart';
-import 'package:opaldb/src/nodes/ops/node_value.dart';
+import '../../identity/odb_clock.dart';
+import '../../identity/odb_stamp.dart';
+import 'node_op.dart';
+import 'node_value.dart';
 
 /// The operations that make [created], the creation of the root of a file,
 /// the root of the file whose last root was set by [last], or that never
@@ -69,8 +69,7 @@ List<NodeOp> anchoredCreation(
     NodeCreateOp(anchor, null, const {}, [
       for (final inner in created.inner) held(inner),
     ]),
-    for (final MapEntry(:key, :value) in created.values.entries)
-      NodeSetOp(clock.next(), anchor, key, value),
+    for (final MapEntry(:key, :value) in created.values.entries) NodeSetOp(clock.next(), anchor, key, value),
     NodeRootOp(clock.next(), anchor),
   ];
 }

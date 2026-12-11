@@ -84,8 +84,7 @@ void main() {
     // Act
     final holdings = await Future.wait([
       holdInAnIsolate(p.join(tree.path, 'bookstore.xml')),
-      for (final spelling in spellings)
-        holdInAnIsolate(p.join(spelling, 'bookstore.xml')),
+      for (final spelling in spellings) holdInAnIsolate(p.join(spelling, 'bookstore.xml')),
     ]);
 
     // Assert
@@ -179,9 +178,7 @@ void main() {
       path,
       '1500',
     ]);
-    final lines = other.stdout
-        .transform(utf8.decoder)
-        .transform(const LineSplitter());
+    final lines = other.stdout.transform(utf8.decoder).transform(const LineSplitter());
     final held = Completer<void>();
     final listening = lines.listen((line) {
       if (line == 'held' && !held.isCompleted) held.complete();

@@ -28,8 +28,9 @@
 // in legal action.
 
 import 'package:meta/meta.dart';
-import 'package:opaldb/src/schema/odb_field.dart';
 import 'package:xml/xml.dart';
+
+import 'odb_field.dart';
 
 /// What the generator says about one class of models: its name, how it is
 /// built, and each field it writes, in the order of the file.
@@ -154,8 +155,7 @@ final class OdbModelType<M extends Object> extends OdbModelKind<M> {
   /// What [action] gives for this type, called with the type of its models,
   /// for a caller that holds it as a type of any model.
   @internal
-  R withType<R>(R Function<X extends Object>(OdbModelType<X> type) action) =>
-      action<M>(this);
+  R withType<R>(R Function<X extends Object>(OdbModelType<X> type) action) => action<M>(this);
 
   /// The name of [field] in a refusal, its class and its Dart name
   /// (`Book.title`), as every writer of the engine words it.

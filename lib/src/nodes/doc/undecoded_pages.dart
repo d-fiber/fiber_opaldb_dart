@@ -27,9 +27,9 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'package:opaldb/src/nodes/ops/node_field.dart';
-import 'package:opaldb/src/nodes/ops/node_value.dart';
-import 'package:opaldb/src/nodes/pages/node_page.dart';
+import '../ops/node_field.dart';
+import '../ops/node_value.dart';
+import '../pages/node_page.dart';
 
 /// The pages of a document taken in by their head and not decoded yet,
 /// sorted by field and by first key, with the digest of every page taken
@@ -87,13 +87,11 @@ final class UndecodedPages {
 
   /// Notes the digest of [page], and says whether it is the first time:
   /// a page another journal holds the same bytes of is taken once.
-  bool markSeen(NodePage page) =>
-      _digests.add(String.fromCharCodes(page.digest));
+  bool markSeen(NodePage page) => _digests.add(String.fromCharCodes(page.digest));
 
   /// The pages held of the field of [page] whose keys meet those of [page].
   List<NodePage> meeting(NodePage page) => [
-    for (final other
-        in _byField[NodeField(page.parent, page.field)] ?? const <NodePage>[])
+    for (final other in _byField[NodeField(page.parent, page.field)] ?? const <NodePage>[])
       if (other.meets(page)) other,
   ];
 

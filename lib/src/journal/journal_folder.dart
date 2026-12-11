@@ -32,16 +32,17 @@ import 'dart:isolate';
 import 'dart:typed_data';
 
 import 'package:meta/meta.dart';
-import 'package:opaldb/src/identity/odb_known.dart';
-import 'package:opaldb/src/identity/odb_stamp.dart';
-import 'package:opaldb/src/journal/disk_sync.dart';
-import 'package:opaldb/src/journal/journal_record.dart';
-import 'package:opaldb/src/journal/recent_removal.dart';
-import 'package:opaldb/src/nodes/ops/node_bytes.dart';
-import 'package:opaldb/src/nodes/ops/node_value.dart';
-import 'package:opaldb/src/tree/write_lock.dart';
-import 'package:opaldb/src/xml/reading.dart';
 import 'package:path/path.dart' as p;
+
+import '../identity/odb_known.dart';
+import '../identity/odb_stamp.dart';
+import '../nodes/ops/node_bytes.dart';
+import '../nodes/ops/node_value.dart';
+import '../tree/write_lock.dart';
+import '../xml/reading.dart';
+import 'disk_sync.dart';
+import 'journal_record.dart';
+import 'recent_removal.dart';
 
 /// The folder of the journals of a tree, `.nodes`, as files: one journal
 /// per writer and generation, named `<replica>.<generation>.log`.
@@ -116,8 +117,7 @@ final class JournalFolder {
         latest[named.writer] = _Generation(named.generation, log);
       }
     }
-    return [for (final held in latest.values) held.log]
-      ..sort((a, b) => a.path.compareTo(b.path));
+    return [for (final held in latest.values) held.log]..sort((a, b) => a.path.compareTo(b.path));
   }
 
   /// The journals of the tree, every generation, sorted by name.

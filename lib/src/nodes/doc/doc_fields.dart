@@ -27,12 +27,12 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'package:opaldb/src/identity/odb_stamp.dart';
-import 'package:opaldb/src/nodes/doc/doc_node.dart';
-import 'package:opaldb/src/nodes/ops/node_entry.dart';
-import 'package:opaldb/src/nodes/ops/node_field.dart';
-import 'package:opaldb/src/nodes/ops/node_value.dart';
-import 'package:opaldb/src/nodes/pages/node_page.dart';
+import '../../identity/odb_stamp.dart';
+import '../ops/node_entry.dart';
+import '../ops/node_field.dart';
+import '../ops/node_value.dart';
+import '../pages/node_page.dart';
+import 'doc_node.dart';
 
 /// The nodes placed in each field of each node of a document, created,
 /// removed ones included: the entries of a list, the values of a map, and
@@ -267,8 +267,7 @@ final class _Field {
   /// node placed here.
   List<NodeEntry> orderIn(Map<NodeId, DocNode> nodes) => _order ??= [
     for (final id in ids)
-      if (nodes[id]! case final node when !node.isRemoved)
-        NodeEntry(id, node.key!),
+      if (nodes[id]! case final node when !node.isRemoved) NodeEntry(id, node.key!),
   ]..sort(compareEntries);
 
   /// The node placed at [key] last, or `null` when that one was removed or

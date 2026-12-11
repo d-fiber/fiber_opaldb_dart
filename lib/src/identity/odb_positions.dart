@@ -54,8 +54,7 @@
 /// ```
 abstract final class OdbPositions {
   /// The digits, in sorting order.
-  static const digits =
-      '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz';
+  static const digits = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz';
 
   /// The largest index of 64 bits, past which no count of keys is taken.
   static const _largestIndex = 0x7FFFFFFFFFFFFFFF;
@@ -145,8 +144,7 @@ abstract final class OdbPositions {
           next = _next(next);
           if (next != null) keys.add('$stem${next}V');
         }
-        if (keys.length == count &&
-            (after == null || keys.last.compareTo(after) < 0)) {
+        if (keys.length == count && (after == null || keys.last.compareTo(after) < 0)) {
           return keys;
         }
       }
@@ -162,8 +160,7 @@ abstract final class OdbPositions {
           previous = _previous(previous);
           if (previous != null) keys.add('$stem${previous}V');
         }
-        if (keys.length == count &&
-            (before == null || before.compareTo(keys.last) < 0)) {
+        if (keys.length == count && (before == null || before.compareTo(keys.last) < 0)) {
           return keys.reversed.toList();
         }
       }
@@ -301,8 +298,7 @@ abstract final class OdbPositions {
   }
 
   /// The whole number [key] starts with.
-  static String _wholeOf(String key) =>
-      key.substring(0, _wholeLength(key.codeUnitAt(0)));
+  static String _wholeOf(String key) => key.substring(0, _wholeLength(key.codeUnitAt(0)));
 
   /// The whole number after [whole], or `null` past the largest.
   static String? _next(String whole) {
@@ -355,8 +351,7 @@ abstract final class OdbPositions {
   static String _middle(String low, String? high) {
     if (high != null) {
       var common = 0;
-      while (common < high.length &&
-          (common < low.length ? low[common] : '0') == high[common]) {
+      while (common < high.length && (common < low.length ? low[common] : '0') == high[common]) {
         common++;
       }
       if (common > 0) {
@@ -373,8 +368,7 @@ abstract final class OdbPositions {
       return digits[(lowDigit + highDigit + 1) >> 1];
     }
     if (high != null && high.length > 1) return high[0];
-    return digits[lowDigit] +
-        _middle(low.isEmpty ? '' : low.substring(1), null);
+    return digits[lowDigit] + _middle(low.isEmpty ? '' : low.substring(1), null);
   }
 }
 

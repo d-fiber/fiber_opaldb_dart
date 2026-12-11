@@ -27,7 +27,7 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'package:opaldb/src/identity/odb_stamp.dart';
+import 'odb_stamp.dart';
 
 /// The clock of one writer, which stamps each operation it makes.
 ///
@@ -42,8 +42,7 @@ import 'package:opaldb/src/identity/odb_stamp.dart';
 /// ```
 final class OdbClock {
   /// The clock of [replica], reading the time from [now].
-  OdbClock(this.replica, {int Function()? now})
-    : _now = now ?? (() => DateTime.now().millisecondsSinceEpoch);
+  OdbClock(this.replica, {int Function()? now}) : _now = now ?? (() => DateTime.now().millisecondsSinceEpoch);
 
   /// The writer, which a writer whose journal git rewound replaces by a
   /// new one (`NodeStore`); the time and the counter go on from where they
@@ -72,9 +71,7 @@ final class OdbClock {
   /// A stamp later than every stamp made or observed so far.
   OdbStamp next() {
     final now = _now();
-    return _last = now > _last.wall
-        ? OdbStamp(now, 0, replica)
-        : OdbStamp(_last.wall, _last.counter + 1, replica);
+    return _last = now > _last.wall ? OdbStamp(now, 0, replica) : OdbStamp(_last.wall, _last.counter + 1, replica);
   }
 
   /// Whether [stamp] is more than [maxAhead] ahead of the time of this

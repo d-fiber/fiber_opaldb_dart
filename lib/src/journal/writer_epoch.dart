@@ -33,10 +33,11 @@ import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:meta/meta.dart';
-import 'package:opaldb/src/identity/odb_stamp.dart';
-import 'package:opaldb/src/journal/journal_folder.dart';
-import 'package:opaldb/src/nodes/ops/node_bytes.dart';
 import 'package:path/path.dart' as p;
+
+import '../identity/odb_stamp.dart';
+import '../nodes/ops/node_bytes.dart';
+import 'journal_folder.dart';
 
 /// The journal one author of a clone appends to, and how it stood after
 /// the last write there, as `.opaldb/local/writers/<author>.json` keeps it,
@@ -80,17 +81,16 @@ final class WriterEpoch {
 
   /// A new epoch of the folder [fingerprint], with a new id, that has
   /// written nothing yet, its clock going on from [clock].
-  factory WriterEpoch.fresh(String fingerprint, {required OdbStamp clock}) =>
-      WriterEpoch(
-        id: newId(),
-        fingerprint: fingerprint,
-        generation: 0,
-        length: 0,
-        tailLength: 0,
-        tail: 0,
-        wall: clock.wall,
-        counter: clock.counter,
-      );
+  factory WriterEpoch.fresh(String fingerprint, {required OdbStamp clock}) => WriterEpoch(
+    id: newId(),
+    fingerprint: fingerprint,
+    generation: 0,
+    length: 0,
+    tailLength: 0,
+    tail: 0,
+    wall: clock.wall,
+    counter: clock.counter,
+  );
 
   /// The epoch [file] holds, or `null` for a file that is missing or does
   /// not read, which a new epoch replaces.
@@ -195,9 +195,7 @@ final class WriterEpoch {
     required Uint8List end,
     required OdbStamp clock,
   }) {
-    final tail = end.length <= tailMost
-        ? end
-        : Uint8List.sublistView(end, end.length - tailMost);
+    final tail = end.length <= tailMost ? end : Uint8List.sublistView(end, end.length - tailMost);
     return WriterEpoch(
       id: id,
       fingerprint: fingerprint,

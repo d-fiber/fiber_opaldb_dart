@@ -27,15 +27,16 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'package:opaldb/src/crypto/odb_crypto.dart';
-import 'package:opaldb/src/engine/odb_file_codec.dart';
-import 'package:opaldb/src/journal/journal_record.dart';
-import 'package:opaldb/src/journal/node_store.dart';
-import 'package:opaldb/src/tree/file_odb.dart';
-import 'package:opaldb/src/tree/odb_tree_root.dart';
 import 'package:path/path.dart' as p;
 import 'package:unorm_dart/unorm_dart.dart' as unorm;
 import 'package:xml/xml.dart';
+
+import '../crypto/odb_crypto.dart';
+import '../engine/odb_file_codec.dart';
+import '../journal/journal_record.dart';
+import '../journal/node_store.dart';
+import 'file_odb.dart';
+import 'odb_tree_root.dart';
 
 /// The files of a tree that hold one model each, one file per key.
 ///
@@ -162,9 +163,7 @@ final class FilesOdb<M extends Object> {
         write: (M? model) => _write(model!),
         empty: () => null,
         root: _root,
-        sealed: _sealed == null
-            ? null
-            : (M? model) => model == null ? const [] : _sealed(model),
+        sealed: _sealed == null ? null : (M? model) => model == null ? const [] : _sealed(model),
         codec: _codec,
         beforeCreate: () => checkNewTreeKey(key, keys),
       ),

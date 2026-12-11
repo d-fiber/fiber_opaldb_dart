@@ -27,22 +27,23 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'package:opaldb/src/fields/collections/list_odb.dart';
-import 'package:opaldb/src/fields/values/odb_asset.dart';
-import 'package:opaldb/src/nodes/doc/doc_shape.dart';
-import 'package:opaldb/src/nodes/doc/node_source.dart';
-import 'package:opaldb/src/nodes/ops/node_entry.dart';
-import 'package:opaldb/src/nodes/ops/node_field.dart';
-import 'package:opaldb/src/nodes/ops/node_value.dart';
-import 'package:opaldb/src/nodes/view/model_node_ids.dart';
-import 'package:opaldb/src/nodes/view/node_values.dart';
-import 'package:opaldb/src/nodes/view/view_shapes.dart';
-import 'package:opaldb/src/schema/odb_field.dart';
-import 'package:opaldb/src/schema/odb_model_type.dart';
-import 'package:opaldb/src/schema/odb_value_codec.dart';
-import 'package:opaldb/src/xml/reading.dart';
-import 'package:opaldb/src/xml/xml_line_ends.dart';
 import 'package:xml/xml.dart';
+
+import '../../fields/collections/list_odb.dart';
+import '../../fields/values/odb_asset.dart';
+import '../../schema/odb_field.dart';
+import '../../schema/odb_model_type.dart';
+import '../../schema/odb_value_codec.dart';
+import '../../xml/reading.dart';
+import '../../xml/xml_line_ends.dart';
+import '../doc/doc_shape.dart';
+import '../doc/node_source.dart';
+import '../ops/node_entry.dart';
+import '../ops/node_field.dart';
+import '../ops/node_value.dart';
+import 'model_node_ids.dart';
+import 'node_values.dart';
+import 'view_shapes.dart';
 
 /// A document of nodes as a writer read it at one moment, which the models
 /// a tree hands out are views on: each model reads its values from the
@@ -114,12 +115,10 @@ final class NodeView<M extends Object> {
 
   /// The entries of the list [field] of [node], which this view reads once
   /// and keeps.
-  ViewList listOf(NodeId node, String field) =>
-      _lists[NodeField(node, field)] ??= ViewList._(doc, node, field);
+  ViewList listOf(NodeId node, String field) => _lists[NodeField(node, field)] ??= ViewList._(doc, node, field);
 
   /// The entries of the list [field] of [node], in order, with their keys.
-  List<NodeEntry> entriesOf(NodeId node, String field) =>
-      listOf(node, field).entries;
+  List<NodeEntry> entriesOf(NodeId node, String field) => listOf(node, field).entries;
 
   /// The model the object field [field] of [node] holds, or `null`.
   NodeId? childOf(NodeId node, String field) {
@@ -138,10 +137,9 @@ final class NodeView<M extends Object> {
   }
 
   /// The node of each key of the map [field] of [node], by its text.
-  Map<String, NodeId> keysOf(NodeId node, String field) =>
-      _keys[NodeField(node, field)] ??= {
-        for (final entry in doc.keysOf(node, field)) entry.key: entry.id,
-      };
+  Map<String, NodeId> keysOf(NodeId node, String field) => _keys[NodeField(node, field)] ??= {
+    for (final entry in doc.keysOf(node, field)) entry.key: entry.id,
+  };
 
   /// The model of [id], of [type], built from its node, read at once
   /// ([NodeSource.readNode]), each of its fields calling [onEdited] at a
@@ -205,9 +203,7 @@ final class NodeView<M extends Object> {
     final hand = kind as OdbHandModel<C>;
     final text = read.valueOf('');
     final model = hand.fromXml(
-      text is String
-          ? XmlDocument.parse(xmlLineEnds(text)).rootElement
-          : XmlElement.tag('none'),
+      text is String ? XmlDocument.parse(xmlLineEnds(text)).rootElement : XmlElement.tag('none'),
     );
     noteNodeId(model, id);
     noteNodeText(model, text is String ? text : null);
@@ -222,9 +218,7 @@ final class NodeView<M extends Object> {
     NodeId id,
     NodeRead read,
     void Function()? onEdited,
-  ) => identical(read.shape, NodeShape.empty)
-      ? buildKind(kind, id, onEdited)
-      : _builtKind(kind, id, read, onEdited);
+  ) => identical(read.shape, NodeShape.empty) ? buildKind(kind, id, onEdited) : _builtKind(kind, id, read, onEdited);
 
   /// The entry at [origin] of [entries], a list of models of [kind] read
   /// by [shape], [shapeOf] that kind, read with the entries around it
@@ -376,10 +370,7 @@ final class _ViewWindow {
   /// Whether this window holds the entry at [origin] read by [shape], from
   /// a document still of [now] operations.
   bool holds(int origin, NodeShape shape, int now) =>
-      now == length &&
-      identical(shape, this.shape) &&
-      origin >= from &&
-      origin < from + reads.length;
+      now == length && identical(shape, this.shape) && origin >= from && origin < from + reads.length;
 }
 
 /// The entries of one list of a [NodeView] that a rebase gives a list,
@@ -555,8 +546,7 @@ final class ViewReader<M extends Object> implements OdbFieldVisitor<M, void> {
   ) {
     field.holderOf(model)
       ..readFrom({
-        for (final MapEntry(key: text, value: node)
-            in view.keysOf(id, field.storedName).entries)
+        for (final MapEntry(key: text, value: node) in view.keysOf(id, field.storedName).entries)
           field.keyCodec.read(text, 'a key of ${field.name}'): view.readEntry(
             field.codec,
             node,
@@ -572,8 +562,7 @@ final class ViewReader<M extends Object> implements OdbFieldVisitor<M, void> {
   ) {
     field.holderOf(model)
       ..readFrom({
-        for (final MapEntry(key: text, value: node)
-            in view.keysOf(id, field.storedName).entries)
+        for (final MapEntry(key: text, value: node) in view.keysOf(id, field.storedName).entries)
           field.keyCodec.read(text, 'a key of ${field.name}'): view.buildKind(
             field.kind,
             node,

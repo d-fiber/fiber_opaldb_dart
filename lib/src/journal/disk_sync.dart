@@ -125,30 +125,18 @@ final class _CLibrary {
     try {
       final library = DynamicLibrary.process();
       return _CLibrary(
-        library.lookupFunction<
-          Int32 Function(Pointer<Uint8>, Int32),
-          int Function(Pointer<Uint8>, int)
-        >('open'),
+        library.lookupFunction<Int32 Function(Pointer<Uint8>, Int32), int Function(Pointer<Uint8>, int)>('open'),
         library.lookupFunction<Int32 Function(Int32), int Function(int)>(
           'fsync',
         ),
-        library.lookupFunction<
-          Int32 Function(Int32, Int32),
-          int Function(int, int)
-        >(
+        library.lookupFunction<Int32 Function(Int32, Int32), int Function(int, int)>(
           'fcntl',
         ),
         library.lookupFunction<Int32 Function(Int32), int Function(int)>(
           'close',
         ),
-        library.lookupFunction<
-          Pointer<Uint8> Function(IntPtr),
-          Pointer<Uint8> Function(int)
-        >('malloc'),
-        library.lookupFunction<
-          Void Function(Pointer<Uint8>),
-          void Function(Pointer<Uint8>)
-        >('free'),
+        library.lookupFunction<Pointer<Uint8> Function(IntPtr), Pointer<Uint8> Function(int)>('malloc'),
+        library.lookupFunction<Void Function(Pointer<Uint8>), void Function(Pointer<Uint8>)>('free'),
       );
     } on Object {
       return null;

@@ -28,12 +28,13 @@
 // in legal action.
 
 import 'package:meta/meta.dart';
-import 'package:opaldb/src/tree/file_odb.dart';
-import 'package:opaldb/src/tree/file_watch.dart';
-import 'package:opaldb/src/tree/folders_odb.dart';
-import 'package:opaldb/src/tree/odb_autosave.dart';
-import 'package:opaldb/src/tree/write_lock.dart';
 import 'package:path/path.dart' as p;
+
+import 'file_odb.dart';
+import 'file_watch.dart';
+import 'folders_odb.dart';
+import 'odb_autosave.dart';
+import 'write_lock.dart';
 
 /// What one read of a whole tree saw of each of its files, which its write
 /// compares with the tree.
@@ -190,9 +191,7 @@ final class OdbSnapshot {
     for (final removed in folders) {
       final folder = removed.path;
       for (final MapEntry(key: node, value: seen) in _seen.entries) {
-        if (!node.merges &&
-            p.isWithin(folder, node.file.path) &&
-            node.stampNow != seen.stampOf(node)) {
+        if (!node.merges && p.isWithin(folder, node.file.path) && node.stampNow != seen.stampOf(node)) {
           throw _conflict(node.path);
         }
       }
@@ -223,23 +222,19 @@ final class OdbSnapshot {
     if (seen == null) {
       return !file.node.exists && file.node.isEmpty(file.model);
     }
-    return identical(seen.model, file.model) &&
-        file.node.isUnchanged(file.model);
+    return identical(seen.model, file.model) && file.node.isUnchanged(file.model);
   }
 
   /// The stamp of the file of [node] at its read, or at the last refresh of
   /// its live model, or [FileStamp.missing] for a file never read.
-  FileStamp _stampOf(FileOdb<Object?> node) =>
-      _seen[node]?.stampOf(node) ?? FileStamp.missing;
+  FileStamp _stampOf(FileOdb<Object?> node) => _seen[node]?.stampOf(node) ?? FileStamp.missing;
 
   /// Runs [action] while holding the lock of each of [paths], taken in
   /// order so that two writes of one tree never wait on each other.
   static Future<void> _holdAll(
     List<String> paths,
     Future<void> Function() action,
-  ) => paths.isEmpty
-      ? Future.sync(action)
-      : WriteLock(paths.first).hold(() => _holdAll(paths.sublist(1), action));
+  ) => paths.isEmpty ? Future.sync(action) : WriteLock(paths.first).hold(() => _holdAll(paths.sublist(1), action));
 
   /// The conflict of the file at [path].
   static OdbConflict _conflict(String path) => OdbConflict(
@@ -271,8 +266,7 @@ final class OdbTreeWrite {
   void file<T>(FileOdb<T> node, T model) => _files.add(_FileWrite(node, model));
 
   /// Removes the folder [key] of [part], with every file in it.
-  void removed(FoldersOdb<Object?> part, String key) =>
-      _folders.add(_RemovedFolder(part, key));
+  void removed(FoldersOdb<Object?> part, String key) => _folders.add(_RemovedFolder(part, key));
 
   /// The keys of [part] the read saw and those of [now], the keys the
   /// content holds now, so that a key removed from the content is written
@@ -333,8 +327,7 @@ final class _SeenFile {
   /// The stamp of the file of [node] the model stands at: the one [node]
   /// keeps for it, which a refresh of a live model moves with the changes
   /// of other writers it received, or [stamp] for a missing file.
-  FileStamp stampOf(FileOdb<Object?> node) =>
-      model == null ? stamp : node.readStampOf(model);
+  FileStamp stampOf(FileOdb<Object?> node) => model == null ? stamp : node.readStampOf(model);
 }
 
 /// A folder per key a write removes: the part that holds it and its key.

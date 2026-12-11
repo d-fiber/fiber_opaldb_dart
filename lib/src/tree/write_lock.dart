@@ -34,9 +34,10 @@ import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:ffi/ffi.dart';
-import 'package:opaldb/src/journal/disk_sync.dart';
-import 'package:opaldb/src/tree/native.dart';
 import 'package:path/path.dart' as p;
+
+import '../journal/disk_sync.dart';
+import 'native.dart';
 
 /// The lock of one file of a tree, held by one writer at a time across the
 /// isolates and the processes of the machine.
@@ -270,8 +271,7 @@ void writeFileAtomically(File file, String text) {
 /// ```
 void replaceFileAtomically(File file, String text) {
   file.parent.createSync(recursive: true);
-  final hidden = File(p.join(file.parent.path, '.${p.basename(file.path)}.tmp'))
-    ..writeAsStringSync(text);
+  final hidden = File(p.join(file.parent.path, '.${p.basename(file.path)}.tmp'))..writeAsStringSync(text);
   DiskSync.file(hidden);
   hidden.renameSync(file.path);
   DiskSync.folder(file.parent);
@@ -300,8 +300,7 @@ void writeBytesAtomically(File file, Uint8List bytes) {
 /// ```
 void replaceBytesAtomically(File file, Uint8List bytes) {
   file.parent.createSync(recursive: true);
-  final hidden = File(p.join(file.parent.path, '.${p.basename(file.path)}.tmp'))
-    ..writeAsBytesSync(bytes);
+  final hidden = File(p.join(file.parent.path, '.${p.basename(file.path)}.tmp'))..writeAsBytesSync(bytes);
   DiskSync.file(hidden);
   hidden.renameSync(file.path);
   DiskSync.folder(file.parent);

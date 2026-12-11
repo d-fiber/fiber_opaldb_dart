@@ -45,19 +45,18 @@ library;
 
 import 'package:build/build.dart';
 import 'package:dart_style/dart_style.dart';
-import 'package:opaldb/src/builder/opaldb_generator.dart';
 import 'package:source_gen/source_gen.dart';
+
+import 'src/builder/opaldb_generator.dart';
 
 /// The builder `build.yaml` creates, which writes [OpaldbGenerator]'s
 /// library under the header the option `header` gives.
 Builder opaldb(BuilderOptions options) => LibraryBuilder(
   const OpaldbGenerator(),
   header: switch (options.config['header']) {
-    final String header =>
-      '$header\n\n// GENERATED CODE - DO NOT MODIFY BY HAND',
+    final String header => '$header\n\n// GENERATED CODE - DO NOT MODIFY BY HAND',
     _ => null,
   },
   writeDescriptions: false,
-  formatOutput: (code, version) =>
-      DartFormatter(languageVersion: version).format(code),
+  formatOutput: (code, version) => DartFormatter(languageVersion: version).format(code),
 );

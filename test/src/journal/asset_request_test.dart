@@ -38,8 +38,7 @@ import 'package:test/test.dart';
 
 import '../support/waiting.dart';
 
-OdbAsset fileOf(String text) =>
-    OdbAsset.bytes(Uint8List.fromList(utf8.encode(text)), name: '$text.bin');
+OdbAsset fileOf(String text) => OdbAsset.bytes(Uint8List.fromList(utf8.encode(text)), name: '$text.bin');
 
 void main() {
   late Directory folder;

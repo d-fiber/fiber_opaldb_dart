@@ -27,9 +27,9 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'package:opaldb/src/nodes/doc/doc_shape.dart';
-import 'package:opaldb/src/schema/odb_field.dart';
-import 'package:opaldb/src/schema/odb_model_type.dart';
+import '../../schema/odb_field.dart';
+import '../../schema/odb_model_type.dart';
+import '../doc/doc_shape.dart';
 
 /// The shape a view reads a node of [kind] by, the same each time for a
 /// kind: each value field and sealed field, and each object field with
@@ -72,18 +72,17 @@ NodeShape _shapeOf(OdbModelType<Object> type, Set<OdbModelType<Object>> path) {
 
 /// The field of a shape that reads [field], or `null` for a list or a map,
 /// which a view reads by windows or by keys.
-ShapeField? _fieldOf(OdbField<Object> field, Set<OdbModelType<Object>> path) =>
-    switch (field) {
-      OdbValueField(:final storedName) => ShapeValue(storedName),
-      OdbObjectField(:final storedName, isSealed: true) => ShapeValue(
-        storedName,
-      ),
-      OdbObjectField(:final storedName, :final kind) => ShapeObject(
-        storedName,
-        switch (kind.asType) {
-          null => entryValueShape,
-          final held => _shapeOf(held, path),
-        },
-      ),
-      _ => null,
-    };
+ShapeField? _fieldOf(OdbField<Object> field, Set<OdbModelType<Object>> path) => switch (field) {
+  OdbValueField(:final storedName) => ShapeValue(storedName),
+  OdbObjectField(:final storedName, isSealed: true) => ShapeValue(
+    storedName,
+  ),
+  OdbObjectField(:final storedName, :final kind) => ShapeObject(
+    storedName,
+    switch (kind.asType) {
+      null => entryValueShape,
+      final held => _shapeOf(held, path),
+    },
+  ),
+  _ => null,
+};

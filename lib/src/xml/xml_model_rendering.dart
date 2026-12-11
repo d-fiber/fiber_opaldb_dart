@@ -30,15 +30,16 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
-import 'package:opaldb/src/schema/odb_field.dart';
-import 'package:opaldb/src/schema/odb_map_names.dart';
-import 'package:opaldb/src/schema/odb_model_type.dart';
-import 'package:opaldb/src/schema/odb_value_codec.dart';
-import 'package:opaldb/src/xml/field_texts.dart';
-import 'package:opaldb/src/xml/odb_bytes.dart';
-import 'package:opaldb/src/xml/odb_entity_mapping.dart';
-import 'package:opaldb/src/xml/writing.dart';
 import 'package:xml/xml.dart';
+
+import '../schema/odb_field.dart';
+import '../schema/odb_map_names.dart';
+import '../schema/odb_model_type.dart';
+import '../schema/odb_value_codec.dart';
+import 'field_texts.dart';
+import 'odb_bytes.dart';
+import 'odb_entity_mapping.dart';
+import 'writing.dart';
 
 /// The bytes of the file of [model], a root of [type]: the XML
 /// declaration, the element indented by two spaces, then a new line, the
@@ -120,14 +121,12 @@ void renderElement(OdbBytes out, XmlElement element, int level) {
 
 /// Writes the value element [name] holding [text]: `<name>text</name>`, or
 /// `<name/>` for an empty text.
-void renderText(OdbBytes out, String name, String text) =>
-    renderTextNamed(out, utf8.encode(name), text);
+void renderText(OdbBytes out, String name, String text) => renderTextNamed(out, utf8.encode(name), text);
 
 /// Whether [node] is an element that holds text, which the indented file
 /// writes as it is, as `xmlFileText` decides.
 bool _holdsText(XmlNode node) =>
-    node is XmlElement &&
-    node.children.any((child) => child is XmlText || child is XmlCDATA);
+    node is XmlElement && node.children.any((child) => child is XmlText || child is XmlCDATA);
 
 /// Writes the attributes of a model, then its child elements, each on its
 /// own indented line, and closes it: `/>` when it has no child.
@@ -198,9 +197,7 @@ final class _Fields<M extends Object> implements OdbFieldVisitor<M, void> {
       );
     }
     final value = _required(field, holder.clearValue, field.isRequired);
-    return value == null
-        ? null
-        : field.codec.formatIn(value, isStored: isStored);
+    return value == null ? null : field.codec.formatIn(value, isStored: isStored);
   }
 
   /// [value], the value [field] holds, or `null` for an optional field
@@ -286,9 +283,7 @@ final class _Fields<M extends Object> implements OdbFieldVisitor<M, void> {
     final entries = field.holderOf(model);
     final name = _name(field);
     if (_empty(name, entries.isEmpty)) return;
-    final entryName = isStored
-        ? utf8.encode(field.entryNameIn(isStored: true))
-        : field.entryBytes;
+    final entryName = isStored ? utf8.encode(field.entryNameIn(isStored: true)) : field.entryBytes;
     for (final entry in entries) {
       out.newLine(level + 2);
       _kind(out, field.kind, entry, entryName, level + 2, isStored: isStored);
@@ -335,8 +330,7 @@ final class _Fields<M extends Object> implements OdbFieldVisitor<M, void> {
   }
 
   /// The UTF-8 name [field] is written under, in the form [isStored] says.
-  Uint8List _name(OdbField<M> field) =>
-      isStored ? field.storedBytes : field.nameBytes;
+  Uint8List _name(OdbField<M> field) => isStored ? field.storedBytes : field.nameBytes;
 
   /// Writes the start of the list or map element [name]: `<name/>` when
   /// [isEmpty], which it returns, else `<name>`.

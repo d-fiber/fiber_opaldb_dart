@@ -29,7 +29,7 @@
 
 import 'dart:collection';
 
-import 'package:opaldb/src/nodes/ops/node_value.dart';
+import 'node_value.dart';
 
 /// The values of one node by field name, in a map that holds them in one
 /// list of fixed length, names and values side by side.

@@ -45,8 +45,7 @@ import 'package:test/test.dart';
 import '../builder/models/gallery_tree.dart';
 import '../support/waiting.dart';
 
-OdbAsset fileOf(String text) =>
-    OdbAsset.bytes(Uint8List.fromList(utf8.encode(text)), name: '$text.bin');
+OdbAsset fileOf(String text) => OdbAsset.bytes(Uint8List.fromList(utf8.encode(text)), name: '$text.bin');
 
 void showOnCover(
   NodeStore store,
@@ -66,11 +65,9 @@ void showOnCover(
   ]);
 }
 
-bool holds(NodeStore store, OdbAsset asset) =>
-    StoredAsset.find(store.assets.folder, asset.sha256) != null;
+bool holds(NodeStore store, OdbAsset asset) => StoredAsset.find(store.assets.folder, asset.sha256) != null;
 
-bool inFolder(NodeStore store, OdbAsset asset) =>
-    StoredAsset.findIn(store.assets.folder, asset.sha256) != null;
+bool inFolder(NodeStore store, OdbAsset asset) => StoredAsset.findIn(store.assets.folder, asset.sha256) != null;
 
 bool inTrashOf(NodeStore store, String writer, OdbAsset asset) =>
     StoredAsset.findIn(
@@ -109,8 +106,7 @@ void main() {
     await removeFolder(folder);
   });
 
-  NodeStore writer(String replica) =>
-      NodeStore(folder.path, replica, packs: false)..join();
+  NodeStore writer(String replica) => NodeStore(folder.path, replica, packs: false)..join();
 
   test('sweeps on when a note of its state is no text', () {
     final store = writer('a');
@@ -128,8 +124,7 @@ void main() {
 
   test('never removes a file outside the tree that a forged pin names', () {
     final store = writer('a');
-    final victim = File(p.join(folder.path, 'victim'))
-      ..writeAsStringSync('kept');
+    final victim = File(p.join(folder.path, 'victim'))..writeAsStringSync('kept');
     Directory(
       p.join(store.assets.folder, '.state', 'a', 'pins'),
     ).createSync(recursive: true);

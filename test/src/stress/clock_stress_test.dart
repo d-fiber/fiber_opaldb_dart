@@ -49,8 +49,7 @@ void main() {
   });
   tearDown(() => folder.deleteSync(recursive: true));
 
-  NodeStore storeOf(String replica) =>
-      NodeStore(folder.path, replica, now: () => now)..join();
+  NodeStore storeOf(String replica) => NodeStore(folder.path, replica, now: () => now)..join();
 
   /// Creates a bookstore named [name] by [store], at the time [now] gives.
   void create(NodeStore store, String name) {

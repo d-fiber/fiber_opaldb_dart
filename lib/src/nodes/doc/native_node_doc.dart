@@ -32,16 +32,17 @@ import 'dart:ffi';
 import 'dart:typed_data';
 
 import 'package:ffi/ffi.dart';
-import 'package:opaldb/src/identity/odb_stamp.dart';
-import 'package:opaldb/src/nodes/doc/doc_shape.dart';
-import 'package:opaldb/src/nodes/doc/native.dart';
-import 'package:opaldb/src/nodes/doc/node_source.dart';
-import 'package:opaldb/src/nodes/ops/node_bytes.dart';
-import 'package:opaldb/src/nodes/ops/node_entry.dart';
-import 'package:opaldb/src/nodes/ops/node_field.dart';
-import 'package:opaldb/src/nodes/ops/node_op.dart';
-import 'package:opaldb/src/nodes/ops/node_value.dart';
-import 'package:opaldb/src/nodes/ops/node_writers.dart';
+
+import '../../identity/odb_stamp.dart';
+import '../ops/node_bytes.dart';
+import '../ops/node_entry.dart';
+import '../ops/node_field.dart';
+import '../ops/node_op.dart';
+import '../ops/node_value.dart';
+import '../ops/node_writers.dart';
+import 'doc_shape.dart';
+import 'native.dart';
+import 'node_source.dart';
 
 /// A document of nodes held by the engine, `NodeDoc` of `opaldb-core`,
 /// which a view reads as it reads the Dart one.
@@ -313,8 +314,7 @@ final class NativeNodeDoc implements NodeSource, Finalizable {
     _query.clear();
     op.write(_query, _sent);
     final bytes = _query.written;
-    return _check(opaldbDocHasApplied(_handle, bytes.address, bytes.length)) ==
-        1;
+    return _check(opaldbDocHasApplied(_handle, bytes.address, bytes.length)) == 1;
   }
 
   @override
@@ -356,8 +356,7 @@ final class NativeNodeDoc implements NodeSource, Finalizable {
   }
 
   @override
-  List<NodeEntry> decodedOrderOf(NodeId node, String field) =>
-      orderOf(node, field);
+  List<NodeEntry> decodedOrderOf(NodeId node, String field) => orderOf(node, field);
 
   @override
   NodeId? slotOf(NodeId node, String field, [String key = '']) {
@@ -378,8 +377,7 @@ final class NativeNodeDoc implements NodeSource, Finalizable {
   }
 
   @override
-  NodeId? decodedSlotOf(NodeId node, String field, [String key = '']) =>
-      slotOf(node, field, key);
+  NodeId? decodedSlotOf(NodeId node, String field, [String key = '']) => slotOf(node, field, key);
 
   @override
   List<NodeEntry> keysOf(NodeId node, String field) {
@@ -402,8 +400,7 @@ final class NativeNodeDoc implements NodeSource, Finalizable {
   }
 
   @override
-  List<NodeEntry> decodedKeysOf(NodeId node, String field) =>
-      keysOf(node, field);
+  List<NodeEntry> decodedKeysOf(NodeId node, String field) => keysOf(node, field);
 
   @override
   NodeRead readNode(NodeId node, NodeShape shape) {
@@ -572,10 +569,7 @@ final class NativeNodeDoc implements NodeSource, Finalizable {
 /// refused, the bytes being read in one pass.
 final class _StreamRead implements NodeRead {
   /// The read of the node [_id] by [shape], at [_input].
-  _StreamRead(this._doc, this.shape, this._input, this._id)
-    : _writer = 0,
-      _wall = 0,
-      _counter = 0;
+  _StreamRead(this._doc, this.shape, this._input, this._id) : _writer = 0, _wall = 0, _counter = 0;
 
   /// The read of a node by [shape] at [_input], whose id the numbers of
   /// its stamp give, decoded only when asked for ([id]).
@@ -613,16 +607,13 @@ final class _StreamRead implements NodeRead {
   var _next = 0;
 
   @override
-  NodeId get id =>
-      _id ??= OdbStamp(_wall, _counter, _doc._writers[_writer - 1]);
+  NodeId get id => _id ??= OdbStamp(_wall, _counter, _doc._writers[_writer - 1]);
 
   @override
   bool isOf(NodeId node) {
     final id = _id;
     if (id != null) return id == node;
-    return node.counter == _counter &&
-        node.wall == _wall &&
-        node.replica == _doc._writers[_writer - 1];
+    return node.counter == _counter && node.wall == _wall && node.replica == _doc._writers[_writer - 1];
   }
 
   @override
@@ -703,6 +694,5 @@ final class _WindowReads extends ListBase<NodeRead> {
   }
 
   @override
-  void operator []=(int index, NodeRead value) =>
-      throw UnsupportedError('a window never changes');
+  void operator []=(int index, NodeRead value) => throw UnsupportedError('a window never changes');
 }

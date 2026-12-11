@@ -46,8 +46,7 @@ import 'tree/design_file.dart';
 /// ```sh
 /// dart run example/design/main.dart --keep
 /// ```
-Future<void> main(List<String> arguments) =>
-    play(stdout.writeln, keep: arguments.contains('--keep'));
+Future<void> main(List<String> arguments) => play(stdout.writeln, keep: arguments.contains('--keep'));
 
 /// Plays the morning and hands each line it prints to [say]: Ana creates
 /// the file from its descriptions in her clone of a git repository and
@@ -160,9 +159,7 @@ Future<void> play(void Function(String line) say, {bool keep = false}) async {
     await _commitAndPush(ray, rayClone, 'Retitle, add a quote');
     await _pull(anaClone);
     await _until(
-      () =>
-          _same(anaHome, rayHome) &&
-          _layer(anaHome, '1:1').children.length == 6,
+      () => _same(anaHome, rayHome) && _layer(anaHome, '1:1').children.length == 6,
     );
     say('Both edit the frame at once, merge through git, and both see:');
     _outline(anaHome).forEach(say);
@@ -190,9 +187,7 @@ Future<void> play(void Function(String line) say, {bool keep = false}) async {
     final rayStyles = ray.system.styles.getSync();
     final anaThread = ana.page('home').comments['c1'].getSync()!;
     await _until(
-      () =>
-          rayStyles.colors.key('brand').value!.hex.value == '#5B3DF5' &&
-          (anaThread.resolved.value ?? false),
+      () => rayStyles.colors.key('brand').value!.hex.value == '#5B3DF5' && (anaThread.resolved.value ?? false),
     );
     say(
       'After the merge, Ray sees the brand colour '
@@ -311,8 +306,7 @@ FillOf _picture(String assets, String name) => FillOf(
 List<String> _assetsOn(String folder, List<OdbAsset> pictures) {
   final names = {for (final picture in pictures) picture.sha256: picture.name};
   return [
-    for (final file in _assetFiles(folder))
-      _assetLine(p.basename(file.path), file.lengthSync(), names),
+    for (final file in _assetFiles(folder)) _assetLine(p.basename(file.path), file.lengthSync(), names),
   ];
 }
 
@@ -501,12 +495,10 @@ Future<void> _until(bool Function() condition) async {
 
 /// Whether [a] and [b] show the same layers, at the same places, with the
 /// same names and texts.
-bool _same(Canvas a, Canvas b) =>
-    _outline(a).join('\n') == _outline(b).join('\n');
+bool _same(Canvas a, Canvas b) => _outline(a).join('\n') == _outline(b).join('\n');
 
 /// The layer [id] of [canvas], wherever it is in the tree.
-Layer _layer(Canvas canvas, String id) =>
-    _every(canvas.layers).firstWhere((layer) => layer.id.value == id);
+Layer _layer(Canvas canvas, String id) => _every(canvas.layers).firstWhere((layer) => layer.id.value == id);
 
 /// Every layer of [layers] and every layer they hold, parents first.
 Iterable<Layer> _every(Iterable<Layer> layers) sync* {

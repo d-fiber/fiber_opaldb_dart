@@ -27,16 +27,17 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'package:opaldb/src/crypto/odb_crypto.dart';
-import 'package:opaldb/src/schema/odb_field.dart';
-import 'package:opaldb/src/schema/odb_model_type.dart';
-import 'package:opaldb/src/xml/odb_entity_mapping.dart';
-import 'package:opaldb/src/xml/reading.dart';
-import 'package:opaldb/src/xml/xml_line_ends.dart';
-import 'package:opaldb/src/xml/xml_model_reading.dart';
-import 'package:opaldb/src/xml/xml_model_writing.dart';
-import 'package:opaldb/src/xml/xml_opened_models.dart';
 import 'package:xml/xml.dart';
+
+import '../crypto/odb_crypto.dart';
+import '../schema/odb_field.dart';
+import '../schema/odb_model_type.dart';
+import 'odb_entity_mapping.dart';
+import 'reading.dart';
+import 'xml_line_ends.dart';
+import 'xml_model_reading.dart';
+import 'xml_model_writing.dart';
+import 'xml_opened_models.dart';
 
 /// The sealed fields of [model], of [type], and of the models it holds,
 /// each bound to its place from [path]: `loan/book`, `loan@token`, or
@@ -90,8 +91,7 @@ List<OdbSealedPlace> sealedPlacesOfKind<C extends Object>(
 };
 
 /// Collects the sealed places of [model] and of the models it holds.
-final class _SealedPlaces<M extends Object>
-    implements OdbFieldVisitor<M, void> {
+final class _SealedPlaces<M extends Object> implements OdbFieldVisitor<M, void> {
   /// The places of [model], of [type], at [path]; with [open], those of an
   /// entry of a list not built yet go to [open] once it is reached.
   _SealedPlaces(this.type, this.model, this.path, {this.open});

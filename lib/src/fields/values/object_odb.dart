@@ -27,7 +27,7 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'package:opaldb/src/fields/values/sealed_value.dart';
+import 'sealed_value.dart';
 
 /// A field that holds a model, written as the model's element under the
 /// field's name.
@@ -52,16 +52,13 @@ final class ObjectOdb<M extends Object> with SealedValue<M> {
   }
 
   /// A model field that may hold no model, its element then left out.
-  static OptionalObjectOdb<M> optional<M extends Object>([M? value]) =>
-      OptionalObjectOdb(value);
+  static OptionalObjectOdb<M> optional<M extends Object>([M? value]) => OptionalObjectOdb(value);
 
   /// The model this field holds.
   ///
   /// Throws a [StateError] when nothing is set yet, or when the field is
   /// sealed and its tree has no private key to open it.
-  M get value =>
-      openValue ??
-      (throw StateError('This field holds no model yet: set one first.'));
+  M get value => openValue ?? (throw StateError('This field holds no model yet: set one first.'));
 
   /// Whether this field holds a model it can give.
   bool get hasValue => clearValue != null;

@@ -81,8 +81,7 @@ final class TwinDoc implements NodeSource {
   bool get exists => _same('exists', dart.exists, native.exists);
 
   @override
-  int get length =>
-      _paged ? dart.length : _same('length', dart.length, native.length);
+  int get length => _paged ? dart.length : _same('length', dart.length, native.length);
 
   @override
   OdbStamp get latest => _same('latest', dart.latest, native.latest);
@@ -113,8 +112,7 @@ final class TwinDoc implements NodeSource {
   }
 
   @override
-  bool hasApplied(NodeOp op) =>
-      _same('hasApplied $op', dart.hasApplied(op), native.hasApplied(op));
+  bool hasApplied(NodeOp op) => _same('hasApplied $op', dart.hasApplied(op), native.hasApplied(op));
 
   @override
   NodeValue valueOf(NodeId node, String field) => _same(
@@ -246,8 +244,7 @@ final class _TwinEntries extends ListBase<NodeEntry> {
   }
 
   @override
-  void operator []=(int index, NodeEntry value) =>
-      throw UnsupportedError('entries never change');
+  void operator []=(int index, NodeEntry value) => throw UnsupportedError('entries never change');
 }
 
 /// Checks that [native] reads the node [dart] reads, field by field and

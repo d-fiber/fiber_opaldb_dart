@@ -27,7 +27,7 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'package:opaldb/src/fields/values/sealed_value.dart';
+import 'sealed_value.dart';
 
 /// A field of a model that holds one value it must have, changed in place.
 ///
@@ -58,9 +58,7 @@ base class ValueOdb<T extends Object> with SealedValue<T> {
   ///
   /// Throws a [StateError] when nothing is set yet, or when the field is
   /// sealed and its tree has no private key to open it.
-  T get value =>
-      openValue ??
-      (throw StateError('This field holds no value yet: set one first.'));
+  T get value => openValue ?? (throw StateError('This field holds no value yet: set one first.'));
 
   /// Whether this field holds a value it can give.
   bool get hasValue => clearValue != null;
@@ -167,8 +165,7 @@ final class DateTimeOdb extends ValueOdb<DateTime> {
   DateTimeOdb([super.value]);
 
   /// A moment field that may hold no value.
-  static OptionalOdb<DateTime> optional([DateTime? value]) =>
-      OptionalOdb(value);
+  static OptionalOdb<DateTime> optional([DateTime? value]) => OptionalOdb(value);
 }
 
 /// An address field, written as `Uri.toString` gives it.
@@ -189,6 +186,5 @@ final class EnumOdb<E extends Enum> extends ValueOdb<E> {
   EnumOdb([super.value]);
 
   /// An enum field that may hold no value.
-  static OptionalOdb<E> optional<E extends Enum>([E? value]) =>
-      OptionalOdb(value);
+  static OptionalOdb<E> optional<E extends Enum>([E? value]) => OptionalOdb(value);
 }

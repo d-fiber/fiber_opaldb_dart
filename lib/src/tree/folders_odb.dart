@@ -30,10 +30,11 @@
 import 'dart:io';
 
 import 'package:meta/meta.dart';
-import 'package:opaldb/src/tree/files_odb.dart';
-import 'package:opaldb/src/tree/odb_tree_root.dart';
-import 'package:opaldb/src/tree/write_lock.dart';
 import 'package:path/path.dart' as p;
+
+import 'files_odb.dart';
+import 'odb_tree_root.dart';
+import 'write_lock.dart';
 
 /// The folders of a tree that hold one tree each, one folder per key.
 ///
@@ -91,8 +92,7 @@ final class FoldersOdb<T> {
   );
 
   /// The folder that holds the keys.
-  Directory get _keysFolder =>
-      Directory(p.joinAll([folder, ...p.posix.split(path)]));
+  Directory get _keysFolder => Directory(p.joinAll([folder, ...p.posix.split(path)]));
 
   /// The keys of the folders that hold a file of the tree, sorted, hidden
   /// ones left out.
@@ -104,8 +104,7 @@ final class FoldersOdb<T> {
     final prefix = '$_journalFolder/';
     return {
       for (final path in store.paths)
-        if (path.startsWith(prefix))
-          path.substring(prefix.length).split('/').first,
+        if (path.startsWith(prefix)) path.substring(prefix.length).split('/').first,
     }.where((key) => !key.startsWith('.')).toList()..sort();
   }
 

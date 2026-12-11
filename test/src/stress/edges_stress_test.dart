@@ -45,15 +45,12 @@ Book book(String title) => Book()
 
 /// The titles of the books of [library].
 List<String> titlesOf(Library library) => [
-  for (final entry in library.bookstore.getSync().books)
-    entry.title.value.text.value,
+  for (final entry in library.bookstore.getSync().books) entry.title.value.text.value,
 ];
 
 /// Whether the tests run as root, whom no mode of a folder keeps from
 /// writing into it, as in a container.
-final isRoot =
-    !Platform.isWindows &&
-    (Process.runSync('id', ['-u']).stdout as String).trim() == '0';
+final isRoot = !Platform.isWindows && (Process.runSync('id', ['-u']).stdout as String).trim() == '0';
 
 void main() {
   late Directory folder;

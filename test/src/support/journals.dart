@@ -43,15 +43,11 @@ List<File> journalsOf(String folder, {String author = 'default'}) {
   final epoch = epochOf(folder, author: author);
   final journals = [
     for (final entity in Directory(p.join(folder, '.nodes')).listSync())
-      if (entity is File &&
-          p.basename(entity.path).startsWith('$epoch.') &&
-          entity.path.endsWith('.log'))
-        entity,
+      if (entity is File && p.basename(entity.path).startsWith('$epoch.') && entity.path.endsWith('.log')) entity,
   ];
   int generationOf(File file) => int.parse(p.basename(file.path).split('.')[1]);
   return journals..sort((a, b) => generationOf(a).compareTo(generationOf(b)));
 }
 
 /// The latest journal [author] writes in the tree in [folder].
-File journalOf(String folder, {String author = 'default'}) =>
-    journalsOf(folder, author: author).last;
+File journalOf(String folder, {String author = 'default'}) => journalsOf(folder, author: author).last;

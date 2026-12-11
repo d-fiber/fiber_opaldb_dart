@@ -44,8 +44,7 @@ import 'package:test/test.dart';
 import '../../../example/tree/library.dart';
 import '../builder/models/matrix.dart';
 import '../model/rendering_test.dart' show Change, Draw;
-import 'node_convergence_test.dart'
-    show Writer, created, pageRoundTrip, roundTrip;
+import 'node_convergence_test.dart' show Writer, created, pageRoundTrip, roundTrip;
 
 abstract interface class Reads {
   NodeId? get root;
@@ -117,17 +116,14 @@ final class Reference implements Reads {
 
   Iterable<NodeId> _placedIn(NodeId parent, String field) => [
     for (final id in created)
-      if (places[id]?.place case final place?
-          when place.parent == parent && place.field == field)
-        id,
+      if (places[id]?.place case final place? when place.parent == parent && place.field == field) id,
   ];
 
   @override
   NodeId? get root => rootWrite?.root;
 
   @override
-  NodeValue valueOf(NodeId node, String field) =>
-      values[NodeField(node, field)]?.value;
+  NodeValue valueOf(NodeId node, String field) => values[NodeField(node, field)]?.value;
 
   @override
   List<NodeId> orderOf(NodeId node, String field) =>
@@ -180,8 +176,7 @@ final class Subject implements Reads {
   ];
 
   @override
-  NodeId? slotOf(NodeId node, String field, [String key = '']) =>
-      doc.slotOf(node, field, key);
+  NodeId? slotOf(NodeId node, String field, [String key = '']) => doc.slotOf(node, field, key);
 
   @override
   List<NodeEntry> keysOf(NodeId node, String field) => doc.keysOf(node, field);
@@ -214,14 +209,11 @@ final class _Visible<M extends Object> implements OdbFieldVisitor<M, void> {
 
   Object? _held<C extends Object>(OdbModelKind<C> kind, NodeId node) {
     final type = kind.asType;
-    return type == null
-        ? [node, reads.valueOf(node, '')]
-        : _visible(type, node, reads);
+    return type == null ? [node, reads.valueOf(node, '')] : _visible(type, node, reads);
   }
 
   @override
-  void value<T extends Object>(OdbValueField<M, T> field) =>
-      out.add([field.xmlName, reads.valueOf(id, field.xmlName)]);
+  void value<T extends Object>(OdbValueField<M, T> field) => out.add([field.xmlName, reads.valueOf(id, field.xmlName)]);
 
   @override
   void object<C extends Object>(OdbObjectField<M, C> field) {
@@ -237,8 +229,7 @@ final class _Visible<M extends Object> implements OdbFieldVisitor<M, void> {
   void valueList<V extends Object>(OdbValueListField<M, V> field) => out.add([
     field.xmlName,
     [
-      for (final entry in reads.orderOf(id, field.xmlName))
-        [entry, reads.valueOf(entry, '')],
+      for (final entry in reads.orderOf(id, field.xmlName)) [entry, reads.valueOf(entry, '')],
     ],
   ]);
 
@@ -246,8 +237,7 @@ final class _Visible<M extends Object> implements OdbFieldVisitor<M, void> {
   void modelList<C extends Object>(OdbModelListField<M, C> field) => out.add([
     field.xmlName,
     [
-      for (final entry in reads.orderOf(id, field.xmlName))
-        _held(field.kind, entry),
+      for (final entry in reads.orderOf(id, field.xmlName)) _held(field.kind, entry),
     ],
   ]);
 
@@ -257,8 +247,7 @@ final class _Visible<M extends Object> implements OdbFieldVisitor<M, void> {
   ) => out.add([
     field.xmlName,
     [
-      for (final NodeEntry(:key, id: node) in reads.keysOf(id, field.xmlName))
-        [key, node, reads.valueOf(node, '')],
+      for (final NodeEntry(:key, id: node) in reads.keysOf(id, field.xmlName)) [key, node, reads.valueOf(node, '')],
     ],
   ]);
 
@@ -268,8 +257,7 @@ final class _Visible<M extends Object> implements OdbFieldVisitor<M, void> {
   ) => out.add([
     field.xmlName,
     [
-      for (final NodeEntry(:key, id: node) in reads.keysOf(id, field.xmlName))
-        [key, _held(field.kind, node)],
+      for (final NodeEntry(:key, id: node) in reads.keysOf(id, field.xmlName)) [key, _held(field.kind, node)],
     ],
   ]);
 }

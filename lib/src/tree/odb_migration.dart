@@ -30,12 +30,13 @@
 import 'dart:async';
 
 import 'package:meta/meta.dart';
-import 'package:opaldb/src/nodes/doc/node_source.dart';
-import 'package:opaldb/src/nodes/ops/node_value.dart';
-import 'package:opaldb/src/schema/odb_field.dart';
-import 'package:opaldb/src/schema/odb_model_type.dart';
-import 'package:opaldb/src/tree/file_odb.dart';
 import 'package:xml/xml.dart';
+
+import '../nodes/doc/node_source.dart';
+import '../nodes/ops/node_value.dart';
+import '../schema/odb_field.dart';
+import '../schema/odb_model_type.dart';
+import 'file_odb.dart';
 
 /// One step of the data of a tree, from the version before to [version]:
 /// what a change of the models that a rename, a default or a new field
@@ -170,8 +171,7 @@ final class StoredNode {
 
   /// The entries stored under [name], a map, by the text of their keys.
   Map<String, StoredNode> keysOf(String name) => {
-    for (final entry in _doc.keysOf(_id, name))
-      entry.key: StoredNode._(_doc, entry.id),
+    for (final entry in _doc.keysOf(_id, name)) entry.key: StoredNode._(_doc, entry.id),
   };
 }
 
@@ -244,11 +244,7 @@ final class _Pairing<M extends Object> implements OdbFieldVisitor<M, void> {
   void modelList<C extends Object>(OdbModelListField<M, C> field) {
     final entries = node.entriesOf(field.storedName);
     final held = [...field.holderOf(model)];
-    for (
-      var index = 0;
-      index < held.length && index < entries.length;
-      index++
-    ) {
+    for (var index = 0; index < held.length && index < entries.length; index++) {
       _held(field.kind, held[index], entries[index]);
     }
   }

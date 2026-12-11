@@ -226,15 +226,13 @@ String? _builtBy(Expression? expression) {
   var current = expression;
   while (true) {
     switch (current) {
-      case MethodInvocation(:final methodName, :final target?)
-          when FieldMarks._marks.contains(methodName.name):
+      case MethodInvocation(:final methodName, :final target?) when FieldMarks._marks.contains(methodName.name):
         current = target;
       case CascadeExpression(:final target):
         current = target;
       case ParenthesizedExpression(:final expression):
         current = expression;
-      case MethodInvocation(:final methodName, target: null)
-          when _isClassName(methodName.name):
+      case MethodInvocation(:final methodName, target: null) when _isClassName(methodName.name):
         return methodName.name;
       case MethodInvocation(
             :final methodName,
@@ -258,8 +256,7 @@ String? _builtBy(Expression? expression) {
 
 /// Whether [name] reads as the name of a class, its first letter upper
 /// case.
-bool _isClassName(String name) =>
-    name.isNotEmpty && name[0].toUpperCase() == name[0] && name[0] != '_';
+bool _isClassName(String name) => name.isNotEmpty && name[0].toUpperCase() == name[0] && name[0] != '_';
 
 /// The last name of [identifier], `StringOdb` for `opal.StringOdb`.
 String _lastName(Identifier identifier) => switch (identifier) {

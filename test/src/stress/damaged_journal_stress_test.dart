@@ -46,8 +46,7 @@ Book book(String title) => Book()
 
 /// The titles of the books of [library].
 List<String> titlesOf(Library library) => [
-  for (final entry in library.bookstore.getSync().books)
-    entry.title.value.text.value,
+  for (final entry in library.bookstore.getSync().books) entry.title.value.text.value,
 ];
 
 /// Changes [bytes] as a disk, a sync service or a person could: one byte
@@ -60,8 +59,7 @@ Uint8List damaged(Uint8List bytes, Random random) {
     1 => Uint8List.sublistView(copy, 0, at),
     2 => Uint8List.fromList([
       ...copy,
-      for (var index = 0; index < 1 + random.nextInt(64); index++)
-        random.nextInt(256),
+      for (var index = 0; index < 1 + random.nextInt(64); index++) random.nextInt(256),
     ]),
     3 => Uint8List.fromList([
       ...copy.sublist(0, at),

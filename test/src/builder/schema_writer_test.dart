@@ -45,8 +45,7 @@ import 'models/safe_tree.dart' as safe;
 final class SchemaReader {
   SchemaReader(String hex)
     : bytes = [
-        for (var at = 0; at < hex.length; at += 2)
-          int.parse(hex.substring(at, at + 2), radix: 16),
+        for (var at = 0; at < hex.length; at += 2) int.parse(hex.substring(at, at + 2), radix: 16),
       ];
 
   final List<int> bytes;
@@ -199,9 +198,8 @@ final class DescribedFields implements OdbFieldVisitor<Never, String> {
     return type.className;
   }
 
-  String name(OdbField<Object> field) => field.isStoredAsWritten
-      ? field.xmlName
-      : '${field.xmlName}/${field.storedName}';
+  String name(OdbField<Object> field) =>
+      field.isStoredAsWritten ? field.xmlName : '${field.xmlName}/${field.storedName}';
 
   @override
   String value<T extends Object>(OdbValueField<Object, T> field) =>
@@ -266,9 +264,7 @@ void expectSchema(String hex, List<OdbModelType<Object>> files) {
     types[type.className] = type;
     for (final field in type.fields) {
       final kind = switch (field) {
-        OdbObjectField(:final kind) ||
-        OdbModelListField(:final kind) ||
-        OdbModelMapField(:final kind) => kind,
+        OdbObjectField(:final kind) || OdbModelListField(:final kind) || OdbModelMapField(:final kind) => kind,
         _ => null,
       };
       if (kind?.asType case final held?) collect(held);

@@ -27,8 +27,8 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'package:opaldb/src/nodes/ops/node_value.dart';
-import 'package:opaldb/src/schema/odb_value_codec.dart';
+import '../../schema/odb_value_codec.dart';
+import '../ops/node_value.dart';
 
 /// The value a node keeps for [value], written through [codec]: a number
 /// or a flag as it is, anything else as the text [codec] writes.
@@ -37,12 +37,11 @@ import 'package:opaldb/src/schema/odb_value_codec.dart';
 /// nodeValueOf(const OdbIntCodec(), 3); // 3
 /// nodeValueOf(OdbEnumCodec(Shade.values), Shade.dark); // 'dark'
 /// ```
-NodeValue nodeValueOf<T extends Object>(OdbValueCodec<T> codec, T value) =>
-    switch (codec) {
-      OdbIntCodec() || OdbDoubleCodec() || OdbBoolCodec() => value,
-      OdbAssetCodec() => NodeAsset(codec.format(value)),
-      _ => codec.format(value),
-    };
+NodeValue nodeValueOf<T extends Object>(OdbValueCodec<T> codec, T value) => switch (codec) {
+  OdbIntCodec() || OdbDoubleCodec() || OdbBoolCodec() => value,
+  OdbAssetCodec() => NodeAsset(codec.format(value)),
+  _ => codec.format(value),
+};
 
 /// The value [nodeValueOf] gave for a field [name], read back through
 /// [codec].

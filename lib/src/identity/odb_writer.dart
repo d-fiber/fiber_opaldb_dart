@@ -97,6 +97,5 @@ final class OdbWriter {
   final String privateKey;
 
   /// [bytes] in base64url, without padding.
-  static String _text(List<int> bytes) =>
-      base64Url.encode(bytes).replaceAll('=', '');
+  static String _text(List<int> bytes) => base64Url.encode(bytes).replaceAll('=', '');
 }

@@ -30,11 +30,12 @@
 import 'package:analyzer/dart/element/element.dart';
 import 'package:analyzer/dart/element/nullability_suffix.dart';
 import 'package:analyzer/dart/element/type.dart';
-import 'package:opaldb/src/builder/field_marks.dart';
-import 'package:opaldb/src/builder/field_spec.dart';
-import 'package:opaldb/src/builder/names_reader.dart';
-import 'package:opaldb/src/builder/value_codec.dart';
 import 'package:source_gen/source_gen.dart';
+
+import 'field_marks.dart';
+import 'field_spec.dart';
+import 'names_reader.dart';
+import 'value_codec.dart';
 
 /// A model as the generator writes it: the model of a file of a tree, or a
 /// class such a model holds.
@@ -117,8 +118,7 @@ List<ModelSpec> readModels(
       for (final type in [found.entry, ?found.key]) {
         if (type.element?.library case final library?) libraries.add(library);
         if (type.element case final InterfaceElement held
-            when !held.library.isInSdk &&
-                !held.library.uri.toString().startsWith('package:opaldb/')) {
+            when !held.library.isInSdk && !held.library.uri.toString().startsWith('package:opaldb/')) {
           types.add(held);
         }
       }
@@ -169,11 +169,8 @@ String? modelName(DartType type) {
 /// static method and a `toXml` method of its own, which the generated code
 /// calls instead of writing a reader and a writer for it.
 bool isHandWritten(InterfaceElement element) {
-  final reads =
-      element.getNamedConstructor('fromXml') != null ||
-      (element.getMethod('fromXml')?.isStatic ?? false);
-  final writes =
-      element.thisType.lookUpMethod('toXml', element.library) != null;
+  final reads = element.getNamedConstructor('fromXml') != null || (element.getMethod('fromXml')?.isStatic ?? false);
+  final writes = element.thisType.lookUpMethod('toXml', element.library) != null;
   return reads && writes;
 }
 
@@ -265,9 +262,7 @@ const _generatedMembers = {'toXml', 'sealedPlaces', 'toModel'};
 void checkPublic(InterfaceElement element, {FieldElement? owner}) {
   final name = element.name!;
   if (!name.startsWith('_')) return;
-  final subject = owner == null
-      ? '`$name`'
-      : '`${owner.enclosingElement.name}.${owner.name}` holds `$name`, which';
+  final subject = owner == null ? '`$name`' : '`${owner.enclosingElement.name}.${owner.name}` holds `$name`, which';
   throw InvalidGenerationSourceError(
     '$subject is private, which the generated library, a library of its '
     'own, can not name: make it public.',
@@ -332,8 +327,7 @@ List<FieldElement> _declaredFields(ClassElement element) {
   return [
     for (final declaring in classes)
       for (final field in declaring.fields)
-        if (field.isOriginDeclaration && !field.isStatic && !field.isPrivate)
-          field,
+        if (field.isOriginDeclaration && !field.isStatic && !field.isPrivate) field,
   ];
 }
 
@@ -446,8 +440,7 @@ FieldSpec? _xmlField(FieldElement field) {
     earlierNames: marks.earlierNames,
     entryName: holder != Holder.list
         ? ''
-        : entriesNamed.firstOrNull ??
-              (model == null ? _singular(xmlName) : model.xmlName),
+        : entriesNamed.firstOrNull ?? (model == null ? _singular(xmlName) : model.xmlName),
     role: Role.child,
     holder: holder,
     typeName: entry.getDisplayString(),
@@ -619,8 +612,7 @@ void _checkBuilt(FieldElement field, FieldMarks marks) {
 }
 
 /// Stops the build on [field], whose name starts the sentence [reason].
-Never _refuse(FieldElement field, String reason) =>
-    throw InvalidGenerationSourceError(
-      '`${field.enclosingElement.name}.${field.name}` $reason.',
-      element: field,
-    );
+Never _refuse(FieldElement field, String reason) => throw InvalidGenerationSourceError(
+  '`${field.enclosingElement.name}.${field.name}` $reason.',
+  element: field,
+);

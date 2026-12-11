@@ -100,8 +100,7 @@ Extremes fullExtremes() => Extremes()
   })
   ..byPhase.set({Phase.$raw: Phase.inUse, Phase.calm: Phase.calm});
 
-String written(Object Function() toXml) =>
-    (toXml() as XmlElement).toXmlString(pretty: true);
+String written(Object Function() toXml) => (toXml() as XmlElement).toXmlString(pretty: true);
 
 /// [element] written as opaldb writes XML, then parsed as every parser of
 /// XML 1.0 reads it, its line ends turned into new lines first, as

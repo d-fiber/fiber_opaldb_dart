@@ -27,7 +27,7 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'package:opaldb/src/builder/tree_reader.dart';
+import 'tree_reader.dart';
 
 /// The source of `$<Class>`, the class that implements the members of
 /// [tree] over the folder it is given, of the extension `$<Class>Tree`, and
@@ -185,8 +185,7 @@ void _writeContent(StringBuffer source, TreeSpec tree) {
       TreePartKind.file =>
         'final ${part.name} = OdbFileContent<$model, ${_modelType(part)}>('
             '$model(), ${_build(part, nullable: false)});',
-      TreePartKind.folder =>
-        '${model}Content ${part.name} = ${model}Content();',
+      TreePartKind.folder => '${model}Content ${part.name} = ${model}Content();',
       TreePartKind.files =>
         'final _${part.name} = OdbEntries<$model, ${_modelType(part)}>('
             '${_build(part, nullable: false)});\n'
@@ -259,8 +258,7 @@ void _writeWriteTo(StringBuffer source, TreeSpec tree) {
   source.writeln('void _writeTo(${tree.className} tree, OdbTreeWrite write) {');
   final files = [
     for (final part in tree.parts)
-      if (part.kind == TreePartKind.file)
-        'file(tree.${part.name}, ${part.name}.value)',
+      if (part.kind == TreePartKind.file) 'file(tree.${part.name}, ${part.name}.value)',
   ];
   if (files.length == 1) source.writeln('write.${files.single};');
   if (files.length > 1) source.writeln('write..${files.join('..')};');
@@ -303,8 +301,7 @@ void _writeLive(StringBuffer source, TreeSpec tree) {
       TreePartKind.file => '$field.onEdited = onEdited;',
       TreePartKind.folder => 'liveContent($field, onEdited);',
       TreePartKind.files => '_$field.onEdited = onEdited;',
-      TreePartKind.folders =>
-        '_$field.live(onEdited, (folder) => liveContent(folder, onEdited));',
+      TreePartKind.folders => '_$field.live(onEdited, (folder) => liveContent(folder, onEdited));',
     });
   }
   source.writeln('}');
@@ -317,10 +314,8 @@ void _writeFiles(StringBuffer source, TreeSpec tree) {
   for (final part in tree.parts) {
     source.writeln(switch (part.kind) {
       TreePartKind.file => 'yield ${part.name};',
-      TreePartKind.files =>
-        'for (final key in ${part.name}.keys) { yield ${part.name}[key]; }',
-      TreePartKind.folder =>
-        'yield* (${part.name} as \$${part.typeName}).treeFiles();',
+      TreePartKind.files => 'for (final key in ${part.name}.keys) { yield ${part.name}[key]; }',
+      TreePartKind.folder => 'yield* (${part.name} as \$${part.typeName}).treeFiles();',
       TreePartKind.folders =>
         'for (final key in _${part.keysGetter}.keys) { yield* '
             '(_${part.keysGetter}[key] as \$${part.typeName}).treeFiles(); }',
@@ -338,10 +333,8 @@ void _writeSealedFiles(StringBuffer source, TreeSpec tree) {
   for (final part in tree.parts.where((part) => part.holdsSealed)) {
     source.writeln(switch (part.kind) {
       TreePartKind.file => 'yield ${part.name};',
-      TreePartKind.files =>
-        'for (final key in ${part.name}.keys) { yield ${part.name}[key]; }',
-      TreePartKind.folder =>
-        'yield* (${part.name} as \$${part.typeName}).treeSealedFiles();',
+      TreePartKind.files => 'for (final key in ${part.name}.keys) { yield ${part.name}[key]; }',
+      TreePartKind.folder => 'yield* (${part.name} as \$${part.typeName}).treeSealedFiles();',
       TreePartKind.folders =>
         'for (final key in _${part.keysGetter}.keys) { yield* '
             '(_${part.keysGetter}[key] as \$${part.typeName}).treeSealedFiles(); }',
@@ -369,24 +362,20 @@ void _writeKeys(StringBuffer source, String self) {
 /// fields for a part that seals.
 String _sealing(TreePart part, {required bool nullable}) {
   if (!part.holdsSealed) return ', root: _root';
-  final places = nullable
-      ? '(model) => model?.sealedPlaces() ?? const []'
-      : '(model) => model.sealedPlaces()';
+  final places = nullable ? '(model) => model?.sealedPlaces() ?? const []' : '(model) => model.sealedPlaces()';
   return ', root: _root, sealed: $places';
 }
 
 /// The argument that gives the file of [part] the codec of its root, which
 /// lets it keep the file and write only what changed; none for a class
 /// written by hand.
-String _codec(TreePart part) => part.isDescribed
-    ? ', codec: OdbFileCodec<${part.typeName}>(\$${part.typeName}Odb.odbType)'
-    : '';
+String _codec(TreePart part) =>
+    part.isDescribed ? ', codec: OdbFileCodec<${part.typeName}>(\$${part.typeName}Odb.odbType)' : '';
 
 /// The function that reads the model of [part] from the root element of
 /// its file: the `read<Model>` this part writes, or the `fromXml` of a class
 /// written by hand.
-String _reader(TreePart part) =>
-    part.isDescribed ? 'read${part.typeName}' : '${part.typeName}.fromXml';
+String _reader(TreePart part) => part.isDescribed ? 'read${part.typeName}' : '${part.typeName}.fromXml';
 
 /// Writes into [source] the members of `_$<Class>` for [part].
 void _writeMembers(StringBuffer source, TreePart part) {
@@ -449,8 +438,7 @@ String _create(String self, TreeSpec tree, Map<String, TreeSpec> trees) {
 /// tree holds the class per key.
 String _describe(TreeSpec tree, Map<String, TreeSpec> trees) {
   final arguments = [
-    if (isKeyed(tree, trees))
-      const _Argument(name: 'key', type: 'String', isRequired: true),
+    if (isKeyed(tree, trees)) const _Argument(name: 'key', type: 'String', isRequired: true),
     ..._arguments(tree, trees),
   ];
   final name = '${tree.className}Of';
@@ -458,8 +446,7 @@ String _describe(TreeSpec tree, Map<String, TreeSpec> trees) {
   return [
     'final class $name {',
     'const $name($list);',
-    for (final argument in arguments)
-      'final ${argument.type}${argument.isOptional ? '?' : ''} ${argument.name};',
+    for (final argument in arguments) 'final ${argument.type}${argument.isOptional ? '?' : ''} ${argument.name};',
     '}',
   ].join('\n');
 }
@@ -550,8 +537,7 @@ List<_Argument> _arguments(TreeSpec tree, Map<String, TreeSpec> trees) {
 
 /// The type that describes the model of the file or files of [part]: its
 /// `<Model>Of`, or the model itself for a class written by hand.
-String _modelType(TreePart part) =>
-    part.isDescribed ? '${part.typeName}Of' : part.typeName;
+String _modelType(TreePart part) => part.isDescribed ? '${part.typeName}Of' : part.typeName;
 
 /// Whether [tree] holds a file it must hold, outside any part per key.
 bool _requires(TreeSpec tree, Map<String, TreeSpec> trees) => tree.parts.any(
@@ -576,13 +562,10 @@ String _entries(
 ) {
   final entries = StringBuffer();
   for (final part in tree.parts) {
-    final field = part.kind == TreePartKind.folders
-        ? part.keysGetter
-        : part.name;
+    final field = part.kind == TreePartKind.folders ? part.keysGetter : part.name;
     final given = '$value$field';
     final bound = name.isEmpty ? field : '$name${_capitalized(field)}';
-    String model(String description) =>
-        part.isDescribed ? '$description.toModel()' : description;
+    String model(String description) => part.isDescribed ? '$description.toModel()' : description;
     switch (part.kind) {
       case TreePartKind.file when part.isOptional:
         entries.write(
@@ -610,8 +593,7 @@ String _entries(
         );
       case TreePartKind.folders:
         final folder = trees[part.typeName]!;
-        final reached =
-            '${node == 'this.' ? '' : node}${part.name}(${bound}Entry.key).';
+        final reached = '${node == 'this.' ? '' : node}${part.name}(${bound}Entry.key).';
         entries.write(
           'for (final ${bound}Entry in $given) '
           '...[${_entries(folder, trees, '${bound}Entry.', reached, bound)}],',
@@ -624,9 +606,8 @@ String _entries(
 /// The function that builds the model of the file of [part] from what
 /// describes it: `toModel()` of its `<Model>Of`, `null` kept when
 /// [nullable], or the model itself for a class written by hand.
-String _build(TreePart part, {required bool nullable}) => part.isDescribed
-    ? '(description) => description${nullable ? '?' : ''}.toModel()'
-    : '(model) => model';
+String _build(TreePart part, {required bool nullable}) =>
+    part.isDescribed ? '(description) => description${nullable ? '?' : ''}.toModel()' : '(model) => model';
 
 /// The public names the generator writes for the folder class [tree]: its
 /// class, its extension, its content, its description and the entry class
@@ -649,8 +630,7 @@ List<String> folderPublicNames(TreeSpec tree) => [
 /// description carries the key of each folder.
 bool isKeyed(TreeSpec tree, Map<String, TreeSpec> trees) => trees.values.any(
   (other) => other.parts.any(
-    (part) =>
-        part.kind == TreePartKind.folders && part.typeName == tree.className,
+    (part) => part.kind == TreePartKind.folders && part.typeName == tree.className,
   ),
 );
 
@@ -682,5 +662,4 @@ String writeEntryClass(TreePart part) {
 String entryValueOf(TreePart part) => _modelType(part);
 
 /// [name] with its first letter raised.
-String _capitalized(String name) =>
-    '${name[0].toUpperCase()}${name.substring(1)}';
+String _capitalized(String name) => '${name[0].toUpperCase()}${name.substring(1)}';

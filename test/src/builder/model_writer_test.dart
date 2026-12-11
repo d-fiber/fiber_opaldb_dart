@@ -430,8 +430,7 @@ void main() {
 
     test('refuse an entry its type cannot read, naming its element', () {
       final element = fullShapes().toXml();
-      childrenNamed(element.getElement('boxes')!, 'box').first.innerText =
-          'grey';
+      childrenNamed(element.getElement('boxes')!, 'box').first.innerText = 'grey';
       expect(
         () => readShapes(element),
         readError('<box> in <shapes> holds "grey", which is no Shade.'),
@@ -506,8 +505,7 @@ void main() {
     });
 
     test('takes a model by its description, and a model by setModel', () {
-      final shapes = Shapes()
-        ..rates.set({1: const AmountOf(value: '2', currency: 'USD')});
+      final shapes = Shapes()..rates.set({1: const AmountOf(value: '2', currency: 'USD')});
       expect(shapes.rates.key(1).value?.currency.value, 'USD');
       shapes.rates.key(1).setModel(amount('4', 'EUR'));
       expect(shapes.rates.key(1).value?.value.value, '4');

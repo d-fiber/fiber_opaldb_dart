@@ -239,8 +239,7 @@ void main() {
         final random = Random(seed);
         final crashed = copyOf(tree, 'noise$seed');
         journalIn(crashed).writeAsBytesSync([
-          for (var at = random.nextInt(300) + 1; at > 0; at--)
-            random.nextInt(256),
+          for (var at = random.nextInt(300) + 1; at > 0; at--) random.nextInt(256),
         ], mode: FileMode.append);
         final reopened = await opened(crashed);
         expect(
@@ -340,8 +339,7 @@ void main() {
               bytes.removeRange(at, min(bytes.length, at + random.nextInt(9)));
             case _:
               bytes.insertAll(at, [
-                for (var count = random.nextInt(9) + 1; count > 0; count--)
-                  random.nextInt(256),
+                for (var count = random.nextInt(9) + 1; count > 0; count--) random.nextInt(256),
               ]);
           }
           if (bytes.isEmpty) bytes.add(0);

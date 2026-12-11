@@ -30,14 +30,15 @@
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:opaldb/src/identity/odb_stamp.dart';
-import 'package:opaldb/src/journal/journal_folder.dart';
-import 'package:opaldb/src/journal/journal_record.dart';
-import 'package:opaldb/src/journal/writer_epoch.dart';
-import 'package:opaldb/src/nodes/ops/node_bytes.dart';
-import 'package:opaldb/src/nodes/ops/node_op.dart';
-import 'package:opaldb/src/nodes/ops/node_value.dart';
 import 'package:path/path.dart' as p;
+
+import '../identity/odb_stamp.dart';
+import '../journal/journal_folder.dart';
+import '../journal/journal_record.dart';
+import '../journal/writer_epoch.dart';
+import '../nodes/ops/node_bytes.dart';
+import '../nodes/ops/node_op.dart';
+import '../nodes/ops/node_value.dart';
 
 /// The error of a tree opened while git holds conflicts in its folder, a
 /// merge, a rebase or a cherry-pick stopped on them.
@@ -88,9 +89,7 @@ final class OdbGitConflict implements Exception {
       'rebase-apply',
     ];
     if (!underWay.any(
-      (name) =>
-          FileSystemEntity.typeSync(p.join(gitFolder, name)) !=
-          FileSystemEntityType.notFound,
+      (name) => FileSystemEntity.typeSync(p.join(gitFolder, name)) != FileSystemEntityType.notFound,
     )) {
       return;
     }
@@ -173,10 +172,7 @@ final class OdbRepair {
       }
       final ours = stages[2];
       final theirs = stages[3];
-      if (parts.first != '.nodes' ||
-          parts.length != 2 ||
-          ours == null ||
-          theirs == null) {
+      if (parts.first != '.nodes' || parts.length != 2 || ours == null || theirs == null) {
         unrecoverable.add('$path: no journal both sides changed');
         continue;
       }
@@ -188,9 +184,7 @@ final class OdbRepair {
       try {
         final onDisk = File(p.join(folder, path));
         final moved = _Parted(
-          ours: onDisk.existsSync()
-              ? onDisk.readAsBytesSync()
-              : await _blob(folder, ours),
+          ours: onDisk.existsSync() ? onDisk.readAsBytesSync() : await _blob(folder, ours),
           theirs: await _blob(folder, theirs),
           writer: name.writer,
         ).moved();
@@ -334,8 +328,7 @@ final class _Parted {
     final epoch = WriterEpoch.newId();
     OdbStamp moved(OdbStamp stamp) =>
         stamp.replica == writer &&
-            (stamp.wall > latest.wall ||
-                stamp.wall == latest.wall && stamp.counter > latest.counter)
+            (stamp.wall > latest.wall || stamp.wall == latest.wall && stamp.counter > latest.counter)
         ? OdbStamp(stamp.wall, stamp.counter, epoch)
         : stamp;
     final out = NodeWriter();
@@ -486,8 +479,7 @@ Iterable<OdbStamp> _stampsOf(NodeOp op) sync* {
 
 /// [op] with each of its stamps given by [moved].
 NodeOp _remapped(NodeOp op, OdbStamp Function(OdbStamp stamp) moved) {
-  NodePlace placeOf(NodePlace place) =>
-      NodePlace(moved(place.parent), place.field, place.key);
+  NodePlace placeOf(NodePlace place) => NodePlace(moved(place.parent), place.field, place.key);
   NodeCreateOp created(NodeCreateOp op) => NodeCreateOp(
     moved(op.stamp),
     switch (op.place) {

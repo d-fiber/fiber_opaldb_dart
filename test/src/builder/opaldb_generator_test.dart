@@ -68,9 +68,7 @@ final class BuildOutputs {
 
   String of(String asset) {
     final id = AssetId.parse(asset);
-    return readerWriter.testing.exists(id)
-        ? readerWriter.testing.readString(id)
-        : '';
+    return readerWriter.testing.exists(id) ? readerWriter.testing.readString(id) : '';
   }
 }
 
@@ -155,17 +153,15 @@ abstract interface class ${name.toUpperCase()} {
 }
 ''';
 
-String squeezed(String source) => source
-    .replaceAll(RegExp(r'\s+'), '')
-    .replaceAllMapped(RegExp(r',([})\]])'), (match) => match[1]!);
+String squeezed(String source) =>
+    source.replaceAll(RegExp(r'\s+'), '').replaceAllMapped(RegExp(r',([})\]])'), (match) => match[1]!);
 
 Matcher holds(String source) => predicate<String>(
   (part) => squeezed(part).contains(squeezed(source)),
   'holds $source',
 );
 
-Future<List<String>> errorsOf(String declarations) async =>
-    (await build(declarations)).errors;
+Future<List<String>> errorsOf(String declarations) async => (await build(declarations)).errors;
 
 Future<void> expectRefusal(String declarations, String sentence) async {
   final errors = await errorsOf(declarations);
@@ -1023,8 +1019,7 @@ $members
 }
 ''';
 
-    Future<void> expectTreeRefusal(String members, String sentence) =>
-        expectRefusal(tree(members), sentence);
+    Future<void> expectTreeRefusal(String members, String sentence) => expectRefusal(tree(members), sentence);
 
     test('accepts every kind of part, each named after its member', () async {
       final BuildResult(:errors, :part) = await build(

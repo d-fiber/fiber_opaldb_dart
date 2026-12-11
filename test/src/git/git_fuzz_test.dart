@@ -49,12 +49,10 @@ Book book(String title) => Book()
   ..author.set('x');
 
 List<String> titlesOf(Library library) => [
-  for (final entry in library.bookstore.getSync().books)
-    entry.title.value.text.value,
+  for (final entry in library.bookstore.getSync().books) entry.title.value.text.value,
 ];
 
-String stateOf(Library library) =>
-    library.bookstore.getSync().toXml().toXmlString();
+String stateOf(Library library) => library.bookstore.getSync().toXml().toXmlString();
 
 /// One clone of a run, its tree open the whole run, and what the run knows
 /// of the books it added.
@@ -207,10 +205,7 @@ void main() {
           if (!player.isStashed) {
             log.add('$index stash');
             player.clone.git(['stash', '--quiet']);
-            player.isStashed = player.clone
-                .git(['stash', 'list'])
-                .trim()
-                .isNotEmpty;
+            player.isStashed = player.clone.git(['stash', 'list']).trim().isNotEmpty;
             player.pending.clear();
           } else {
             log.add('$index pop');

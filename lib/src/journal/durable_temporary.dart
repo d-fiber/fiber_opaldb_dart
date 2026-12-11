@@ -128,8 +128,7 @@ abstract final class DurableTemporary {
   /// character so that the whole name holds in [_longestName] bytes.
   static String _uniqueName(String stem) {
     final random = [
-      for (var index = 0; index < 4; index++)
-        _random.nextInt(1 << 16).toRadixString(16).padLeft(4, '0'),
+      for (var index = 0; index < 4; index++) _random.nextInt(1 << 16).toRadixString(16).padLeft(4, '0'),
     ].join();
     final unique =
         '.${pid.toRadixString(16)}-${(_created++).toRadixString(16)}-'

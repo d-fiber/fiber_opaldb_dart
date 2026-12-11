@@ -198,8 +198,7 @@ List<int> _randomBytes(int length) => [
 
 /// The public key of the X25519 [private] key: its product with the base
 /// point 9.
-List<int> _publicOf(List<int> private) =>
-    _x25519(private, [9, ...List<int>.filled(31, 0)]);
+List<int> _publicOf(List<int> private) => _x25519(private, [9, ...List<int>.filled(31, 0)]);
 
 /// The X25519 product of [private] and [public].
 List<int> _x25519(List<int> private, List<int> public) {
@@ -253,5 +252,4 @@ List<int> _key(String text, String what) {
 String _encoded(List<int> bytes) => base64Url.encode(bytes).replaceAll('=', '');
 
 /// The bytes of [text], base64url with or without padding.
-Uint8List _decoded(String text) =>
-    base64Url.decode(text.padRight((text.length + 3) ~/ 4 * 4, '='));
+Uint8List _decoded(String text) => base64Url.decode(text.padRight((text.length + 3) ~/ 4 * 4, '='));

@@ -108,9 +108,7 @@ final class _KeptOps {
   /// creation gave, or none.
   static NodePlaceOp? _latestMove(DocNode node) {
     final at = node.placedAt;
-    return at != null && at != node.id
-        ? NodePlaceOp(at, node.id, node.place!)
-        : null;
+    return at != null && at != node.id ? NodePlaceOp(at, node.id, node.place!) : null;
   }
 }
 
@@ -160,8 +158,7 @@ extension _DocCompaction on NodeDoc {
     NodeId? owner;
     if (parent != null) {
       owner = _pageOwner(parent, paged, owners);
-      if (owner == null &&
-          paged.contains(NodeField(parent, node!.fieldName!))) {
+      if (owner == null && paged.contains(NodeField(parent, node!.fieldName!))) {
         owner = id;
       }
     }
@@ -196,8 +193,7 @@ extension _DocCompaction on NodeDoc {
     var start = 0;
     for (var end = 1; end <= entries.length; end++) {
       if (end < entries.length &&
-          (!_cutsAfter(entries[end - 1], end - start, pageSize) ||
-              _keyOf(entries[end]) == _keyOf(entries[end - 1]))) {
+          (!_cutsAfter(entries[end - 1], end - start, pageSize) || _keyOf(entries[end]) == _keyOf(entries[end - 1]))) {
         continue;
       }
       chunks.add(entries.sublist(start, end));
@@ -249,10 +245,7 @@ extension _DocCompaction on NodeDoc {
     final created = <NodeId, bool>{};
     return [
       for (final page in _pages.all)
-        if (reached == null ||
-            reached.contains(page.parent) ||
-            !_isCreated(page.parent, created))
-          page,
+        if (reached == null || reached.contains(page.parent) || !_isCreated(page.parent, created)) page,
     ];
   }
 
@@ -309,12 +302,8 @@ extension _DocCompaction on NodeDoc {
         continue;
       }
       if (reached != null && !reached.contains(id) && _isCreated(id, created) ||
-          holdsRemovals &&
-              _isUnderRemoved(id, under) &&
-              _isCreated(id, created) ||
-          !node.isCreated &&
-              !node.holdsWrites &&
-              _KeptOps._latestMove(node) == null) {
+          holdsRemovals && _isUnderRemoved(id, under) && _isCreated(id, created) ||
+          !node.isCreated && !node.holdsWrites && _KeptOps._latestMove(node) == null) {
         left.add(id);
         continue;
       }
@@ -333,9 +322,7 @@ extension _DocCompaction on NodeDoc {
     if (held[id] case final known?) return known;
     held[id] = false;
     final parent = _nodes[id]?.parent;
-    final under =
-        parent != null &&
-        ((_nodes[parent]?.isRemoved ?? false) || _isUnderRemoved(parent, held));
+    final under = parent != null && ((_nodes[parent]?.isRemoved ?? false) || _isUnderRemoved(parent, held));
     return held[id] = under;
   }
 
@@ -346,9 +333,7 @@ extension _DocCompaction on NodeDoc {
     held[id] = false;
     final node = _nodes[id];
     final parent = node?.parent;
-    final created =
-        (node?.isCreated ?? false) &&
-        (parent == null || _isCreated(parent, held));
+    final created = (node?.isCreated ?? false) && (parent == null || _isCreated(parent, held));
     return held[id] = created;
   }
 }
@@ -395,8 +380,7 @@ List<NodeCreateOp> _nested(Map<NodeId, NodeCreateOp> creates) {
 bool _cutsAfter(NodeId last, int length, int pageSize) {
   final half = pageSize ~/ 2;
   if (length >= 2 * pageSize) return true;
-  return length >= half &&
-      NodeIdFilter.hashOf(last) % (half < 1 ? 1 : half) == 0;
+  return length >= half && NodeIdFilter.hashOf(last) % (half < 1 ? 1 : half) == 0;
 }
 
 /// An entry of a list and its key, looked up once before a sort.

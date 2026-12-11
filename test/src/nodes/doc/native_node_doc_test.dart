@@ -90,12 +90,8 @@ void main() {
     ]) {
       final [from, count] = window;
       expect(
-        native
-            .readEntries(dart.root!, 'books', from, count, shape)
-            .map(described),
-        dart
-            .readEntries(dart.root!, 'books', from, count, shape)
-            .map(described),
+        native.readEntries(dart.root!, 'books', from, count, shape).map(described),
+        dart.readEntries(dart.root!, 'books', from, count, shape).map(described),
         reason: 'from $from, $count entries',
       );
     }

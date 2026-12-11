@@ -27,21 +27,21 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'package:opaldb/src/engine/odb_model_cleanness.dart';
-import 'package:opaldb/src/fields/collections/list_odb.dart';
-import 'package:opaldb/src/fields/collections/map_odb.dart';
-import 'package:opaldb/src/identity/odb_clock.dart';
-import 'package:opaldb/src/identity/odb_positions.dart';
-import 'package:opaldb/src/nodes/ops/node_entry.dart';
-import 'package:opaldb/src/nodes/ops/node_op.dart';
-import 'package:opaldb/src/nodes/ops/node_value.dart';
-import 'package:opaldb/src/nodes/view/node_flatten.dart';
-import 'package:opaldb/src/nodes/view/node_values.dart';
-import 'package:opaldb/src/nodes/view/node_view.dart';
-import 'package:opaldb/src/schema/odb_field.dart';
-import 'package:opaldb/src/schema/odb_model_type.dart';
-import 'package:opaldb/src/schema/odb_value_codec.dart';
-import 'package:opaldb/src/xml/reading.dart';
+import '../../engine/odb_model_cleanness.dart';
+import '../../fields/collections/list_odb.dart';
+import '../../fields/collections/map_odb.dart';
+import '../../identity/odb_clock.dart';
+import '../../identity/odb_positions.dart';
+import '../../schema/odb_field.dart';
+import '../../schema/odb_model_type.dart';
+import '../../schema/odb_value_codec.dart';
+import '../../xml/reading.dart';
+import '../ops/node_entry.dart';
+import '../ops/node_op.dart';
+import '../ops/node_value.dart';
+import 'node_flatten.dart';
+import 'node_values.dart';
+import 'node_view.dart';
 
 /// The operations that turn the document of [view] into [model], a model
 /// read from it that a caller changed, each stamped by [clock].
@@ -86,8 +86,7 @@ final class _Save {
   final ops = <NodeOp>[];
 
   /// Adds the operations that turn the node [id], of [type], into [model].
-  void diff<M extends Object>(OdbModelType<M> type, M model, NodeId id) =>
-      type.visitFields(_Differ(this, model, id));
+  void diff<M extends Object>(OdbModelType<M> type, M model, NodeId id) => type.visitFields(_Differ(this, model, id));
 }
 
 /// Turns the changes of the fields of one node into operations.
@@ -167,8 +166,7 @@ final class _Differ<M extends Object> implements OdbFieldVisitor<M, void> {
     final holder = field.holderOf(after);
     if (field.isSealed) {
       final text = holder.sealedText;
-      if (!holder.isChanged ||
-          _sealedValue(text) == _storedSealed(field.storedName)) {
+      if (!holder.isChanged || _sealedValue(text) == _storedSealed(field.storedName)) {
         return;
       }
       _add(NodeSetOp(_stamp(), id, field.storedName, _sealedValue(text)));
@@ -240,8 +238,7 @@ final class _Differ<M extends Object> implements OdbFieldVisitor<M, void> {
         list: list,
         entries: source.entries,
         isCopy: isCopy,
-        create: (entry, place) =>
-            _add(nodeCreation(field.kind, entry, place, save.clock)),
+        create: (entry, place) => _add(nodeCreation(field.kind, entry, place, save.clock)),
       ).write();
     }
     final type = field.kind.asType;
@@ -322,8 +319,7 @@ final class _Differ<M extends Object> implements OdbFieldVisitor<M, void> {
   }
 
   /// The value a node keeps for the sealed [text], or `null` for none.
-  static NodeValue _sealedValue(String? text) =>
-      text == null ? null : NodeSealed(text);
+  static NodeValue _sealedValue(String? text) => text == null ? null : NodeSealed(text);
 
   /// The value a node keeps for [value], written through [codec], or `null`
   /// for none.
@@ -559,9 +555,7 @@ final class _ListPlaces<E extends Object> {
     if (inserted.isEmpty) return const [];
     final previous = start > 0 ? entries[start - 1].key : null;
     final following = end < entries.length ? entries[end].key : null;
-    if (previous != null &&
-        following != null &&
-        previous.compareTo(following) >= 0) {
+    if (previous != null && following != null && previous.compareTo(following) >= 0) {
       return null;
     }
     return OdbPositions.run(

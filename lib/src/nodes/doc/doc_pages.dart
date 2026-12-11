@@ -56,10 +56,7 @@ extension _DocPages on NodeDoc {
   /// ([DocFields.meets]), or it may hold a node met before its creation, or
   /// a node of [NodeDoc.forgotten], whose entry its head counts.
   bool _mustDecode(NodePage page, List<NodePage> met) =>
-      met.isNotEmpty ||
-      _fields.meets(page) ||
-      _pending.any(page.filter.mayHold) ||
-      forgotten.any(page.filter.mayHold);
+      met.isNotEmpty || _fields.meets(page) || _pending.any(page.filter.mayHold) || forgotten.any(page.filter.mayHold);
 
   /// Decodes [page], taken in and not decoded yet; during the decoding of
   /// another page, once that one is done.
@@ -112,9 +109,7 @@ extension _DocPages on NodeDoc {
     for (final op in ops)
       if (op case NodeCreateOp(:final id))
         if (_nodes[id] case final node?
-            when !node.isRemoved &&
-                node.parent == page.parent &&
-                node.fieldName == page.field)
+            when !node.isRemoved && node.parent == page.parent && node.fieldName == page.field)
           NodeEntry(id, node.key!),
   ]..sort(compareEntries);
 
