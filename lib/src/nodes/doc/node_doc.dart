@@ -287,6 +287,12 @@ final class NodeDoc implements NodeSource {
     return decodedSlotOf(node, field, key);
   }
 
+  /// The nodes decoded that [node] holds, not removed, under each field but
+  /// those named in [known], whatever field they lie in, which reads no
+  /// page.
+  List<NodeId> decodedHeldOutside(NodeId node, Set<String> known) =>
+      _fields.heldOutside(node, known);
+
   /// The node [slotOf] gives among the nodes decoded, which reads no page.
   @override
   NodeId? decodedSlotOf(NodeId node, String field, [String key = '']) =>

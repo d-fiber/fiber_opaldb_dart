@@ -40,8 +40,10 @@ import 'package:opaldb/src/fields/values/odb_asset.dart';
 import 'package:opaldb/src/journal/durable_temporary.dart';
 import 'package:opaldb/src/journal/node_store.dart';
 import 'package:opaldb/src/nodes/doc/node_doc.dart';
+import 'package:opaldb/src/nodes/doc/node_source.dart';
 import 'package:opaldb/src/nodes/ops/node_op.dart';
 import 'package:opaldb/src/nodes/view/node_view.dart';
+import 'package:opaldb/src/schema/odb_model_type.dart';
 import 'package:opaldb/src/tree/file_watch.dart';
 import 'package:opaldb/src/tree/odb_tree_root.dart';
 import 'package:opaldb/src/tree/write_lock.dart';
@@ -304,7 +306,9 @@ final class FileOdb<T> {
   /// The XML is the root element of the model indented by two spaces after
   /// an XML declaration, sealed values sealed, which another program reads
   /// or a person looks at in a shared repository. It is a copy: a tree
-  /// never reads it back, its nodes staying the only source.
+  /// never reads it back, its nodes staying the only source. The data of a
+  /// tree a migration ran on says its version after the declaration,
+  /// `<?opaldb schema="2"?>`, which `xmlSchemaVersion` reads.
   ///
   /// The files the model names, a picture or a PDF, are written beside it
   /// as their plain bytes, into [assets], `assets/` next to the XML by
@@ -326,9 +330,13 @@ final class FileOdb<T> {
       return;
     }
     final codec = _codec;
-    final text = codec == null
+    final written = codec == null
         ? xmlFileText(_write(model))
         : utf8.decode(codec.render(model));
+    final version = _root.storedVersion;
+    final text = version == 0
+        ? written
+        : written.replaceFirst('?>\n', '?>\n<?opaldb schema="$version"?>\n');
     target.parent.createSync(recursive: true);
     writeFileAtomically(target, text);
     await _exportAssets(assets ?? p.join(target.parent.path, 'assets'));
@@ -443,6 +451,16 @@ final class FileOdb<T> {
   /// a whole tree does not refuse a file another writer changed.
   @internal
   bool get merges => _root.merges;
+
+  /// The document of this file in the journals, which a migration reads
+  /// the values of its nodes from.
+  @internal
+  NodeSource get storedDoc => _store.doc(docPath);
+
+  /// The type of the model of this file, or `null` for a class written by
+  /// hand.
+  @internal
+  OdbModelType<Object>? get modelType => _codec?.type;
 
   /// The model of the file while it is missing, which the write of a whole
   /// tree compares a file it never read with.
@@ -568,6 +586,7 @@ final class FileOdb<T> {
   @internal
   FileChange<T>? prepare(T model, {required bool refuse}) {
     final store = _store..refresh();
+    _root.requireWritable();
     final doc = store.doc(docPath);
     if (model != null && !doc.exists) _beforeCreate?.call();
     if (refuse && !merges) {

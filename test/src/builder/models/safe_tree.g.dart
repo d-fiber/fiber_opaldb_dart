@@ -217,11 +217,19 @@ extension $VaultTree on Vault {
     String? privateKey,
     OdbWriter? writer,
     int? assetLimit,
+    List<OdbMigration<VaultContent>> migrations = const [],
   }) => (this as $Vault)._slot.initialize(
     path: path,
     privateKey: privateKey,
     writer: writer,
     assetLimit: assetLimit,
+    migrations: migrations,
+    readContent: (snapshot) {
+      final tree = this as $Vault;
+      final content = VaultContent.readFrom(tree, snapshot);
+      snapshot.collectWith((write) => content._writeTo(tree, write));
+      return content;
+    },
   );
   OdbLayout get layout => const OdbLayout([
     OdbLayoutFile('crypto.xml', 'OdbCrypto', isOptional: true),
@@ -279,5 +287,6 @@ final class VaultContent {
 }
 
 const $VaultSchema =
-    '01020853616665087361666502000a6c6162656c0100030a6c6f636b73086c6f'
-    '636b02084c6f636b086c6f636b0200086e616d650300000670696e0600';
+    '02020853616665087361666502000a6c6162656c0a6c6162656c0100030a6c6f'
+    '636b730a6c6f636b73086c6f636b02084c6f636b086c6f636b0200086e616d65'
+    '086e616d650300000670696e0670696e0600';

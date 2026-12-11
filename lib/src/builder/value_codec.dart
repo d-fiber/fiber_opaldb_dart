@@ -29,6 +29,7 @@
 
 import 'package:analyzer/dart/element/element.dart';
 import 'package:analyzer/dart/element/type.dart';
+import 'package:opaldb/src/builder/names_reader.dart';
 
 /// The codec of `opaldb` that writes one value type as text and reads it
 /// back, named in the descriptor the generator writes for each field.
@@ -43,12 +44,21 @@ import 'package:analyzer/dart/element/type.dart';
 /// ```
 final class ValueCodec {
   /// The codec of [kind], which takes no argument: `const OdbIntCodec()`.
-  const ValueCodec.plain(this.kind) : enumName = '', enumValues = const [];
+  const ValueCodec.plain(this.kind)
+    : enumName = '',
+      enumValues = const [],
+      enumStored = const [],
+      enumNames = null;
 
-  /// The codec of the enum [enumName], whose values are named
-  /// [enumValues].
-  const ValueCodec.enumeration(this.enumName, this.enumValues)
-    : kind = CodecKind.enumeration;
+  /// The codec of the enum [enumName], whose values are written as
+  /// [enumValues] in XML and kept as [enumStored] in the journals, as its
+  /// constant [enumNames] declares.
+  const ValueCodec.enumeration(
+    this.enumName,
+    this.enumValues, {
+    required this.enumStored,
+    required this.enumNames,
+  }) : kind = CodecKind.enumeration;
 
   /// The codec of [type], one of the types `opaldb` writes as text, or `null`
   /// for any other type. Nullability is the caller's: `int?` gives the codec
@@ -59,10 +69,13 @@ final class ValueCodec {
     }
     if (isAsset(type)) return const ValueCodec.plain(CodecKind.asset);
     if (type.element case final EnumElement element) {
-      final name = element.name!;
-      return ValueCodec.enumeration(name, [
-        for (final constant in element.constants) constant.name!,
-      ]);
+      final names = enumNamesOf(element);
+      return ValueCodec.enumeration(
+        element.name!,
+        names.xmlTexts,
+        enumStored: names.storedTexts,
+        enumNames: names.constant,
+      );
     }
     return switch (_coreName(type)) {
       final core? => switch (_codecs[core]) {
@@ -93,11 +106,17 @@ final class ValueCodec {
         element.library!.uri.toString().startsWith('package:opaldb/');
   }
 
-  /// The expression of the codec, `const OdbIntCodec()` or
-  /// `const OdbEnumCodec<Shade>(Shade.values)`.
-  String get runtime => kind == CodecKind.enumeration
-      ? 'const OdbEnumCodec<$enumName>($enumName.values)'
-      : 'const ${kind.className}()';
+  /// The expression of the codec, `const OdbIntCodec()`,
+  /// `const OdbEnumCodec<Shade>(Shade.values)`, or
+  /// `const OdbEnumCodec<Shade>(Shade.values, names: Shade.names)` for an
+  /// enum that declares its texts.
+  String get runtime => switch (kind) {
+    CodecKind.enumeration when enumNames != null =>
+      'const OdbEnumCodec<$enumName>($enumName.values, '
+          'names: $enumName.$enumNames)',
+    CodecKind.enumeration => 'const OdbEnumCodec<$enumName>($enumName.values)',
+    _ => 'const ${kind.className}()',
+  };
 
   /// Which codec of `opaldb` [runtime] builds, as the schema of the engine
   /// names it.
@@ -106,9 +125,16 @@ final class ValueCodec {
   /// The name of the enum of an enum codec, empty for any other codec.
   final String enumName;
 
-  /// The names of the values of an enum, in declaration order, which an
-  /// enum codec reads its texts among; empty for any other codec.
+  /// The texts XML writes the values of an enum as, in declaration order;
+  /// empty for any other codec.
   final List<String> enumValues;
+
+  /// The texts the journals keep the values of an enum under, in
+  /// declaration order: the first text of each; empty for any other codec.
+  final List<String> enumStored;
+
+  /// The name of the `OdbEnumNames` constant of the enum, or `null`.
+  final String? enumNames;
 
   /// The name of [type] when it is a class of `dart:core`, or `null`.
   static String? _coreName(DartType type) {

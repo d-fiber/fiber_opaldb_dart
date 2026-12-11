@@ -32,6 +32,7 @@ import 'package:analyzer/dart/element/nullability_suffix.dart';
 import 'package:analyzer/dart/element/type.dart';
 import 'package:opaldb/src/builder/field_marks.dart';
 import 'package:opaldb/src/builder/field_spec.dart';
+import 'package:opaldb/src/builder/names_reader.dart';
 import 'package:opaldb/src/builder/value_codec.dart';
 import 'package:source_gen/source_gen.dart';
 
@@ -43,6 +44,7 @@ final class ModelSpec {
     required this.element,
     required this.className,
     required this.rootName,
+    required this.storedName,
     required this.fields,
     required this.holdsSealed,
     required this.libraries,
@@ -57,9 +59,14 @@ final class ModelSpec {
   final String className;
 
   /// The element the model is written under alone, by `toXml()` or in a
-  /// file: the class name with its first letter lowered. Held by a field,
-  /// it is written under the element the field names.
+  /// file: the class name with its first letter lowered, or the name its
+  /// `OdbNames` gives. Held by a field, it is written under the element the
+  /// field names.
   final String rootName;
+
+  /// The element the tree binds the sealed values of the model to: its
+  /// first name, the last its `OdbNames` was renamed from, else [rootName].
+  final String storedName;
 
   /// Every field written to XML, those of the superclasses first.
   final List<FieldSpec> fields;
@@ -121,11 +128,13 @@ List<ModelSpec> readModels(
         if (_xmlField(field) case final spec?) spec,
     ];
     _checkShape(current, fields);
+    final names = classNamesOf(current);
     specs.add(
       ModelSpec(
         element: current,
         className: current.name!,
-        rootName: _lowered(current.name!),
+        rootName: names.xmlName,
+        storedName: names.storedName,
         fields: fields,
         holdsSealed: holdsSealed(current),
         libraries: libraries,
@@ -338,6 +347,7 @@ FieldSpec? _xmlField(FieldElement field) {
   _checkBuilt(field, marks);
   final isAttribute = marks.isAttribute;
   final name = field.name!;
+  final xmlName = _xmlNameOf(field, marks);
   if (name.contains(r'$')) {
     _refuse(
       field,
@@ -394,7 +404,8 @@ FieldSpec? _xmlField(FieldElement field) {
     }
     return FieldSpec(
       name: name,
-      xmlName: name,
+      xmlName: xmlName,
+      earlierNames: marks.earlierNames,
       role: Role.attribute,
       holder: holder,
       typeName: entry.getDisplayString(),
@@ -418,14 +429,25 @@ FieldSpec? _xmlField(FieldElement field) {
       '`.sealed()` too: mark one of them only',
     );
   }
+  final entriesNamed = marks.entriesNamed;
+  if (entriesNamed.length > 1) {
+    _refuse(field, 'calls `.entriesNamed(...)` twice: keep one');
+  }
+  for (final entryName in entriesNamed) {
+    checkXmlName(
+      entryName,
+      '`${field.enclosingElement.name}.$name` names its entries',
+      field,
+    );
+  }
   return FieldSpec(
     name: name,
-    xmlName: name,
+    xmlName: xmlName,
+    earlierNames: marks.earlierNames,
     entryName: holder != Holder.list
         ? ''
-        : model == null
-        ? _singular(name)
-        : _entryName(model),
+        : entriesNamed.firstOrNull ??
+              (model == null ? _singular(xmlName) : model.xmlName),
     role: Role.child,
     holder: holder,
     typeName: entry.getDisplayString(),
@@ -499,9 +521,36 @@ ModelRef _modelOf(FieldElement field, DartType entry) {
   final own = isHandWritten(element);
   return ModelRef(
     element.name!,
+    xmlName: own ? _lowered(element.name!) : classNamesOf(element).xmlName,
     hasOwnMethods: own,
     holdsSealed: !own && holdsSealed(element),
   );
+}
+
+/// The name [field] is written under: its Dart name, or the one
+/// `.named(...)` gives, which must be an XML name, and given once; its
+/// earlier names, `.renamedFrom(...)`, are checked against it.
+String _xmlNameOf(FieldElement field, FieldMarks marks) {
+  final label = '`${field.enclosingElement.name}.${field.name}`';
+  if (marks.unread case final unread?) {
+    _refuse(
+      field,
+      'calls `$unread`, whose name the generator can not read: give it a '
+      "string literal, `.named('title')`",
+    );
+  }
+  if (marks.named.length > 1) {
+    _refuse(
+      field,
+      'calls `.named(...)` ${marks.named.length} times: keep one, and '
+      'give the names it had before by `.renamedFrom(...)`',
+    );
+  }
+  final named = marks.named.firstOrNull;
+  if (named != null) checkXmlName(named, '$label is named', field);
+  final xmlName = named ?? field.name!;
+  checkEarlierNames(xmlName, marks.earlierNames, label, field);
+  return xmlName;
 }
 
 /// The class of the model [field] of [owner] holds, which the walk reads
@@ -512,9 +561,6 @@ ClassElement _classOf(FieldSpec field, ClassElement owner) {
   ).firstWhere((each) => each.name == field.name);
   return _holderOf(declared)!.entry.element! as ClassElement;
 }
-
-/// The element of each entry of a list of models: the class name lowered.
-String _entryName(ModelRef model) => _lowered(model.className);
 
 /// [name] in the singular, the element of each value of a list: `tags` gives
 /// `tag`, `entries` gives `entry`, `boxes` gives `box`; a name that does not
@@ -534,21 +580,27 @@ String _singular(String name) {
   return name;
 }
 
-/// Refuses two fields under one name.
+/// Refuses two fields under one name, the name either is written under
+/// now or one it had before: a read could not tell them apart, in XML nor
+/// in the journals, where a rename into the earlier name of another field
+/// would take its data.
 void _checkShape(ClassElement element, List<FieldSpec> fields) {
   final name = element.name!;
-  final seen = <String, String>{};
+  final seen = <String, FieldSpec>{};
   for (final field in fields) {
     final kind = field.role == Role.attribute ? 'attribute' : 'element';
-    final written = '$kind ${field.xmlName}';
-    if (seen[written] case final other?) {
-      throw InvalidGenerationSourceError(
-        '`$name.$other` and `$name.${field.name}` both write the $written, '
-        'which a read could not tell apart: rename one of them.',
-        element: element,
-      );
+    for (final each in [field.xmlName, ...field.earlierNames]) {
+      final written = '$kind $each';
+      if (seen[written] case final other? when !identical(other, field)) {
+        throw InvalidGenerationSourceError(
+          '`$name.${other.name}` and `$name.${field.name}` both write or once '
+          'wrote the $written, which a read could not tell apart: rename one '
+          'of them.',
+          element: element,
+        );
+      }
+      seen[written] = field;
     }
-    seen[written] = field.name;
   }
 }
 

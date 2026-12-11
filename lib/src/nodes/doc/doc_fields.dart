@@ -84,6 +84,20 @@ final class DocFields {
     }
   }
 
+  /// The nodes [node] holds, not removed, under each field but those named
+  /// in [known]: what a model that does not know these fields reaches
+  /// below its node, which a newer program wrote.
+  List<NodeId> heldOutside(NodeId node, Set<String> known) => [
+    for (final MapEntry(key: name, value: byNode) in _held.entries)
+      if (!known.contains(name))
+        for (final id in switch (byNode[node]) {
+          null => const <NodeId>[],
+          final _Field many => many.ids,
+          final only => [only as NodeId],
+        })
+          if (!_nodes[id]!.isRemoved) id,
+  ];
+
   /// The live entries of the list [field] of [node], in order, each with
   /// its position key.
   ///

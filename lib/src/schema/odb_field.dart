@@ -45,18 +45,63 @@ import 'package:opaldb/src/schema/odb_value_codec.dart';
 /// by what it holds, so the engine never casts.
 sealed class OdbField<M extends Object> {
   /// The field [name] of the class, written as the attribute or element
-  /// [xmlName].
-  OdbField(this.name, this.xmlName);
+  /// [xmlName], its name in the files once [earlierNames] in turn, the
+  /// latest first.
+  OdbField(this.name, {String? xmlName, this.earlierNames = const []})
+    : xmlName = xmlName ?? name;
 
   /// The Dart name of the field, which a refusal names.
   final String name;
 
-  /// The attribute or element the field writes.
+  /// The attribute or element the field writes in XML, its name unless the
+  /// field is marked `.named(...)`.
   final String xmlName;
+
+  /// The names the field had in the files before, each given by a mark
+  /// `.renamedFrom(...)`, the latest first, which a read of older data
+  /// still finds.
+  final List<String> earlierNames;
+
+  /// The name the journals keep the field under, and that a sealed text of
+  /// it is bound to: its first name, the last of [earlierNames], or
+  /// [xmlName] for a field never renamed.
+  ///
+  /// It never changes as the field is renamed, so that every writer, the
+  /// older programs that still know the field by its first name included,
+  /// reads and writes the same value, and a value sealed before a rename
+  /// still opens.
+  late final String storedName = earlierNames.isEmpty
+      ? xmlName
+      : earlierNames.last;
+
+  /// Every name a read finds the field under, in the order it looks for
+  /// them: [xmlName], then [earlierNames], the latest first.
+  late final List<String> readNames = List.unmodifiable([
+    xmlName,
+    for (final earlier in earlierNames)
+      if (earlier != xmlName) earlier,
+  ]);
+
+  /// Whether the field is written as [storedName] in XML too, so that a
+  /// writer of the stored form, the XML of a model sealed whole, writes it
+  /// the way it writes the XML of a person.
+  late final bool isStoredAsWritten = storedName == xmlName;
 
   /// The UTF-8 of [xmlName], which the engine copies into each file it
   /// writes rather than encoding the name again.
   late final Uint8List nameBytes = utf8.encode(xmlName);
+
+  /// The UTF-8 of [storedName], the bytes of [nameBytes] for a field
+  /// written under its stored name.
+  late final Uint8List storedBytes = isStoredAsWritten
+      ? nameBytes
+      : utf8.encode(storedName);
+
+  /// The name the field writes in the form [isStored] says: [storedName]
+  /// in the XML the journals keep, a model sealed whole, [xmlName] in the
+  /// XML of a person.
+  @internal
+  String nameIn({required bool isStored}) => isStored ? storedName : xmlName;
 
   /// Whether the field is written as an attribute of the element of its
   /// model, which only a value field may be.
@@ -76,7 +121,7 @@ sealed class OdbField<M extends Object> {
   /// seal again name a field by this place alike, or a save would seal a
   /// value its tree then fails to open.
   @internal
-  String bindingIn(String path) => '$path/$xmlName';
+  String bindingIn(String path) => '$path/$storedName';
 
   /// Calls the method of [visitor] for the case of this field, with the
   /// types this field holds, so the visitor builds lists and maps of the
@@ -121,13 +166,15 @@ final class OdbValueField<M extends Object, T extends Object>
   /// [codec], as an element unless [isAttribute], required unless
   /// [isRequired] is false, sealed when [isSealed].
   OdbValueField(
-    String name,
+    super.name,
     this.holderOf,
     this.codec, {
+    super.xmlName,
+    super.earlierNames,
     this.isAttribute = false,
     this.isRequired = true,
     this.isSealed = false,
-  }) : super(name, name);
+  });
 
   /// The holder of the value in a model.
   final SealedValue<T> Function(M model) holderOf;
@@ -152,7 +199,7 @@ final class OdbValueField<M extends Object, T extends Object>
   @override
   @internal
   String bindingIn(String path) =>
-      isAttribute ? '$path@$xmlName' : super.bindingIn(path);
+      isAttribute ? '$path@$storedName' : super.bindingIn(path);
 
   /// The text of the value [model] holds in the clear, which a seal seals,
   /// or `null` when it holds none or is not open.
@@ -174,12 +221,14 @@ final class OdbObjectField<M extends Object, C extends Object>
   /// of [kind], required unless [isRequired] is false, sealed whole when
   /// [isSealed].
   OdbObjectField(
-    String name,
+    super.name,
     this.holderOf,
     this.kind, {
+    super.xmlName,
+    super.earlierNames,
     this.isRequired = true,
     this.isSealed = false,
-  }) : super(name, name);
+  });
 
   /// The holder of the model in a model, an `ObjectOdb` or its optional
   /// field.
@@ -205,11 +254,13 @@ final class OdbValueListField<M extends Object, E extends Object>
   /// The field [name] of a model, reached by [holderOf], each entry an
   /// element [entryName] written by [codec].
   OdbValueListField(
-    String name,
+    super.name,
     this.holderOf,
     this.entryName,
-    this.codec,
-  ) : super(name, name);
+    this.codec, {
+    super.xmlName,
+    super.earlierNames,
+  });
 
   /// The list in a model.
   final ListOdb<E> Function(M model) holderOf;
@@ -233,11 +284,13 @@ final class OdbModelListField<M extends Object, E extends Object>
   /// The field [name] of a model, reached by [holderOf], each entry an
   /// element [entryName] holding a model of [kind].
   OdbModelListField(
-    String name,
+    super.name,
     this.holderOf,
     this.entryName,
-    this.kind,
-  ) : super(name, name);
+    this.kind, {
+    super.xmlName,
+    super.earlierNames,
+  });
 
   /// The list in a model.
   final ListOdb<E> Function(M model) holderOf;
@@ -251,10 +304,20 @@ final class OdbModelListField<M extends Object, E extends Object>
   /// How each entry is read and written.
   final OdbModelKind<E> kind;
 
-  /// The place, from [path], of each entry, whose sealed fields are bound
-  /// under it: `bookstore/books/book`.
+  /// The element each entry is written under in the form [isStored] says:
+  /// in the stored form, the first name of the class of the entries, so
+  /// that a sealed text bound under an entry stays where it was bound.
   @internal
-  String entryBindingIn(String path) => '${bindingIn(path)}/$entryName';
+  String entryNameIn({required bool isStored}) =>
+      isStored ? kind.asType?.storedName ?? entryName : entryName;
+
+  /// The place, from [path], of each entry, whose sealed fields are bound
+  /// under it: `bookstore/books/book`, after the first name of the class
+  /// of the entries, which neither a rename of the class nor
+  /// `.entriesNamed(...)` moves.
+  @internal
+  String entryBindingIn(String path) =>
+      '${bindingIn(path)}/${entryNameIn(isStored: true)}';
 
   @override
   R accept<R>(OdbFieldVisitor<M, R> visitor) => visitor.modelList(this);
@@ -270,8 +333,14 @@ final class OdbValueMapField<
     extends OdbField<M> {
   /// The field [name] of a model, reached by [holderOf], its keys written by
   /// [keyCodec] and its values by [codec].
-  OdbValueMapField(String name, this.holderOf, this.keyCodec, this.codec)
-    : super(name, name);
+  OdbValueMapField(
+    super.name,
+    this.holderOf,
+    this.keyCodec,
+    this.codec, {
+    super.xmlName,
+    super.earlierNames,
+  });
 
   /// The map in a model.
   final MapOdb<K, V> Function(M model) holderOf;
@@ -296,8 +365,14 @@ final class OdbModelMapField<
     extends OdbField<M> {
   /// The field [name] of a model, reached by [holderOf], its keys written by
   /// [keyCodec] and its values models of [kind].
-  OdbModelMapField(String name, this.holderOf, this.keyCodec, this.kind)
-    : super(name, name);
+  OdbModelMapField(
+    super.name,
+    this.holderOf,
+    this.keyCodec,
+    this.kind, {
+    super.xmlName,
+    super.earlierNames,
+  });
 
   /// The map in a model.
   final MapOdb<K, V> Function(M model) holderOf;

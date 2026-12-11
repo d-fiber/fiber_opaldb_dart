@@ -61,12 +61,17 @@ final class ModelRef {
   /// [hasOwnMethods], or by the descriptor this part writes for it.
   const ModelRef(
     this.className, {
+    required this.xmlName,
     required this.hasOwnMethods,
     this.holdsSealed = false,
   });
 
   /// The name of the class.
   final String className;
+
+  /// The element the class is written as, an entry of a list: its name
+  /// lowered, or the name its `OdbNames` gives.
+  final String xmlName;
 
   /// Whether the class reads and writes itself, by its own `fromXml` and
   /// `toXml()`: a class written by hand.
@@ -86,6 +91,7 @@ final class FieldSpec {
     required this.role,
     required this.holder,
     required this.typeName,
+    this.earlierNames = const [],
     this.entryName = '',
     this.isSealed = false,
     this.codec,
@@ -99,8 +105,15 @@ final class FieldSpec {
   final String name;
 
   /// The name of the attribute or the element, the element that holds the
-  /// entries of a list; empty for the text.
+  /// entries of a list: the Dart name, or the name `.named(...)` gives.
   final String xmlName;
+
+  /// The names the field had before in its files, `.renamedFrom(...)`, the
+  /// latest first.
+  final List<String> earlierNames;
+
+  /// The name the journals keep the field under: its first name.
+  String get storedName => earlierNames.isEmpty ? xmlName : earlierNames.last;
 
   /// The element of each entry of a list, empty for any other field.
   final String entryName;

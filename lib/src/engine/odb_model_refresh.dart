@@ -130,7 +130,7 @@ final class _Refresher<M extends Object> implements OdbFieldVisitor<M, void> {
   void object<C extends Object>(OdbObjectField<M, C> field) {
     final to = field.holderOf(model);
     if (field.isSealed) {
-      final stored = view.doc.valueOf(id, field.xmlName);
+      final stored = view.doc.valueOf(id, field.storedName);
       final text = stored is NodeSealed && stored.text.isNotEmpty
           ? stored.text
           : null;
@@ -145,7 +145,7 @@ final class _Refresher<M extends Object> implements OdbFieldVisitor<M, void> {
       if (to.clearValue case final held?) followOpened(field.kind, to, held);
       return;
     }
-    final child = view.childOf(id, field.xmlName);
+    final child = view.childOf(id, field.storedName);
     final held = to.clearValue;
     final C? kept;
     if (child == null) {
@@ -171,7 +171,7 @@ final class _Refresher<M extends Object> implements OdbFieldVisitor<M, void> {
     };
     _reader.modelList(field);
     if (held.isEmpty) return;
-    final entries = view.listOf(id, field.xmlName);
+    final entries = view.listOf(id, field.storedName);
     for (var origin = 0; origin < entries.length; origin++) {
       final node = entries.idAt(origin);
       final entry = held[node];
@@ -195,7 +195,7 @@ final class _Refresher<M extends Object> implements OdbFieldVisitor<M, void> {
     final held = {for (final MapEntry(:key, :value) in to.entries) key: value};
     final read = <K, V>{};
     for (final MapEntry(key: text, value: node)
-        in view.keysOf(id, field.xmlName).entries) {
+        in view.keysOf(id, field.storedName).entries) {
       final key = field.keyCodec.read(text, 'a key of ${field.name}');
       read[key] = _kept(kind, held[key], node);
     }

@@ -74,10 +74,12 @@ NodeShape _shapeOf(OdbModelType<Object> type, Set<OdbModelType<Object>> path) {
 /// which a view reads by windows or by keys.
 ShapeField? _fieldOf(OdbField<Object> field, Set<OdbModelType<Object>> path) =>
     switch (field) {
-      OdbValueField(:final xmlName) => ShapeValue(xmlName),
-      OdbObjectField(:final xmlName, isSealed: true) => ShapeValue(xmlName),
-      OdbObjectField(:final xmlName, :final kind) => ShapeObject(
-        xmlName,
+      OdbValueField(:final storedName) => ShapeValue(storedName),
+      OdbObjectField(:final storedName, isSealed: true) => ShapeValue(
+        storedName,
+      ),
+      OdbObjectField(:final storedName, :final kind) => ShapeObject(
+        storedName,
         switch (kind.asType) {
           null => entryValueShape,
           final held => _shapeOf(held, path),

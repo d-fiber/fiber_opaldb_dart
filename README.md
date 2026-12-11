@@ -29,6 +29,34 @@ abstract interface class Shop {
 
 `dart run build_runner build` writes `shop.g.dart`. `books` then holds one file per book, `books/<key>.xml` in the tree, read with `get`, followed with `stream` and written with `save` or `update`; `exportXml` writes them as XML files under a folder of your choice.
 
+## Changing a model
+
+Data written by an older version of your models keeps reading, and an older program that still opens the same folder keeps working:
+
+- Rename a field and say what it was called: `final writer = StringOdb().renamedFrom('author');`. The journals keep the value under its first name, so nothing is lost and older programs still read it; the XML export uses the new name.
+- Give a field an XML name of its own with `.named('class')`, and the entries of a list theirs with `.entriesNamed('status')`.
+- Rename a class with a constant: `static const names = OdbNames(renamedFrom: ['tome']);`, and the values of an enum with `OdbEnumNames`, which also picks the value of a text it does not know.
+- Add a required field with a default, `final pages = IntOdb(100);`: data that lacks it reads the default.
+- For anything else, such as a field that changes type or splits in two, give `initialize` a migration. It runs once on the whole tree, and its changes are written at once with the new version of the data. A program older than that version still reads the tree, and refuses to write it.
+
+```dart
+await shop.initialize(
+  path: 'my.shop',
+  migrations: [
+    OdbMigration(
+      version: 1,
+      migrate: (OdbMigrating<ShopContent> migrating) {
+        for (final key in shop.books.keys) {
+          final book = migrating.content.books(key).value!;
+          final size = migrating.stored(book).valueOf('size');
+          if (size is String) book.pages.set(int.parse(size));
+        }
+      },
+    ),
+  ],
+);
+```
+
 ## Requirements
 
 Dart 3.11 or later, and nothing else: no Rust, no C compiler. The package holds its engine already compiled for every desktop:

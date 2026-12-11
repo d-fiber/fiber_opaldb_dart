@@ -114,13 +114,13 @@ final class _Flattening<M extends Object> implements OdbFieldVisitor<M, void> {
 
   /// The place [key] of the field [field] of this node.
   NodePlace _placeIn(OdbField<M> field, String key) =>
-      NodePlace(id, field.xmlName, key);
+      NodePlace(id, field.storedName, key);
 
   @override
   void value<T extends Object>(OdbValueField<M, T> field) {
     final holder = field.holderOf(model);
     if (holder.isSealed) {
-      values[field.xmlName] = NodeSealed(holder.sealedText!);
+      values[field.storedName] = NodeSealed(holder.sealedText!);
       return;
     }
     final value = holder.clearValue;
@@ -130,7 +130,7 @@ final class _Flattening<M extends Object> implements OdbFieldVisitor<M, void> {
       }
       return;
     }
-    values[field.xmlName] = nodeValueOf(field.codec, value);
+    values[field.storedName] = nodeValueOf(field.codec, value);
   }
 
   @override
@@ -138,7 +138,7 @@ final class _Flattening<M extends Object> implements OdbFieldVisitor<M, void> {
     final holder = field.holderOf(model);
     if (field.isSealed) {
       if (holder.sealedText case final text?) {
-        values[field.xmlName] = NodeSealed(text);
+        values[field.storedName] = NodeSealed(text);
       }
       return;
     }

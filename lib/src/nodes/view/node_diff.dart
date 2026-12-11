@@ -41,6 +41,7 @@ import 'package:opaldb/src/nodes/view/node_view.dart';
 import 'package:opaldb/src/schema/odb_field.dart';
 import 'package:opaldb/src/schema/odb_model_type.dart';
 import 'package:opaldb/src/schema/odb_value_codec.dart';
+import 'package:opaldb/src/xml/reading.dart';
 
 /// The operations that turn the document of [view] into [model], a model
 /// read from it that a caller changed, each stamped by [clock].
@@ -130,7 +131,7 @@ final class _Differ<M extends Object> implements OdbFieldVisitor<M, void> {
     final NodeValue was;
     if (field.isSealed) {
       written = _sealedValue(holder.sealedText);
-      was = _storedSealed(field.xmlName);
+      was = _storedSealed(field.storedName);
     } else {
       final clear = holder.clearValue;
       if (clear == null && field.isRequired) {
@@ -140,19 +141,25 @@ final class _Differ<M extends Object> implements OdbFieldVisitor<M, void> {
       was = _storedClear(field);
     }
     if (written == was) return;
-    _add(NodeSetOp(_stamp(), id, field.xmlName, written));
+    _add(NodeSetOp(_stamp(), id, field.storedName, written));
   }
 
   /// The value the field [field] of this node holds in the document, read
   /// and written again through its codec, as a save of the value read
-  /// would write it, `null` for none.
+  /// would write it, `null` for none: what the document holds as it is for
+  /// a value of another type, which a migration replaces ([isMigrating]).
   NodeValue _storedClear<T extends Object>(OdbValueField<M, T> field) {
-    final stored = _view.doc.valueOf(id, field.xmlName);
+    final stored = _view.doc.valueOf(id, field.storedName);
     if (stored == null || stored is NodeSealed) return null;
-    return nodeValueOf(
-      field.codec,
-      _view.readValue(field.codec, stored, field.name),
-    );
+    try {
+      return nodeValueOf(
+        field.codec,
+        _view.readValue(field.codec, stored, field.name),
+      );
+    } on OdbReadError {
+      if (!isMigrating) rethrow;
+      return stored;
+    }
   }
 
   @override
@@ -161,14 +168,14 @@ final class _Differ<M extends Object> implements OdbFieldVisitor<M, void> {
     if (field.isSealed) {
       final text = holder.sealedText;
       if (!holder.isChanged ||
-          _sealedValue(text) == _storedSealed(field.xmlName)) {
+          _sealedValue(text) == _storedSealed(field.storedName)) {
         return;
       }
-      _add(NodeSetOp(_stamp(), id, field.xmlName, _sealedValue(text)));
+      _add(NodeSetOp(_stamp(), id, field.storedName, _sealedValue(text)));
       return;
     }
     final held = holder.clearValue;
-    final child = _view.childOf(id, field.xmlName);
+    final child = _view.childOf(id, field.storedName);
     if (holder.isChanged) {
       if (held == null) {
         if (field.isRequired) throw unsetNodeValue(after, field.name);
@@ -179,14 +186,28 @@ final class _Differ<M extends Object> implements OdbFieldVisitor<M, void> {
         nodeCreation(
           field.kind,
           held,
-          _placeIn(field.xmlName, ''),
+          _placeIn(field.storedName, ''),
           save.clock,
         ),
       );
       return;
     }
     final type = field.kind.asType;
-    if (held == null || type == null || child == null) return;
+    if (held == null) return;
+    if (child == null) {
+      // A required model its data did not hold, read as its default: the
+      // save gives it a node, so that a change inside it is kept.
+      _add(
+        nodeCreation(
+          field.kind,
+          held,
+          _placeIn(field.storedName, ''),
+          save.clock,
+        ),
+      );
+      return;
+    }
+    if (type == null) return;
     save.diff(type, held, child);
   }
 
@@ -194,10 +215,10 @@ final class _Differ<M extends Object> implements OdbFieldVisitor<M, void> {
   void valueList<V extends Object>(OdbValueListField<M, V> field) {
     final list = field.holderOf(after);
     if (!list.isChanged) return;
-    final source = _view.listOf(id, field.xmlName);
+    final source = _view.listOf(id, field.storedName);
     _ListPlaces(
       differ: this,
-      name: field.xmlName,
+      name: field.storedName,
       list: list,
       entries: source.entries,
       isCopy: identical(viewListOf(list.source), source),
@@ -210,12 +231,12 @@ final class _Differ<M extends Object> implements OdbFieldVisitor<M, void> {
   @override
   void modelList<C extends Object>(OdbModelListField<M, C> field) {
     final list = field.holderOf(after);
-    final source = _view.listOf(id, field.xmlName);
+    final source = _view.listOf(id, field.storedName);
     final isCopy = identical(viewListOf(list.source), source);
     if (list.isChanged) {
       _ListPlaces(
         differ: this,
-        name: field.xmlName,
+        name: field.storedName,
         list: list,
         entries: source.entries,
         isCopy: isCopy,
@@ -237,7 +258,7 @@ final class _Differ<M extends Object> implements OdbFieldVisitor<M, void> {
   ) {
     final map = field.holderOf(after);
     if (!map.isChanged) return;
-    final ids = _view.keysOf(id, field.xmlName);
+    final ids = _view.keysOf(id, field.storedName);
     final texts = _keyTexts(map, field.keyCodec);
     final moved = _movedKeys(ids.keys, texts);
     _removeKeys(ids, texts);
@@ -252,7 +273,7 @@ final class _Differ<M extends Object> implements OdbFieldVisitor<M, void> {
         continue;
       }
       _add(
-        NodeCreateOp(_stamp(), _placeIn(field.xmlName, text), {'': written}),
+        NodeCreateOp(_stamp(), _placeIn(field.storedName, text), {'': written}),
       );
     }
   }
@@ -262,7 +283,7 @@ final class _Differ<M extends Object> implements OdbFieldVisitor<M, void> {
     OdbModelMapField<M, K, V> field,
   ) {
     final map = field.holderOf(after);
-    final ids = _view.keysOf(id, field.xmlName);
+    final ids = _view.keysOf(id, field.storedName);
     final type = field.kind.asType;
     final texts = _keyTexts(map, field.keyCodec);
     final moved = _movedKeys(ids.keys, texts);
@@ -278,7 +299,7 @@ final class _Differ<M extends Object> implements OdbFieldVisitor<M, void> {
         nodeCreation(
           field.kind,
           value,
-          _placeIn(field.xmlName, text),
+          _placeIn(field.storedName, text),
           save.clock,
         ),
       );

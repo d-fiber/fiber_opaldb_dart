@@ -152,7 +152,8 @@ final class _SealedPlaces<M extends Object>
             final value? => writeKind(
               field.kind,
               value,
-              field.xmlName,
+              field.storedName,
+              isStored: true,
             ).toXmlString(),
             null => null,
           },

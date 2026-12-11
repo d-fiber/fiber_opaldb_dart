@@ -485,6 +485,11 @@ final class NodeStore {
       }
     }
     if (ops.isEmpty) return;
+    if (_gathered case final gathered?) {
+      gathered.add(_Gathered(path, ops));
+      _applyOwn(path, ops);
+      return;
+    }
     _keep(path, ops);
     if (_written.hasListener) {
       for (final op in ops) {
@@ -494,6 +499,78 @@ final class NodeStore {
     // ignore: parameter_assignments
     ops = const [];
     _compactIfDue();
+  }
+
+  /// The appends [together] gathers, or `null` outside of it.
+  List<_Gathered>? _gathered;
+
+  /// Runs [writes], whose appends, on any files, are written as one batch
+  /// once it returns: a reader of the journal sees all of them or, after a
+  /// crash in between, none. Each append applies at once, so that what
+  /// [writes] reads next sees it; nothing is written when [writes] throws,
+  /// and this store then reads its journals again, forgetting them.
+  ///
+  /// ```dart
+  /// store.together(() {
+  ///   store.append('bookstore.xml', storeOps);
+  ///   store.append('.opaldb/versions/2', versionOps);
+  /// });
+  /// ```
+  void together(void Function() writes) {
+    if (_gathered != null) {
+      writes();
+      return;
+    }
+    final gathered = _gathered = [];
+    try {
+      writes();
+    } on Object {
+      if (gathered.isNotEmpty) _forgetRead();
+      rethrow;
+    } finally {
+      _gathered = null;
+    }
+    if (gathered.isEmpty) return;
+    final journal = own;
+    final read = _reads[journal.path] ??= _JournalRead(isOrdered: true);
+    final out = NodeWriter();
+    for (final _Gathered(:path, :ops) in gathered) {
+      for (final op in ops) {
+        OpRecord(path, op).writeTo(out, read.tables);
+      }
+    }
+    final from = _append(journal, _batched(out.written), read);
+    if (_written.hasListener) {
+      for (final _Gathered(:path, :ops) in gathered) {
+        for (final op in ops) {
+          _written.add(lineOf(path, op));
+        }
+      }
+    }
+    if (_compactedSize == 0) _compactedSize = from;
+    gathered.clear();
+    _compactIfDue();
+  }
+
+  /// Applies [ops], made by this writer on the file at [path], without
+  /// writing them.
+  void _applyOwn(String path, List<NodeOp> ops) {
+    final document = doc(path);
+    for (final op in ops) {
+      document.apply(op);
+      if (op.stamp.replica == replica) _knowledge.know(replica, op.latest);
+    }
+  }
+
+  /// Forgets every journal read, so that the next [refresh] reads them all
+  /// again: what [together] applied without writing goes.
+  void _forgetRead() {
+    _docs.clear();
+    _reads.clear();
+    _trash.clear();
+    _knowledge.known.clear();
+    _ahead.clear();
+    _seen = FileStamp.missing;
   }
 
   /// Keeps the operation of [line], received from another writer, in the
@@ -1359,6 +1436,18 @@ final class _JournalRead {
   bool isBatched = false;
 
   bool isOrdered;
+}
+
+/// The operations of one append [NodeStore.together] gathers.
+final class _Gathered {
+  /// The operations [ops] on the file at [path].
+  const _Gathered(this.path, this.ops);
+
+  /// The path of the file.
+  final String path;
+
+  /// The operations.
+  final List<NodeOp> ops;
 }
 
 /// What a side met through a channel knew when it told [NodeStore] it

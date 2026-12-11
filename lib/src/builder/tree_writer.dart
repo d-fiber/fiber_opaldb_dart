@@ -111,9 +111,15 @@ String writeTree(TreeSpec tree, Map<String, TreeSpec> trees) {
       )
       ..writeln(
         'Future<bool> initialize({required String path, String? privateKey, '
-        'OdbWriter? writer, int? assetLimit}) => $self._slot.initialize( '
+        'OdbWriter? writer, int? assetLimit, '
+        'List<OdbMigration<${name}Content>> migrations = const []}) => '
+        '$self._slot.initialize( '
         'path: path, privateKey: privateKey, writer: writer, '
-        'assetLimit: assetLimit);',
+        'assetLimit: assetLimit, migrations: migrations, '
+        'readContent: (snapshot) { final tree = this as $type; '
+        'final content = ${name}Content.readFrom(tree, snapshot); '
+        'snapshot.collectWith((write) => content._writeTo(tree, write)); '
+        'return content; });',
       );
   }
   source.writeln('OdbLayout get layout => const OdbLayout([');

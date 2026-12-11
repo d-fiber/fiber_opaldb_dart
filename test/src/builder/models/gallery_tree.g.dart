@@ -153,11 +153,19 @@ extension $MuseumTree on Museum {
     String? privateKey,
     OdbWriter? writer,
     int? assetLimit,
+    List<OdbMigration<MuseumContent>> migrations = const [],
   }) => (this as $Museum)._slot.initialize(
     path: path,
     privateKey: privateKey,
     writer: writer,
     assetLimit: assetLimit,
+    migrations: migrations,
+    readContent: (snapshot) {
+      final tree = this as $Museum;
+      final content = MuseumContent.readFrom(tree, snapshot);
+      snapshot.collectWith((write) => content._writeTo(tree, write));
+      return content;
+    },
   );
   OdbLayout get layout =>
       const OdbLayout([OdbLayoutFile('gallery.xml', 'Gallery')]);
@@ -206,5 +214,6 @@ final class MuseumContent {
 }
 
 const $MuseumSchema =
-    '01010e47616c6c6572790e67616c6c65727903000a7469746c650100000a636f'
-    '7665720009020a7363616e73087363616e09';
+    '02010e47616c6c6572790e67616c6c65727903000a7469746c650a7469746c65'
+    '0100000a636f7665720a636f7665720009020a7363616e730a7363616e730873'
+    '63616e09';

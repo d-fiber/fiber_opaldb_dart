@@ -28,6 +28,7 @@
 // in legal action.
 
 import 'package:opaldb/src/fields/values/odb_asset.dart';
+import 'package:opaldb/src/schema/odb_names.dart';
 import 'package:opaldb/src/xml/reading.dart';
 
 /// How one value is written as text and read back: the text of an
@@ -49,8 +50,17 @@ abstract base class OdbValueCodec<T extends Object> {
   /// A codec, constant for each value type.
   const OdbValueCodec();
 
-  /// The text of [value].
+  /// The text of [value] as the journals keep it.
   String format(T value);
+
+  /// The text of [value] in the XML of a person, the text [format] gives
+  /// but for a value an `OdbEnumNames` writes under another name.
+  String formatXml(T value) => format(value);
+
+  /// The text of [value] in the form [isStored] says: [format] in the XML
+  /// the journals keep, a model sealed whole, [formatXml] otherwise.
+  String formatIn(T value, {required bool isStored}) =>
+      isStored ? format(value) : formatXml(value);
 
   /// The value of [text]; throws a `FormatException` when the text holds no
   /// value of the type.
@@ -242,28 +252,54 @@ final class OdbUriCodec extends OdbValueCodec<Uri> {
   Uri parse(String text) => Uri.parse(text);
 }
 
-/// A value of the enum whose [values] it is given, written by its name.
+/// A value of the enum whose [values] it is given, written by its name, or
+/// by the texts its [names] give.
+///
+/// The journals keep a value under its first text, the oldest of
+/// [OdbEnumNames.renamedFrom] that names it, so that older programs read
+/// it; XML writes it under its text now, [OdbEnumNames.named] or its name.
+/// A read takes either, and every earlier text.
 ///
 /// ```dart
 /// const OdbEnumCodec(Shade.values).format(Shade.dark); // 'dark'
+/// const OdbEnumCodec(Shade.values, names: Shade.names).parse('grey');
 /// ```
 final class OdbEnumCodec<E extends Enum> extends OdbValueCodec<E> {
-  /// The codec of the enum of [values].
-  const OdbEnumCodec(this.values);
+  /// The codec of the enum of [values], whose texts [names] gives.
+  const OdbEnumCodec(this.values, {this.names});
 
   /// Every value of the enum, in declaration order.
   final List<E> values;
 
+  /// The texts of the values that are not their names, and the value of a
+  /// text no value holds, or `null` for an enum written by its names.
+  final OdbEnumNames<E>? names;
+
   @override
-  String format(E value) => value.name;
+  String format(E value) {
+    String? first;
+    for (final MapEntry(key: text, value: named)
+        in names?.renamedFrom.entries ?? const <MapEntry<String, Never>>[]) {
+      if (named == value) first = text;
+    }
+    return first ?? formatXml(value);
+  }
+
+  @override
+  String formatXml(E value) => names?.named[value] ?? value.name;
 
   @override
   E parse(String text) {
     for (final value in values) {
-      if (value.name == text) return value;
+      if (formatXml(value) == text) return value;
+    }
+    final names = this.names;
+    if (names != null) {
+      if (names.renamedFrom[text] case final value?) return value;
+      if (names.unknown case final value?) return value;
     }
     throw FormatException(
-      'Expected one of ${values.map((value) => value.name).join(', ')}',
+      'Expected one of ${values.map(formatXml).join(', ')}',
       text,
     );
   }

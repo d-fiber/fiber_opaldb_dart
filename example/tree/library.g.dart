@@ -562,11 +562,19 @@ extension $LibraryTree on Library {
     String? privateKey,
     OdbWriter? writer,
     int? assetLimit,
+    List<OdbMigration<LibraryContent>> migrations = const [],
   }) => (this as $Library)._slot.initialize(
     path: path,
     privateKey: privateKey,
     writer: writer,
     assetLimit: assetLimit,
+    migrations: migrations,
+    readContent: (snapshot) {
+      final tree = this as $Library;
+      final content = LibraryContent.readFrom(tree, snapshot);
+      snapshot.collectWith((write) => content._writeTo(tree, write));
+      return content;
+    },
   );
   OdbLayout get layout => const OdbLayout([
     OdbLayoutFile('crypto.xml', 'OdbCrypto', isOptional: true),
@@ -923,10 +931,12 @@ final class BorrowedOf {
 }
 
 const $LibrarySchema =
-    '010712426f6f6b73746f726512626f6f6b73746f72650200086e616d65010003'
-    '0a626f6f6b7308626f6f6b061053657474696e67731073657474696e67730100'
-    '0a6c656e647301040a5368656c660a7368656c6601000a6c6162656c0300084c'
-    '6f616e086c6f616e02000a756e74696c01060108626f6f6b0606084361726408'
-    '636172640100086e616d65030008426f6f6b08626f6f6b02010a7469746c6502'
-    '07000c617574686f7202000a5469746c650a7469746c6503000a7374796c6501'
-    '000008636f636f01000008746578740200';
+    '020712426f6f6b73746f726512626f6f6b73746f72650200086e616d65086e61'
+    '6d650100030a626f6f6b730a626f6f6b7308626f6f6b061053657474696e6773'
+    '1073657474696e677301000a6c656e64730a6c656e647301040a5368656c660a'
+    '7368656c6601000a6c6162656c0a6c6162656c0300084c6f616e086c6f616e02'
+    '000a756e74696c0a756e74696c01060108626f6f6b08626f6f6b060608436172'
+    '6408636172640100086e616d65086e616d65030008426f6f6b08626f6f6b0201'
+    '0a7469746c650a7469746c650207000c617574686f720c617574686f7202000a'
+    '5469746c650a7469746c6503000a7374796c650a7374796c6501000008636f63'
+    '6f08636f636f010000087465787408746578740200';

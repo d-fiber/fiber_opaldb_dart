@@ -115,7 +115,7 @@ final class _ChangedSeals<M extends Object>
           holder,
           at,
           () => switch (holder.clearValue) {
-            final value? => _xmlOf(field.kind, value, field.xmlName),
+            final value? => _xmlOf(field.kind, value, field.storedName),
             null => null,
           },
         ),
@@ -166,6 +166,6 @@ final class _ChangedSeals<M extends Object>
 /// sealed whole seals.
 String _xmlOf<C extends Object>(OdbModelKind<C> kind, C model, String name) {
   final out = OdbBytes();
-  renderKind(out, kind, model, name, 0);
+  renderKind(out, kind, model, name, 0, isStored: true);
   return utf8.decode(out.toBytes());
 }

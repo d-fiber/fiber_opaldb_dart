@@ -76,10 +76,11 @@ void renderModelNamed<M extends Object>(
   OdbModelType<M> type,
   M model,
   Uint8List name,
-  int level,
-) {
+  int level, {
+  bool isStored = false,
+}) {
   out.startTag(name);
-  final fields = _Fields(type, model, out, level);
+  final fields = _Fields(type, model, out, level, isStored: isStored);
   for (final field in type.attributeFields) {
     field.accept(fields);
   }
@@ -96,9 +97,10 @@ void renderKind<C extends Object>(
   OdbModelKind<C> kind,
   C model,
   String name,
-  int level,
-) {
-  _kind(out, kind, model, utf8.encode(name), level);
+  int level, {
+  bool isStored = false,
+}) {
+  _kind(out, kind, model, utf8.encode(name), level, isStored: isStored);
 }
 
 /// Writes [element], built by a class written by hand, at [level], as the
@@ -130,7 +132,17 @@ bool _holdsText(XmlNode node) =>
 final class _Fields<M extends Object> implements OdbFieldVisitor<M, void> {
   /// The writer of [model], of [type], into [out], whose element is at
   /// [level].
-  _Fields(this.type, this.model, this.out, this.level);
+  _Fields(
+    this.type,
+    this.model,
+    this.out,
+    this.level, {
+    required this.isStored,
+  });
+
+  /// Whether the fields are written under the names the journals keep,
+  /// rather than those a person reads.
+  final bool isStored;
 
   /// The type of [model].
   final OdbModelType<M> type;
@@ -184,7 +196,9 @@ final class _Fields<M extends Object> implements OdbFieldVisitor<M, void> {
       );
     }
     final value = _required(field, holder.clearValue, field.isRequired);
-    return value == null ? null : field.codec.format(value);
+    return value == null
+        ? null
+        : field.codec.formatIn(value, isStored: isStored);
   }
 
   /// [value], the value [field] holds, or `null` for an optional field
@@ -205,18 +219,24 @@ final class _Fields<M extends Object> implements OdbFieldVisitor<M, void> {
       final value = field.holderOf(model).clearValue;
       if (value != null && field.codec.attributesOf(value) != null) {
         _next();
-        renderValueNamed(out, field.nameBytes, field.codec, value);
+        renderValueNamed(
+          out,
+          _name(field),
+          field.codec,
+          value,
+          isStored: isStored,
+        );
         return;
       }
     }
     final text = _text(field);
     if (text == null) return;
     if (isAttribute) {
-      out.attributeNamed(field.nameBytes, text);
+      out.attributeNamed(_name(field), text);
       return;
     }
     _next();
-    renderTextNamed(out, field.nameBytes, text);
+    renderTextNamed(out, _name(field), text);
   }
 
   @override
@@ -230,37 +250,48 @@ final class _Fields<M extends Object> implements OdbFieldVisitor<M, void> {
       );
       if (text == null) return;
       _next();
-      renderTextNamed(out, field.nameBytes, text);
+      renderTextNamed(out, _name(field), text);
       return;
     }
     final value = _required(field, holder.clearValue, field.isRequired);
     if (value == null) return;
     _next();
-    _kind(out, field.kind, value, field.nameBytes, level + 1);
+    _kind(out, field.kind, value, _name(field), level + 1, isStored: isStored);
   }
 
   @override
   void valueList<V extends Object>(OdbValueListField<M, V> field) {
     _next();
     final entries = field.holderOf(model);
-    if (_empty(field.nameBytes, entries.isEmpty)) return;
+    final name = _name(field);
+    if (_empty(name, entries.isEmpty)) return;
     for (final entry in entries) {
       out.newLine(level + 2);
-      renderValueNamed(out, field.entryBytes, field.codec, entry);
+      renderValueNamed(
+        out,
+        field.entryBytes,
+        field.codec,
+        entry,
+        isStored: isStored,
+      );
     }
-    _closeList(field.nameBytes);
+    _closeList(name);
   }
 
   @override
   void modelList<C extends Object>(OdbModelListField<M, C> field) {
     _next();
     final entries = field.holderOf(model);
-    if (_empty(field.nameBytes, entries.isEmpty)) return;
+    final name = _name(field);
+    if (_empty(name, entries.isEmpty)) return;
+    final entryName = isStored
+        ? utf8.encode(field.entryNameIn(isStored: true))
+        : field.entryBytes;
     for (final entry in entries) {
       out.newLine(level + 2);
-      _kind(out, field.kind, entry, field.entryBytes, level + 2);
+      _kind(out, field.kind, entry, entryName, level + 2, isStored: isStored);
     }
-    _closeList(field.nameBytes);
+    _closeList(name);
   }
 
   @override
@@ -269,13 +300,20 @@ final class _Fields<M extends Object> implements OdbFieldVisitor<M, void> {
   ) {
     _next();
     final map = field.holderOf(model);
-    if (_empty(field.nameBytes, map.isEmpty)) return;
+    final name = _name(field);
+    if (_empty(name, map.isEmpty)) return;
     for (final MapEntry(:key, :value) in map.entries) {
-      _openEntry(field.keyCodec.format(key));
-      renderValueNamed(out, _valueName, field.codec, value);
+      _openEntry(field.keyCodec.formatIn(key, isStored: isStored));
+      renderValueNamed(
+        out,
+        _valueName,
+        field.codec,
+        value,
+        isStored: isStored,
+      );
       _closeEntry();
     }
-    _closeList(field.nameBytes);
+    _closeList(name);
   }
 
   @override
@@ -284,17 +322,23 @@ final class _Fields<M extends Object> implements OdbFieldVisitor<M, void> {
   ) {
     _next();
     final map = field.holderOf(model);
-    if (_empty(field.nameBytes, map.isEmpty)) return;
+    final name = _name(field);
+    if (_empty(name, map.isEmpty)) return;
     for (final MapEntry(:key, :value) in map.entries) {
-      _openEntry(field.keyCodec.format(key));
-      _kind(out, field.kind, value, _valueName, level + 3);
+      _openEntry(field.keyCodec.formatIn(key, isStored: isStored));
+      _kind(out, field.kind, value, _valueName, level + 3, isStored: isStored);
       _closeEntry();
     }
-    _closeList(field.nameBytes);
+    _closeList(name);
   }
+
+  /// The UTF-8 name [field] is written under, in the form [isStored] says.
+  Uint8List _name(OdbField<M> field) =>
+      isStored ? field.storedBytes : field.nameBytes;
 
   /// Writes the start of the list or map element [name]: `<name/>` when
   /// [isEmpty], which it returns, else `<name>`.
+
   bool _empty(Uint8List name, bool isEmpty) {
     out.startTag(name);
     if (isEmpty) {
@@ -334,11 +378,12 @@ void _kind<C extends Object>(
   OdbModelKind<C> kind,
   C model,
   Uint8List name,
-  int level,
-) {
+  int level, {
+  required bool isStored,
+}) {
   switch (kind) {
     case final OdbModelType<C> type:
-      renderModelNamed(out, type, model, name, level);
+      renderModelNamed(out, type, model, name, level, isStored: isStored);
     case final OdbHandModel<C> hand:
       renderElement(out, renamed(hand.toXml(model), utf8.decode(name)), level);
   }
@@ -350,11 +395,12 @@ void renderValueNamed<T extends Object>(
   OdbBytes out,
   Uint8List name,
   OdbValueCodec<T> codec,
-  T value,
-) {
+  T value, {
+  bool isStored = false,
+}) {
   final attributes = codec.attributesOf(value);
   if (attributes == null) {
-    renderTextNamed(out, name, codec.format(value));
+    renderTextNamed(out, name, codec.formatIn(value, isStored: isStored));
     return;
   }
   out.startTag(name);

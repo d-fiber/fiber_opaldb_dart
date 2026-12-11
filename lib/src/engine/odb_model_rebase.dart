@@ -113,7 +113,7 @@ final class _Rebaser<M extends Object> implements OdbFieldVisitor<M, void> {
       type,
       held,
       view,
-      () => view.childOf(parent(), field.xmlName)!,
+      () => view.childOf(parent(), field.storedName)!,
       onEdited,
     );
   }
@@ -121,7 +121,7 @@ final class _Rebaser<M extends Object> implements OdbFieldVisitor<M, void> {
   @override
   void valueList<V extends Object>(OdbValueListField<M, V> field) {
     final list = field.holderOf(model);
-    final entries = _entriesOf(field.xmlName);
+    final entries = _entriesOf(field.storedName);
     final codec = field.codec;
     final name = field.name;
     list.rebase(
@@ -135,7 +135,7 @@ final class _Rebaser<M extends Object> implements OdbFieldVisitor<M, void> {
   @override
   void modelList<C extends Object>(OdbModelListField<M, C> field) {
     final list = field.holderOf(model);
-    final entries = _entriesOf(field.xmlName);
+    final entries = _entriesOf(field.storedName);
     list.rebase(
       entries,
       take: view.entryTaker(
@@ -175,7 +175,7 @@ final class _Rebaser<M extends Object> implements OdbFieldVisitor<M, void> {
         type,
         value,
         view,
-        () => view.keysOf(parent(), field.xmlName)[text]!,
+        () => view.keysOf(parent(), field.storedName)[text]!,
         onEdited,
       );
     }

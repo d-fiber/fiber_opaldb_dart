@@ -160,6 +160,7 @@ final class FoldersOdb<T> {
   @internal
   void removeUnlocked(String key) {
     checkTreeKey(key);
+    _tree.requireWritable();
     _tree.store.removeUnder('$_journalFolder/$key');
     _watch.compare();
   }

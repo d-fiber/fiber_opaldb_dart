@@ -32,8 +32,10 @@ import 'package:analyzer/dart/ast/ast.dart';
 import 'package:analyzer/dart/ast/visitor.dart';
 import 'package:analyzer/dart/element/element.dart';
 
-/// The marks the initializer of a field of a model calls, `.attribute()`
-/// and `.sealed()` (`OdbFieldMarks`), which say how its file writes it.
+/// The marks the initializer of a field of a model calls: `.attribute()`
+/// and `.sealed()` (`OdbFieldMarks`), which say how its file writes it, and
+/// `.named(...)`, `.renamedFrom(...)` and `.entriesNamed(...)`, which name
+/// it in its files.
 ///
 /// A model carries no annotation, so the generator reads how a field is
 /// written from the code that declares it: the element of the field gives
@@ -44,22 +46,31 @@ import 'package:analyzer/dart/element/element.dart';
 /// A mark the generator could not see would change nothing in silence, so
 /// a field is read only when its initializer builds it by its class, then
 /// calls its marks: [built] is `null` for a field built any other way, by a
-/// function, a getter or a constructor, which the model reader refuses.
+/// function, a getter or a constructor, which the model reader refuses. A
+/// mark that names takes a string literal, the only text the generator
+/// reads from the source; [unread] says which mark was given anything else.
 ///
 /// ```dart
 /// // final until = DateTimeOdb.optional().attribute();
 /// FieldMarks.of(until).isAttribute; // true
+/// // final writer = StringOdb().renamedFrom('author');
+/// FieldMarks.of(writer).earlierNames; // ['author']
 /// // final name = makeName();
 /// FieldMarks.of(name).built; // null, and the initializer 'makeName()'
 /// ```
 final class FieldMarks {
-  /// The marks of a field: [isAttribute] and [isSealed], and how it is
-  /// [built] from its [initializer].
+  /// The marks of a field: [isAttribute] and [isSealed], the names
+  /// [named], [earlierNames] and [entriesNamed], and how it is [built] from
+  /// its [initializer].
   const FieldMarks({
     required this.isAttribute,
     required this.isSealed,
     required this.built,
     required this.initializer,
+    this.named = const [],
+    this.earlierNames = const [],
+    this.entriesNamed = const [],
+    this.unread,
   });
 
   /// The marks the initializer of [field] calls, none for a field whose
@@ -77,11 +88,23 @@ final class FieldMarks {
     unit.accept(finder);
     final initializer = finder.found?.initializer;
     final calls = _callsOf(initializer);
+    List<String> texts(String mark) => [
+      for (final call in calls)
+        if (call.name == mark && call.text != null) call.text!,
+    ];
+    final unread = [
+      for (final call in calls)
+        if (_namingMarks.contains(call.name) && call.text == null) call,
+    ];
     return FieldMarks(
-      isAttribute: calls.contains('attribute'),
-      isSealed: calls.contains('sealed'),
+      isAttribute: calls.any((call) => call.name == 'attribute'),
+      isSealed: calls.any((call) => call.name == 'sealed'),
       built: _builtBy(initializer),
       initializer: initializer?.toSource(),
+      named: texts('named'),
+      earlierNames: texts('renamedFrom'),
+      entriesNamed: texts('entriesNamed'),
+      unread: unread.isEmpty ? null : unread.first.source,
     );
   }
 
@@ -109,38 +132,88 @@ final class FieldMarks {
   /// without one.
   final String? initializer;
 
+  /// The names `.named(...)` gives, in the order of the source: none, one,
+  /// or more, which the model reader refuses.
+  final List<String> named;
+
+  /// The names `.renamedFrom(...)` gives, in the order of the source, the
+  /// latest first.
+  final List<String> earlierNames;
+
+  /// The names `.entriesNamed(...)` gives, in the order of the source.
+  final List<String> entriesNamed;
+
+  /// The source of the first mark that names by anything but a string
+  /// literal, `.named(prefix + 'x')`, or `null`.
+  final String? unread;
+
   /// The names of the marks, which [_builtBy] steps over to reach the
   /// construction of the field.
-  static const _marks = {'attribute', 'sealed'};
+  static const _marks = {
+    'attribute',
+    'sealed',
+    ..._namingMarks,
+  };
+
+  /// The marks that take a name, a string literal.
+  static const _namingMarks = {'named', 'renamedFrom', 'entriesNamed'};
 
   /// The unit of each library parsed in this build, by its fragment.
   static final _units = Expando<CompilationUnit>('units');
 
-  /// The names of the methods [expression] calls one after the other, from
-  /// the last: `StringOdb.optional().attribute()` gives `attribute` and
-  /// `optional`.
-  static Set<String> _callsOf(Expression? expression) {
-    final calls = <String>{};
+  /// The methods [expression] calls one after the other, in the order of
+  /// the source: `StringOdb().named('a').attribute()` gives `named` with
+  /// `a`, then `attribute`; a cascade gives its sections too.
+  static List<_MarkCall> _callsOf(Expression? expression) {
+    final calls = <_MarkCall>[];
     var current = expression;
     while (true) {
       switch (current) {
         case MethodInvocation(:final methodName, :final target):
-          calls.add(methodName.name);
+          calls.add(_MarkCall.of(methodName.name, current));
           current = target;
         case CascadeExpression(:final target, :final cascadeSections):
-          for (final section in cascadeSections) {
+          for (final section in cascadeSections.reversed) {
             if (section case MethodInvocation(:final methodName)) {
-              calls.add(methodName.name);
+              calls.add(_MarkCall.of(methodName.name, section));
             }
           }
           current = target;
         case ParenthesizedExpression(:final expression):
           current = expression;
         default:
-          return calls;
+          return calls.reversed.toList();
       }
     }
   }
+}
+
+/// One method an initializer calls: its [name], and its only argument when
+/// it is a string literal.
+final class _MarkCall {
+  /// The call of [name] with the literal [text], written [source].
+  const _MarkCall(this.name, this.text, this.source);
+
+  /// The call [invocation] of the method [name].
+  factory _MarkCall.of(String name, MethodInvocation invocation) {
+    final arguments = invocation.argumentList.arguments;
+    final text = arguments.length == 1
+        ? switch (arguments.single) {
+            final SimpleStringLiteral literal => literal.value,
+            _ => null,
+          }
+        : null;
+    return _MarkCall(name, text, '.$name${invocation.argumentList}');
+  }
+
+  /// The name of the method.
+  final String name;
+
+  /// The text of its only argument, a string literal, or `null`.
+  final String? text;
+
+  /// The call as the source writes it, `.named(prefix + 'x')`.
+  final String source;
 }
 
 /// The class [expression] builds a field by, its marks and cascades stepped

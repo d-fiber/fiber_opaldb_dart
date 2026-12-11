@@ -34,9 +34,13 @@ import 'package:opaldb/src/crypto/odb_crypto.dart';
 import 'package:opaldb/src/identity/odb_writer.dart';
 import 'package:opaldb/src/journal/journal_watch.dart';
 import 'package:opaldb/src/journal/node_store.dart';
+import 'package:opaldb/src/nodes/ops/node_op.dart';
+import 'package:opaldb/src/nodes/view/node_view.dart';
 import 'package:opaldb/src/sync/odb_sync.dart';
 import 'package:opaldb/src/tree/file_watch.dart';
 import 'package:opaldb/src/tree/odb_autosave.dart';
+import 'package:opaldb/src/tree/odb_migration.dart';
+import 'package:opaldb/src/tree/odb_snapshot.dart';
 import 'package:opaldb/src/tree/write_lock.dart';
 import 'package:opaldb/src/xml/reading.dart';
 import 'package:path/path.dart' as p;
@@ -106,15 +110,37 @@ final class OdbTreeSlot {
   /// previews stay. Without it, nothing is forgotten. A tree initialized
   /// again takes the new limit.
   ///
+  /// With [migrations], the steps that bring data written by an older
+  /// program to the shape of this one, those the data of the folder has not
+  /// run yet run now, in order, each on the content [readContent] reads,
+  /// under the lock of the journals; a folder that does not exist yet is
+  /// given the version of the last one when it is created.
+  ///
   /// Throws a [StateError] for another folder than the one the tree was
   /// initialized with, since its files are built on that one, and for
-  /// another writer than the one it was given.
-  Future<bool> initialize({
+  /// another writer than the one it was given, and an [ArgumentError] for
+  /// two migrations of one version or one below 1.
+  Future<bool> initialize<C>({
     required String path,
     String? privateKey,
     OdbWriter? writer,
     int? assetLimit,
+    List<OdbMigration<C>> migrations = const [],
+    C Function(OdbSnapshot snapshot)? readContent,
   }) async {
+    final steps = [...migrations]
+      ..sort((a, b) => a.version.compareTo(b.version));
+    for (final (index, step) in steps.indexed) {
+      if (step.version < 1 ||
+          (index > 0 && steps[index - 1].version == step.version)) {
+        throw ArgumentError.value(
+          step.version,
+          'migrations',
+          'gives a version below 1 or twice: each migration has a version '
+              'of its own, 1 or more',
+        );
+      }
+    }
     final held = _root;
     if (held != null && !p.equals(held.folder, path)) {
       throw StateError(
@@ -138,7 +164,16 @@ final class OdbTreeSlot {
         !await root.crypto.initialize(privateKey: privateKey)) {
       return false;
     }
+    root.codeVersion = steps.isEmpty ? 0 : steps.last.version;
     _root = root;
+    if (steps.isNotEmpty && readContent != null) {
+      try {
+        await root.migrate(steps, readContent);
+      } on Object {
+        _root = held;
+        rethrow;
+      }
+    }
     isInitialized.value = true;
     return true;
   }
@@ -206,6 +241,87 @@ final class OdbTreeRoot {
 
   /// Whether the tree merges its writers: it was given one.
   bool get merges => writer != null;
+
+  /// The folder of the journals that holds the version of the data, one
+  /// file per migration run, whose name is its version.
+  static const versionsFolder = '.opaldb/versions';
+
+  /// The version of the last migration this program knows, 0 without one.
+  int codeVersion = 0;
+
+  /// The version the data of the tree holds: that of the last migration
+  /// any writer ran on it, 0 for none.
+  int get storedVersion {
+    store.refresh();
+    var version = 0;
+    for (final path in store.paths) {
+      if (!path.startsWith('$versionsFolder/')) continue;
+      final number = int.tryParse(path.substring(versionsFolder.length + 1));
+      if (number != null && number > version) version = number;
+    }
+    return version;
+  }
+
+  /// Refuses a write to data a newer program migrated past [codeVersion].
+  ///
+  /// Throws an [OdbVersionError] then.
+  void requireWritable() {
+    final stored = storedVersion;
+    if (stored > codeVersion) {
+      throw OdbVersionError(stored: stored, known: codeVersion);
+    }
+  }
+
+  /// Notes in the journals that the data holds [version], nothing when it
+  /// was noted already.
+  void markVersion(int version) {
+    if (version == 0) return;
+    final path = '$versionsFolder/$version';
+    if (store.doc(path).exists) return;
+    final created = NodeCreateOp(store.clock.next(), null, {
+      'version': version,
+    });
+    store.append(path, [created, NodeRootOp(store.clock.next(), created.id)]);
+  }
+
+  /// Runs each of [migrations], sorted by version, that the data has not
+  /// run, under the lock of the journals: each reads the content of the
+  /// tree by [readContent], changes it, and its changes are written with
+  /// its version in one batch.
+  ///
+  /// A folder that does not exist yet runs none, and `create` notes the
+  /// last version; nor does a folder that holds no file yet, whose data a
+  /// server may bring later, written in any version.
+  Future<void> migrate<C>(
+    List<OdbMigration<C>> migrations,
+    C Function(OdbSnapshot snapshot) readContent,
+  ) async {
+    if (!Directory(folder).existsSync()) return;
+    if (storedVersion >= migrations.last.version) return;
+    if (!store.paths.any((path) => !path.startsWith('.opaldb/'))) return;
+    await WriteLock(store.lockPath).hold(() async {
+      for (final migration in migrations) {
+        final from = storedVersion;
+        if (migration.version <= from) continue;
+        final snapshot = OdbSnapshot();
+        try {
+          isMigrating = true;
+          final content = readContent(snapshot);
+          await migration.migrate(
+            OdbMigrating(content, from: from, files: snapshot.models),
+          );
+          await snapshot.writeLocked((writes) {
+            store.together(() {
+              writes();
+              markVersion(migration.version);
+            });
+          });
+        } finally {
+          isMigrating = false;
+        }
+      }
+    });
+  }
 
   /// The table of nodes of every file of the tree, and the journals that
   /// make it.

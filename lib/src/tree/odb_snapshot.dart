@@ -27,6 +27,7 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
+import 'package:meta/meta.dart';
 import 'package:opaldb/src/tree/file_odb.dart';
 import 'package:opaldb/src/tree/file_watch.dart';
 import 'package:opaldb/src/tree/folders_odb.dart';
@@ -63,6 +64,12 @@ final class OdbSnapshot {
   /// What each node read gave: the stamp of its file, and the model it
   /// handed out, `null` for a missing file a tree may lack.
   final _seen = Map<FileOdb<Object?>, _SeenFile>.identity();
+
+  /// Each file read, with the model it gave, `null` for a missing file.
+  @internal
+  Map<FileOdb<Object?>, Object?> get models => {
+    for (final MapEntry(:key, :value) in _seen.entries) key: value.model,
+  };
 
   /// The keys of each file per key and folder per key at the read, or after
   /// the last apply.
@@ -103,6 +110,34 @@ final class OdbSnapshot {
     _collect = collect;
   }
 
+  /// Makes [collect] give the files and folders the content holds, without
+  /// an autosave: the content a migration reads, which [writeLocked]
+  /// writes once.
+  @internal
+  void collectWith(void Function(OdbTreeWrite write) collect) {
+    _autosave = null;
+    _collect = collect;
+  }
+
+  /// Seals what the content needs sealed, then gives [write] what writes
+  /// the files that changed and removes the folders the content holds,
+  /// for a caller that holds the lock of the tree already: a migration,
+  /// which writes it in one batch with its version; [collectWith] gives it.
+  @internal
+  Future<void> writeLocked(void Function(void Function() writes) write) async {
+    final tree = OdbTreeWrite._(this);
+    _collect!(tree);
+    final files = [
+      for (final file in tree._files)
+        if (file.needsSeal || !_isUnchanged(file)) file,
+    ];
+    for (final file in files) {
+      if (file.needsSeal) await file.node.ensurePublicKey();
+    }
+    write(() => _write(files, tree._folders));
+    _keys.addAll(tree._keys);
+  }
+
   /// Asks the autosave of the tree to write the content, which each model
   /// and part of the content calls at a change; nothing before [saveWith].
   void edited() {
@@ -132,7 +167,7 @@ final class OdbSnapshot {
         for (final file in files) file.node.lockPath,
         for (final folder in folders) folder.part.lockPath,
       }.toList()..sort();
-      await _holdAll(locks, () => _write(files, folders));
+      await _holdAll(locks, () async => _write(files, folders));
     }
     _keys.addAll(write._keys);
   }
@@ -143,10 +178,10 @@ final class OdbSnapshot {
   ///
   /// The operations of every file are made before any is written, so that
   /// a model that misses a required value leaves every file as it was.
-  Future<void> _write(
+  void _write(
     List<_FileWrite<Object?>> files,
     List<_RemovedFolder> folders,
-  ) async {
+  ) {
     for (final file in files) {
       if (!file.node.merges && file.node.stampNow != _stampOf(file.node)) {
         throw _conflict(file.node.path);

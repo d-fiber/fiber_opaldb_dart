@@ -37,9 +37,12 @@ import 'package:xml/xml.dart';
 /// The model of [type] that [element] holds, read from its attributes and
 /// children; the name of [element] itself is not checked.
 ///
-/// The code generated for a model calls it from `read<Class>`. It skips
-/// what the model does not declare, reads an absent optional field as
-/// `null` and an absent list or map as empty, and refuses by an
+/// The code generated for a model calls it from `read<Class>`. It finds a
+/// field under its name, then under each name it had before, so that a
+/// file written before a rename still reads; it takes every child element
+/// of a list as an entry, whatever its name. It skips what the model does
+/// not declare, reads an absent optional field as `null` and an absent
+/// list or map as empty, and refuses by an
 /// [OdbReadError] that names the element: a missing attribute or element, a
 /// text its type cannot hold, an entry of a map without its key or its
 /// value, or a key given twice. A sealed field keeps its sealed text, which
@@ -92,37 +95,44 @@ final class _FieldReader<M extends Object> implements OdbFieldVisitor<M, void> {
   }
 
   /// The value of [field]: its attribute or the text of its element, `null`
-  /// when an optional one is absent.
+  /// when an optional one is absent, and the value the field was built with
+  /// when a required one is, its default.
   T? _value<T extends Object>(OdbValueField<M, T> field) {
     final name = field.xmlName;
+    final byDefault = field.isRequired
+        ? field.holderOf(model).clearValue
+        : null;
     if (field.isAttribute) {
-      final text = element.getAttribute(name);
+      final text = _attribute(element, field.readNames);
       if (text == null) {
-        if (!field.isRequired) return null;
+        if (!field.isRequired || byDefault != null) return byDefault;
         throw OdbReadError('<$_name> has no attribute $name.');
       }
       return field.codec.read(text, 'the attribute $name of <$_name>');
     }
-    final child = _child(field.isRequired, element, name);
-    if (child == null) return null;
+    final child = _child(field.isRequired && byDefault == null, element, field);
+    if (child == null) return byDefault;
     return _valueOf(field.codec, child, '<$name> in <$_name>');
   }
 
   @override
   void object<C extends Object>(OdbObjectField<M, C> field) {
     if (field.isSealed) return;
-    final child = _child(field.isRequired, element, field.xmlName);
-    field
-        .holderOf(model)
-        .replaceWith(child == null ? null : readKind(field.kind, child));
+    final holder = field.holderOf(model);
+    final byDefault = field.isRequired ? holder.clearValue : null;
+    final child = _child(field.isRequired && byDefault == null, element, field);
+    holder.replaceWith(
+      child == null ? byDefault : readKind(field.kind, child),
+    );
   }
 
   @override
   void valueList<V extends Object>(OdbValueListField<M, V> field) {
-    final name = field.entryName;
     final entries = <V>[];
-    _forEachChild(element.getElement(field.xmlName), name, (entry) {
-      entries.add(_valueOf(field.codec, entry, '<$name> in <$_name>'));
+    _forEachChild(_child(false, element, field), (entry) {
+      entries.add(
+        _valueOf(field.codec, entry, '<${entry.localName}> in <$_name>'),
+      );
     });
     field.holderOf(model).adopt(entries);
   }
@@ -130,7 +140,7 @@ final class _FieldReader<M extends Object> implements OdbFieldVisitor<M, void> {
   @override
   void modelList<C extends Object>(OdbModelListField<M, C> field) {
     final entries = <C>[];
-    _forEachChild(element.getElement(field.xmlName), field.entryName, (entry) {
+    _forEachChild(_child(false, element, field), (entry) {
       entries.add(readKind(field.kind, entry));
     });
     field.holderOf(model).adopt(entries);
@@ -143,7 +153,7 @@ final class _FieldReader<M extends Object> implements OdbFieldVisitor<M, void> {
       .holderOf(model)
       .setModels(
         _map<K, V>(
-          field.xmlName,
+          field,
           field.keyCodec,
           (value) => _valueOf(
             field.codec,
@@ -160,27 +170,28 @@ final class _FieldReader<M extends Object> implements OdbFieldVisitor<M, void> {
       .holderOf(model)
       .setModels(
         _map<K, V>(
-          field.xmlName,
+          field,
           field.keyCodec,
           (value) => readKind(field.kind, value),
         ),
       );
 
-  /// The entries of the map [name]: each key by
+  /// The entries of the map [field]: each key by
   /// [keyCodec], each value by [value], in the order of the file.
   Map<K, V> _map<K extends Object, V extends Object>(
-    String name,
+    OdbField<M> field,
     OdbValueCodec<K> keyCodec,
     V Function(XmlElement value) value,
   ) {
+    final name = field.xmlName;
     final entries = <K, V>{};
-    _forEachChild(element.getElement(name), xmlMapEntryName, (entry) {
-      final text = innerText(_child(true, entry, xmlMapKeyName)!);
+    _forEachNamed(_child(false, element, field), xmlMapEntryName, (entry) {
+      final text = innerText(_childNamed(true, entry, xmlMapKeyName)!);
       final key = keyCodec.read(text, '<$xmlMapKeyName> in <$name>');
       if (entries.containsKey(key)) {
         throw OdbReadError('<$name> holds the key "$text" twice.');
       }
-      entries[key] = value(_child(true, entry, xmlMapValueName)!);
+      entries[key] = value(_childNamed(true, entry, xmlMapValueName)!);
     });
     return entries;
   }
@@ -203,7 +214,7 @@ final class _SealedReader<M extends Object>
     if (!field.isSealed) return;
     readSealed(
       field.holderOf(model),
-      _text(field.isAttribute, field.isRequired, field.xmlName),
+      _text(field.isAttribute, field.isRequired, field),
     );
   }
 
@@ -212,7 +223,7 @@ final class _SealedReader<M extends Object>
     if (!field.isSealed) return;
     readSealed(
       field.holderOf(model),
-      _text(false, field.isRequired, field.xmlName),
+      _text(false, field.isRequired, field),
     );
   }
 
@@ -232,18 +243,18 @@ final class _SealedReader<M extends Object>
     OdbModelMapField<M, K, V> field,
   ) {}
 
-  /// The sealed text of the attribute or element [name], empty when an
-  /// optional one is absent.
-  String _text(bool isAttribute, bool isRequired, String name) {
+  /// The sealed text of the attribute or element of [field], empty when
+  /// an optional one is absent.
+  String _text(bool isAttribute, bool isRequired, OdbField<M> field) {
     if (isAttribute) {
-      final text = element.getAttribute(name);
+      final text = _attribute(element, field.readNames);
       if (text != null) return text;
       if (!isRequired) return '';
       throw OdbReadError(
-        '<${element.localName}> has no attribute $name.',
+        '<${element.localName}> has no attribute ${field.xmlName}.',
       );
     }
-    final child = _child(isRequired, element, name);
+    final child = _child(isRequired, element, field);
     return child == null ? '' : innerText(child);
   }
 }
@@ -257,21 +268,68 @@ T _valueOf<T extends Object>(
   String place,
 ) => codec.readElement(element.getAttribute, innerText(element), place);
 
+/// The attribute of [element] under the first of [names] it holds, or
+/// `null` when it holds none.
+String? _attribute(XmlElement element, List<String> names) {
+  for (final name in names) {
+    if (element.getAttribute(name) case final text?) return text;
+  }
+  return null;
+}
+
+/// The child element of [field] in [element], under the first of its
+/// [OdbField.readNames] that [element] holds, which must be there when
+/// [isRequired]; `null` when an optional one is absent.
+XmlElement? _child<M extends Object>(
+  bool isRequired,
+  XmlElement element,
+  OdbField<M> field,
+) {
+  for (final name in field.readNames) {
+    if (element.getElement(name) case final child?) return child;
+  }
+  if (!isRequired) return null;
+  throw OdbReadError(
+    '<${element.localName}> has no <${field.xmlName}> element.',
+  );
+}
+
 /// The child [name] of [element], which must be there when [isRequired];
 /// `null` when an optional one is absent.
-XmlElement? _child(bool isRequired, XmlElement element, String name) =>
+XmlElement? _childNamed(bool isRequired, XmlElement element, String name) =>
     element.getElement(name) ??
     (isRequired
         ? throw OdbReadError('<${element.localName}> has no <$name> element.')
         : null);
 
+/// Calls [action] on each child element of [parent], an entry of a list
+/// whatever its name, in the order of the file, and on none when [parent]
+/// is `null`, an absent list, which reads empty.
+///
+/// The name of an entry is not checked: an entry of a list of models is
+/// named after its class, which a rename of the class changes, and one of
+/// a list of values after the field, so that a file written before either
+/// rename still reads all of its entries.
+void _forEachChild(
+  XmlElement? parent,
+  void Function(XmlElement child) action,
+) {
+  for (
+    var child = parent?.firstElementChild;
+    child != null;
+    child = child.nextElementSibling
+  ) {
+    action(child);
+  }
+}
+
 /// Calls [action] on each child of [parent] named [name], in the order of
-/// the file, and on none when [parent] is `null`, an absent list or map,
-/// which reads empty.
+/// the file, and on none when [parent] is `null`, an absent map, which
+/// reads empty.
 ///
 /// It walks the siblings one by one rather than through [childrenNamed],
-/// so that a list of 100 000 entries builds no list of its elements.
-void _forEachChild(
+/// so that a map of 100 000 entries builds no list of its elements.
+void _forEachNamed(
   XmlElement? parent,
   String name,
   void Function(XmlElement child) action,

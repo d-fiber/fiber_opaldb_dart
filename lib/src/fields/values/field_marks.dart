@@ -28,10 +28,13 @@
 // in legal action.
 
 import 'package:meta/meta.dart';
+import 'package:opaldb/src/fields/collections/list_odb.dart';
+import 'package:opaldb/src/fields/collections/map_odb.dart';
 import 'package:opaldb/src/fields/values/sealed_value.dart';
 
 /// The marks of a field of a model, which say how its file writes it:
-/// `.attribute()` and `.sealed()`, called on its initializer.
+/// `.attribute()`, `.sealed()`, `.named(...)` and `.renamedFrom(...)`,
+/// called on its initializer.
 ///
 /// A model carries no annotation: the generator of the tree reads how each
 /// field is written from the initializer of the field, where a mark is
@@ -48,6 +51,8 @@ import 'package:opaldb/src/fields/values/sealed_value.dart';
 ///   final until = DateTimeOdb.optional().attribute(); // <loan until="...">
 ///   final book = ObjectOdb<Book>().sealed(); // sealed whole in the file
 ///   final pin = StringOdb().sealed(); // a value sealed in the file
+///   final kind = StringOdb().named('class'); // <class>, no Dart name
+///   final writer = StringOdb().renamedFrom('author'); // was `author`
 /// }
 /// ```
 extension OdbFieldMarks<F extends SealedValue<Object>> on F {
@@ -60,4 +65,74 @@ extension OdbFieldMarks<F extends SealedValue<Object>> on F {
   /// tree, a model sealed whole, which only the private key opens.
   @useResult
   F sealed() => this;
+
+  /// This field, written under [name] rather than under its Dart name: an
+  /// XML name that is no Dart name (`class`, `my-tag`), or the name a field
+  /// renamed in Dart keeps in its files, so that nothing else changes.
+  ///
+  /// ```dart
+  /// final kind = StringOdb().named('class'); // <class>...</class>
+  /// final title = StringOdb().named('name'); // renamed from `name` in Dart
+  /// ```
+  @useResult
+  F named(String name) => this;
+
+  /// This field, which its files named [name] before: data written under
+  /// [name], by an older program or before the rename, reads as this
+  /// field, from the journals as from XML, and older programs still read
+  /// and write it.
+  ///
+  /// A field renamed twice calls it once per earlier name, the latest
+  /// first, and keeps every earlier name for good: the tree keeps the value
+  /// under the first one.
+  ///
+  /// ```dart
+  /// final writer = StringOdb().renamedFrom('author');
+  /// final maker = StringOdb().renamedFrom('writer').renamedFrom('author');
+  /// ```
+  @useResult
+  F renamedFrom(String name) => this;
+}
+
+/// The marks of a list of a model: the names of [OdbFieldMarks], and
+/// `.entriesNamed(...)`, the element of each entry.
+///
+/// ```dart
+/// final status = ListOdb<String>().entriesNamed('status'); // not <statu>
+/// final authors = ListOdb<String>().renamedFrom('writers');
+/// ```
+extension OdbListMarks<E> on ListOdb<E> {
+  /// This list, written under [name] rather than under its Dart name.
+  @useResult
+  ListOdb<E> named(String name) => this;
+
+  /// This list, which its files named [name] before, as
+  /// [OdbFieldMarks.renamedFrom] says for any field.
+  @useResult
+  ListOdb<E> renamedFrom(String name) => this;
+
+  /// This list, each of whose entries is written as the element [name]:
+  /// by default the class of the entries, its first letter lowered, for a
+  /// list of models, and the name of the list in the singular for a list
+  /// of values (`tags` gives `<tag>`), which a name such as `status` would
+  /// turn into `statu`. A read takes every child element of the list as an
+  /// entry, so a change of this name never hides older entries.
+  @useResult
+  ListOdb<E> entriesNamed(String name) => this;
+}
+
+/// The marks of a map of a model: the names of [OdbFieldMarks].
+///
+/// ```dart
+/// final scores = MapOdb<String, int>().renamedFrom('points');
+/// ```
+extension OdbMapMarks<K, V> on MapOdb<K, V> {
+  /// This map, written under [name] rather than under its Dart name.
+  @useResult
+  MapOdb<K, V> named(String name) => this;
+
+  /// This map, which its files named [name] before, as
+  /// [OdbFieldMarks.renamedFrom] says for any field.
+  @useResult
+  MapOdb<K, V> renamedFrom(String name) => this;
 }

@@ -49,16 +49,18 @@ import 'package:opaldb/src/builder/value_codec.dart';
 /// `value` of a map:
 ///
 /// ```text
-/// schema  = the version (1), the number of models, each model
+/// schema  = the version (2), the number of models, each model
 /// model   = its class, its root element, the number of fields, each field
 /// field   = its kind (0 value, 1 object, 2 list of values, 3 list of
-///           models, 4 map of values, 5 map of models), its name, then
+///           models, 4 map of values, 5 map of models), its XML name, the
+///           name the document keeps it under, then
 ///   value:  flags (1 attribute, 2 required, 4 sealed), codec
 ///   object: flags (2 required, 4 sealed), held
 ///   lists:  the element of each entry, codec or held
 ///   maps:   the codec of the keys, codec or held
 /// codec   = the byte of its kind (CodecKind), then for an enum the number
-///           of its values and each name
+///           of its values and, for each, its XML text then the text the
+///           document keeps it under
 /// held    = 0 for a class written by hand, n + 1 for the nth model
 /// ```
 ///
@@ -113,7 +115,7 @@ const _hexPerLine = 64;
 
 /// The version of the schema [writeSchema] writes, its first byte, which
 /// an engine that reads another version refuses rather than misreads.
-const schemaVersion = 1;
+const schemaVersion = 2;
 
 /// Every model the tree [root] reaches through its files and the files of
 /// its folders in [trees], in the order [writeSchema] writes them: the
@@ -199,7 +201,8 @@ void _writeField(_SchemaBytes out, FieldSpec field, Map<String, int> index) {
   };
   out
     ..byte(kind.index)
-    ..text(field.name);
+    ..text(field.xmlName)
+    ..text(field.storedName);
   final flags =
       (field.role == Role.attribute ? _attributeFlag : 0) |
       (field.holder == Holder.value ? _requiredFlag : 0) |
@@ -232,7 +235,11 @@ void _writeCodec(_SchemaBytes out, ValueCodec codec) {
   out.byte(codec.kind.code);
   if (codec.kind != CodecKind.enumeration) return;
   out.uint(codec.enumValues.length);
-  codec.enumValues.forEach(out.text);
+  for (final (index, text) in codec.enumValues.indexed) {
+    out
+      ..text(text)
+      ..text(codec.enumStored[index]);
+  }
 }
 
 /// Writes the class [model] a field holds into [out]: 0 for a class

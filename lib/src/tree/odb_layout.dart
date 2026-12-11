@@ -31,6 +31,7 @@ import 'dart:io';
 
 import 'package:opaldb/src/tree/file_odb.dart';
 import 'package:opaldb/src/tree/odb_tree_root.dart';
+import 'package:opaldb/src/tree/write_lock.dart';
 import 'package:path/path.dart' as p;
 
 /// The files a tree reads, every one with its path, which the generator
@@ -190,6 +191,9 @@ Future<void> createFiles(
   }
   Directory(folder).createSync(recursive: true);
   root.isExists.compare();
+  await WriteLock(
+    root.store.lockPath,
+  ).hold(() async => root.markVersion(root.codeVersion));
   for (final file in files) {
     await file.save();
   }

@@ -54,7 +54,8 @@ import 'package:xml/xml.dart';
 /// ```
 final class OdbModelType<M extends Object> extends OdbModelKind<M> {
   /// The type of the class [className], built by [create], whose fields
-  /// [fields] gives; [rootName] names the element of a root, and
+  /// [fields] gives; [rootName] names the element of a root, [storedName]
+  /// the first name of the class when it was renamed since, and
   /// [holdsSealed] says whether a field of it, or of a class it holds, is
   /// marked `.sealed()`.
   OdbModelType(
@@ -62,8 +63,10 @@ final class OdbModelType<M extends Object> extends OdbModelKind<M> {
     this.create,
     List<OdbField<M>> Function() fields, {
     this.rootName,
+    String? storedName,
     this.holdsSealed = false,
-  }) : _fields = fields;
+  }) : _fields = fields,
+       _storedName = storedName;
 
   /// The name of the class, which a refusal names (`Book.title`).
   final String className;
@@ -72,8 +75,40 @@ final class OdbModelType<M extends Object> extends OdbModelKind<M> {
   /// holds, whose element the field names.
   final String? rootName;
 
+  /// The name given to the class by the constructor, `null` when it is
+  /// [rootName].
+  final String? _storedName;
+
+  /// The first name of the class in the files, the oldest name its
+  /// `OdbNames` gives, or [rootName] for a class never renamed: the place
+  /// a sealed text of the root of a file, or of an entry of a list, is
+  /// bound to, which a rename of the class leaves where it was.
+  String? get storedName => _storedName ?? rootName;
+
   /// Builds a model without values, which a read fills.
   final M Function() create;
+
+  /// The names the journals keep the fields under, [OdbField.storedName].
+  @internal
+  late final Set<String> storedNames = {
+    for (final field in fields) field.storedName,
+  };
+
+  /// A model as [create] builds it, whose fields hold their defaults.
+  late final M _blank = create();
+
+  /// The value a required [field] holds when its data holds none: the value
+  /// it is built with, `StringOdb('Anonymous')`, or `null` for a field
+  /// built without one and for an optional field.
+  @internal
+  T? defaultOf<T extends Object>(OdbValueField<M, T> field) =>
+      field.isRequired ? field.holderOf(_blank).clearValue : null;
+
+  /// The model a required [field] holds when its data holds none: a model
+  /// built anew as the field builds it, or `null`, as [defaultOf] says.
+  @internal
+  C? defaultModelOf<C extends Object>(OdbObjectField<M, C> field) =>
+      field.isRequired ? field.holderOf(create()).clearValue : null;
 
   @override
   final bool holdsSealed;
@@ -115,6 +150,12 @@ final class OdbModelType<M extends Object> extends OdbModelKind<M> {
       field.accept(visitor);
     }
   }
+
+  /// What [action] gives for this type, called with the type of its models,
+  /// for a caller that holds it as a type of any model.
+  @internal
+  R withType<R>(R Function<X extends Object>(OdbModelType<X> type) action) =>
+      action<M>(this);
 
   /// The name of [field] in a refusal, its class and its Dart name
   /// (`Book.title`), as every writer of the engine words it.

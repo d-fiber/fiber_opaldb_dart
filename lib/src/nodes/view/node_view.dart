@@ -40,6 +40,7 @@ import 'package:opaldb/src/nodes/view/view_shapes.dart';
 import 'package:opaldb/src/schema/odb_field.dart';
 import 'package:opaldb/src/schema/odb_model_type.dart';
 import 'package:opaldb/src/schema/odb_value_codec.dart';
+import 'package:opaldb/src/xml/reading.dart';
 import 'package:xml/xml.dart';
 
 /// A document of nodes as a writer read it at one moment, which the models
@@ -159,7 +160,7 @@ final class NodeView<M extends Object> {
     void Function()? onEdited,
   ) {
     final model = type.create();
-    type.visitFields(ViewReader._(this, model, id, read, onEdited));
+    type.visitFields(ViewReader._(this, type, model, id, read, onEdited));
     return model;
   }
 
@@ -174,6 +175,7 @@ final class NodeView<M extends Object> {
     void Function()? onEdited,
   ) => ViewReader._(
     this,
+    type,
     model,
     id,
     ShapedRead.of(doc.readNode(id, shapeOf(type))),
@@ -413,6 +415,12 @@ ViewList? viewListOf(Object? source) => switch (source) {
   _ => null,
 };
 
+/// Whether the content read now is that of a migration, whose values the
+/// models of this program can not read, a text where a field now reads a
+/// number, read as missing rather than refused: the migration reads them
+/// as they are stored (`OdbMigrating.stored`).
+bool isMigrating = false;
+
 /// Fills a model, field by field, with what its node holds, given by
 /// [NodeView.readerOf].
 ///
@@ -428,10 +436,21 @@ ViewList? viewListOf(Object? source) => switch (source) {
 final class ViewReader<M extends Object> implements OdbFieldVisitor<M, void> {
   /// The reader of [model], the node [read] describes in [view], whose
   /// fields call [onEdited] at a change.
-  ViewReader._(this.view, this.model, this.id, this.read, this.onEdited);
+  ViewReader._(
+    this.view,
+    this.type,
+    this.model,
+    this.id,
+    this.read,
+    this.onEdited,
+  );
 
   /// The view the model reads.
   final NodeView<Object> view;
+
+  /// The type of [model], which gives the default of a required field its
+  /// node holds no value for.
+  final OdbModelType<M> type;
 
   /// The model filled.
   final M model;
@@ -448,15 +467,26 @@ final class ViewReader<M extends Object> implements OdbFieldVisitor<M, void> {
 
   @override
   void value<T extends Object>(OdbValueField<M, T> field) {
-    final value = read.valueOf(field.xmlName);
+    final value = read.valueOf(field.storedName);
     final holder = field.holderOf(model);
     if (value is NodeSealed) {
       holder.readSealed(value.text, onEdited);
     } else {
       holder.readAs(
-        value == null ? null : view.readValue(field.codec, value, field.name),
+        value == null ? type.defaultOf(field) : _read(field, value),
         onEdited,
       );
+    }
+  }
+
+  /// The value [field] holds, [value] as its node keeps it; its default
+  /// for a value that does not read while [isMigrating].
+  T? _read<T extends Object>(OdbValueField<M, T> field, Object value) {
+    if (!isMigrating) return view.readValue(field.codec, value, field.name);
+    try {
+      return view.readValue(field.codec, value, field.name);
+    } on OdbReadError {
+      return type.defaultOf(field);
     }
   }
 
@@ -464,7 +494,7 @@ final class ViewReader<M extends Object> implements OdbFieldVisitor<M, void> {
   void object<C extends Object>(OdbObjectField<M, C> field) {
     final holder = field.holderOf(model);
     if (field.isSealed) {
-      final value = read.valueOf(field.xmlName);
+      final value = read.valueOf(field.storedName);
       if (value is NodeSealed) {
         holder.readSealed(value.text, onEdited);
       } else {
@@ -472,11 +502,11 @@ final class ViewReader<M extends Object> implements OdbFieldVisitor<M, void> {
       }
       return;
     }
-    final held = read.childOf(field.xmlName);
-    final child = view._childOf(id, field.xmlName, held?.id);
+    final held = read.childOf(field.storedName);
+    final child = view._childOf(id, field.storedName, held?.id);
     holder.readAs(
       child == null
-          ? null
+          ? type.defaultModelOf(field)
           : held != null && held.isOf(child)
           ? view._heldKind(field.kind, child, held, onEdited)
           : view.buildKind(field.kind, child, onEdited),
@@ -487,7 +517,7 @@ final class ViewReader<M extends Object> implements OdbFieldVisitor<M, void> {
   @override
   void valueList<V extends Object>(OdbValueListField<M, V> field) {
     final view = this.view;
-    final entries = view.listOf(id, field.xmlName);
+    final entries = view.listOf(id, field.storedName);
     final codec = field.codec;
     final name = field.name;
     field.holderOf(model)
@@ -506,7 +536,7 @@ final class ViewReader<M extends Object> implements OdbFieldVisitor<M, void> {
   @override
   void modelList<C extends Object>(OdbModelListField<M, C> field) {
     final view = this.view;
-    final entries = view.listOf(id, field.xmlName);
+    final entries = view.listOf(id, field.storedName);
     final kind = field.kind;
     final shape = shapeOf(kind);
     field.holderOf(model)
@@ -525,7 +555,7 @@ final class ViewReader<M extends Object> implements OdbFieldVisitor<M, void> {
     field.holderOf(model)
       ..readFrom({
         for (final MapEntry(key: text, value: node)
-            in view.keysOf(id, field.xmlName).entries)
+            in view.keysOf(id, field.storedName).entries)
           field.keyCodec.read(text, 'a key of ${field.name}'): view.readEntry(
             field.codec,
             node,
@@ -542,7 +572,7 @@ final class ViewReader<M extends Object> implements OdbFieldVisitor<M, void> {
     field.holderOf(model)
       ..readFrom({
         for (final MapEntry(key: text, value: node)
-            in view.keysOf(id, field.xmlName).entries)
+            in view.keysOf(id, field.storedName).entries)
           field.keyCodec.read(text, 'a key of ${field.name}'): view.buildKind(
             field.kind,
             node,

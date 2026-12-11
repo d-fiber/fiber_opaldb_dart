@@ -133,7 +133,7 @@ final class OdbFileCodec<M extends Object> {
   void openSealed(
     Object model,
     void Function(List<OdbSealedPlace> places) open,
-  ) => openSealedPlaces<M>(type, model as M, type.rootName!, open);
+  ) => openSealedPlaces<M>(type, model as M, type.storedName!, open);
 
   /// The files of [model] made here, whose bytes a save writes into the
   /// tree first ([newAssets]).
@@ -141,5 +141,5 @@ final class OdbFileCodec<M extends Object> {
 
   /// The sealed fields of [model] that may hold a value to seal.
   List<OdbChangedSeal> changedSealsOf(Object model) =>
-      changedSeals<M>(type, model as M, type.rootName!);
+      changedSeals<M>(type, model as M, type.storedName!);
 }

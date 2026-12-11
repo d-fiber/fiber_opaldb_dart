@@ -37,6 +37,7 @@ import '../../../example/tree/library.dart' as books;
 import 'models/annex_tree.dart' as annex;
 import 'models/desk_tree.dart' as desk;
 import 'models/edges.dart' as edges;
+import 'models/evolution_v2.dart' as evolution;
 import 'models/gallery_tree.dart' as gallery;
 import 'models/matrix.dart' as matrix;
 import 'models/safe_tree.dart' as safe;
@@ -88,7 +89,7 @@ final class SchemaModel {
 
 List<SchemaModel> readSchema(String hex) {
   final input = SchemaReader(hex);
-  expect(input.byte(), 1, reason: 'the version of the schema');
+  expect(input.byte(), 2, reason: 'the version of the schema');
   final count = input.uint();
   final names = <String>[];
   final raw = <List<String Function()>>[];
@@ -113,7 +114,9 @@ List<SchemaModel> readSchema(String hex) {
 
 String Function() readField(SchemaReader input, List<String> names) {
   final kind = input.byte();
-  final name = input.text();
+  final xmlName = input.text();
+  final storedName = input.text();
+  final name = xmlName == storedName ? xmlName : '$xmlName/$storedName';
   String held() {
     final index = input.uint();
     return index == 0 ? 'hand' : '@${index - 1}';
@@ -155,7 +158,11 @@ String readCodec(SchemaReader input) {
   ];
   if (code != 8) return names[code];
   final values = [
-    for (var count = input.uint(); count > 0; count--) input.text(),
+    for (var count = input.uint(); count > 0; count--)
+      switch ((input.text(), input.text())) {
+        (final xml, final stored) when xml == stored => xml,
+        (final xml, final stored) => '$xml/$stored',
+      },
   ];
   return 'OdbEnumCodec(${values.join(',')})';
 }
@@ -172,8 +179,13 @@ final class DescribedFields implements OdbFieldVisitor<Never, String> {
   ].join('+');
 
   String codec(OdbValueCodec<Object> codec) => switch (codec) {
-    OdbEnumCodec(:final values) =>
-      'OdbEnumCodec(${values.map((value) => value.name).join(',')})',
+    final OdbEnumCodec<Enum> enumeration =>
+      'OdbEnumCodec(${[
+        for (final value in enumeration.values) switch ((enumeration.formatXml(value), enumeration.format(value))) {
+            (final xml, final stored) when xml == stored => xml,
+            (final xml, final stored) => '$xml/$stored',
+          },
+      ].join(',')})',
     _ => '${codec.runtimeType}',
   };
 
@@ -187,14 +199,9 @@ final class DescribedFields implements OdbFieldVisitor<Never, String> {
     return type.className;
   }
 
-  String name(OdbField<Object> field) {
-    expect(
-      field.xmlName,
-      field.name,
-      reason: 'the schema names a field once, its XML name being its name',
-    );
-    return field.name;
-  }
+  String name(OdbField<Object> field) => field.isStoredAsWritten
+      ? field.xmlName
+      : '${field.xmlName}/${field.storedName}';
 
   @override
   String value<T extends Object>(OdbValueField<Object, T> field) =>
@@ -349,6 +356,28 @@ void main() {
   test('the schemas of the gallery and the safe say what they hold', () {
     expectSchema(gallery.$MuseumSchema, [gallery.$GalleryOdb.odbType]);
     expectSchema(safe.$VaultSchema, [safe.$SafeOdb.odbType]);
+  });
+
+  test('the schema of a renamed model names what XML and data hold', () {
+    expectSchema(evolution.$EvolutionV2Schema, [
+      evolution.$ShelfOdb.odbType,
+    ]);
+
+    final shelf = readSchema(evolution.$EvolutionV2Schema).first;
+
+    expect(shelf.fields, [
+      'value title/label attribute OdbStringCodec',
+      'modelList books/tomes volume Volume',
+      'object note sealed Note',
+      'object place required Place',
+    ]);
+    final volume = readSchema(evolution.$EvolutionV2Schema)[1];
+    expect(
+      volume.fields,
+      contains(
+        'value tint attribute OdbEnumCodec(gray/grey,light,black/dark,pale)',
+      ),
+    );
   });
 
   test('the schema of the edges says what its descriptors say', () {

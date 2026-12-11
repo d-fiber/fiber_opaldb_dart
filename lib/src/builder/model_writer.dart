@@ -191,8 +191,10 @@ List<String> publicNames(String name) => [
 String writeModel(ModelSpec model) {
   final name = model.className;
   final root = model.rootName;
+  final stored = model.storedName;
   final options = [
     "rootName: '$root'",
+    if (stored != root) "storedName: '$stored'",
     if (model.holdsSealed) 'holdsSealed: true',
   ];
   final source = StringBuffer()
@@ -215,7 +217,7 @@ String writeModel(ModelSpec model) {
     );
   if (model.holdsSealed) {
     source.writeln(
-      "List<OdbSealedPlace> sealedPlaces([String path = '$root']) => "
+      "List<OdbSealedPlace> sealedPlaces([String path = '$stored']) => "
       'xmlSealedPlaces(_\$${name}Type, this, path);',
     );
   }
@@ -234,28 +236,33 @@ String _field(String owner, FieldSpec field) {
       if (value) ', $key: true' else '',
   ].join();
   final kind = field.model == null ? null : _kind(field.model!);
+  final names = [
+    if (field.xmlName != name) "xmlName: '${field.xmlName}'",
+    if (field.earlierNames.isNotEmpty)
+      "earlierNames: [${field.earlierNames.map((each) => "'$each'").join(', ')}]",
+  ].map((each) => ', $each').join();
   return switch (field.holder) {
     Holder.list when kind == null =>
       "OdbValueListField<$owner, $type>('$name', $holder, "
-          "'${field.entryName}', ${field.codec!.runtime})",
+          "'${field.entryName}', ${field.codec!.runtime}$names)",
     Holder.list =>
       "OdbModelListField<$owner, $type>('$name', $holder, "
-          "'${field.entryName}', $kind)",
+          "'${field.entryName}', $kind$names)",
     Holder.map when kind == null =>
       "OdbValueMapField<$owner, ${field.keyTypeName}, $type>('$name', "
-          '$holder, ${field.keyCodec!.runtime}, ${field.codec!.runtime})',
+          '$holder, ${field.keyCodec!.runtime}, ${field.codec!.runtime}$names)',
     Holder.map =>
       "OdbModelMapField<$owner, ${field.keyTypeName}, $type>('$name', "
-          '$holder, ${field.keyCodec!.runtime}, $kind)',
+          '$holder, ${field.keyCodec!.runtime}, $kind$names)',
     _ when kind == null =>
       "OdbValueField<$owner, $type>('$name', $holder, "
           '${field.codec!.runtime}'
           '${named({'isAttribute': field.role == Role.attribute, 'isSealed': field.isSealed})}'
-          '${isRequired ? '' : ', isRequired: false'})',
+          '${isRequired ? '' : ', isRequired: false'}$names)',
     _ =>
       "OdbObjectField<$owner, $type>('$name', $holder, $kind"
           '${named({'isSealed': field.isSealed})}'
-          '${isRequired ? '' : ', isRequired: false'})',
+          '${isRequired ? '' : ', isRequired: false'}$names)',
   };
 }
 

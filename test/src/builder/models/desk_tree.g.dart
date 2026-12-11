@@ -135,11 +135,19 @@ extension $OfficeTree on Office {
     String? privateKey,
     OdbWriter? writer,
     int? assetLimit,
+    List<OdbMigration<OfficeContent>> migrations = const [],
   }) => (this as $Office)._slot.initialize(
     path: path,
     privateKey: privateKey,
     writer: writer,
     assetLimit: assetLimit,
+    migrations: migrations,
+    readContent: (snapshot) {
+      final tree = this as $Office;
+      final content = OfficeContent.readFrom(tree, snapshot);
+      snapshot.collectWith((write) => content._writeTo(tree, write));
+      return content;
+    },
   );
   OdbLayout get layout => const OdbLayout([
     OdbLayoutFile('crypto.xml', 'OdbCrypto', isOptional: true),
@@ -212,7 +220,8 @@ final class OfficeContent {
 }
 
 const $OfficeSchema =
-    '0103084465736b086465736b030108636f64650000030a636f64657308636f64'
-    '6500010c64726177657204020c4472617765720c64726177657202000a6c6162'
-    '656c0300030a6974656d73086974656d03084974656d086974656d0100086e61'
-    '6d650300';
+    '0203084465736b086465736b030108636f646508636f64650000030a636f6465'
+    '730a636f64657308636f646500010c6472617765720c64726177657204020c44'
+    '72617765720c64726177657202000a6c6162656c0a6c6162656c0300030a6974'
+    '656d730a6974656d73086974656d03084974656d086974656d0100086e616d65'
+    '086e616d650300';

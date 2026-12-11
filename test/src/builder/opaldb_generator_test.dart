@@ -359,7 +359,8 @@ abstract interface class Probe {
     });
 
     test('refuses two fields under one name', () async {
-      await expectRefusal(r'''
+      await expectRefusal(
+        r'''
 class Base {
   final name = StringOdb();
 }
@@ -374,7 +375,9 @@ abstract interface class Probe {
   factory Probe() = $Probe;
   FileOdb<Holder?> get probe;
 }
-''', '`Holder.name` and `Holder.name` both write the element name');
+''',
+        '`Holder.name` and `Holder.name` both write or once wrote the element name',
+      );
     });
 
     test('refuses a class it could not build', () async {
@@ -437,6 +440,264 @@ abstract interface class Probe {
   FileOdb<Holder?> get probe;
 }
 ''', '`Probe.probe` gives a FileOdb of `Holder<dynamic>?`, which is no model');
+    });
+  });
+
+  group('the names of a model', () {
+    test('refuses a field renamed from the name of another field', () async {
+      await expectRefusal(
+        r'''
+class Holder {
+  final title = StringOdb();
+  final name = StringOdb().renamedFrom('title');
+}
+
+@OpalDB()
+abstract interface class Probe {
+  factory Probe() = $Probe;
+  FileOdb<Holder?> get probe;
+}
+''',
+        '`Holder.title` and `Holder.name` both write or once wrote the element title',
+      );
+    });
+
+    test('refuses one earlier name for two fields', () async {
+      await expectRefusal(r'''
+class Holder {
+  final title = StringOdb().renamedFrom('label');
+  final name = StringOdb().renamedFrom('label');
+}
+
+@OpalDB()
+abstract interface class Probe {
+  factory Probe() = $Probe;
+  FileOdb<Holder?> get probe;
+}
+''', 'both write or once wrote the element label');
+    });
+
+    test('refuses a field renamed from its own name', () async {
+      await expectRefusal(r'''
+class Holder {
+  final title = StringOdb().renamedFrom('title');
+}
+
+@OpalDB()
+abstract interface class Probe {
+  factory Probe() = $Probe;
+  FileOdb<Holder?> get probe;
+}
+''', '`Holder.title` is renamed from "title", the name it has now');
+    });
+
+    test('refuses a rename that goes back to an earlier name', () async {
+      await expectRefusal(r'''
+class Holder {
+  final title = StringOdb().renamedFrom('name').renamedFrom('title');
+}
+
+@OpalDB()
+abstract interface class Probe {
+  factory Probe() = $Probe;
+  FileOdb<Holder?> get probe;
+}
+''', 'the name it has now, which would go round in a circle');
+    });
+
+    test('refuses an earlier name given twice', () async {
+      await expectRefusal(r'''
+class Holder {
+  final title = StringOdb().renamedFrom('name').renamedFrom('name');
+}
+
+@OpalDB()
+abstract interface class Probe {
+  factory Probe() = $Probe;
+  FileOdb<Holder?> get probe;
+}
+''', 'is renamed from "name" twice');
+    });
+
+    test('refuses a name that is no XML name', () async {
+      await expectRefusal(r'''
+class Holder {
+  final title = StringOdb().named('my title');
+}
+
+@OpalDB()
+abstract interface class Probe {
+  factory Probe() = $Probe;
+  FileOdb<Holder?> get probe;
+}
+''', '`Holder.title` is named "my title", which is no XML name');
+    });
+
+    test('refuses a name the generator can not read', () async {
+      await expectRefusal(r'''
+const prefix = 'a';
+
+class Holder {
+  final title = StringOdb().named(prefix);
+}
+
+@OpalDB()
+abstract interface class Probe {
+  factory Probe() = $Probe;
+  FileOdb<Holder?> get probe;
+}
+''', 'whose name the generator can not read');
+    });
+
+    test('refuses two names for one field', () async {
+      await expectRefusal(r'''
+class Holder {
+  final title = StringOdb().named('a').named('b');
+}
+
+@OpalDB()
+abstract interface class Probe {
+  factory Probe() = $Probe;
+  FileOdb<Holder?> get probe;
+}
+''', 'calls `.named(...)` 2 times');
+    });
+
+    test('refuses two constants of OdbNames', () async {
+      await expectRefusal(r'''
+class Holder {
+  static const names = OdbNames(named: 'a');
+  static const more = OdbNames(named: 'b');
+  final title = StringOdb();
+}
+
+@OpalDB()
+abstract interface class Probe {
+  factory Probe() = $Probe;
+  FileOdb<Holder?> get probe;
+}
+''', '`Holder` declares 2 constants of `OdbNames`');
+    });
+
+    test('refuses a class renamed from its own name', () async {
+      await expectRefusal(r'''
+class Holder {
+  static const names = OdbNames(renamedFrom: ['holder']);
+  final title = StringOdb();
+}
+
+@OpalDB()
+abstract interface class Probe {
+  factory Probe() = $Probe;
+  FileOdb<Holder?> get probe;
+}
+''', '`Holder.names` is renamed from "holder", the name it has now');
+    });
+
+    test('refuses two values of an enum under one text', () async {
+      await expectRefusal(r'''
+enum Shade {
+  light,
+  dark;
+
+  static const names = OdbEnumNames<Shade>(named: {Shade.dark: 'light'});
+}
+
+class Holder {
+  final shade = EnumOdb<Shade>();
+}
+
+@OpalDB()
+abstract interface class Probe {
+  factory Probe() = $Probe;
+  FileOdb<Holder?> get probe;
+}
+''', 'writes `Shade.light` and `Shade.dark` both as "light"');
+    });
+
+    test('refuses an earlier text that a value has now', () async {
+      await expectRefusal(
+        r'''
+enum Shade {
+  light,
+  dark;
+
+  static const names = OdbEnumNames<Shade>(renamedFrom: {'dark': Shade.light});
+}
+
+class Holder {
+  final shade = EnumOdb<Shade>();
+}
+
+@OpalDB()
+abstract interface class Probe {
+  factory Probe() = $Probe;
+  FileOdb<Holder?> get probe;
+}
+''',
+        'renames `Shade.light` from "dark", which `Shade.dark` is written as now',
+      );
+    });
+
+    test('refuses enum names the generated library can not name', () async {
+      await expectRefusal(r'''
+enum Shade {
+  light;
+
+  static const _names = OdbEnumNames<Shade>(named: {Shade.light: 'pale'});
+}
+
+class Holder {
+  final shade = EnumOdb<Shade>();
+}
+
+@OpalDB()
+abstract interface class Probe {
+  factory Probe() = $Probe;
+  FileOdb<Holder?> get probe;
+}
+''', '`Shade._names` is private');
+    });
+
+    test('writes the names it reads into the description', () async {
+      final result = await build(r'''
+enum Shade {
+  gray,
+  dark;
+
+  static const names = OdbEnumNames<Shade>(
+    named: {Shade.dark: 'black'},
+    renamedFrom: {'grey': Shade.gray},
+  );
+}
+
+class Volume {
+  static const names = OdbNames(named: 'book', renamedFrom: ['tome']);
+  final writer = StringOdb().renamedFrom('author');
+}
+
+class Holder {
+  final kind = StringOdb().named('class');
+  final status = ListOdb<String>().entriesNamed('status');
+  final books = ListOdb<Volume>();
+  final shade = EnumOdb<Shade>();
+}
+
+@OpalDB()
+abstract interface class Probe {
+  factory Probe() = $Probe;
+  FileOdb<Holder?> get probe;
+}
+''');
+
+      expect(result.errors, isEmpty);
+      final part = result.part.replaceAll(RegExp(r'\s+'), ' ');
+      expect(part, contains("xmlName: 'class'"));
+      expect(part, contains("(Holder model) => model.status, 'status',"));
+      expect(part, contains("(Holder model) => model.books, 'book',"));
+      expect(part, contains("rootName: 'book', storedName: 'tome'"));
+      expect(part, contains("earlierNames: ['author']"));
+      expect(part, contains('names: Shade.names'));
     });
   });
 
