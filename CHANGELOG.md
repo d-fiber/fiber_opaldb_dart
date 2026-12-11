@@ -5,3 +5,4 @@
 * Adds `exportXml`, which writes a tree, a folder or a file as XML.
 * Adds the merge of the changes of several writers, kept in one journal per writer, and the relay that carries them between machines.
 * Adds the assets of a tree, named by their SHA-256 and stored with their previews and compressed forms.
+* Ships the native engine prebuilt for macOS, Linux and Windows on arm64 and x64, checked by SHA-256, so that a project needs neither Rust nor a C compiler.
