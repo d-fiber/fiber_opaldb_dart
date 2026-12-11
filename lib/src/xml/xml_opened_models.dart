@@ -30,6 +30,7 @@
 import 'package:opaldb/src/fields/values/sealed_value.dart';
 import 'package:opaldb/src/schema/odb_field.dart';
 import 'package:opaldb/src/schema/odb_model_type.dart';
+import 'package:opaldb/src/xml/odb_entity_mapping.dart';
 import 'package:opaldb/src/xml/xml_model_writing.dart';
 
 /// Makes [model], the model a field sealed whole holds once opened, tell
@@ -310,7 +311,11 @@ List<C> _matched<C extends Object>(
 /// pairs by rank only.
 String? _textOf<C extends Object>(OdbModelKind<C> kind, C entry, String name) {
   try {
-    return writeKind(kind, entry, name).toXmlString();
+    return writeKind(
+      kind,
+      entry,
+      name,
+    ).toXmlString(entityMapping: odbEntityMapping);
     // ignore: avoid_catching_errors
   } on StateError {
     return null;

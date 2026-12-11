@@ -36,6 +36,7 @@ import 'package:opaldb/src/nodes/view/model_node_ids.dart';
 import 'package:opaldb/src/nodes/view/node_values.dart';
 import 'package:opaldb/src/schema/odb_field.dart';
 import 'package:opaldb/src/schema/odb_model_type.dart';
+import 'package:opaldb/src/xml/odb_entity_mapping.dart';
 
 /// The operations that create [model], of [kind], and everything it holds,
 /// at [place], or as a root without place, each stamped by [clock].
@@ -80,7 +81,7 @@ NodeCreateOp nodeCreation<C extends Object>(
   final type = kind.asType;
   if (type == null) {
     final hand = kind as OdbHandModel<C>;
-    final text = hand.toXml(model).toXmlString();
+    final text = hand.toXml(model).toXmlString(entityMapping: odbEntityMapping);
     noteNodeText(model, text);
     return NodeCreateOp(id, place, {'': text});
   }

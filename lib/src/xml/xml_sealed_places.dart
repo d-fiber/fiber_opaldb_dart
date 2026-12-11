@@ -30,7 +30,9 @@
 import 'package:opaldb/src/crypto/odb_crypto.dart';
 import 'package:opaldb/src/schema/odb_field.dart';
 import 'package:opaldb/src/schema/odb_model_type.dart';
+import 'package:opaldb/src/xml/odb_entity_mapping.dart';
 import 'package:opaldb/src/xml/reading.dart';
+import 'package:opaldb/src/xml/xml_line_ends.dart';
 import 'package:opaldb/src/xml/xml_model_reading.dart';
 import 'package:opaldb/src/xml/xml_model_writing.dart';
 import 'package:opaldb/src/xml/xml_opened_models.dart';
@@ -154,14 +156,17 @@ final class _SealedPlaces<M extends Object>
               value,
               field.storedName,
               isStored: true,
-            ).toXmlString(),
+            ).toXmlString(entityMapping: odbEntityMapping),
             null => null,
           },
           open: (clear) {
             final opened = reuseOpened(
               field.kind,
               holder,
-              readKind(field.kind, XmlDocument.parse(clear).rootElement),
+              readKind(
+                field.kind,
+                XmlDocument.parse(xmlLineEnds(clear)).rootElement,
+              ),
             );
             openSealed(holder, opened);
             followOpened(field.kind, holder, opened);

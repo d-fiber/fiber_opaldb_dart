@@ -48,7 +48,9 @@ import 'package:opaldb/src/schema/odb_model_type.dart';
 import 'package:opaldb/src/tree/file_watch.dart';
 import 'package:opaldb/src/tree/odb_tree_root.dart';
 import 'package:opaldb/src/tree/write_lock.dart';
+import 'package:opaldb/src/xml/odb_entity_mapping.dart';
 import 'package:opaldb/src/xml/reading.dart';
+import 'package:opaldb/src/xml/xml_line_ends.dart';
 import 'package:path/path.dart' as p;
 import 'package:xml/xml.dart';
 
@@ -527,7 +529,7 @@ final class FileOdb<T> {
     final text = root == null ? null : doc.valueOf(root, '');
     if (text is! String) return _empty();
     try {
-      return _read(XmlDocument.parse(text).rootElement);
+      return _read(XmlDocument.parse(xmlLineEnds(text)).rootElement);
     } on XmlException catch (error) {
       throw OdbReadError('$path: ${error.message}');
     }
@@ -622,7 +624,9 @@ final class FileOdb<T> {
         final created = codec == null
             ? [
                 NodeCreateOp(store.clock.next(), null, {
-                  '': _write(model).toXmlString(),
+                  '': _write(
+                    model,
+                  ).toXmlString(entityMapping: odbEntityMapping),
                 }),
               ]
             : codec.flatten(model, store.clock);
@@ -837,7 +841,7 @@ final class FileOdb<T> {
 /// ```
 String xmlFileText(XmlElement root) =>
     '<?xml version="1.0" encoding="UTF-8"?>\n'
-    '${root.toXmlString(pretty: true, indent: '  ', preserveWhitespace: _holdsText)}\n';
+    '${root.toXmlString(pretty: true, indent: '  ', preserveWhitespace: _holdsText, entityMapping: odbEntityMapping)}\n';
 
 /// Whether [node] holds text, which [xmlFileText] does not indent.
 bool _holdsText(XmlNode node) =>

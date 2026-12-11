@@ -113,6 +113,7 @@ export 'src/tree/odb_migration.dart';
 export 'src/tree/odb_repair.dart' show OdbGitConflict, OdbRepair;
 export 'src/tree/odb_snapshot.dart';
 export 'src/tree/odb_tree_root.dart';
+export 'src/xml/odb_entity_mapping.dart';
 export 'src/xml/reading.dart';
 export 'src/xml/writing.dart';
 export 'src/xml/xml_model_reading.dart';

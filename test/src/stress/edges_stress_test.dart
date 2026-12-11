@@ -49,6 +49,12 @@ List<String> titlesOf(Library library) => [
     entry.title.value.text.value,
 ];
 
+/// Whether the tests run as root, whom no mode of a folder keeps from
+/// writing into it, as in a container.
+final isRoot =
+    !Platform.isWindows &&
+    (Process.runSync('id', ['-u']).stdout as String).trim() == '0';
+
 void main() {
   late Directory folder;
 
@@ -122,35 +128,40 @@ void main() {
     expect(states.last, isA<OdbSaveFailed>());
   });
 
-  test('a save into a folder that cannot be written throws, and the same '
-      'save goes through once it can', () async {
-    // Arrange
-    final library = await open(folder.path);
-    await library.bookstore.update(
-      (store) => store.books.addModel(book('one')),
-    );
-    final nodes = p.join(folder.path, '.nodes');
-    await Process.run('chmod', ['-R', 'a-w', nodes]);
-
-    // Act
-    Object? failure;
-    try {
+  test(
+    'a save into a folder that cannot be written throws, and the same '
+    'save goes through once it can',
+    () async {
+      // Arrange
+      final library = await open(folder.path);
       await library.bookstore.update(
-        (store) => store.books.addModel(book('two')),
+        (store) => store.books.addModel(book('one')),
       );
-    } on Object catch (error) {
-      failure = error;
-    }
-    await Process.run('chmod', ['-R', 'u+w', nodes]);
-    await library.bookstore.update(
-      (store) => store.books.addModel(book('three')),
-    );
+      final nodes = p.join(folder.path, '.nodes');
+      await Process.run('chmod', ['-R', 'a-w', nodes]);
 
-    // Assert
-    expect(failure, isA<FileSystemException>());
-    expect(titlesOf(library), ['one', 'three']);
-    expect(titlesOf(await open(folder.path)), ['one', 'three']);
-  }, testOn: 'mac-os || linux');
+      // Act
+      Object? failure;
+      try {
+        await library.bookstore.update(
+          (store) => store.books.addModel(book('two')),
+        );
+      } on Object catch (error) {
+        failure = error;
+      }
+      await Process.run('chmod', ['-R', 'u+w', nodes]);
+      await library.bookstore.update(
+        (store) => store.books.addModel(book('three')),
+      );
+
+      // Assert
+      expect(failure, isA<FileSystemException>());
+      expect(titlesOf(library), ['one', 'three']);
+      expect(titlesOf(await open(folder.path)), ['one', 'three']);
+    },
+    testOn: 'mac-os || linux',
+    skip: isRoot ? 'root writes into any folder, whatever its mode' : false,
+  );
 
   test('two trees of one writer, one through a link to the folder of the '
       'other, lose no update', () async {

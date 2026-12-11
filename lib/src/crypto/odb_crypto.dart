@@ -34,6 +34,7 @@ import 'package:opaldb/src/crypto/odb_seal.dart';
 import 'package:opaldb/src/fields/values/sealed_value.dart';
 import 'package:opaldb/src/tree/file_odb.dart';
 import 'package:opaldb/src/tree/write_lock.dart';
+import 'package:opaldb/src/xml/xml_line_ends.dart';
 import 'package:path/path.dart' as p;
 import 'package:xml/xml.dart';
 
@@ -127,7 +128,7 @@ final class OdbCrypto {
   String? get publicKey {
     if (!_file.existsSync()) return null;
     final key = XmlDocument.parse(
-      _file.readAsStringSync(),
+      xmlLineEnds(_file.readAsStringSync()),
     ).rootElement.getAttribute('publicKey');
     return key ??
         (throw const FormatException('$keyFile holds no publicKey attribute.'));

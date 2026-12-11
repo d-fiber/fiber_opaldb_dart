@@ -29,6 +29,12 @@ abstract interface class Shop {
 
 `dart run build_runner build` writes `shop.g.dart`. `books` then holds one file per book, `books/<key>.xml` in the tree, read with `get`, followed with `stream` and written with `save` or `update`; `exportXml` writes them as XML files under a folder of your choice.
 
+XML parsers read every `\r\n` and lone `\r` of a document as `\n`, as `package:xml` does from its version 7.2: opaldb writes a carriage return of a text as `&#xD;`, so that it reads back as itself. Pass `odbEntityMapping` when you write the `toXml()` of a model yourself:
+
+```dart
+book.toXml().toXmlString(entityMapping: odbEntityMapping);
+```
+
 ## Sharing with git
 
 git is how several people, or several machines of one person, share a tree: commit the folder, push, pull, merge, rebase and branch as with any code. opaldb gives git no conflict to solve: each clone writes journals of its own, which only grow, and the files of `.assets/` never change, so every merge takes each file whole from the side that changed it, and opaldb merges the journals when it reads them. Two clones that change the same field keep the later change; two clones that add entries to a list keep both; two clones that create the same file at once keep what both wrote.

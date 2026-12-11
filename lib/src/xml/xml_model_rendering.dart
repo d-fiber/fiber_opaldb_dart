@@ -36,6 +36,7 @@ import 'package:opaldb/src/schema/odb_model_type.dart';
 import 'package:opaldb/src/schema/odb_value_codec.dart';
 import 'package:opaldb/src/xml/field_texts.dart';
 import 'package:opaldb/src/xml/odb_bytes.dart';
+import 'package:opaldb/src/xml/odb_entity_mapping.dart';
 import 'package:opaldb/src/xml/writing.dart';
 import 'package:xml/xml.dart';
 
@@ -112,6 +113,7 @@ void renderElement(OdbBytes out, XmlElement element, int level) {
     level: level,
     indent: '  ',
     preserveWhitespace: _holdsText,
+    entityMapping: odbEntityMapping,
   ).visit(element);
   out.bytes(utf8.encode(text.toString()));
 }

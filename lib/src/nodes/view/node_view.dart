@@ -41,6 +41,7 @@ import 'package:opaldb/src/schema/odb_field.dart';
 import 'package:opaldb/src/schema/odb_model_type.dart';
 import 'package:opaldb/src/schema/odb_value_codec.dart';
 import 'package:opaldb/src/xml/reading.dart';
+import 'package:opaldb/src/xml/xml_line_ends.dart';
 import 'package:xml/xml.dart';
 
 /// A document of nodes as a writer read it at one moment, which the models
@@ -205,7 +206,7 @@ final class NodeView<M extends Object> {
     final text = read.valueOf('');
     final model = hand.fromXml(
       text is String
-          ? XmlDocument.parse(text).rootElement
+          ? XmlDocument.parse(xmlLineEnds(text)).rootElement
           : XmlElement.tag('none'),
     );
     noteNodeId(model, id);

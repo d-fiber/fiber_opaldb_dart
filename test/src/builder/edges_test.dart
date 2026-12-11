@@ -30,6 +30,7 @@
 import 'dart:io';
 
 import 'package:opaldb/opaldb.dart';
+import 'package:opaldb/src/xml/xml_line_ends.dart';
 import 'package:test/test.dart';
 
 import 'models/edges.dart';
@@ -102,8 +103,12 @@ Extremes fullExtremes() => Extremes()
 String written(Object Function() toXml) =>
     (toXml() as XmlElement).toXmlString(pretty: true);
 
-XmlElement reparsed(XmlElement element) =>
-    XmlDocument.parse(element.toXmlString()).rootElement;
+/// [element] written as opaldb writes XML, then parsed as every parser of
+/// XML 1.0 reads it, its line ends turned into new lines first, as
+/// `package:xml` does from its version 7.2.
+XmlElement reparsed(XmlElement element) => XmlDocument.parse(
+  xmlLineEnds(element.toXmlString(entityMapping: odbEntityMapping)),
+).rootElement;
 
 void main() {
   group('a model at its edges, written and read back', () {
@@ -152,6 +157,32 @@ void main() {
       expect(back.text.value, awkward);
       expect(back.label.value, awkward);
       expect(back.texts.toList(), ['', ' ', awkward]);
+    });
+
+    test('writes a carriage return of a text as a reference', () {
+      // Arrange
+      final extremes = Extremes()..text.set('a\r\nb\rc');
+
+      // Act
+      final text = extremes.toXml().toXmlString(
+        entityMapping: odbEntityMapping,
+      );
+
+      // Assert
+      expect(text, contains('<text>a&#xD;\nb&#xD;c</text>'));
+    });
+
+    test('reads a carriage return written as it is as a new line', () {
+      // Arrange
+      const text = '<extremes><text>a\r\nb\rc</text></extremes>';
+
+      // Act
+      final back = readExtremes(
+        XmlDocument.parse(xmlLineEnds(text)).rootElement,
+      );
+
+      // Assert
+      expect(back.text.value, 'a\nb\nc');
     });
 
     test('keeps a text of a million characters', () {
@@ -289,6 +320,29 @@ void main() {
       expect(second.keyed.keys, [' a', 'CONSOLE', 'é', 'plain', '😀']);
       expect(second.keyed['😀'].getSync()!.text.value, '😀');
     });
+
+    test(
+      'exports texts that hold carriage returns so that they read back as they were',
+      () async {
+        // Arrange
+        final edges = await open();
+        await edges.extremes.save(fullExtremes());
+        final file = '${folder.path}/export/extremes.xml';
+
+        // Act
+        await edges.extremes.exportXml(path: file);
+        final text = File(file).readAsStringSync();
+        final back = readExtremes(
+          XmlDocument.parse(xmlLineEnds(text)).rootElement,
+        );
+
+        // Assert
+        expect(text, isNot(contains('\r')));
+        expect(back.text.value, awkward);
+        expect(back.label.value, awkward);
+        expect(back.texts.toList(), ['', ' ', awkward]);
+      },
+    );
 
     test('refuses a key that is no file name', () async {
       final edges = await open();

@@ -127,8 +127,11 @@ final class OdbBytes {
   }
 
   /// Writes [text] as the text of an element: `&` and `<` as entities,
-  /// `]]>` as `]]&gt;`, and the characters XML discourages as numeric
-  /// references, as `package:xml` writes them.
+  /// `]]>` as `]]&gt;`, a carriage return and the characters XML
+  /// discourages as numeric references, as `odbEntityMapping` writes them.
+  ///
+  /// A carriage return written as it is would read back as a new line,
+  /// since a parser turns each `\r\n` and lone `\r` into `\n` first.
   void text(String text) {
     _room(text.length * _widest);
     for (var index = 0; index < text.length; index++) {
@@ -143,7 +146,7 @@ final class OdbBytes {
           text.codeUnitAt(index + 2) == _greaterThan) {
         _ascii(']]&gt;');
         index += 2;
-      } else if (_isDiscouraged(unit)) {
+      } else if (unit == _carriageReturn || _isDiscouraged(unit)) {
         _reference(unit);
       } else if (unit < 0x80) {
         _bytes[length++] = unit;
