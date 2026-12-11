@@ -27,6 +27,7 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:opaldb/src/identity/odb_stamp.dart';
@@ -186,5 +187,64 @@ void main() {
     );
     expect(JournalRecord.isTreePath('../outside.xml'), isFalse);
     expect(JournalRecord.isTreePath('a/b.xml'), isTrue);
+  });
+
+  test('refuses every path Windows reads otherwise, as the engine does', () {
+    // Arrange
+    const refused = [
+      'C:x.xml',
+      'a.xml:stream',
+      'CON',
+      'con.xml',
+      'Prn.tar.gz',
+      'a/aux',
+      'nul .txt',
+      'COM1',
+      'lpt5',
+      'COM\u00b9.xml',
+      'a\u0000b.xml',
+      'a\u0001b.xml',
+      'a\u007f.xml',
+      'trailing.',
+      'a/trailing./b.xml',
+      'space ',
+      'a<b.xml',
+      'a|b.xml',
+      'a?b.xml',
+      'a*b.xml',
+      'a"b.xml',
+    ];
+    const kept = [
+      'a/b.xml',
+      'console.xml',
+      'COM10.xml',
+      'auxiliary/a.xml',
+      'a/.hidden/b..xml',
+      ' leading.xml',
+    ];
+
+    // Act
+    final refusals = [
+      for (final path in refused) JournalRecord.isTreePath(path),
+    ];
+    final keeps = [for (final path in kept) JournalRecord.isTreePath(path)];
+
+    // Assert
+    expect(refusals, everyElement(isFalse));
+    expect(keeps, everyElement(isTrue));
+    expect(JournalRecord.isTreePath('é' * 128), isFalse);
+  });
+
+  test('keeps reading the names earlier versions wrote where they open', () {
+    // Arrange
+    const device = 'members/aux.xml';
+
+    // Act
+    final stored = JournalRecord.isStoredTreePath(device);
+
+    // Assert
+    expect(stored, !Platform.isWindows);
+    expect(JournalRecord.isTreePath(device), isFalse);
+    expect(JournalRecord.isStoredTreePath('../outside.xml'), isFalse);
   });
 }

@@ -29,11 +29,13 @@
 
 import 'package:opaldb/src/crypto/odb_crypto.dart';
 import 'package:opaldb/src/engine/odb_file_codec.dart';
+import 'package:opaldb/src/journal/journal_record.dart';
 import 'package:opaldb/src/journal/node_store.dart';
 import 'package:opaldb/src/tree/file_odb.dart';
 import 'package:opaldb/src/tree/file_watch.dart';
 import 'package:opaldb/src/tree/odb_tree_root.dart';
 import 'package:path/path.dart' as p;
+import 'package:unorm_dart/unorm_dart.dart' as unorm;
 import 'package:xml/xml.dart';
 
 /// The files of a tree that hold one model each, one file per key.
@@ -165,6 +167,7 @@ final class FilesOdb<M extends Object> {
             ? null
             : (M? model) => model == null ? const [] : _sealed(model),
         codec: _codec,
+        beforeCreate: () => checkNewTreeKey(key, keys),
       ),
     );
   }
@@ -215,10 +218,13 @@ final class FilesOdb<M extends Object> {
 }
 
 /// Refuses a [key] of a tree that is no plain name: empty, holding `/` or
-/// `\`, or starting with a dot.
+/// `\`, starting with a dot, or a name some system does not hold as it is
+/// written ([JournalRecord.isPortableName]): `aux`, `C:x`, `a.` and
+/// `a<b` among them.
 ///
 /// A key names a file or a folder of the tree, so such a key would name one
-/// elsewhere in the tree, a hidden one, or the folder above.
+/// elsewhere in the tree, a hidden one, the folder above, or one Windows
+/// reads as a device or a drive.
 ///
 /// Throws an [ArgumentError] naming [key].
 ///
@@ -230,7 +236,45 @@ void checkTreeKey(String key) {
   if (key.isEmpty ||
       key.contains('/') ||
       key.contains(r'\') ||
-      key.startsWith('.')) {
+      key.startsWith('.') ||
+      !JournalRecord.isPortableName(key)) {
     throw ArgumentError.value(key, 'key', 'is no file name');
   }
 }
+
+/// Refuses a new [key] that one of [existing] spells otherwise: the same
+/// name in another case, or in another normalization of its accents, as
+/// [foldTreeKey] folds it.
+///
+/// macOS and Windows hold `Ray` and `ray`, or `é` composed and decomposed,
+/// as one file, so two such keys would write over each other there, even
+/// in a tree written on Linux. A key that is one of [existing] as it is
+/// spelled is its own file, and passes.
+///
+/// Throws an [ArgumentError] naming [key] and the key it meets.
+///
+/// ```dart
+/// checkNewTreeKey('ray', ['ann']); // nothing
+/// checkNewTreeKey('Ray', ['ray']); // ArgumentError
+/// ```
+void checkNewTreeKey(String key, Iterable<String> existing) {
+  final folded = foldTreeKey(key);
+  for (final held in existing) {
+    if (held != key && foldTreeKey(held) == folded) {
+      throw ArgumentError.value(
+        key,
+        'key',
+        'is the key $held spelled otherwise: macOS and Windows hold both as '
+            'one file',
+      );
+    }
+  }
+}
+
+/// The form of [key] two keys share when a system that ignores case and
+/// normalization holds them as one file: its NFC form, in lower case.
+///
+/// ```dart
+/// foldTreeKey('Ren\u0065\u0301') == foldTreeKey('ren\u00e9'); // true
+/// ```
+String foldTreeKey(String key) => unorm.nfc(key).toLowerCase();

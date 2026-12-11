@@ -129,4 +129,23 @@ void main() {
     expect(native.applyFile(out.toBytes()), [true, true]);
     expect(rendered(native), rendered(filled(NodeDoc(), 300)));
   });
+
+  test('an operation and an answer larger than the buffers of the engine '
+      'cross whole, from native memory', () {
+    // Arrange
+    final ops = created($BookstoreOdb.odbType, store(titles(5000)));
+    final out = NodeWriter();
+    ops.first.write(out, NodeWriters());
+
+    // Act
+    final native = filled(NativeNodeDoc(), 5000);
+    final order = native.orderOf(native.root!, 'books');
+    final again = native.orderOf(native.root!, 'books');
+
+    // Assert
+    expect(out.toBytes().length, greaterThan(1 << 16));
+    expect(order, hasLength(5000));
+    expect(identical(order, again), isTrue);
+    expect(rendered(native), rendered(filled(NodeDoc(), 5000)));
+  });
 }

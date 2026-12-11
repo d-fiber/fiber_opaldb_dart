@@ -175,11 +175,11 @@ void main() {
     expect(linked.bookstore.getSync().name.value, '20');
   });
 
-  test('keys that differ by case or by Unicode normalization stay apart, '
+  test('keys that differ by case or by Unicode normalization are refused, '
       'and keys of any script round-trip', () async {
     // Arrange
     final library = await open(folder.path);
-    final keys = ['ray', 'Ray', 'café', 'café', '日本', 'x' * 300];
+    final keys = ['ray', 'caf\u00e9', '日本', 'x' * 255];
 
     // Act
     for (final key in keys) {
@@ -195,6 +195,9 @@ void main() {
     final read = await open(folder.path);
     for (final key in keys) {
       expect(read.member(key).card.getSync().name.value, key);
+    }
+    for (final other in ['Ray', 'cafe\u0301', 'CAF\u00c9', 'x' * 256]) {
+      expect(() => read.member(other), throwsArgumentError, reason: other);
     }
   });
 }

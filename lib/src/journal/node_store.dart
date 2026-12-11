@@ -472,7 +472,13 @@ final class NodeStore {
   /// operations are dropped: the save of a list of a million books holds
   /// some eight hundred megabytes of them, which would otherwise stay
   /// alive through the compaction beside what it builds.
+  ///
+  /// Throws an [ArgumentError] for a [path] some system cannot hold
+  /// ([JournalRecord.isTreePath]), before anything is written.
   void append(String path, List<NodeOp> ops) {
+    if (!JournalRecord.isTreePath(path)) {
+      throw ArgumentError.value(path, 'path', 'is no portable path of a tree');
+    }
     for (final op in ops) {
       for (final sha256 in _assetsOf(op)) {
         assets.protect(sha256, op.latest);

@@ -27,6 +27,9 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:opaldb/src/identity/odb_stamp.dart';
 import 'package:opaldb/src/journal/recent_removal.dart';
 import 'package:opaldb/src/nodes/ops/node_bytes.dart';
@@ -152,20 +155,83 @@ sealed class JournalRecord {
   /// Throws a [FormatException] for a path outside the tree.
   static String _readPath(NodeReader input, JournalTables tables) {
     final path = tables.paths.read(input);
-    if (!isTreePath(path)) throw const FormatException('No path');
+    if (!isStoredTreePath(path)) throw const FormatException('No path');
     return path;
   }
 
-  /// Whether [path] names a file inside a tree: relative, with `/`, and no
-  /// part empty, `.` or `..`, so that an operation received never names a
-  /// file outside it.
+  /// Whether [path] names a file inside a tree that every system can hold:
+  /// relative, with `/`, and each part a portable name ([isPortableName]),
+  /// so that an operation received never names a file outside the tree,
+  /// and a tree written on macOS or Linux opens on Windows too.
+  ///
+  /// `is_tree_path` of the engine answers the same for every path.
+  ///
+  /// ```dart
+  /// JournalRecord.isTreePath('members/ray.xml'); // true
+  /// JournalRecord.isTreePath('C:ray.xml'); // false, a drive on Windows
+  /// JournalRecord.isTreePath('members/aux.xml'); // false, a device
+  /// ```
   static bool isTreePath(String path) =>
-      path.isNotEmpty &&
-      !path.startsWith('/') &&
-      !path.contains(r'\') &&
-      path
-          .split('/')
-          .every((part) => part.isNotEmpty && part != '.' && part != '..');
+      path.isNotEmpty && path.split('/').every(isPortableName);
+
+  /// Whether [path], read from a journal on the disk, names a file inside
+  /// the tree: [isTreePath] on Windows, where a name it refuses would name
+  /// a device, a drive or a stream; elsewhere the rule of earlier versions,
+  /// relative, with `/`, no part empty, `.` or `..`, no `\` and no NUL,
+  /// which keeps every file a tree of those versions named, `aux.xml`
+  /// included, where it was written. `is_stored_tree_path` of the engine
+  /// answers the same.
+  static bool isStoredTreePath(String path) {
+    if (Platform.isWindows) return isTreePath(path);
+    return path.isNotEmpty &&
+        !path.contains(r'\') &&
+        !path.contains('\u0000') &&
+        path
+            .split('/')
+            .every((part) => part.isNotEmpty && part != '.' && part != '..');
+  }
+
+  /// Whether [part], one name of a path, is a name of a file every system
+  /// holds as it is written.
+  ///
+  /// Windows reads some names otherwise, and a tree is shared between
+  /// systems: `C:x` names a folder of the drive `C:`, `a:b` a hidden stream
+  /// of `a`, `CON`, `PRN`, `AUX`, `NUL`, `COM1` to `COM9` and `LPT1` to
+  /// `LPT9`, whatever their case and their extension, name devices, and a
+  /// name ending with a dot or a space is cut there, so that `a.xml.` is
+  /// `a.xml`. A part that is empty, `.` or `..`, holds `\`, a control
+  /// character or one of `<>:"|?*`, or ends with a dot or a space, is
+  /// refused, as is a device name, and a name of more than [longestName]
+  /// bytes, which no system holds.
+  static bool isPortableName(String part) {
+    if (part.isEmpty || part == '.' || part == '..') return false;
+    if (part.length > longestName || utf8.encode(part).length > longestName) {
+      return false;
+    }
+    for (final unit in part.codeUnits) {
+      if (unit < 0x20 || unit == 0x7f || _forbidden.contains(unit)) {
+        return false;
+      }
+    }
+    if (part.endsWith('.') || part.endsWith(' ')) return false;
+    final dot = part.indexOf('.');
+    final stem = (dot < 0 ? part : part.substring(0, dot))
+        .trimRight()
+        .toUpperCase();
+    return !_devices.hasMatch(stem);
+  }
+
+  /// The most UTF-8 bytes a name holds, 255, the longest name of a file on
+  /// Linux and macOS, and more than the 255 UTF-16 units of Windows take.
+  static const longestName = 255;
+
+  /// The characters Windows refuses in a name, `\` and `/` included.
+  static final _forbidden = r'<>:"/\|?*'.codeUnits.toSet();
+
+  /// The names of the devices of Windows, before their extension.
+  static final _devices = RegExp(
+    r'^(CON|PRN|AUX|NUL|COM[0-9\u00b9\u00b2\u00b3]|LPT[0-9\u00b9\u00b2\u00b3]|CONIN\$|CONOUT\$)$',
+  );
 }
 
 /// A record about one file of the tree: an operation on it, or a page of

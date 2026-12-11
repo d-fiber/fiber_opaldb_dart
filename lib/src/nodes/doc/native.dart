@@ -37,9 +37,17 @@
 /// refused rather than read. Every operation, node and field crosses in
 /// the bytes of the operations, and every answer is written into a buffer
 /// the caller hands, its length at `written`: an answer longer than the
-/// buffer gives -5 and stays until [opaldbDocAnswer] copies it. Each
-/// function but [opaldbDocFree] is a leaf call, which takes the bytes of
-/// a typed list where they are.
+/// buffer gives -5 and stays until [opaldbDocAnswer] copies it.
+///
+/// A call whose work is bounded, a value, a slot, a node, a lookup, is a
+/// leaf call, the cheapest `dart:ffi` makes. A call whose work grows with
+/// the document or with the bytes it takes, applying operations, an order,
+/// the keys of a map, a window of entries, forgetting nodes, copying an
+/// answer, is not: a leaf call keeps its thread from the garbage collector
+/// until it returns, and a collection waits for every thread of the group,
+/// so that every isolate of the program would wait for an apply of a
+/// million books. Every buffer lives in native memory, which the collector
+/// never moves.
 @DefaultAsset('package:opaldb/native')
 library;
 
@@ -62,7 +70,6 @@ external void opaldbDocFree(Pointer<Void> handle);
 /// that are no operations, those before them applied.
 @Native<Int32 Function(Uint64, Pointer<Uint8>, Size, Pointer<Uint8>, Size)>(
   symbol: 'opaldb_doc_apply',
-  isLeaf: true,
 )
 external int opaldbDocApply(
   int handle,
@@ -78,7 +85,6 @@ external int opaldbDocApply(
 /// bytes that are no operations, those before them applied.
 @Native<Int32 Function(Uint64, Pointer<Uint8>, Size, Pointer<Uint8>, Size)>(
   symbol: 'opaldb_doc_apply_file',
-  isLeaf: true,
 )
 external int opaldbDocApplyFile(
   int handle,
@@ -159,7 +165,7 @@ external int opaldbDocValue(
     Size,
     Pointer<Uint64>,
   )
->(symbol: 'opaldb_doc_order', isLeaf: true)
+>(symbol: 'opaldb_doc_order')
 external int opaldbDocOrder(
   int handle,
   Pointer<Uint8> query,
@@ -203,7 +209,7 @@ external int opaldbDocSlot(
     Size,
     Pointer<Uint64>,
   )
->(symbol: 'opaldb_doc_keys', isLeaf: true)
+>(symbol: 'opaldb_doc_keys')
 external int opaldbDocKeys(
   int handle,
   Pointer<Uint8> query,
@@ -258,7 +264,7 @@ external int opaldbDocRead(
     Size,
     Pointer<Uint64>,
   )
->(symbol: 'opaldb_doc_read_entries', isLeaf: true)
+>(symbol: 'opaldb_doc_read_entries')
 external int opaldbDocReadEntries(
   int handle,
   Pointer<Uint8> query,
@@ -272,7 +278,6 @@ external int opaldbDocReadEntries(
 /// each of them, those the document forgot.
 @Native<Int32 Function(Uint64, Pointer<Uint8>, Size)>(
   symbol: 'opaldb_doc_forget',
-  isLeaf: true,
 )
 external int opaldbDocForget(int handle, Pointer<Uint8> nodes, int length);
 
@@ -280,7 +285,6 @@ external int opaldbDocForget(int handle, Pointer<Uint8> nodes, int length);
 /// kept.
 @Native<Int32 Function(Uint64, Pointer<Uint8>, Size, Pointer<Uint64>)>(
   symbol: 'opaldb_doc_answer',
-  isLeaf: true,
 )
 external int opaldbDocAnswer(
   int handle,

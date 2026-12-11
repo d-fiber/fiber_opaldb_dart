@@ -37,6 +37,7 @@ import 'package:opaldb/src/fields/values/file_digest.dart';
 import 'package:opaldb/src/fields/values/odb_asset.dart';
 import 'package:opaldb/src/identity/odb_stamp.dart';
 import 'package:opaldb/src/journal/asset_sweep.dart';
+import 'package:opaldb/src/journal/durable_temporary.dart';
 import 'package:opaldb/src/media/asset_fetch.dart';
 import 'package:opaldb/src/media/asset_form.dart';
 import 'package:opaldb/src/media/asset_packer.dart';
@@ -367,12 +368,16 @@ final class AssetStore {
   /// its own operations name ([protect]), which a sweep releases once
   /// every other writer at work compacted knowing the operation. The trash
   /// of a retired writer, which sweeps no more, is emptied by the others
-  /// on the same rule.
+  /// on the same rule. The temporaries a crash left in the folder and in
+  /// the state of this writer go first, once a day old
+  /// ([DurableTemporary.sweep]).
   bool sweep(
     AssetSweepFacts facts, {
     required Map<String, OdbStamp> trash,
     required OdbStamp Function() stamp,
   }) {
+    DurableTemporary.sweep(Directory(folder));
+    DurableTemporary.sweep(Directory(_stateFolder));
     final now = DateTime.now().millisecondsSinceEpoch;
     final noted = _readOrphans();
     final orphans = <String, _Orphan>{};
@@ -518,7 +523,7 @@ final class AssetStore {
   /// Writes [pinned] into [_pinnedFile], whole once it is there.
   void _writePinned(Map<String, OdbStamp> pinned) {
     Directory(_stateFolder).createSync(recursive: true);
-    File('$_pinnedFile.writing')
+    DurableTemporary.beside(_pinnedFile)
       ..writeAsStringSync(
         jsonEncode({
           for (final MapEntry(:key, :value) in pinned.entries) key: '$value',
@@ -541,8 +546,9 @@ final class AssetStore {
     final kept = StoredAsset.find(folder, sha256);
     if (kept == null) return;
     final target = File(p.join(folder, p.basename(kept.file.path)));
-    FileDigest.copy(kept.file, File('${target.path}.writing'));
-    File('${target.path}.writing').renameSync(target.path);
+    final partial = DurableTemporary.beside(target.path);
+    FileDigest.copy(kept.file, partial);
+    partial.renameSync(target.path);
   }
 
   /// Moves every form of the file [sha256] into the trash of this writer,
@@ -632,7 +638,7 @@ final class AssetStore {
   /// Writes [orphans] into [_orphansFile], whole once it is there.
   void _writeOrphans(Map<String, _Orphan> orphans) {
     Directory(_stateFolder).createSync(recursive: true);
-    File('$_orphansFile.writing')
+    DurableTemporary.beside(_orphansFile)
       ..writeAsStringSync(
         jsonEncode({
           for (final MapEntry(:key, :value) in orphans.entries) key: value.json,
@@ -772,7 +778,8 @@ final class AssetStore {
     final target = receivedPreviewFile(folder, sha256);
     if (target.existsSync()) return;
     Directory(folder).createSync(recursive: true);
-    final part = File('${target.path}.part')..writeAsBytesSync(bytes);
+    final part = DurableTemporary.beside('${target.path}.part')
+      ..writeAsBytesSync(bytes);
     try {
       if (!isPreview(part)) {
         part.deleteSync();

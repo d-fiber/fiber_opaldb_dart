@@ -63,7 +63,8 @@ import 'package:path/path.dart' as p;
 /// ```
 final class WriteLock {
   /// The lock of [path], the same instance for every spelling of it, a
-  /// link to one of its folders included.
+  /// link to one of its folders included, and on macOS two cases or two
+  /// normalizations of one name, which the file system spells alike.
   factory WriteLock(String path) {
     final canonical = p.canonicalize(_resolved(path));
     return _locks.putIfAbsent(canonical, () => WriteLock._(canonical));

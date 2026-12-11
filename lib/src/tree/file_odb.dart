@@ -37,6 +37,7 @@ import 'package:opaldb/src/crypto/odb_crypto.dart';
 import 'package:opaldb/src/crypto/odb_seal.dart';
 import 'package:opaldb/src/engine/odb_file_codec.dart';
 import 'package:opaldb/src/fields/values/odb_asset.dart';
+import 'package:opaldb/src/journal/durable_temporary.dart';
 import 'package:opaldb/src/journal/node_store.dart';
 import 'package:opaldb/src/nodes/doc/node_doc.dart';
 import 'package:opaldb/src/nodes/ops/node_op.dart';
@@ -95,6 +96,10 @@ final class FileOdb<T> {
   /// and each change a change of the nodes it touches: the tree gives one
   /// for a model the generator describes. Without it, a class written by hand, the file
   /// is one node holding its XML, read by [read] and written by [write].
+  ///
+  /// [beforeCreate] runs before a save creates the file, and refuses it by
+  /// throwing: a part of keys refuses there a key that another one spells
+  /// otherwise.
   FileOdb(
     this.folder,
     this.path, {
@@ -104,13 +109,15 @@ final class FileOdb<T> {
     OdbTreeRoot? root,
     List<OdbSealedPlace> Function(T model)? sealed,
     OdbFileCodec<Object>? codec,
+    void Function()? beforeCreate,
   }) : file = File(p.joinAll([folder, ...p.posix.split(path)])),
        _read = read,
        _write = write,
        _empty = empty,
        _root = root ?? OdbTreeRoot(folder),
        _sealed = sealed,
-       _codec = codec;
+       _codec = codec,
+       _beforeCreate = beforeCreate;
 
   /// The folder of the tree.
   final String folder;
@@ -145,6 +152,9 @@ final class FileOdb<T> {
   /// The engine of the root of the file, or `null` for a class written by
   /// hand.
   final OdbFileCodec<Object>? _codec;
+
+  /// What runs before a save creates the file, or `null`.
+  final void Function()? _beforeCreate;
 
   /// The store of the tree.
   NodeStore get _store => _root.store;
@@ -348,9 +358,14 @@ final class FileOdb<T> {
       if (target.existsSync()) continue;
       await asset.fetch();
       target.parent.createSync(recursive: true);
-      final partial = File('${target.path}.writing');
-      await asset.openRead().pipe(partial.openWrite());
-      partial.renameSync(target.path);
+      final partial = DurableTemporary.beside(target.path);
+      try {
+        await asset.openRead().pipe(partial.openWrite());
+        partial.renameSync(target.path);
+      } on Object {
+        if (partial.existsSync()) partial.deleteSync();
+        rethrow;
+      }
     }
   }
 
@@ -554,6 +569,7 @@ final class FileOdb<T> {
   FileChange<T>? prepare(T model, {required bool refuse}) {
     final store = _store..refresh();
     final doc = store.doc(docPath);
+    if (model != null && !doc.exists) _beforeCreate?.call();
     if (refuse && !merges) {
       final readAt = model == null
           ? null

@@ -608,6 +608,58 @@ void main() {
       }
     });
 
+    test('refuses a key that some system reads otherwise', () {
+      // Arrange
+      final keys = [
+        'CON',
+        'con',
+        'Aux.backup',
+        'nul.xml',
+        'COM1',
+        'lpt9.txt',
+        'a:b',
+        'C:x',
+        'trailing.',
+        'trailing ',
+        'a<b',
+        'a>b',
+        'a"b',
+        'a|b',
+        'a?b',
+        'a*b',
+        'a\u0000b',
+        'a\u0001b',
+        'a\tb',
+        'é' * 128,
+      ];
+
+      // Act
+      final refused = [
+        for (final key in keys)
+          if (_throwsArgument(() => library.loans[key])) key,
+      ];
+
+      // Assert
+      expect(refused, keys);
+      expect(() => library.loans['console'], returnsNormally);
+      expect(() => library.loans['é' * 127], returnsNormally);
+    });
+
+    test('refuses a new key that an existing one spells otherwise', () async {
+      // Arrange
+      await library.loans['ray'].save(loan('first'));
+      await library.loans['Ren\u00e9'].save(loan('composed'));
+
+      // Act
+      final cased = library.loans['RAY'].save(loan('second'));
+      final decomposed = library.loans['rene\u0301'].save(loan('decomposed'));
+
+      // Assert
+      await expectLater(cased, throwsArgumentError);
+      await expectLater(decomposed, throwsArgumentError);
+      expect(library.loans.keys, ['Ren\u00e9', 'ray']);
+    });
+
     test('matches a key that repeats in its pattern', () async {
       final root = OdbTreeRoot(folder.path);
       expect(await root.crypto.initialize(privateKey: key), isTrue);
@@ -668,7 +720,24 @@ void main() {
     test('refuses a key that is no file name', () {
       expect(() => library.member('../x'), throwsArgumentError);
       expect(() => library.members.remove(''), throwsArgumentError);
+      expect(() => library.member('PRN'), throwsArgumentError);
+      expect(() => library.member('a:b'), throwsArgumentError);
     });
+
+    test(
+      'refuses a new folder that an existing one spells otherwise',
+      () async {
+        // Arrange
+        await library.member('zoe').card.save(Card()..name.set('Zoe'));
+
+        // Act
+        final cased = _throwsArgument(() => library.member('Zoe'));
+
+        // Assert
+        expect(cased, isTrue);
+        expect(() => library.member('zoe'), returnsNormally);
+      },
+    );
 
     test('gives the keys again when a folder comes', () async {
       final seen = <List<String>>[];
@@ -975,4 +1044,15 @@ members/{member}/borrowed/{key}.xml (optional)''');
     await other.bookstore.save(store);
     expect(titles(library.bookstore.getSync()), ['a', 'b']);
   });
+}
+
+/// Whether [action] throws an [ArgumentError].
+bool _throwsArgument(void Function() action) {
+  try {
+    action();
+    return false;
+    // ignore: avoid_catching_errors
+  } on ArgumentError {
+    return true;
+  }
 }

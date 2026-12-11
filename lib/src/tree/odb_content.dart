@@ -119,6 +119,7 @@ final class OdbEntries<M extends Object, D> {
   /// [checkTreeKey] says.
   OdbEntry<M, D> call(String key) {
     checkTreeKey(key);
+    checkNewTreeKey(key, _models.keys);
     return OdbEntry._(this, key);
   }
 
@@ -206,6 +207,7 @@ final class OdbFolders<C extends Object> {
     checkTreeKey(key);
     final held = _contents[key];
     if (held != null) return held;
+    checkNewTreeKey(key, _contents.keys);
     final content = _empty();
     _own?.call(content);
     return _contents[key] = _held(key, content);

@@ -97,6 +97,7 @@ export 'src/fields/values/odb_asset.dart';
 export 'src/fields/values/sealed_value.dart';
 export 'src/fields/values/value_odb.dart';
 export 'src/identity/odb_writer.dart';
+export 'src/media/media_limits.dart';
 export 'src/schema/odb_field.dart';
 export 'src/schema/odb_model_type.dart';
 export 'src/schema/odb_value_codec.dart';

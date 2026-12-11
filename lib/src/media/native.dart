@@ -54,14 +54,30 @@ external int opaldbPack(Pointer<Char> raw, Pointer<Char> stored);
 external int opaldbPackPng(Pointer<Char> raw, Pointer<Char> stored);
 
 /// Writes into [target] the plain bytes [stored], kept in the form
-/// [codec], stands for, and gives zero.
-@Native<Int32 Function(Pointer<Char>, Int32, Pointer<Char>)>(
+/// [codec], stands for, and gives zero; gives -7, leaving no [target], past
+/// [expected] bytes, the size the asset declares, -1 when unknown, or past
+/// the media limits.
+@Native<Int32 Function(Pointer<Char>, Int32, Pointer<Char>, Uint64)>(
   symbol: 'opaldb_unpack',
 )
 external int opaldbUnpack(
   Pointer<Char> stored,
   int codec,
   Pointer<Char> target,
+  int expected,
+);
+
+/// Puts in force the most bytes a form unpacks to, the most times its
+/// size a zstd form unpacks to and the most pixels a picture decodes to,
+/// for the whole process, and gives zero.
+@Native<Int32 Function(Uint64, Uint64, Uint64)>(
+  symbol: 'opaldb_set_media_limits',
+  isLeaf: true,
+)
+external int opaldbSetMediaLimits(
+  int mostUnpacked,
+  int mostRatio,
+  int mostPixels,
 );
 
 /// Writes into [sha256] and [size] the digest of the plain bytes [stored],

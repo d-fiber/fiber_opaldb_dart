@@ -70,6 +70,48 @@ void main() {
     expect(first.overlaps(second), isFalse);
   });
 
+  test('two isolates never hold one tree under two spellings', () async {
+    // Arrange
+    final tree = Directory(p.join(folder.path, 'Caf\u00e9-Tree'))..createSync();
+    final spellings = [
+      p.join(folder.path, 'Cafe\u0301-Tree'),
+      p.join(folder.path, 'caf\u00e9-tree'),
+      p.join(folder.path, 'CAF\u00c9-TREE'),
+    ].where((path) => Directory(path).existsSync()).toList();
+
+    // Act
+    final holdings = await Future.wait([
+      holdInAnIsolate(p.join(tree.path, 'bookstore.xml')),
+      for (final spelling in spellings)
+        holdInAnIsolate(p.join(spelling, 'bookstore.xml')),
+    ]);
+
+    // Assert
+    if (Platform.isMacOS) expect(spellings, hasLength(3));
+    for (var first = 0; first < holdings.length; first++) {
+      for (var second = first + 1; second < holdings.length; second++) {
+        expect(holdings[first].overlaps(holdings[second]), isFalse);
+      }
+    }
+  });
+
+  test('gives one lock to every spelling of one file in an isolate', () {
+    // Arrange
+    final tree = Directory(p.join(folder.path, 'Caf\u00e9'))..createSync();
+    final link = Link(p.join(folder.path, 'link'))..createSync(tree.path);
+
+    // Act
+    final composed = WriteLock(p.join(tree.path, 'a.xml'));
+    final linked = WriteLock(p.join(link.path, 'a.xml'));
+
+    // Assert
+    expect(identical(composed, linked), isTrue);
+    if (Platform.isMacOS) {
+      final decomposed = WriteLock(p.join(folder.path, 'cafe\u0301', 'a.xml'));
+      expect(identical(composed, decomposed), isTrue);
+    }
+  });
+
   test('two holders of one isolate take turns', () async {
     final path = p.join(folder.path, 'bookstore.xml');
     final order = <String>[];

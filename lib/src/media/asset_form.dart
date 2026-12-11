@@ -33,6 +33,8 @@ import 'dart:io';
 import 'package:ffi/ffi.dart';
 import 'package:meta/meta.dart';
 import 'package:opaldb/src/fields/values/file_digest.dart';
+import 'package:opaldb/src/journal/durable_temporary.dart';
+import 'package:opaldb/src/media/media_limits.dart';
 import 'package:opaldb/src/media/native.dart';
 import 'package:path/path.dart' as p;
 
@@ -163,10 +165,12 @@ final class StoredAsset {
   }
 
   /// Writes the plain bytes this file stands for into [target], whole
-  /// once it is there.
+  /// once it is there, stopping past [size], the size its asset declares,
+  /// when it is given, and past the [OdbMediaLimits] in force.
   ///
-  /// Throws a [FileSystemException] for a file that does not unpack.
-  void unpackTo(File target) {
+  /// Throws an [OdbMediaLimitException] for a form past them, and a
+  /// [FileSystemException] for a file that does not unpack.
+  void unpackTo(File target, {int? size}) {
     if (form == AssetForm.raw) {
       FileDigest.copy(file, target);
       return;
@@ -176,6 +180,7 @@ final class StoredAsset {
         _path(file.path, arena),
         form.code,
         _path(target.path, arena),
+        size ?? -1,
       );
       if (code != 0) _fail('unpack', code);
     });
@@ -207,10 +212,12 @@ AssetForm packAsset(String folder, String sha256) {
       );
     }
     if (code == 0) {
-      final packed = File('${raw.path}.packed');
+      final packed = DurableTemporary.beside('${raw.path}.packed');
       code = opaldbPack(rawPath, _path(packed.path, arena));
       if (code > 0) {
         packed.renameSync('${raw.path}${AssetForm.ofCode(code)!.suffix}');
+      } else if (packed.existsSync()) {
+        packed.deleteSync();
       }
     }
     if (code < 0) _fail('pack', code);
@@ -276,18 +283,16 @@ bool previewAsset(String folder, String sha256) {
       : File(p.join(scratch.path, sha256));
   try {
     if (stored.form != AssetForm.raw) stored.unpackTo(plain);
-    final written = File('${target.path}.writing');
     final made = using((arena) {
       final code = opaldbPreview(
         _path(plain.path, arena),
-        _path(written.path, arena),
+        _path(target.path, arena),
         previewSide,
       );
       if (code < 0) _fail('make the preview of', code, stored.file.path);
       return code == 1;
     });
     if (made) {
-      written.renameSync(target.path);
       final received = receivedPreviewFile(folder, sha256);
       if (received.existsSync()) received.deleteSync();
     }
@@ -309,9 +314,14 @@ void linkOrCopy(File source, File target) {
         opaldbLink(_path(source.path, arena), _path(target.path, arena)) == 1,
   );
   if (linked) return;
-  final partial = File('${target.path}.writing');
-  FileDigest.copy(source, partial);
-  partial.renameSync(target.path);
+  final partial = DurableTemporary.beside(target.path);
+  try {
+    FileDigest.copy(source, partial);
+    partial.renameSync(target.path);
+  } on FileSystemException {
+    if (partial.existsSync()) partial.deleteSync();
+    rethrow;
+  }
 }
 
 /// Writes into [target] the canonical PNG of [source], the same pixels and
@@ -367,9 +377,21 @@ String _hex(List<int> bytes) => [
 ].join();
 
 /// Throws the [FileSystemException] of a native [action] that failed with
-/// [code], on [path] when it names one.
-Never _fail(String action, int code, [String? path]) =>
-    throw FileSystemException(
-      'The media library of opaldb could not $action a file (code $code).',
+/// [code], on [path] when it names one: an [OdbMediaLimitException] for a
+/// form or a picture past the [OdbMediaLimits].
+Never _fail(String action, int code, [String? path]) {
+  if (code == _tooLarge) {
+    throw OdbMediaLimitException(
+      'The media library of opaldb refused to $action a file past the media '
+      'limits: raise them with OdbMediaLimits.apply.',
       path,
     );
+  }
+  throw FileSystemException(
+    'The media library of opaldb could not $action a file (code $code).',
+    path,
+  );
+}
+
+/// The code of a form or a picture past the media limits.
+const _tooLarge = -7;

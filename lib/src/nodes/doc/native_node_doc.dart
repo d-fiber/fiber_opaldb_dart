@@ -31,6 +31,7 @@ import 'dart:collection';
 import 'dart:ffi';
 import 'dart:typed_data';
 
+import 'package:ffi/ffi.dart';
 import 'package:opaldb/src/identity/odb_stamp.dart';
 import 'package:opaldb/src/nodes/doc/doc_shape.dart';
 import 'package:opaldb/src/nodes/doc/native.dart';
@@ -84,6 +85,19 @@ final class NativeNodeDoc implements NodeSource, Finalizable {
   NativeNodeDoc() : _handle = opaldbDocNew() {
     if (_handle == 0) throw StateError('The engine made no document');
     _release.attach(this, Pointer.fromAddress(_handle));
+    _answerAt = malloc<Uint8>(_firstAnswer);
+    _answer = _answerAt.asTypedList(
+      _firstAnswer,
+      finalizer: malloc.nativeFree,
+    );
+    _reader = NodeReader(_answer);
+    _numbersAt = malloc<Uint64>(2);
+    _numbers = _numbersAt.asTypedList(2, finalizer: malloc.nativeFree);
+    _outgoingAt = malloc<Uint8>(_keptQuery);
+    _outgoing = _outgoingAt.asTypedList(
+      _keptQuery,
+      finalizer: malloc.nativeFree,
+    );
   }
 
   /// The finalizer that frees the document in the engine once this object
@@ -116,19 +130,41 @@ final class NativeNodeDoc implements NodeSource, Finalizable {
   /// would hold for nothing after it was sent.
   static const _keptQuery = 1 << 16;
 
-  /// The buffer the engine writes its answers into, which grows to the
-  /// longest one.
-  var _answer = Uint8List(1 << 12);
+  /// Where [_answer] lives, in native memory.
+  late Pointer<Uint8> _answerAt;
+
+  /// The buffer the engine writes its answers into, in native memory freed
+  /// once the list is collected, which grows to the longest one.
+  late Uint8List _answer;
+
+  /// The bytes [_answer] starts with.
+  static const _firstAnswer = 1 << 12;
 
   /// The reader of [_answer], made again only when the buffer grows, so
   /// that reading a value allocates nothing but the value.
-  late var _reader = NodeReader(_answer);
+  late NodeReader _reader;
 
-  /// The length of the last answer.
-  final _written = Uint64List(1);
+  /// Where [_numbers] lives, in native memory.
+  late final Pointer<Uint64> _numbersAt;
 
-  /// The flag the engine writes for an operation applied.
-  final _changed = Uint8List(1);
+  /// The length of the last answer, which the engine writes, then the
+  /// flag it writes for the last operation applied, in native memory freed
+  /// once the list is collected.
+  late final Uint64List _numbers;
+
+  /// Where the engine writes the length of the last answer.
+  Pointer<Uint64> get _writtenAt => _numbersAt;
+
+  /// Where the engine writes the flag of the last operation applied.
+  Pointer<Uint8> get _changedAt => (_numbersAt + 1).cast();
+
+  /// Where [_outgoing] lives, in native memory.
+  late final Pointer<Uint8> _outgoingAt;
+
+  /// The bytes of a query or an operation that crosses in a call that is
+  /// no leaf, in native memory freed once the list is collected, those
+  /// longer than [_keptQuery] crossing in a buffer of their own.
+  late final Uint8List _outgoing;
 
   /// The index the engine keeps each shape at, by the shape.
   final _shapes = <NodeShape, int>{};
@@ -166,7 +202,9 @@ final class NativeNodeDoc implements NodeSource, Finalizable {
       _sent.writeStamp(_query, node);
     }
     final bytes = _query.written;
-    _check(opaldbDocForget(_handle, bytes.address, bytes.length));
+    _check(
+      _across(bytes, (at) => opaldbDocForget(_handle, at, bytes.length)),
+    );
     _forgotten = nodes;
   }
 
@@ -176,12 +214,12 @@ final class NativeNodeDoc implements NodeSource, Finalizable {
       final answer = _answered(
         opaldbDocRoot(
           _handle,
-          _answer.address,
+          _answerAt,
           _answer.length,
-          _written.address,
+          _writtenAt,
         ),
       );
-      _rootOp = answer.at == _written[0]
+      _rootOp = answer.at == _numbers[0]
           ? null
           : NodeRootOp(
               _stamp(answer),
@@ -203,9 +241,9 @@ final class NativeNodeDoc implements NodeSource, Finalizable {
     _answered(
       opaldbDocLatest(
         _handle,
-        _answer.address,
+        _answerAt,
         _answer.length,
-        _written.address,
+        _writtenAt,
       ),
     ),
   );
@@ -215,17 +253,15 @@ final class NativeNodeDoc implements NodeSource, Finalizable {
     _query.clear();
     op.write(_query, _sent);
     final bytes = _query.written;
+    _changedAt.value = 0;
     _check(
-      opaldbDocApply(
-        _handle,
-        bytes.address,
-        bytes.length,
-        _changed.address,
-        _changed.length,
+      _across(
+        bytes,
+        (at) => opaldbDocApply(_handle, at, bytes.length, _changedAt, 1),
       ),
     );
     if (bytes.length > _keptQuery) _query = NodeWriter();
-    final changed = _changed[0] == 1;
+    final changed = _changedAt.value == 1;
     if (changed) {
       _rootKnown = false;
       _latest = null;
@@ -254,19 +290,18 @@ final class NativeNodeDoc implements NodeSource, Finalizable {
   /// NativeNodeDoc().applyFile(out.written); // [true, true]
   /// ```
   List<bool> applyFile(Uint8List bytes) {
-    final flags = Uint8List(bytes.length ~/ _shortestOp + 1);
-    final count = _check(
-      opaldbDocApplyFile(
-        _handle,
-        bytes.address,
-        bytes.length,
-        flags.address,
-        flags.length,
-      ),
-    );
-    _rootKnown = false;
-    _latest = null;
-    return [for (var index = 0; index < count; index++) flags[index] == 1];
+    final capacity = bytes.length ~/ _shortestOp + 1;
+    return using((arena) {
+      final at = arena<Uint8>(bytes.length + 1);
+      at.asTypedList(bytes.length).setAll(0, bytes);
+      final flags = arena<Uint8>(capacity);
+      final count = _check(
+        opaldbDocApplyFile(_handle, at, bytes.length, flags, capacity),
+      );
+      _rootKnown = false;
+      _latest = null;
+      return [for (var index = 0; index < count; index++) flags[index] == 1];
+    }, malloc);
   }
 
   /// The fewest bytes an operation takes, its kind and a stamp of three
@@ -291,9 +326,9 @@ final class NativeNodeDoc implements NodeSource, Finalizable {
           _handle,
           query.address,
           query.length,
-          _answer.address,
+          _answerAt,
           _answer.length,
-          _written.address,
+          _writtenAt,
         ),
       ),
     );
@@ -304,14 +339,17 @@ final class NativeNodeDoc implements NodeSource, Finalizable {
     final key = NodeField(node, field);
     final held = _orders[key];
     final query = _fieldQuery(node, field);
-    final code = opaldbDocOrder(
-      _handle,
-      query.address,
-      query.length,
-      held != null,
-      _answer.address,
-      _answer.length,
-      _written.address,
+    final code = _across(
+      query,
+      (at) => opaldbDocOrder(
+        _handle,
+        at,
+        query.length,
+        held != null,
+        _answerAt,
+        _answer.length,
+        _writtenAt,
+      ),
     );
     if (code == 1 && held != null) return held;
     return _orders[key] = _entries(_answered(code));
@@ -331,12 +369,12 @@ final class NativeNodeDoc implements NodeSource, Finalizable {
         _handle,
         query.address,
         query.length,
-        _answer.address,
+        _answerAt,
         _answer.length,
-        _written.address,
+        _writtenAt,
       ),
     );
-    return answer.at == _written[0] ? null : _stamp(answer);
+    return answer.at == _numbers[0] ? null : _stamp(answer);
   }
 
   @override
@@ -348,13 +386,16 @@ final class NativeNodeDoc implements NodeSource, Finalizable {
     final query = _fieldQuery(node, field);
     return _entries(
       _answered(
-        opaldbDocKeys(
-          _handle,
-          query.address,
-          query.length,
-          _answer.address,
-          _answer.length,
-          _written.address,
+        _across(
+          query,
+          (at) => opaldbDocKeys(
+            _handle,
+            at,
+            query.length,
+            _answerAt,
+            _answer.length,
+            _writtenAt,
+          ),
         ),
       ),
     );
@@ -376,13 +417,13 @@ final class NativeNodeDoc implements NodeSource, Finalizable {
         _handle,
         query.address,
         query.length,
-        _answer.address,
+        _answerAt,
         _answer.length,
-        _written.address,
+        _writtenAt,
       ),
     );
     final bytes = Uint8List.fromList(
-      Uint8List.sublistView(_answer, answer.at, _written[0]),
+      Uint8List.sublistView(_answer, answer.at, _numbers[0]),
     );
     return _StreamRead(this, shape, NodeReader(bytes), node);
   }
@@ -409,17 +450,20 @@ final class NativeNodeDoc implements NodeSource, Finalizable {
       ..uint(count);
     final query = _query.written;
     final answer = _answered(
-      opaldbDocReadEntries(
-        _handle,
-        query.address,
-        query.length,
-        _answer.address,
-        _answer.length,
-        _written.address,
+      _across(
+        query,
+        (at) => opaldbDocReadEntries(
+          _handle,
+          at,
+          query.length,
+          _answerAt,
+          _answer.length,
+          _writtenAt,
+        ),
       ),
     );
     final bytes = Uint8List.fromList(
-      Uint8List.sublistView(_answer, answer.at, _written[0]),
+      Uint8List.sublistView(_answer, answer.at, _numbers[0]),
     );
     final input = NodeReader(bytes);
     final offsets = Int32List(input.uint());
@@ -463,14 +507,16 @@ final class NativeNodeDoc implements NodeSource, Finalizable {
   /// of this class or a panic of the engine gives.
   NodeReader _answered(int code) {
     if (code == _room) {
-      _answer = Uint8List(_written[0]);
+      final length = _numbers[0];
+      _answerAt = malloc<Uint8>(length);
+      _answer = _answerAt.asTypedList(length, finalizer: malloc.nativeFree);
       _reader = NodeReader(_answer);
       _check(
         opaldbDocAnswer(
           _handle,
-          _answer.address,
+          _answerAt,
           _answer.length,
-          _written.address,
+          _writtenAt,
         ),
       );
     } else {
@@ -488,6 +534,23 @@ final class NativeNodeDoc implements NodeSource, Finalizable {
     final writer = _writers[input.uint() - 1];
     final wall = input.uint();
     return OdbStamp(wall, input.uint(), writer);
+  }
+
+  /// The code [call] gives for [bytes], copied to native memory, the place
+  /// it is handed, so that a call that is no leaf takes them while the
+  /// collector moves the objects of Dart.
+  int _across(Uint8List bytes, int Function(Pointer<Uint8> at) call) {
+    if (bytes.length <= _keptQuery) {
+      _outgoing.setAll(0, bytes);
+      return call(_outgoingAt);
+    }
+    final at = malloc<Uint8>(bytes.length);
+    try {
+      at.asTypedList(bytes.length).setAll(0, bytes);
+      return call(at);
+    } finally {
+      malloc.free(at);
+    }
   }
 
   /// [code], or a [StateError] for a negative one.

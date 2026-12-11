@@ -114,9 +114,13 @@ final class FoldersOdb<T> {
   /// by the first file saved in it.
   ///
   /// Throws an [ArgumentError] when [key] is no plain name, as
-  /// [checkTreeKey] says.
+  /// [checkTreeKey] says, or another spelling of a key that holds a file
+  /// ([checkNewTreeKey]).
   T operator [](String key) {
     checkTreeKey(key);
+    if (!_trees.containsKey(key) && (_root?.isExists.value ?? true)) {
+      checkNewTreeKey(key, keys);
+    }
     return _trees.putIfAbsent(key, () => _at(p.join(_keysFolder.path, key)));
   }
 

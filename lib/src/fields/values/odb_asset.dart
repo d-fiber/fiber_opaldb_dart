@@ -33,6 +33,7 @@ import 'dart:typed_data';
 import 'package:crypto/crypto.dart' as crypto;
 import 'package:meta/meta.dart';
 import 'package:opaldb/src/fields/values/file_digest.dart';
+import 'package:opaldb/src/journal/durable_temporary.dart';
 import 'package:opaldb/src/media/asset_fetch.dart';
 import 'package:opaldb/src/media/asset_form.dart';
 import 'package:path/path.dart' as p;
@@ -415,7 +416,7 @@ final class OdbAsset {
   /// folder of the system, which the caller removes.
   File _unpacked(StoredAsset stored) {
     final plain = File(p.join(_staging.path, '${_unique()}.plain'));
-    stored.unpackTo(plain);
+    stored.unpackTo(plain, size: size);
     return plain;
   }
 
@@ -467,7 +468,7 @@ final class OdbAsset {
       throw StateError('$name holds no bytes to write into the tree.');
     }
     Directory(folder).createSync(recursive: true);
-    final temporary = File(p.join(folder, '.$sha256.tmp'));
+    final temporary = DurableTemporary.beside(p.join(folder, '.$sha256.tmp'));
     if (bytes != null) {
       temporary.writeAsBytesSync(bytes, flush: true);
     } else if (FileDigest.copy(file!, temporary).sha256 != sha256) {

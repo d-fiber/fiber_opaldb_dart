@@ -379,6 +379,20 @@ void main() {
       final content = library.getSync();
       expect(() => content.loans('a/b'), throwsArgumentError);
       expect(() => content.member('.hidden'), throwsArgumentError);
+      expect(() => content.loans('NUL'), throwsArgumentError);
+      expect(() => content.member('a.'), throwsArgumentError);
+    });
+
+    test('refuses a key that a held one spells otherwise', () {
+      // Arrange
+      final content = library.getSync()..member('zoe');
+
+      // Act
+      void cased() => content.member('ZOE');
+
+      // Assert
+      expect(cased, throwsArgumentError);
+      expect(() => content.member('zoe'), returnsNormally);
     });
 
     test('saves nothing of a content built rather than read', () async {
