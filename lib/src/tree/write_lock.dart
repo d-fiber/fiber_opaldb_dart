@@ -1,0 +1,229 @@
+// Copyright (C) 2026 Fiber
+//
+// All rights reserved. This script, including its code and logic, is the
+// exclusive property of Fiber. Redistribution, reproduction,
+// or modification of any part of this script is strictly prohibited
+// without prior written permission from Fiber.
+//
+// Conditions of use:
+// - The code may not be copied, duplicated, or used, in whole or in part,
+//   for any purpose without explicit authorization.
+// - Redistribution of this code, with or without modification, is not
+//   permitted unless expressly agreed upon by Fiber.
+// - The name "Fiber" and any associated branding, logos, or
+//   trademarks may not be used to endorse or promote derived products
+//   or services without prior written approval.
+//
+// Disclaimer:
+// THIS SCRIPT AND ITS CODE ARE PROVIDED "AS IS" WITHOUT WARRANTY OF ANY KIND,
+// EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE, OR NON-INFRINGEMENT. IN NO EVENT SHALL
+// Fiber BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL,
+// EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING BUT NOT LIMITED TO LOSS OF USE,
+// DATA, PROFITS, OR BUSINESS INTERRUPTION) ARISING OUT OF OR RELATED TO THE USE
+// OR INABILITY TO USE THIS SCRIPT, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+//
+// Unauthorized copying or reproduction of this script, in whole or in part,
+// is a violation of applicable intellectual property laws and will result
+// in legal action.
+
+import 'dart:async';
+import 'dart:ffi';
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:ffi/ffi.dart';
+import 'package:opaldb/src/journal/disk_sync.dart';
+import 'package:opaldb/src/tree/native.dart';
+import 'package:path/path.dart' as p;
+
+/// The lock of one file of a tree, held by one writer at a time across the
+/// isolates and the processes of the machine.
+///
+/// A save reads the date of a file, compares it with its read and writes; two
+/// writers doing that at once would both see the old date and the second
+/// would erase the first's change. The lock makes the comparison and the write
+/// one step. Within an isolate, the holders of a path wait in turn; across
+/// the isolates and the processes, an exclusive lock on a file of the
+/// system's temporary folder, named after the path, makes them wait too.
+/// The lock file stays out of the tree, so the tree holds nothing but its
+/// XML files.
+///
+/// The lock is the engine's (`opaldb_lock_take` of `opaldb-ffi`), a lock
+/// of the open file, `fcntl(F_OFD_SETLK)`: the lock of the process that
+/// `RandomAccessFile.lock` takes is given to every isolate of the program
+/// alike, so two isolates writing one journal at once would mix their
+/// writes. The engine's lock excludes two isolates as it excludes two
+/// programs, a program holding the lock of the process included. An
+/// isolate never blocks its thread on it: it tries, and tries again a
+/// moment later while another holder has it.
+///
+/// ```dart
+/// await WriteLock('my.library/bookstore.xml').hold(() => write());
+/// ```
+final class WriteLock {
+  /// The lock of [path], the same instance for every spelling of it.
+  factory WriteLock(String path) {
+    final canonical = p.canonicalize(path);
+    return _locks.putIfAbsent(canonical, () => WriteLock._(canonical));
+  }
+
+  /// The lock of the canonical [_path].
+  WriteLock._(this._path);
+
+  /// The canonical path the lock guards.
+  final String _path;
+
+  /// The end of the last holding asked for, which the next one waits for.
+  Future<void> _holding = Future.value();
+
+  /// Runs [action] while holding the lock, and returns what it returns.
+  ///
+  /// The lock is given back when [action] ends, by a value or by an error,
+  /// and the error goes on to the caller. An [action] that holds the same
+  /// lock again waits for itself forever.
+  Future<T> hold<T>(FutureOr<T> Function() action) {
+    final previous = _holding;
+    final done = Completer<void>();
+    _holding = done.future;
+    return previous.then((_) async {
+      try {
+        final held = await _take();
+        try {
+          return await action();
+        } finally {
+          opaldbLockGiveBack(held);
+        }
+      } finally {
+        done.complete();
+      }
+    });
+  }
+
+  /// Takes the lock of the engine for [_path], trying again after a wait
+  /// that grows from one millisecond to [_longestWait] while another
+  /// holder has it, and gives the number that names it.
+  ///
+  /// Throws a [FileSystemException] when the lock file cannot be created
+  /// or locked.
+  Future<int> _take() async {
+    var wait = const Duration(milliseconds: 1);
+    while (true) {
+      final taken = using((arena) {
+        final held = arena<Uint64>();
+        final code = opaldbLockTake(
+          _path.toNativeUtf8(allocator: arena).cast(),
+          held,
+        );
+        return code == 1 ? held.value : code;
+      });
+      if (taken > 0) return taken;
+      if (taken < 0) {
+        throw FileSystemException(
+          'The lock of this file could not be taken',
+          _path,
+        );
+      }
+      await Future<void>.delayed(wait);
+      if (wait < _longestWait) wait *= 2;
+    }
+  }
+
+  /// The longest wait between two tries of a lock another holder has.
+  static const _longestWait = Duration(milliseconds: 50);
+
+  /// The lock of each canonical path of this isolate.
+  static final Map<String, WriteLock> _locks = {};
+}
+
+/// Writes [text] into [file] in one step, as [replaceFileAtomically] does,
+/// and leaves alone a [file] that already holds [text], so its date does not
+/// move for nothing.
+///
+/// It reads [file] to compare; a caller that knows the file holds another
+/// text calls [replaceFileAtomically] instead.
+///
+/// ```dart
+/// writeFileAtomically(File('my.library/bookstore.xml'), text);
+/// ```
+void writeFileAtomically(File file, String text) {
+  if (file.existsSync() && file.readAsStringSync() == text) return;
+  replaceFileAtomically(file, text);
+}
+
+/// Writes [text] into [file] in one step, without reading it first: a reader
+/// sees the old text or the new one, never half of it.
+///
+/// The text goes into a hidden file beside [file], `.<name>.tmp`, forced to
+/// the disk past the cache of the drive, then replaces it by a rename,
+/// which a file system does at once, and the folder is forced too
+/// ([DiskSync]), so that a power cut leaves the old text or the new one. The
+/// folders of [file] are created when missing.
+///
+/// ```dart
+/// replaceFileAtomically(File('my.library/bookstore.xml'), text);
+/// ```
+void replaceFileAtomically(File file, String text) {
+  file.parent.createSync(recursive: true);
+  final hidden = File(p.join(file.parent.path, '.${p.basename(file.path)}.tmp'))
+    ..writeAsStringSync(text);
+  DiskSync.file(hidden);
+  hidden.renameSync(file.path);
+  DiskSync.folder(file.parent);
+}
+
+/// Writes [bytes] into [file] in one step, as [replaceBytesAtomically]
+/// does, and leaves alone a [file] that already holds [bytes].
+///
+/// It reads [file] to compare; a caller that knows the file holds other
+/// bytes calls [replaceBytesAtomically] instead.
+///
+/// ```dart
+/// writeBytesAtomically(File('my.library/bookstore.xml'), bytes);
+/// ```
+void writeBytesAtomically(File file, Uint8List bytes) {
+  if (file.existsSync() && sameBytes(file.readAsBytesSync(), bytes)) return;
+  replaceBytesAtomically(file, bytes);
+}
+
+/// Writes [bytes] into [file] in one step, without reading it first, by a
+/// hidden file beside it renamed over it, as [replaceFileAtomically] writes
+/// a text.
+///
+/// ```dart
+/// replaceBytesAtomically(File('my.library/bookstore.xml'), bytes);
+/// ```
+void replaceBytesAtomically(File file, Uint8List bytes) {
+  file.parent.createSync(recursive: true);
+  final hidden = File(p.join(file.parent.path, '.${p.basename(file.path)}.tmp'))
+    ..writeAsBytesSync(bytes);
+  DiskSync.file(hidden);
+  hidden.renameSync(file.path);
+  DiskSync.folder(file.parent);
+}
+
+/// Whether [first] and [second] hold the same bytes, compared eight at a
+/// time where both start on a boundary of eight.
+///
+/// ```dart
+/// sameBytes(Uint8List.fromList([1, 2]), Uint8List.fromList([1, 2])); // true
+/// ```
+bool sameBytes(Uint8List first, Uint8List second) {
+  if (identical(first, second)) return true;
+  final length = first.length;
+  if (length != second.length) return false;
+  var index = 0;
+  if (first.offsetInBytes % 8 == 0 && second.offsetInBytes % 8 == 0) {
+    final words = length ~/ 8;
+    final a = Uint64List.view(first.buffer, first.offsetInBytes, words);
+    final b = Uint64List.view(second.buffer, second.offsetInBytes, words);
+    for (var word = 0; word < words; word++) {
+      if (a[word] != b[word]) return false;
+    }
+    index = words * 8;
+  }
+  for (; index < length; index++) {
+    if (first[index] != second[index]) return false;
+  }
+  return true;
+}

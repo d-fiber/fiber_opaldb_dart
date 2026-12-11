@@ -1,0 +1,374 @@
+// Copyright (C) 2026 Fiber
+//
+// All rights reserved. This script, including its code and logic, is the
+// exclusive property of Fiber. Redistribution, reproduction,
+// or modification of any part of this script is strictly prohibited
+// without prior written permission from Fiber.
+//
+// Conditions of use:
+// - The code may not be copied, duplicated, or used, in whole or in part,
+//   for any purpose without explicit authorization.
+// - Redistribution of this code, with or without modification, is not
+//   permitted unless expressly agreed upon by Fiber.
+// - The name "Fiber" and any associated branding, logos, or
+//   trademarks may not be used to endorse or promote derived products
+//   or services without prior written approval.
+//
+// Disclaimer:
+// THIS SCRIPT AND ITS CODE ARE PROVIDED "AS IS" WITHOUT WARRANTY OF ANY KIND,
+// EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE, OR NON-INFRINGEMENT. IN NO EVENT SHALL
+// Fiber BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL,
+// EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING BUT NOT LIMITED TO LOSS OF USE,
+// DATA, PROFITS, OR BUSINESS INTERRUPTION) ARISING OUT OF OR RELATED TO THE USE
+// OR INABILITY TO USE THIS SCRIPT, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+//
+// Unauthorized copying or reproduction of this script, in whole or in part,
+// is a violation of applicable intellectual property laws and will result
+// in legal action.
+
+import 'dart:math';
+
+import 'package:opaldb/opaldb.dart';
+import 'package:opaldb/src/identity/odb_stamp.dart';
+import 'package:opaldb/src/nodes/doc/native_node_doc.dart';
+import 'package:opaldb/src/nodes/doc/node_doc.dart';
+import 'package:opaldb/src/nodes/doc/node_source.dart';
+import 'package:opaldb/src/nodes/ops/node_entry.dart';
+import 'package:opaldb/src/nodes/ops/node_field.dart';
+import 'package:opaldb/src/nodes/ops/node_op.dart';
+import 'package:opaldb/src/nodes/ops/node_value.dart';
+import 'package:opaldb/src/nodes/view/node_reach.dart';
+import 'package:test/test.dart';
+
+import '../../../example/tree/library.dart';
+import '../builder/models/matrix.dart';
+import '../model/rendering_test.dart' show Change, Draw;
+import 'node_convergence_test.dart'
+    show Writer, created, pageRoundTrip, roundTrip;
+
+abstract interface class Reads {
+  NodeId? get root;
+  NodeValue valueOf(NodeId node, String field);
+  List<NodeId> orderOf(NodeId node, String field);
+  NodeId? slotOf(NodeId node, String field, [String key = '']);
+  List<NodeEntry> keysOf(NodeId node, String field);
+}
+
+final class StampedValue {
+  const StampedValue(this.stamp, this.value);
+
+  final OdbStamp stamp;
+
+  final NodeValue value;
+}
+
+final class StampedPlace {
+  const StampedPlace(this.stamp, this.place);
+
+  final OdbStamp stamp;
+
+  final NodePlace place;
+}
+
+final class Reference implements Reads {
+  final created = <NodeId>{};
+  final values = <NodeField, StampedValue>{};
+  final places = <NodeId, StampedPlace>{};
+  final removed = <NodeId>{};
+  NodeRootOp? rootWrite;
+
+  void apply(NodeOp op) {
+    switch (op) {
+      case NodeCreateOp(:final id, :final place, values: final held):
+        created.add(id);
+        if (place != null) _place(id, id, place);
+        for (final MapEntry(:key, :value) in held.entries) {
+          _set(id, key, id, value);
+        }
+        op.inner.forEach(apply);
+      case NodeSetOp(:final stamp, :final node, :final field, :final value):
+        _set(node, field, stamp, value);
+      case NodePlaceOp(:final stamp, :final node, :final place):
+        _place(node, stamp, place);
+      case NodeRemoveOp(:final node):
+        removed.add(node);
+      case NodeRootOp(:final stamp):
+        if (rootWrite == null || stamp.isAfter(rootWrite!.stamp)) {
+          rootWrite = op;
+        }
+    }
+  }
+
+  void _set(NodeId node, String field, OdbStamp stamp, NodeValue value) {
+    final key = NodeField(node, field);
+    final held = values[key];
+    if (held == null || stamp.isAfter(held.stamp)) {
+      values[key] = StampedValue(stamp, value);
+    }
+  }
+
+  void _place(NodeId node, OdbStamp stamp, NodePlace place) {
+    final held = places[node];
+    if (held == null || stamp.isAfter(held.stamp)) {
+      places[node] = StampedPlace(stamp, place);
+    }
+  }
+
+  Iterable<NodeId> _placedIn(NodeId parent, String field) => [
+    for (final id in created)
+      if (places[id]?.place case final place?
+          when place.parent == parent && place.field == field)
+        id,
+  ];
+
+  @override
+  NodeId? get root => rootWrite?.root;
+
+  @override
+  NodeValue valueOf(NodeId node, String field) =>
+      values[NodeField(node, field)]?.value;
+
+  @override
+  List<NodeId> orderOf(NodeId node, String field) =>
+      [
+        for (final id in _placedIn(node, field))
+          if (!removed.contains(id)) id,
+      ]..sort((a, b) {
+        final order = places[a]!.place.key.compareTo(places[b]!.place.key);
+        return order != 0 ? order : a.compareTo(b);
+      });
+
+  @override
+  NodeId? slotOf(NodeId node, String field, [String key = '']) {
+    NodeId? winner;
+    for (final id in _placedIn(node, field)) {
+      if (places[id]!.place.key != key) continue;
+      if (winner == null || places[id]!.stamp.isAfter(places[winner]!.stamp)) {
+        winner = id;
+      }
+    }
+    return winner == null || removed.contains(winner) ? null : winner;
+  }
+
+  @override
+  List<NodeEntry> keysOf(NodeId node, String field) {
+    final keys = {
+      for (final id in _placedIn(node, field)) places[id]!.place.key,
+    };
+    return [
+      for (final key in keys)
+        if (slotOf(node, field, key) case final id?) NodeEntry(id, key),
+    ]..sort((a, b) => places[a.id]!.stamp.compareTo(places[b.id]!.stamp));
+  }
+}
+
+final class Subject implements Reads {
+  Subject(this.doc);
+
+  final NodeSource doc;
+
+  @override
+  NodeId? get root => doc.root;
+
+  @override
+  NodeValue valueOf(NodeId node, String field) => doc.valueOf(node, field);
+
+  @override
+  List<NodeId> orderOf(NodeId node, String field) => [
+    for (final NodeEntry(:id) in doc.orderOf(node, field)) id,
+  ];
+
+  @override
+  NodeId? slotOf(NodeId node, String field, [String key = '']) =>
+      doc.slotOf(node, field, key);
+
+  @override
+  List<NodeEntry> keysOf(NodeId node, String field) => doc.keysOf(node, field);
+}
+
+List<Object?> visible<M extends Object>(OdbModelType<M> type, Reads reads) {
+  final root = reads.root;
+  return root == null ? const ['none'] : _visible(type, root, reads);
+}
+
+List<Object?> _visible<M extends Object>(
+  OdbModelType<M> type,
+  NodeId id,
+  Reads reads,
+) {
+  final out = <Object?>[id];
+  final walk = _Visible<M>(id, reads, out);
+  for (final field in type.fields) {
+    field.accept(walk);
+  }
+  return out;
+}
+
+final class _Visible<M extends Object> implements OdbFieldVisitor<M, void> {
+  _Visible(this.id, this.reads, this.out);
+
+  final NodeId id;
+  final Reads reads;
+  final List<Object?> out;
+
+  Object? _held<C extends Object>(OdbModelKind<C> kind, NodeId node) {
+    final type = kind.asType;
+    return type == null
+        ? [node, reads.valueOf(node, '')]
+        : _visible(type, node, reads);
+  }
+
+  @override
+  void value<T extends Object>(OdbValueField<M, T> field) =>
+      out.add([field.xmlName, reads.valueOf(id, field.xmlName)]);
+
+  @override
+  void object<C extends Object>(OdbObjectField<M, C> field) {
+    if (field.isSealed) {
+      out.add([field.xmlName, reads.valueOf(id, field.xmlName)]);
+      return;
+    }
+    final child = reads.slotOf(id, field.xmlName);
+    out.add([field.xmlName, if (child != null) _held(field.kind, child)]);
+  }
+
+  @override
+  void valueList<V extends Object>(OdbValueListField<M, V> field) => out.add([
+    field.xmlName,
+    [
+      for (final entry in reads.orderOf(id, field.xmlName))
+        [entry, reads.valueOf(entry, '')],
+    ],
+  ]);
+
+  @override
+  void modelList<C extends Object>(OdbModelListField<M, C> field) => out.add([
+    field.xmlName,
+    [
+      for (final entry in reads.orderOf(id, field.xmlName))
+        _held(field.kind, entry),
+    ],
+  ]);
+
+  @override
+  void valueMap<K extends Object, V extends Object>(
+    OdbValueMapField<M, K, V> field,
+  ) => out.add([
+    field.xmlName,
+    [
+      for (final NodeEntry(:key, id: node) in reads.keysOf(id, field.xmlName))
+        [key, node, reads.valueOf(node, '')],
+    ],
+  ]);
+
+  @override
+  void modelMap<K extends Object, V extends Object>(
+    OdbModelMapField<M, K, V> field,
+  ) => out.add([
+    field.xmlName,
+    [
+      for (final NodeEntry(:key, id: node) in reads.keysOf(id, field.xmlName))
+        [key, _held(field.kind, node)],
+    ],
+  ]);
+}
+
+NodeDoc pagedAgain<M extends Object>(
+  OdbModelType<M> type,
+  NodeDoc doc,
+  int pageSize, {
+  bool forget = false,
+}) {
+  final NodeCompaction(ops: rest, :pages) = doc.compactedInPages(
+    pageSize: pageSize,
+    reach: () => doc.exists ? reachedNodes(type, doc) : null,
+    forget: forget ? (_) => true : null,
+  );
+  final again = NodeDoc();
+  roundTrip(rest).forEach(again.apply);
+  pages.map(pageRoundTrip).forEach(again.addPage);
+  return again;
+}
+
+void checkAgainstReference<M extends Object>(
+  OdbModelType<M> type,
+  List<NodeOp> Function(int seed) start,
+  void Function(Change change, M copy) edit,
+  int seeds,
+) {
+  for (var seed = 0; seed < seeds; seed++) {
+    final random = Random(seed);
+    final change = Change(seed);
+    final first = start(seed);
+    final writers = [
+      for (final id in ['a', 'b', 'c']) Writer(type, id, first),
+    ];
+    final all = [...first];
+    for (var round = 0; round < 3; round++) {
+      for (final writer in writers) {
+        all.addAll(writer.change((copy) => edit(change, copy)));
+      }
+      for (final writer in writers) {
+        final others = [for (final other in writers) ...other.made];
+        writer.receive(others..shuffle(random));
+      }
+    }
+    final reference = Reference();
+    all.forEach(reference.apply);
+    final expected = visible(type, reference);
+    final delivered = [...all, ...all.take(all.length ~/ 4)]..shuffle(random);
+    var doc = NodeDoc();
+    for (var at = 0; at < delivered.length; at++) {
+      doc.apply(delivered[at]);
+      if (random.nextInt(40) == 0) {
+        doc = pagedAgain(type, doc, 2 + random.nextInt(4));
+      }
+    }
+    expect(
+      visible(type, Subject(doc)),
+      expected,
+      reason: 'seed $seed, every operation delivered',
+    );
+    final native = NativeNodeDoc();
+    delivered.forEach(native.apply);
+    expect(
+      visible(type, Subject(native)),
+      expected,
+      reason: 'seed $seed, every operation delivered to the engine',
+    );
+    final compacted = pagedAgain(type, doc, 2 + random.nextInt(4));
+    expect(
+      visible(type, Subject(compacted)),
+      expected,
+      reason: 'seed $seed, compacted in pages',
+    );
+    expect(
+      visible(type, Subject(pagedAgain(type, compacted, 3, forget: true))),
+      expected,
+      reason: 'seed $seed, its removals forgotten',
+    );
+  }
+}
+
+void main() {
+  group('a document', () {
+    test('reads as the reference reads every bookstore', () {
+      checkAgainstReference(
+        $BookstoreOdb.odbType,
+        (seed) => created($BookstoreOdb.odbType, Draw(seed).bookstore()),
+        (change, copy) => change.books(copy),
+        300,
+      );
+    });
+
+    test('reads as the reference reads every shape of field', () {
+      checkAgainstReference(
+        $ShapesOdb.odbType,
+        (seed) => created($ShapesOdb.odbType, Draw(seed).shapes()),
+        (change, copy) => change.shapes(copy),
+        300,
+      );
+    });
+  });
+}

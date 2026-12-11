@@ -1,0 +1,210 @@
+// Copyright (C) 2026 Fiber
+//
+// All rights reserved. This script, including its code and logic, is the
+// exclusive property of Fiber. Redistribution, reproduction,
+// or modification of any part of this script is strictly prohibited
+// without prior written permission from Fiber.
+//
+// Conditions of use:
+// - The code may not be copied, duplicated, or used, in whole or in part,
+//   for any purpose without explicit authorization.
+// - Redistribution of this code, with or without modification, is not
+//   permitted unless expressly agreed upon by Fiber.
+// - The name "Fiber" and any associated branding, logos, or
+//   trademarks may not be used to endorse or promote derived products
+//   or services without prior written approval.
+//
+// Disclaimer:
+// THIS SCRIPT AND ITS CODE ARE PROVIDED "AS IS" WITHOUT WARRANTY OF ANY KIND,
+// EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE, OR NON-INFRINGEMENT. IN NO EVENT SHALL
+// Fiber BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL,
+// EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING BUT NOT LIMITED TO LOSS OF USE,
+// DATA, PROFITS, OR BUSINESS INTERRUPTION) ARISING OUT OF OR RELATED TO THE USE
+// OR INABILITY TO USE THIS SCRIPT, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+//
+// Unauthorized copying or reproduction of this script, in whole or in part,
+// is a violation of applicable intellectual property laws and will result
+// in legal action.
+
+// GENERATED CODE - DO NOT MODIFY BY HAND
+import 'package:opaldb/opaldb.dart';
+
+import 'gallery_tree.dart';
+
+final OdbModelType<Gallery> _$GalleryType = OdbModelType(
+  'Gallery',
+  Gallery.new,
+  () => [
+    OdbValueField<Gallery, String>(
+      'title',
+      (Gallery model) => model.title,
+      const OdbStringCodec(),
+      isAttribute: true,
+      isRequired: false,
+    ),
+    OdbValueField<Gallery, OdbAsset>(
+      'cover',
+      (Gallery model) => model.cover,
+      const OdbAssetCodec(),
+      isRequired: false,
+    ),
+    OdbValueListField<Gallery, OdbAsset>(
+      'scans',
+      (Gallery model) => model.scans,
+      'scan',
+      const OdbAssetCodec(),
+    ),
+  ],
+  rootName: 'gallery',
+);
+Gallery readGallery(XmlElement element) => readXmlModel(_$GalleryType, element);
+
+extension $GalleryOdb on Gallery {
+  static OdbModelType<Gallery> get odbType => _$GalleryType;
+  XmlElement toXml() => writeXmlModel(_$GalleryType, this);
+}
+
+final class GalleryOf {
+  const GalleryOf({this.title, this.cover, this.scans = const []});
+  final String? title;
+  final OdbAsset? cover;
+  final List<OdbAsset> scans;
+  Gallery toModel() => Gallery()
+    ..title.set(title)
+    ..cover.set(cover)
+    ..scans.setModels(scans);
+}
+
+extension $GalleryOfField on ObjectOdb<Gallery> {
+  void set(GalleryOf entry) => setModel(entry.toModel());
+}
+
+extension $GalleryOfOptional on OptionalObjectOdb<Gallery> {
+  void set(GalleryOf? entry) => setModel(entry?.toModel());
+}
+
+extension $GalleryOfList on ListOdb<Gallery> {
+  void add(GalleryOf entry) => addModel(entry.toModel());
+  void addAll(Iterable<GalleryOf> entries) =>
+      addAllModels([for (final entry in entries) entry.toModel()]);
+  void insert(int index, GalleryOf entry) =>
+      insertModel(index, entry.toModel());
+  void set(Iterable<GalleryOf> entries) =>
+      setModels([for (final entry in entries) entry.toModel()]);
+}
+
+extension $GalleryOfMap<K> on MapOdb<K, Gallery> {
+  void set(Map<K, GalleryOf> entries) => setModels({
+    for (final entry in entries.entries) entry.key: entry.value.toModel(),
+  });
+}
+
+extension $GalleryOfMapEntry<K> on MapOdbEntry<K, Gallery> {
+  void set(GalleryOf entry) => setModel(entry.toModel());
+}
+
+final class $Museum implements Museum {
+  $Museum();
+  final _slot = OdbTreeSlot('Museum');
+  OdbTreeRoot get _root => _slot.root;
+  String get _folder => _root.folder;
+  late final OdbExists _exists = _root.isExists;
+  @override
+  late final FileOdb<Gallery> gallery = FileOdb(
+    _folder,
+    'gallery.xml',
+    read: readGallery,
+    write: (model) => model.toXml(),
+    empty: Gallery.new,
+    root: _root,
+    codec: OdbFileCodec<Gallery>($GalleryOdb.odbType),
+  );
+  Iterable<FileOdb<Object?>> treeFiles() sync* {
+    yield gallery;
+  }
+
+  late final _watch = FileWatch<MuseumContent>(
+    () => _root.stampOf(_folder),
+    _read,
+  );
+  MuseumContent _read() {
+    final snapshot = OdbSnapshot();
+    final content = MuseumContent.readFrom(this, snapshot);
+    snapshot.saveWith(_root.autosave, (write) => content._writeTo(this, write));
+    content._live(snapshot.edited);
+    return content;
+  }
+}
+
+extension $MuseumTree on Museum {
+  MuseumContent getSync() => (this as $Museum)._read();
+  Future<MuseumContent> get() async => getSync();
+  MuseumContent get value => (this as $Museum)._watch.value;
+  Stream<MuseumContent> get stream => (this as $Museum)._watch.stream;
+  OdbExists get isExists => (this as $Museum)._exists;
+  OdbFlag get isInitialized => (this as $Museum)._slot.isInitialized;
+  OdbSync get sync => (this as $Museum)._root.sync;
+  Stream<OdbSaveState> get saveState => (this as $Museum)._root.autosave.states;
+  Future<void> flush() => (this as $Museum)._root.autosave.flush();
+  Stream<OdbSyncState> get syncState => (this as $Museum)._root.sync.states;
+  Future<bool> initialize({
+    required String path,
+    String? privateKey,
+    OdbWriter? writer,
+    int? assetLimit,
+  }) => (this as $Museum)._slot.initialize(
+    path: path,
+    privateKey: privateKey,
+    writer: writer,
+    assetLimit: assetLimit,
+  );
+  OdbLayout get layout =>
+      const OdbLayout([OdbLayoutFile('gallery.xml', 'Gallery')]);
+  Future<void> create({required GalleryOf gallery}) => createFiles(
+    (this as $Museum)._root,
+    (this as $Museum)._folder,
+    [OdbNewFile(this.gallery, gallery.toModel())],
+  );
+  List<String> check() => [
+    for (final path in layout.unknownFiles((this as $Museum)._folder))
+      '$path is read by no part of the tree.',
+  ];
+  Future<void> exportXml({required String path}) => exportFiles(
+    (this as $Museum).treeFiles(),
+    from: (this as $Museum)._root.folder,
+    to: path,
+  );
+}
+
+final class MuseumContent {
+  MuseumContent() {
+    registerContent(
+      this,
+      write: (tree, write) => _writeTo(tree as Museum, write),
+      live: _live,
+    );
+  }
+  factory MuseumContent.readFrom(Museum tree, OdbSnapshot snapshot) {
+    final content = MuseumContent()
+      ..gallery.setModel(snapshot.read(tree.gallery));
+    return content;
+  }
+  final gallery = OdbFileContent<Gallery, GalleryOf>(
+    Gallery(),
+    (description) => description.toModel(),
+  );
+  void remove() => OdbFolders.remove(this);
+  void _writeTo(Museum tree, OdbTreeWrite write) {
+    write.file(tree.gallery, gallery.value);
+  }
+
+  // ignore: use_setters_to_change_properties
+  void _live(void Function() onEdited) {
+    gallery.onEdited = onEdited;
+  }
+}
+
+const $MuseumSchema =
+    '01010e47616c6c6572790e67616c6c65727903000a7469746c650100000a636f'
+    '7665720009020a7363616e73087363616e09';

@@ -1,0 +1,234 @@
+// Copyright (C) 2026 Fiber
+//
+// All rights reserved. This script, including its code and logic, is the
+// exclusive property of Fiber. Redistribution, reproduction,
+// or modification of any part of this script is strictly prohibited
+// without prior written permission from Fiber.
+//
+// Conditions of use:
+// - The code may not be copied, duplicated, or used, in whole or in part,
+//   for any purpose without explicit authorization.
+// - Redistribution of this code, with or without modification, is not
+//   permitted unless expressly agreed upon by Fiber.
+// - The name "Fiber" and any associated branding, logos, or
+//   trademarks may not be used to endorse or promote derived products
+//   or services without prior written approval.
+//
+// Disclaimer:
+// THIS SCRIPT AND ITS CODE ARE PROVIDED "AS IS" WITHOUT WARRANTY OF ANY KIND,
+// EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE, OR NON-INFRINGEMENT. IN NO EVENT SHALL
+// Fiber BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL,
+// EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING BUT NOT LIMITED TO LOSS OF USE,
+// DATA, PROFITS, OR BUSINESS INTERRUPTION) ARISING OUT OF OR RELATED TO THE USE
+// OR INABILITY TO USE THIS SCRIPT, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+//
+// Unauthorized copying or reproduction of this script, in whole or in part,
+// is a violation of applicable intellectual property laws and will result
+// in legal action.
+
+import 'package:opaldb/src/fields/values/sealed_value.dart';
+import 'package:opaldb/src/schema/odb_field.dart';
+import 'package:opaldb/src/schema/odb_map_names.dart';
+import 'package:opaldb/src/schema/odb_model_type.dart';
+import 'package:opaldb/src/schema/odb_value_codec.dart';
+import 'package:opaldb/src/xml/field_texts.dart';
+import 'package:opaldb/src/xml/writing.dart';
+import 'package:xml/xml.dart';
+
+/// The element of [model], of [type], named [name] or, for a root, after
+/// its own element.
+///
+/// The code generated for a model calls it from `toXml()`. The
+/// attributes come first, in the order of the fields, then one child
+/// element per field; an optional field without a value is left out, an
+/// empty list or map is an empty element, and a sealed field writes its
+/// sealed text.
+///
+/// Throws a [StateError] for a required field that holds no value
+/// (`Book.title holds no value: set it before writing.`), and for a sealed
+/// field set since its read, which only a save through its tree seals.
+///
+/// ```dart
+/// writeXmlModel(bookstoreType, store).toXmlString(); // <bookstore>...
+/// ```
+XmlElement writeXmlModel<M extends Object>(
+  OdbModelType<M> type,
+  M model, [
+  String? name,
+]) {
+  final writer = _ElementWriter(type, model);
+  type.visitFields(writer);
+  return XmlElement.tag(
+    name ?? type.rootName!,
+    attributes: writer.attributes,
+    children: writer.children,
+  );
+}
+
+/// The element of [model], of [kind], named [name].
+XmlElement writeKind<C extends Object>(
+  OdbModelKind<C> kind,
+  C model,
+  String name,
+) => switch (kind) {
+  final OdbModelType<C> type => writeXmlModel(type, model, name),
+  final OdbHandModel<C> hand => renamed(hand.toXml(model), name),
+};
+
+/// The element [name] that holds [value]: its attributes for a file, its
+/// text otherwise.
+XmlElement _valueElement<T extends Object>(
+  String name,
+  OdbValueCodec<T> codec,
+  T value,
+) => switch (codec.attributesOf(value)) {
+  final attributes? => XmlElement(XmlName.qualified(name), [
+    for (final MapEntry(key: attribute, value: text) in attributes.entries)
+      XmlAttribute(XmlName.qualified(attribute), text),
+  ]),
+  null => textElement(name, codec.format(value)),
+};
+
+/// Collects the attributes and the children of [model].
+final class _ElementWriter<M extends Object>
+    implements OdbFieldVisitor<M, void> {
+  /// The writer of [model], of [type].
+  _ElementWriter(this.type, this.model);
+
+  /// The type of [model].
+  final OdbModelType<M> type;
+
+  /// The model written.
+  final M model;
+
+  /// The attributes, in the order of the fields.
+  final attributes = <XmlAttribute>[];
+
+  /// The child elements, in the order of the fields.
+  final children = <XmlNode>[];
+
+  /// The sealed text [field] writes, or `null` for an optional one that
+  /// holds none.
+  String? _sealedText(
+    OdbField<M> field,
+    SealedValue<Object> holder,
+    bool isRequired,
+  ) => sealedTextToWrite(holder, type.labelOf(field), isRequired: isRequired);
+
+  /// The value [holder] of [field] holds, or `null` for an optional field
+  /// without one.
+  ///
+  /// Throws a [StateError] for a required field without a value.
+  C? _clearValue<C extends Object>(
+    OdbField<M> field,
+    SealedValue<C> holder,
+    bool isRequired,
+  ) {
+    final value = holder.clearValue;
+    if (value == null && isRequired) {
+      throw unsetFieldError(type.labelOf(field));
+    }
+    return value;
+  }
+
+  @override
+  void value<T extends Object>(OdbValueField<M, T> field) {
+    final holder = field.holderOf(model);
+    final name = field.xmlName;
+    if (field.isSealed) {
+      final text = _sealedText(field, holder, field.isRequired);
+      if (text == null) return;
+      if (field.isAttribute) {
+        attributes.add(XmlAttribute(XmlName.qualified(name), text));
+      } else {
+        children.add(textElement(name, text));
+      }
+      return;
+    }
+    final value = _clearValue(field, holder, field.isRequired);
+    if (value == null) return;
+    if (field.isAttribute) {
+      attributes.add(
+        XmlAttribute(XmlName.qualified(name), field.codec.format(value)),
+      );
+    } else {
+      children.add(_valueElement(name, field.codec, value));
+    }
+  }
+
+  @override
+  void object<C extends Object>(OdbObjectField<M, C> field) {
+    final holder = field.holderOf(model);
+    final name = field.xmlName;
+    if (field.isSealed) {
+      final text = _sealedText(field, holder, field.isRequired);
+      if (text != null) children.add(textElement(name, text));
+      return;
+    }
+    final value = _clearValue(field, holder, field.isRequired);
+    if (value != null) children.add(writeKind(field.kind, value, name));
+  }
+
+  @override
+  void valueList<V extends Object>(OdbValueListField<M, V> field) =>
+      children.add(
+        XmlElement.tag(
+          field.xmlName,
+          children: [
+            for (final entry in field.holderOf(model))
+              _valueElement(field.entryName, field.codec, entry),
+          ],
+        ),
+      );
+
+  @override
+  void modelList<C extends Object>(OdbModelListField<M, C> field) =>
+      children.add(
+        XmlElement.tag(
+          field.xmlName,
+          children: [
+            for (final entry in field.holderOf(model))
+              writeKind(field.kind, entry, field.entryName),
+          ],
+        ),
+      );
+
+  @override
+  void valueMap<K extends Object, V extends Object>(
+    OdbValueMapField<M, K, V> field,
+  ) => children.add(
+    XmlElement.tag(
+      field.xmlName,
+      children: [
+        for (final MapEntry(:key, :value) in field.holderOf(model).entries)
+          XmlElement.tag(
+            xmlMapEntryName,
+            children: [
+              textElement(xmlMapKeyName, field.keyCodec.format(key)),
+              _valueElement(xmlMapValueName, field.codec, value),
+            ],
+          ),
+      ],
+    ),
+  );
+
+  @override
+  void modelMap<K extends Object, V extends Object>(
+    OdbModelMapField<M, K, V> field,
+  ) => children.add(
+    XmlElement.tag(
+      field.xmlName,
+      children: [
+        for (final MapEntry(:key, :value) in field.holderOf(model).entries)
+          XmlElement.tag(
+            xmlMapEntryName,
+            children: [
+              textElement(xmlMapKeyName, field.keyCodec.format(key)),
+              writeKind(field.kind, value, xmlMapValueName),
+            ],
+          ),
+      ],
+    ),
+  );
+}

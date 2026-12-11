@@ -1,0 +1,334 @@
+// Copyright (C) 2026 Fiber
+//
+// All rights reserved. This script, including its code and logic, is the
+// exclusive property of Fiber. Redistribution, reproduction,
+// or modification of any part of this script is strictly prohibited
+// without prior written permission from Fiber.
+//
+// Conditions of use:
+// - The code may not be copied, duplicated, or used, in whole or in part,
+//   for any purpose without explicit authorization.
+// - Redistribution of this code, with or without modification, is not
+//   permitted unless expressly agreed upon by Fiber.
+// - The name "Fiber" and any associated branding, logos, or
+//   trademarks may not be used to endorse or promote derived products
+//   or services without prior written approval.
+//
+// Disclaimer:
+// THIS SCRIPT AND ITS CODE ARE PROVIDED "AS IS" WITHOUT WARRANTY OF ANY KIND,
+// EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE, OR NON-INFRINGEMENT. IN NO EVENT SHALL
+// Fiber BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL,
+// EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING BUT NOT LIMITED TO LOSS OF USE,
+// DATA, PROFITS, OR BUSINESS INTERRUPTION) ARISING OUT OF OR RELATED TO THE USE
+// OR INABILITY TO USE THIS SCRIPT, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+//
+// Unauthorized copying or reproduction of this script, in whole or in part,
+// is a violation of applicable intellectual property laws and will result
+// in legal action.
+
+import 'dart:io';
+
+import 'package:meta/meta.dart';
+import 'package:opaldb/src/crypto/odb_seal.dart';
+import 'package:opaldb/src/fields/values/sealed_value.dart';
+import 'package:opaldb/src/tree/file_odb.dart';
+import 'package:opaldb/src/tree/write_lock.dart';
+import 'package:path/path.dart' as p;
+import 'package:xml/xml.dart';
+
+/// The keys of a tree whose models hold fields marked `.sealed()`.
+///
+/// A tree keeps the public key in its own file, `crypto.xml` at the root of
+/// its folder, so that any writer seals a new value; the private key opens
+/// the values and stays with the caller, which gives it to the tree's
+/// `initialize`, which hands it to [initialize] here.
+/// Without it, a tree reads every file, leaves its sealed fields closed,
+/// writes them back as they are, and still seals a new value.
+///
+/// The pair always comes from the caller, which draws it with
+/// `OdbKeyPair.generate()` and keeps its private key: the first value sealed
+/// in a tree without `crypto.xml` writes the public key of the private key
+/// given, and refuses when none was given, since a pair drawn here would be
+/// one the caller never holds. The tree hands its private key to nobody, so
+/// a key held nowhere else is lost.
+///
+/// Every tree has one, built by its root and kept inside the generated
+/// code: the caller gives the key by the tree's `initialize` and changes
+/// it by its `rotateKey` and `resetKeys`, never through this object.
+///
+/// ```dart
+/// final key = OdbKeyPair.generate().privateKey;
+/// final library = Library();
+/// await library.initialize(path: 'my.library', privateKey: key); // true
+/// ```
+final class OdbCrypto {
+  /// The keys of a tree, holding [privateKey] when given.
+  OdbCrypto({String? privateKey}) : this._(_KeyState(privateKey), null);
+
+  /// The keys of [_state] for the tree of [_folder].
+  OdbCrypto._(this._state, this._folder);
+
+  /// The name of the file that holds the public key, at the root of a tree.
+  static const keyFile = 'crypto.xml';
+
+  /// The private key and the callback, shared by every tree the keys go to.
+  final _KeyState _state;
+
+  /// The folder of the tree whose `crypto.xml` holds the public key, or
+  /// `null` before a tree takes these keys.
+  final String? _folder;
+
+  /// The private key held, given by [initialize] or by a rotation, or
+  /// `null`.
+  @internal
+  String? get privateKey => _state.privateKey;
+
+  /// Gives the tree [privateKey], the private key of its pair in base64url,
+  /// and answers whether it holds it now.
+  ///
+  /// The public half is derived and compared with the one `crypto.xml`
+  /// holds: the key of another pair, or a text that is no key, is not kept,
+  /// and the sealed values stay sealed. A tree without `crypto.xml` yet
+  /// takes this key, whose public half its first sealed value writes.
+  ///
+  /// ```dart
+  /// await library.initialize(path: 'my.library', privateKey: 'not a key'); // false
+  /// ```
+  Future<bool> initialize({required String privateKey}) async {
+    final String derived;
+    try {
+      derived = OdbKeyPair.of(privateKey).publicKey;
+    } on FormatException {
+      return false;
+    }
+    final stored = publicKey;
+    if (stored != null && stored != derived) return false;
+    _state.privateKey = privateKey;
+    return true;
+  }
+
+  /// These keys for the tree at [folder], unless a tree took them already:
+  /// the folders of a tree share the public key of its root.
+  @internal
+  OdbCrypto boundTo(String folder) =>
+      _folder == null ? OdbCrypto._(_state, folder) : this;
+
+  /// The file of the public key.
+  File get _file => File(p.join(_folder!, keyFile));
+
+  /// The public key `crypto.xml` holds, or `null` when it is missing.
+  ///
+  /// Throws a [FormatException] when the file holds no public key.
+  @internal
+  String? get publicKey {
+    if (!_file.existsSync()) return null;
+    final key = XmlDocument.parse(
+      _file.readAsStringSync(),
+    ).rootElement.getAttribute('publicKey');
+    return key ??
+        (throw const FormatException('$keyFile holds no publicKey attribute.'));
+  }
+
+  /// The private key that opens this tree, or `null` when none is held.
+  ///
+  /// Throws an [OdbSealError] when the key held is not the one of this tree.
+  @internal
+  String? get openingKey {
+    final key = privateKey;
+    if (key == null) return null;
+    final stored = publicKey;
+    if (stored != null && OdbKeyPair.of(key).publicKey != stored) {
+      throw const OdbSealError(
+        'The private key is not the one of this tree: its public key in '
+        '$keyFile belongs to another pair.',
+      );
+    }
+    return key;
+  }
+
+  /// Throws a [StateError] when a value cannot be sealed: `crypto.xml` holds
+  /// no public key and no private key was given, which a write that seals
+  /// calls before it writes anything.
+  @internal
+  void requireSealing() {
+    if (publicKey == null && privateKey == null) {
+      throw StateError(
+        'A first sealed value needs the key of the tree: draw one with '
+        'OdbKeyPair.generate(), keep its privateKey and give it to '
+        'initialize(path: ..., privateKey: ...).',
+      );
+    }
+  }
+
+  /// Makes sure `crypto.xml` holds a public key, writing the one of
+  /// [privateKey], under the lock of the file.
+  ///
+  /// Throws a [StateError] when neither is there, as [requireSealing] says.
+  @internal
+  Future<void> ensurePublicKey() => WriteLock(_file.path).hold(() {
+    requireSealing();
+    if (publicKey != null) return;
+    _writePublicKey(OdbKeyPair.of(privateKey!).publicKey);
+  });
+
+  /// Writes the public key of [pair] and holds its private key, which a
+  /// rotation does once every file is sealed with it.
+  @internal
+  Future<void> replace(OdbKeyPair pair) => WriteLock(_file.path).hold(() {
+    _writePublicKey(pair.publicKey);
+    _state.privateKey = pair.privateKey;
+  });
+
+  /// Removes `crypto.xml` and forgets the private key, which a reset does
+  /// once every sealed value is gone.
+  @internal
+  Future<void> forget() => WriteLock(_file.path).hold(() {
+    if (_file.existsSync()) _file.deleteSync();
+    _state.privateKey = null;
+  });
+
+  /// Writes `crypto.xml` with [key].
+  void _writePublicKey(String key) => writeFileAtomically(
+    _file,
+    xmlFileText(
+      XmlElement.tag(
+        'crypto',
+        attributes: [XmlAttribute(const XmlName.qualified('publicKey'), key)],
+      ),
+    ),
+  );
+}
+
+/// The private key, which the copies of an [OdbCrypto] bound to the folders
+/// of one tree share.
+final class _KeyState {
+  /// The state holding [privateKey].
+  _KeyState(this.privateKey);
+
+  /// The private key held, or `null`.
+  String? privateKey;
+}
+
+/// One sealed field of a model, as the code generated for the model gives it
+/// to the tree that reads and writes the file.
+///
+/// The tree opens the field from its sealed text by [open] and seals the
+/// text [clear] gives, at [binding], the place of the field in the file, so
+/// a sealed text moved to another place does not open.
+final class OdbSealedPlace {
+  /// The field [field] at [binding].
+  const OdbSealedPlace(
+    this.field,
+    this.binding, {
+    required this.clear,
+    required this.open,
+  });
+
+  /// The field that holds the sealed text.
+  final SealedValue<Object> field;
+
+  /// The place of the field from the root element of its file
+  /// (`loan/book`), the associated data of its seal.
+  final String binding;
+
+  /// The text of the field's value in the clear, or `null` when it holds no
+  /// value.
+  final String? Function() clear;
+
+  /// Gives the field the value of the clear text it is given.
+  final void Function(String clear) open;
+}
+
+/// The key operations of a tree that holds sealed fields, which the
+/// generated `rotateKey` and `resetKeys` of the root of the tree call.
+///
+/// ```dart
+/// await library.rotateKey(privateKey: OdbKeyPair.generate().privateKey);
+/// await library.resetKeys(); // 2, every sealed value gone, and the keys
+/// ```
+final class OdbTreeCrypto {
+  /// The operations of the tree whose keys are [keys] and whose files that
+  /// hold sealed fields `files` lists.
+  OdbTreeCrypto(this.keys, this._files);
+
+  /// The keys of the tree.
+  final OdbCrypto keys;
+
+  /// The files of the tree whose models hold sealed fields, as they are now.
+  final Iterable<FileOdb<Object?>> Function() _files;
+
+  /// Seals every value of the tree under the pair of [privateKey], which the
+  /// caller drew and keeps, and which the tree holds from then on.
+  ///
+  /// Every file is read and opened before anything is written, so a value
+  /// that does not open stops the rotation with nothing changed. The files
+  /// are written first and `crypto.xml` last.
+  ///
+  /// Throws a [FormatException] when [privateKey] is no key, a [StateError]
+  /// when the tree holds no private key to open its values, and an
+  /// `OdbReadError` naming the first value that does not open.
+  Future<void> rotate({required String privateKey}) async {
+    final pair = OdbKeyPair.of(privateKey);
+    if (keys.privateKey == null) {
+      throw StateError(
+        'A rotation opens every sealed value: give the tree its private key.',
+      );
+    }
+    final read = [
+      for (final file in _files())
+        if (file.getSync() case final model?) _ReadFile(file, model),
+    ];
+    for (final _ReadFile(:file, :model) in read) {
+      for (final place in file.sealedPlacesOf(model)) {
+        if (place.clear() case final clear?) {
+          place.field.sealedAs(
+            sealText(clear, publicKey: pair.publicKey, binding: place.binding),
+          );
+        }
+      }
+    }
+    for (final _ReadFile(:file, :model) in read) {
+      await file.save(model);
+    }
+    await keys.replace(pair);
+  }
+
+  /// Drops every sealed value of the tree and its keys, without opening
+  /// anything, and returns how many values were dropped.
+  ///
+  /// It is the way back from a lost private key: the values are gone, the
+  /// other fields stay, and the next value sealed needs a new key, given by
+  /// `initialize` or by a rotation. A
+  /// required field dropped is written empty and reads without a value.
+  Future<int> reset() async {
+    var dropped = 0;
+    for (final file in _files()) {
+      final model = file.getUnopened();
+      if (model == null) continue;
+      for (final place in file.sealedPlacesOf(model)) {
+        if (place.field.isSealed || place.field.clearValue != null) {
+          place.field.forget();
+          dropped++;
+        }
+      }
+      await file.save(model);
+    }
+    await keys.forget();
+    return dropped;
+  }
+}
+
+/// A file of a tree and the model a rotation read from it, which the
+/// rotation reseals then saves, so that every file is read before any is
+/// written.
+final class _ReadFile {
+  /// The model [model] read from [file].
+  const _ReadFile(this.file, this.model);
+
+  /// The file read.
+  final FileOdb<Object?> file;
+
+  /// The model the file gave, never `null`: a missing file is left out.
+  final Object model;
+}

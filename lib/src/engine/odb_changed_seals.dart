@@ -1,0 +1,171 @@
+// Copyright (C) 2026 Fiber
+//
+// All rights reserved. This script, including its code and logic, is the
+// exclusive property of Fiber. Redistribution, reproduction,
+// or modification of any part of this script is strictly prohibited
+// without prior written permission from Fiber.
+//
+// Conditions of use:
+// - The code may not be copied, duplicated, or used, in whole or in part,
+//   for any purpose without explicit authorization.
+// - Redistribution of this code, with or without modification, is not
+//   permitted unless expressly agreed upon by Fiber.
+// - The name "Fiber" and any associated branding, logos, or
+//   trademarks may not be used to endorse or promote derived products
+//   or services without prior written approval.
+//
+// Disclaimer:
+// THIS SCRIPT AND ITS CODE ARE PROVIDED "AS IS" WITHOUT WARRANTY OF ANY KIND,
+// EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE, OR NON-INFRINGEMENT. IN NO EVENT SHALL
+// Fiber BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL,
+// EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING BUT NOT LIMITED TO LOSS OF USE,
+// DATA, PROFITS, OR BUSINESS INTERRUPTION) ARISING OUT OF OR RELATED TO THE USE
+// OR INABILITY TO USE THIS SCRIPT, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+//
+// Unauthorized copying or reproduction of this script, in whole or in part,
+// is a violation of applicable intellectual property laws and will result
+// in legal action.
+
+import 'dart:convert';
+
+import 'package:opaldb/src/fields/values/sealed_value.dart';
+import 'package:opaldb/src/schema/odb_field.dart';
+import 'package:opaldb/src/schema/odb_model_type.dart';
+import 'package:opaldb/src/xml/odb_bytes.dart';
+import 'package:opaldb/src/xml/xml_model_rendering.dart';
+
+/// The sealed fields of [model], of [type], and of the models it holds
+/// that may hold a value to seal: those set since the read, in the entries
+/// of a list the caller reached. A save seals these; the others hold the
+/// sealed text they were read with.
+List<OdbChangedSeal> changedSeals<M extends Object>(
+  OdbModelType<M> type,
+  M model,
+  String path,
+) {
+  final seals = _ChangedSeals(model, path);
+  type.visitFields(seals);
+  return seals.found;
+}
+
+/// A sealed field set since its read, at [binding], whose clear text [clear]
+/// gives, sealed by a save.
+final class OdbChangedSeal {
+  /// The field [field] at [binding].
+  const OdbChangedSeal(this.field, this.binding, this.clear);
+
+  /// The field to seal.
+  final SealedValue<Object> field;
+
+  /// The place the sealed text is bound to.
+  final String binding;
+
+  /// The text to seal, or `null` for a field without a value.
+  final String? Function() clear;
+}
+
+/// The changed seals of a model of [kind] at [path]; none for a class
+/// written by hand.
+List<OdbChangedSeal> _changedSealsOfKind<C extends Object>(
+  OdbModelKind<C> kind,
+  C model,
+  String path,
+) => switch (kind.asType) {
+  final type? when type.holdsSealed => changedSeals(type, model, path),
+  _ => const [],
+};
+
+/// Finds the sealed fields that may hold a value to seal.
+final class _ChangedSeals<M extends Object>
+    implements OdbFieldVisitor<M, void> {
+  /// The finder in [model] at [path].
+  _ChangedSeals(this.model, this.path);
+
+  /// The model walked.
+  final M model;
+
+  /// The place of [model] from the root of its file.
+  final String path;
+
+  /// The fields found.
+  final found = <OdbChangedSeal>[];
+
+  @override
+  void value<T extends Object>(OdbValueField<M, T> field) {
+    final holder = field.holderOf(model);
+    if (!field.isSealed || !holder.isChanged) return;
+    found.add(
+      OdbChangedSeal(
+        holder,
+        field.bindingIn(path),
+        () => field.clearTextOf(model),
+      ),
+    );
+  }
+
+  @override
+  void object<C extends Object>(OdbObjectField<M, C> field) {
+    final holder = field.holderOf(model);
+    final at = field.bindingIn(path);
+    if (field.isSealed) {
+      if (!holder.isChanged) return;
+      found.add(
+        OdbChangedSeal(
+          holder,
+          at,
+          () => switch (holder.clearValue) {
+            final value? => _xmlOf(field.kind, value, field.xmlName),
+            null => null,
+          },
+        ),
+      );
+      return;
+    }
+    if (holder.clearValue case final held?) {
+      found.addAll(_changedSealsOfKind(field.kind, held, at));
+    }
+  }
+
+  @override
+  void valueList<V extends Object>(OdbValueListField<M, V> field) {}
+
+  @override
+  void modelList<C extends Object>(OdbModelListField<M, C> field) {
+    final type = field.kind.asType;
+    if (type == null || !type.holdsSealed) return;
+    final list = field.holderOf(model);
+    final at = field.entryBindingIn(path);
+    for (final entry in list.reached.values) {
+      found.addAll(changedSeals(type, entry, at));
+    }
+    for (var piece = 0; piece < list.pieceCount; piece++) {
+      for (final entry in list.pieceEntries(piece) ?? <C>[]) {
+        found.addAll(changedSeals(type, entry, at));
+      }
+    }
+  }
+
+  @override
+  void valueMap<K extends Object, V extends Object>(
+    OdbValueMapField<M, K, V> field,
+  ) {}
+
+  @override
+  void modelMap<K extends Object, V extends Object>(
+    OdbModelMapField<M, K, V> field,
+  ) {
+    final at = field.valueBindingIn(path);
+    for (final value in field.holderOf(model).values) {
+      found.addAll(_changedSealsOfKind(field.kind, value, at));
+    }
+  }
+}
+
+/// The XML of [model], of [kind], as the element [name], which a field
+/// sealed whole seals.
+String _xmlOf<C extends Object>(OdbModelKind<C> kind, C model, String name) {
+  final out = OdbBytes();
+  renderKind(out, kind, model, name, 0);
+  return utf8.decode(out.toBytes());
+}

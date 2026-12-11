@@ -1,0 +1,190 @@
+// Copyright (C) 2026 Fiber
+//
+// All rights reserved. This script, including its code and logic, is the
+// exclusive property of Fiber. Redistribution, reproduction,
+// or modification of any part of this script is strictly prohibited
+// without prior written permission from Fiber.
+//
+// Conditions of use:
+// - The code may not be copied, duplicated, or used, in whole or in part,
+//   for any purpose without explicit authorization.
+// - Redistribution of this code, with or without modification, is not
+//   permitted unless expressly agreed upon by Fiber.
+// - The name "Fiber" and any associated branding, logos, or
+//   trademarks may not be used to endorse or promote derived products
+//   or services without prior written approval.
+//
+// Disclaimer:
+// THIS SCRIPT AND ITS CODE ARE PROVIDED "AS IS" WITHOUT WARRANTY OF ANY KIND,
+// EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE, OR NON-INFRINGEMENT. IN NO EVENT SHALL
+// Fiber BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL,
+// EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING BUT NOT LIMITED TO LOSS OF USE,
+// DATA, PROFITS, OR BUSINESS INTERRUPTION) ARISING OUT OF OR RELATED TO THE USE
+// OR INABILITY TO USE THIS SCRIPT, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+//
+// Unauthorized copying or reproduction of this script, in whole or in part,
+// is a violation of applicable intellectual property laws and will result
+// in legal action.
+
+import 'dart:typed_data';
+
+import 'package:opaldb/src/identity/odb_stamp.dart';
+import 'package:opaldb/src/journal/journal_record.dart';
+import 'package:opaldb/src/journal/recent_removal.dart';
+import 'package:opaldb/src/nodes/ops/node_bytes.dart';
+import 'package:opaldb/src/nodes/ops/node_op.dart';
+import 'package:opaldb/src/nodes/ops/node_value.dart';
+import 'package:opaldb/src/nodes/pages/node_page.dart';
+import 'package:test/test.dart';
+
+const stamp = OdbStamp(1000, 2, 'a');
+
+JournalRecord roundTrip(JournalRecord record) {
+  final out = NodeWriter();
+  record.writeTo(out, JournalTables());
+  final input = NodeReader(out.toBytes());
+  final size = input.uint();
+  final body = NodeReader(input.take(size));
+  expect(input.isDone, isTrue);
+  return JournalRecord.read(body, JournalTables(), source: 'a.1.log');
+}
+
+void main() {
+  test('reads back each kind of record it writes', () {
+    final op = roundTrip(
+      const OpRecord('bookstore.xml', NodeSetOp(stamp, stamp, 'name', 'x')),
+    );
+    expect(op, isA<OpRecord>().having((r) => r.path, 'path', 'bookstore.xml'));
+    expect((op as OpRecord).op, isA<NodeSetOp>());
+    expect(
+      roundTrip(const KnownRecord({'a': stamp})),
+      isA<KnownRecord>().having((r) => r.known, 'known', {'a': stamp}),
+    );
+    expect(
+      roundTrip(
+        const WritersRecord({
+          'a': {'b': stamp},
+        }),
+      ),
+      isA<WritersRecord>().having((r) => r.writers, 'writers', {
+        'a': {'b': stamp},
+      }),
+    );
+    final head = roundTrip(
+      HeadRecord(
+        retired: const {'b'},
+        known: const {'a': stamp},
+        forgotten: const {
+          'f.xml': {'a': stamp},
+        },
+        recent: {
+          'f.xml': {stamp: const RecentRemoval(removal: stamp, at: 42)},
+        },
+      ),
+    );
+    expect(head, isA<HeadRecord>());
+    final HeadRecord(:retired, :forgotten, :recent) = head as HeadRecord;
+    expect(retired, {'b'});
+    expect(forgotten, {
+      'f.xml': {'a': stamp},
+    });
+    expect(recent, {
+      'f.xml': {stamp: const RecentRemoval(removal: stamp, at: 42)},
+    });
+  });
+
+  NodePage page() => NodePage.of(
+    parent: stamp,
+    field: 'books',
+    first: 'a0',
+    last: 'a9',
+    count: 50,
+    ops: [
+      for (var index = 0; index < 50; index++)
+        NodeCreateOp(
+          OdbStamp(2000 + index, 0, 'a'),
+          NodePlace(stamp, 'books', 'a$index'),
+          {'title': 'Book number $index', 'author': 'Erik T. Ray'},
+        ),
+    ],
+  );
+
+  test('writes a page compressed, and reads it back', () {
+    final written = page();
+    expect(written.isDeflated, isTrue);
+    final read = roundTrip(PageRecord('bookstore.xml', written));
+    expect(read.kind, PageRecord.deflatedTag);
+    final ops = (read as PageRecord).page.read();
+    expect(ops, hasLength(50));
+    expect((ops.last as NodeCreateOp).values['title'], 'Book number 49');
+    expect(
+      written.body.length,
+      lessThan(NodePage.inflated(written.body).length ~/ 3),
+      reason: 'a page of similar books compresses to under a third',
+    );
+  });
+
+  test('reads a page an older journal holds uncompressed', () {
+    final compressed = page();
+    final body = NodePage.inflated(compressed.body);
+    final older = NodePage(
+      parent: compressed.parent,
+      field: compressed.field,
+      first: compressed.first,
+      last: compressed.last,
+      count: compressed.count,
+      removals: compressed.removals,
+      latests: compressed.latests,
+      filter: compressed.filter,
+      digest: NodePage.digestOf(body),
+      body: body,
+    );
+    final read = roundTrip(PageRecord('bookstore.xml', older));
+    expect(read.kind, PageRecord.tag);
+    expect((read as PageRecord).page.read(), hasLength(50));
+  });
+
+  test('refuses a compressed page whose bytes do not inflate', () {
+    final compressed = page();
+    final broken = Uint8List.fromList(
+      List.filled(compressed.body.length, 0xFF),
+    );
+    final unreadable = NodePage(
+      parent: compressed.parent,
+      field: compressed.field,
+      first: compressed.first,
+      last: compressed.last,
+      count: compressed.count,
+      removals: compressed.removals,
+      latests: compressed.latests,
+      filter: compressed.filter,
+      digest: NodePage.digestOf(broken),
+      body: broken,
+      isDeflated: true,
+    );
+    expect(unreadable.read, throwsFormatException);
+  });
+
+  test('refuses a record of no kind and a path outside the tree', () {
+    expect(
+      () => JournalRecord.read(
+        NodeReader(NodeWriter().toBytes()),
+        JournalTables(),
+        source: 'x',
+      ),
+      throwsFormatException,
+    );
+    final out = NodeWriter()..byte(9);
+    expect(
+      () => JournalRecord.read(
+        NodeReader(out.toBytes()),
+        JournalTables(),
+        source: 'x',
+      ),
+      throwsFormatException,
+    );
+    expect(JournalRecord.isTreePath('../outside.xml'), isFalse);
+    expect(JournalRecord.isTreePath('a/b.xml'), isTrue);
+  });
+}

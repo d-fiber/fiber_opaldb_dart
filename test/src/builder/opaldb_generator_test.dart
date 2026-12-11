@@ -1,0 +1,1096 @@
+// Copyright (C) 2026 Fiber
+//
+// All rights reserved. This script, including its code and logic, is the
+// exclusive property of Fiber. Redistribution, reproduction,
+// or modification of any part of this script is strictly prohibited
+// without prior written permission from Fiber.
+//
+// Conditions of use:
+// - The code may not be copied, duplicated, or used, in whole or in part,
+//   for any purpose without explicit authorization.
+// - Redistribution of this code, with or without modification, is not
+//   permitted unless expressly agreed upon by Fiber.
+// - The name "Fiber" and any associated branding, logos, or
+//   trademarks may not be used to endorse or promote derived products
+//   or services without prior written approval.
+//
+// Disclaimer:
+// THIS SCRIPT AND ITS CODE ARE PROVIDED "AS IS" WITHOUT WARRANTY OF ANY KIND,
+// EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE, OR NON-INFRINGEMENT. IN NO EVENT SHALL
+// Fiber BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL,
+// EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING BUT NOT LIMITED TO LOSS OF USE,
+// DATA, PROFITS, OR BUSINESS INTERRUPTION) ARISING OUT OF OR RELATED TO THE USE
+// OR INABILITY TO USE THIS SCRIPT, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+//
+// Unauthorized copying or reproduction of this script, in whole or in part,
+// is a violation of applicable intellectual property laws and will result
+// in legal action.
+
+import 'package:build/build.dart';
+import 'package:build_test/build_test.dart';
+import 'package:logging/logging.dart';
+import 'package:opaldb/builder.dart';
+import 'package:test/test.dart';
+
+const otherLibrary = '''
+import 'package:opaldb/opaldb.dart';
+
+class Page {
+  Page();
+  factory Page.fromXml(XmlElement element) => throw 0;
+  XmlElement toXml() => throw 0;
+}
+
+abstract interface class Open {
+  FileOdb<Page> get page;
+}
+
+abstract final class Closed {
+  FileOdb<Page> get page;
+}
+''';
+
+final class BuildResult {
+  const BuildResult(this.errors, this.part);
+
+  final List<String> errors;
+
+  final String part;
+}
+
+final class BuildOutputs {
+  const BuildOutputs(this.errors, this.readerWriter);
+
+  final List<String> errors;
+
+  final TestReaderWriter readerWriter;
+
+  String of(String asset) {
+    final id = AssetId.parse(asset);
+    return readerWriter.testing.exists(id)
+        ? readerWriter.testing.readString(id)
+        : '';
+  }
+}
+
+String treeLibrary(String name, String declarations) =>
+    '''
+import 'package:opaldb/opaldb.dart';
+
+import '$name.g.dart';
+import 'other.dart';
+
+export '$name.g.dart';
+
+$declarations
+''';
+
+Future<BuildOutputs> buildAll(Map<String, String> sources) async {
+  final errors = <String>[];
+  final readerWriter = TestReaderWriter(rootPackage: 'probe');
+  await readerWriter.testing.loadIsolateSources();
+  await testBuilder(
+    opaldb(BuilderOptions.empty),
+    {'probe|lib/other.dart': otherLibrary, ...sources},
+    rootPackage: 'probe',
+    readerWriter: readerWriter,
+    flattenOutput: true,
+    onLog: (log) {
+      if (log.level >= Level.SEVERE) errors.add(log.message);
+    },
+  );
+  return BuildOutputs(errors, readerWriter);
+}
+
+Future<BuildResult> build(String declarations) async {
+  final outputs = await buildAll({
+    'probe|lib/model.dart': treeLibrary('model', declarations),
+  });
+  return BuildResult(outputs.errors, outputs.of('probe|lib/model.g.dart'));
+}
+
+const shopLibrary = '''
+import 'package:opaldb/opaldb.dart';
+
+class Shop {
+  final name = StringOdb().attribute();
+  final books = ListOdb<Book>();
+}
+
+class Book {
+  final title = StringOdb();
+}
+''';
+
+String deskTree(String name, String member) =>
+    '''
+import 'package:opaldb/opaldb.dart';
+
+import 'desk.dart';
+import '$name.g.dart';
+
+export '$name.g.dart';
+
+@OpalDB()
+abstract interface class ${name.toUpperCase()} {
+  factory ${name.toUpperCase()}() = \$${name.toUpperCase()};
+  $member
+}
+''';
+
+String shopTree(String name) =>
+    '''
+import 'package:opaldb/opaldb.dart';
+
+import 'shop.dart';
+import '$name.g.dart';
+
+export '$name.g.dart';
+
+@OpalDB()
+abstract interface class ${name.toUpperCase()} {
+  factory ${name.toUpperCase()}() = \$${name.toUpperCase()};
+  FileOdb<Shop> get shop;
+}
+''';
+
+String squeezed(String source) => source
+    .replaceAll(RegExp(r'\s+'), '')
+    .replaceAllMapped(RegExp(r',([})\]])'), (match) => match[1]!);
+
+Matcher holds(String source) => predicate<String>(
+  (part) => squeezed(part).contains(squeezed(source)),
+  'holds $source',
+);
+
+Future<List<String>> errorsOf(String declarations) async =>
+    (await build(declarations)).errors;
+
+Future<void> expectRefusal(String declarations, String sentence) async {
+  final errors = await errorsOf(declarations);
+  expect(errors, isNotEmpty, reason: 'nothing refused $declarations');
+  expect(errors.join('\n'), contains(sentence));
+}
+
+void main() {
+  test('writes a model and a tree it accepts without an error', () async {
+    expect(
+      await errorsOf(r'''
+class Plain {
+  Plain();
+  final name = StringOdb().attribute();
+  final inner = ListOdb<Inner>();
+  int ignored = 0;
+}
+
+class Inner {
+  final text = StringOdb();
+}
+
+@OpalDB()
+abstract interface class Tree {
+  factory Tree() = $Tree;
+  FileOdb<Plain> get plain;
+  FilesOdb<Plain> get plains;
+}
+'''),
+      isEmpty,
+    );
+  });
+
+  group('a model', () {
+    test('refuses a nullable field class', () async {
+      await expectRefusal(r'''
+class Holder {
+  Holder();
+  final StringOdb? name = null;
+}
+
+@OpalDB()
+abstract interface class Probe {
+  factory Probe() = $Probe;
+  FileOdb<Holder?> get probe;
+}
+''', '`Holder.name` is a `StringOdb?`, which a read can not fill');
+    });
+
+    test('refuses a value of a type it cannot write', () async {
+      await expectRefusal(
+        r'''
+class Holder {
+  Holder();
+  final when = ValueOdb<Object>();
+}
+
+@OpalDB()
+abstract interface class Probe {
+  factory Probe() = $Probe;
+  FileOdb<Holder?> get probe;
+}
+''',
+        '`Holder.when` holds `Object`, which opaldb writes neither as text nor as a model',
+      );
+    });
+
+    test('refuses a model as an attribute', () async {
+      await expectRefusal(r'''
+class Point { final x = IntOdb(); }
+
+class Holder {
+  Holder();
+  final point = ObjectOdb<Point>().attribute();
+}
+
+@OpalDB()
+abstract interface class Probe {
+  factory Probe() = $Probe;
+  FileOdb<Holder?> get probe;
+}
+''', '`Holder.point` is an attribute, written as text');
+    });
+
+    test('refuses a file as an attribute', () async {
+      await expectRefusal(r'''
+class Holder {
+  Holder();
+  final cover = AssetOdb.optional().attribute();
+}
+
+@OpalDB()
+abstract interface class Probe {
+  factory Probe() = $Probe;
+  FileOdb<Holder?> get probe;
+}
+''', '`Holder.cover` holds a file, which is no attribute');
+    });
+
+    test('refuses a sealed file', () async {
+      await expectRefusal(r'''
+class Holder {
+  Holder();
+  final cover = AssetOdb.optional().sealed();
+}
+
+@OpalDB()
+abstract interface class Probe {
+  factory Probe() = $Probe;
+  FileOdb<Holder?> get probe;
+}
+''', '`Holder.cover` holds a file, which is not sealed');
+    });
+
+    test('refuses nullable list entries', () async {
+      await expectRefusal(r'''
+class Holder {
+  Holder();
+  final tags = ListOdb<String?>();
+}
+
+@OpalDB()
+abstract interface class Probe {
+  factory Probe() = $Probe;
+  FileOdb<Holder?> get probe;
+}
+''', '`Holder.tags` holds `String?` entries');
+    });
+
+    test('refuses nullable map values', () async {
+      await expectRefusal(r'''
+class Holder {
+  Holder();
+  final scores = MapOdb<String, int?>();
+}
+
+@OpalDB()
+abstract interface class Probe {
+  factory Probe() = $Probe;
+  FileOdb<Holder?> get probe;
+}
+''', '`Holder.scores` holds `int?` entries');
+    });
+
+    test('refuses a map key that is not written as text', () async {
+      await expectRefusal(r'''
+class Point {
+  final x = IntOdb();
+}
+
+class Holder {
+  Holder();
+  final points = MapOdb<Point, int>();
+}
+
+@OpalDB()
+abstract interface class Probe {
+  factory Probe() = $Probe;
+  FileOdb<Holder?> get probe;
+}
+''', '`Holder.points` is keyed by `Point`: a key is a value written as text');
+      await expectRefusal(r'''
+class Holder {
+  Holder();
+  final scores = MapOdb<String?, int>();
+}
+
+@OpalDB()
+abstract interface class Probe {
+  factory Probe() = $Probe;
+  FileOdb<Holder?> get probe;
+}
+''', '`Holder.scores` is keyed by `String?`');
+    });
+
+    test('refuses two fields under one name', () async {
+      await expectRefusal(r'''
+class Base {
+  final name = StringOdb();
+}
+
+class Holder extends Base {
+  Holder();
+  final name = StringOdb();
+}
+
+@OpalDB()
+abstract interface class Probe {
+  factory Probe() = $Probe;
+  FileOdb<Holder?> get probe;
+}
+''', '`Holder.name` and `Holder.name` both write the element name');
+    });
+
+    test('refuses a class it could not build', () async {
+      await expectRefusal(r'''
+class Holder {
+  Holder(this.size);
+  final int size;
+}
+
+@OpalDB()
+abstract interface class Probe {
+  factory Probe() = $Probe;
+  FileOdb<Holder?> get probe;
+}
+''', '`Holder` is built by its unnamed constructor without arguments');
+      await expectRefusal(r'''
+class Inner { Inner(this.x); final int x; }
+
+class Holder {
+  Holder();
+  final inner = ObjectOdb<Inner>();
+}
+
+@OpalDB()
+abstract interface class Probe {
+  factory Probe() = $Probe;
+  FileOdb<Holder?> get probe;
+}
+''', 'declare `Inner()`, or give it `fromXml` and `toXml()` of its own');
+    });
+
+    test('refuses a field class nested in a plain class', () async {
+      await expectRefusal(r'''
+class Inner {
+  final cover = AssetOdb.optional().attribute();
+}
+
+class Holder {
+  Holder();
+  final inner = ObjectOdb<Inner>();
+}
+
+@OpalDB()
+abstract interface class Probe {
+  factory Probe() = $Probe;
+  FileOdb<Holder?> get probe;
+}
+''', '`Inner.cover` holds a file, which is no attribute');
+    });
+
+    test('refuses type parameters', () async {
+      await expectRefusal(r'''
+class Holder<T> {
+  Holder();
+}
+
+@OpalDB()
+abstract interface class Probe {
+  factory Probe() = $Probe;
+  FileOdb<Holder?> get probe;
+}
+''', '`Probe.probe` gives a FileOdb of `Holder<dynamic>?`, which is no model');
+    });
+  });
+
+  group('a field built elsewhere than where it is declared', () {
+    test('is refused when a function builds it', () async {
+      await expectRefusal(
+        r'''
+StringOdb makeName() => StringOdb().attribute();
+
+class Holder {
+  Holder();
+  final name = makeName();
+}
+
+@OpalDB()
+abstract interface class Probe {
+  factory Probe() = $Probe;
+  FileOdb<Holder?> get probe;
+}
+''',
+        '`Holder.name` is built by `makeName()`, where the generator can not read its marks',
+      );
+    });
+
+    test('is refused when a constructor builds it', () async {
+      await expectRefusal(
+        r'''
+class Holder {
+  Holder() : name = StringOdb();
+  final StringOdb name;
+}
+
+@OpalDB()
+abstract interface class Probe {
+  factory Probe() = $Probe;
+  FileOdb<Holder?> get probe;
+}
+''',
+        '`Holder.name` has no initializer, where the generator can not read its marks',
+      );
+    });
+
+    test('is read when its class builds it, prefixed or not', () async {
+      final BuildResult(:errors, :part) = await build(r'''
+class Holder {
+  Holder();
+  final name = (StringOdb.optional()).attribute();
+  final pin = StringOdb().attribute().sealed();
+  final shade = EnumOdb.optional<Shade>();
+}
+
+enum Shade { light }
+
+@OpalDB()
+abstract interface class Probe {
+  factory Probe() = $Probe;
+  FileOdb<Holder?> get probe;
+}
+''');
+      expect(errors, isEmpty);
+      expect(part, holds("'pin', (Holder model) => model.pin"));
+      expect(part, holds('isAttribute: true, isSealed: true'));
+    });
+  });
+
+  group('a class two trees reach', () {
+    test(
+      'is written once, by the first tree, and exported by the other',
+      () async {
+        final outputs = await buildAll({
+          'probe|lib/shop.dart': shopLibrary,
+          'probe|lib/a.dart': shopTree('a'),
+          'probe|lib/b.dart': shopTree('b'),
+        });
+        expect(outputs.errors, isEmpty);
+        final first = outputs.of('probe|lib/a.g.dart');
+        final second = outputs.of('probe|lib/b.g.dart');
+        expect(first, contains(r'final OdbModelType<Shop> _$ShopType'));
+        expect(first, contains(r'final OdbModelType<Book> _$BookType'));
+        expect(second, isNot(contains('OdbModelType<Shop>')));
+        expect(second, isNot(contains('OdbModelType<Book>')));
+        expect(second, contains("import 'package:probe/a.g.dart';"));
+        expect(
+          second,
+          holds(
+            r"export 'package:probe/a.g.dart' show $BookOdb, $BookOfField, $BookOfList, "
+            r'$BookOfMap, $BookOfMapEntry, $BookOfOptional, '
+            r'$ShopOdb, $ShopOfField, $ShopOfList, $ShopOfMap, $ShopOfMapEntry, '
+            r'$ShopOfOptional, BookOf, ShopOf, readBook, readShop;',
+          ),
+        );
+        expect(second, holds(r'OdbFileCodec<Shop>($ShopOdb.odbType)'));
+      },
+    );
+
+    test('is written by a tree of lib/ before a tree elsewhere', () async {
+      final outputs = await buildAll({
+        'probe|lib/shop.dart': shopLibrary,
+        'probe|example/a.dart': shopTree('a').replaceAll(
+          "import 'shop.dart';",
+          "import 'package:probe/shop.dart';",
+        ),
+        'probe|lib/z.dart': shopTree('z'),
+      });
+      expect(outputs.errors, isEmpty);
+      expect(outputs.of('probe|lib/z.g.dart'), contains('OdbModelType<Shop>'));
+      final example = outputs.of('probe|example/a.g.dart');
+      expect(example, isNot(contains('OdbModelType<Shop>')));
+      expect(example, contains("import 'package:probe/z.g.dart';"));
+    });
+
+    test('shares the class of a folder both trees hold', () async {
+      final outputs = await buildAll({
+        'probe|lib/shop.dart': shopLibrary,
+        'probe|lib/desk.dart': '''
+import 'package:opaldb/opaldb.dart';
+
+import 'shop.dart';
+
+abstract interface class Desk {
+  FileOdb<Shop> get shop;
+  FilesOdb<Book> get notes;
+}
+''',
+        'probe|lib/a.dart': deskTree('a', 'Desk desk(String key);'),
+        'probe|lib/b.dart': deskTree('b', 'Desk desk(String key);'),
+      });
+      expect(outputs.errors, isEmpty);
+      final first = outputs.of('probe|lib/a.g.dart');
+      final second = outputs.of('probe|lib/b.g.dart');
+      expect(first, contains(r'final class $Desk implements Desk'));
+      expect(second, isNot(contains('implements Desk')));
+      expect(second, holds(r'(path) => $Desk(_root, path), root: _root)'));
+      expect(
+        second,
+        holds(
+          r"export 'package:probe/a.g.dart' show $BookOdb, $BookOfField, $BookOfList, "
+          r'$BookOfMap, $BookOfMapEntry, $BookOfOptional, $Desk, '
+          r'$DeskTree, $ShopOdb, $ShopOfField, $ShopOfList, $ShopOfMap, '
+          r'$ShopOfMapEntry, $ShopOfOptional, BookOf, DeskContent, '
+          'DeskOf, NotesOf, ShopOf, readBook, readShop;',
+        ),
+      );
+    });
+
+    test('refuses a folder held per key by one tree only', () async {
+      final outputs = await buildAll({
+        'probe|lib/shop.dart': shopLibrary,
+        'probe|lib/desk.dart': '''
+import 'package:opaldb/opaldb.dart';
+
+import 'shop.dart';
+
+abstract interface class Desk {
+  FileOdb<Shop> get shop;
+}
+''',
+        'probe|lib/a.dart': deskTree('a', 'Desk desk(String key);'),
+        'probe|lib/b.dart': deskTree('b', 'Desk get desk;'),
+      });
+      expect(
+        outputs.errors.join('\n'),
+        contains(
+          '`Desk` is held not per key here and per key by the tree of '
+          '`package:probe/a.g.dart`',
+        ),
+      );
+    });
+
+    test('of another package is taken from the tree it imports', () async {
+      final outputs = await buildAll({
+        'shared|lib/shop.dart': shopLibrary,
+        'shared|lib/a.dart': shopTree('a'),
+        'probe|lib/b.dart': shopTree('b').replaceAll("import 'shop.dart';", '''
+import 'package:shared/a.dart';
+import 'package:shared/shop.dart';'''),
+      });
+      expect(outputs.errors, isEmpty);
+      final second = outputs.of('probe|lib/b.g.dart');
+      expect(second, isNot(contains('OdbModelType<Shop>')));
+      expect(second, holds("export 'package:shared/a.g.dart' show"));
+    });
+  });
+
+  group('a sealed field', () {
+    test('is accepted on a value, a text and a model', () async {
+      expect(
+        await errorsOf(r'''
+class Secret {
+  final text = StringOdb();
+}
+
+class Holder {
+  Holder();
+  final token = StringOdb().attribute().sealed();
+  final pin = IntOdb.optional().sealed();
+  final secret = ObjectOdb<Secret>().sealed();
+}
+
+@OpalDB()
+abstract interface class Tree {
+  factory Tree() = $Tree;
+  FileOdb<Holder> get holder;
+}
+'''),
+        isEmpty,
+      );
+    });
+
+    test('describes a map of models that hold sealed fields', () async {
+      final BuildResult(:errors, :part) = await build(r'''
+class Secret {
+  final pin = StringOdb().sealed();
+}
+
+class Holder {
+  Holder();
+  final secrets = MapOdb<String, Secret>();
+}
+
+@OpalDB()
+abstract interface class Probe {
+  factory Probe() = $Probe;
+  FileOdb<Holder?> get probe;
+}
+''');
+      expect(errors, isEmpty);
+      expect(
+        part,
+        holds(
+          "OdbModelMapField<Holder, String, Secret>('secrets', "
+          '(Holder model) => model.secrets, const OdbStringCodec(), '
+          r'$SecretOdb.odbType)',
+        ),
+      );
+      expect(part, holds("rootName: 'holder', holdsSealed: true"));
+      expect(
+        part,
+        holds(
+          "OdbValueField<Secret, String>('pin', (Secret model) => model.pin, "
+          'const OdbStringCodec(), isSealed: true)',
+        ),
+      );
+    });
+
+    test('refuses a field sealed whole that holds a sealed field', () async {
+      await expectRefusal(
+        r'''
+class Secret {
+  final pin = StringOdb().sealed();
+}
+
+class Holder {
+  Holder();
+  final secret = ObjectOdb<Secret>().sealed();
+}
+
+@OpalDB()
+abstract interface class Probe {
+  factory Probe() = $Probe;
+  FileOdb<Holder?> get probe;
+}
+''',
+        '`Holder.secret` is sealed whole, and `Secret` holds a field marked `.sealed()` too',
+      );
+    });
+
+    test('lets the tree take its folder and keys by initialize', () async {
+      await expectRefusal('''
+class Holder {
+  Holder();
+  final token = StringOdb().sealed();
+}
+
+@OpalDB()
+abstract interface class Tree {
+  factory Tree(String path) => throw 0;
+  FileOdb<Holder> get holder;
+}
+''', '`Tree` is an abstract class built by its unnamed factory');
+    });
+  });
+
+  group('a tree', () {
+    const model = r'''
+class Leaf {
+  Leaf();
+}
+
+class Plain {
+  Plain(this.x);
+  factory Plain.fromXml(XmlElement element) => Plain(1);
+  final int x;
+  XmlElement toXml() => XmlElement.tag('plain');
+}
+
+abstract interface class Branch {
+  FileOdb<Leaf> get leaf;
+}
+
+abstract interface class Loop {
+  Inner get inner;
+}
+
+abstract interface class Inner {
+  Loop get outer;
+}
+
+@OpalDB()
+abstract interface class Probe {
+  factory Probe() = $Probe;
+  FileOdb<Leaf?> get probe;
+}
+''';
+
+    String tree(String members) =>
+        '''
+$model
+@OpalDB()
+abstract interface class Tree {
+  factory Tree() = \$Tree;
+$members
+}
+''';
+
+    Future<void> expectTreeRefusal(String members, String sentence) =>
+        expectRefusal(tree(members), sentence);
+
+    test('accepts every kind of part, each named after its member', () async {
+      final BuildResult(:errors, :part) = await build(
+        tree('''
+  FileOdb<Leaf> get leaf;
+  FileOdb<Leaf?> get other;
+  Branch get branch;
+  FilesOdb<Leaf> get leaves;
+  Branch twig(String key);
+  Open get open;
+'''),
+      );
+      expect(errors, isEmpty);
+      for (final path in [
+        "'leaf.xml'",
+        "'other.xml'",
+        "folderAt(_folder, 'branch')",
+        "'leaves/{key}.xml'",
+        "'twigs'",
+        "folderAt(_folder, 'open')",
+      ]) {
+        expect(part, contains(path), reason: 'no part at $path');
+      }
+      expect(part, contains(r"$Branch(_root, folderAt(_folder, 'branch'))"));
+      expect(part, contains(r'final class $Open implements Open'));
+      expect(
+        part,
+        holds(
+          'LeafOf? other, List<LeavesOf> leaves = const [], '
+          'List<BranchOf> twigs = const []})',
+        ),
+      );
+      expect(
+        part,
+        holds(
+          'if (other case final other?) OdbNewFile(this.other, other.toModel())',
+        ),
+      );
+    });
+
+    test(
+      'writes a class that describes each model by named arguments',
+      () async {
+        final BuildResult(:errors, :part) = await build(r'''
+enum Shade { light, dark }
+
+class Shop {
+  Shop();
+  final name = StringOdb.optional().attribute();
+  final books = ListOdb<Book>();
+  final shade = EnumOdb<Shade>();
+  final hand = ObjectOdb.optional<Hand>();
+}
+
+class Book {
+  final title = StringOdb();
+  final tags = ListOdb<String>();
+}
+
+class Hand {
+  Hand(this.text);
+  factory Hand.fromXml(XmlElement element) => Hand(element.innerText);
+  final String text;
+  XmlElement toXml() => XmlElement.tag('hand');
+}
+
+@OpalDB()
+abstract interface class Probe {
+  factory Probe() = $Probe;
+  FileOdb<Shop?> get probe;
+}
+''');
+        expect(errors, isEmpty);
+        expect(
+          part,
+          holds(
+            'final class ShopOf { '
+            'const ShopOf({required this.shade, this.name, '
+            'this.books = const [], this.hand}); '
+            'final String? name; final List<BookOf> books; '
+            'final Shade shade; final Hand? hand; '
+            'Shop toModel() => Shop()..name.set(name) '
+            '..books.setModels([for (final entry in books) entry.toModel()]) '
+            '..shade.set(shade)..hand.setModel(hand); }',
+          ),
+        );
+        expect(
+          part,
+          holds(
+            'final class BookOf { '
+            'const BookOf({required this.title, this.tags = const []}); '
+            'final String title; final List<String> tags; '
+            'Book toModel() => Book()..title.set(title)..tags.setModels(tags); }',
+          ),
+        );
+        expect(part, isNot(contains('HandOf')));
+      },
+    );
+
+    test('refuses a folder class marked OpalDB', () async {
+      await expectRefusal(
+        '''
+$model
+@OpalDB()
+abstract interface class Rooted {
+  factory Rooted() = \$Rooted;
+  FileOdb<Leaf> get leaf;
+}
+
+@OpalDB()
+abstract interface class Tree {
+  factory Tree() = \$Tree;
+  Rooted get rooted;
+}
+''',
+        '`Tree.rooted` holds `Rooted`, a folder of the tree, and only the root',
+      );
+    });
+
+    test('takes a part per key as a list of entries with their keys', () async {
+      final BuildResult(:errors, :part) = await build(
+        tree('''
+  FileOdb<Leaf> get leaf;
+  FilesOdb<Leaf> get leaves;
+  Branch twig(String key);
+'''),
+      );
+      expect(errors, isEmpty);
+      expect(
+        part,
+        holds(
+          'final class LeavesOf { const LeavesOf({required this.key, '
+          'required this.value}); final String key; final LeafOf value; }',
+        ),
+      );
+      expect(
+        part,
+        holds(
+          'final class BranchOf { const BranchOf({required this.key, '
+          'required this.leaf}); final String key; final LeafOf leaf; }',
+        ),
+      );
+      expect(
+        part,
+        holds(
+          'for (final leavesEntry in leaves) '
+          'OdbNewFile(this.leaves[leavesEntry.key], leavesEntry.value.toModel())',
+        ),
+      );
+      expect(
+        part,
+        holds(
+          'for (final twigsEntry in twigs) ...[OdbNewFile(twig(twigsEntry.key).leaf, '
+          'twigsEntry.leaf.toModel())]',
+        ),
+      );
+    });
+
+    test('refuses an entry class another class takes', () async {
+      await expectRefusal(
+        '''
+$model
+@OpalDB()
+abstract interface class Tree {
+  factory Tree() = \$Tree;
+  FilesOdb<Leaf> get leaf;
+}
+''',
+        '`Tree.leaf` describes its entries by `LeafOf`, which another class already takes',
+      );
+    });
+
+    test(
+      'takes an optional folder by its description, written if given',
+      () async {
+        final BuildResult(:errors, :part) = await build('''
+$model
+abstract interface class Drawer {
+  FileOdb<Leaf?> get note;
+}
+
+@OpalDB()
+abstract interface class Tree {
+  factory Tree() = \$Tree;
+  FileOdb<Leaf> get leaf;
+  Drawer get drawer;
+}
+''');
+        expect(errors, isEmpty);
+        expect(
+          part,
+          holds(
+            'final class DrawerOf { const DrawerOf({this.note}); final LeafOf? note; }',
+          ),
+        );
+        expect(
+          part,
+          holds(
+            'Future<void> create({required LeafOf leaf, DrawerOf? drawer})',
+          ),
+        );
+        expect(
+          part,
+          holds(
+            'if (drawer case final drawer?) ...[if (drawer.note case final '
+            'drawerNote?) OdbNewFile(this.drawer.note, drawerNote.toModel())]',
+          ),
+        );
+      },
+    );
+
+    test('writes the class of a folder once for two roots', () async {
+      final BuildResult(:errors, :part) = await build('''
+$model
+@OpalDB()
+abstract interface class Tree {
+  factory Tree() = \$Tree;
+  Branch get branch;
+  Branch twig(String key);
+}
+
+@OpalDB()
+abstract interface class Other {
+  factory Other() = \$Other;
+  Branch get branch;
+}
+''');
+      expect(errors, isEmpty);
+      expect(r'final class $Branch '.allMatches(part), hasLength(1));
+      expect(r'extension $BranchTree '.allMatches(part), hasLength(1));
+    });
+
+    test('refuses a folder class with a constructor', () async {
+      await expectRefusal(
+        r'''
+@OpalDB()
+abstract interface class Tree {
+  factory Tree() = $Tree;
+  Folder get folder;
+}
+
+abstract interface class Folder {
+  factory Folder.at(String path) => throw 0;
+}
+''',
+        '`Folder` is a folder of the tree, whose class the generator writes: it declares no constructor',
+      );
+    });
+
+    test(
+      'refuses a folder class of another library it can not implement',
+      () async {
+        await expectTreeRefusal(
+          'Closed get closed;',
+          'declare it `abstract interface class Closed`',
+        );
+      },
+    );
+
+    test('refuses a class without its unnamed factory', () async {
+      await expectRefusal('''
+@OpalDB()
+abstract interface class Tree {
+  factory Tree.open() => throw 0;
+}
+''', '`Tree` is an abstract class built by its unnamed factory');
+    });
+
+    test('refuses a member that is no abstract getter or method', () async {
+      await expectTreeRefusal(
+        'final int size = 0;',
+        '`Tree.size`: a tree declares abstract getters and methods only',
+      );
+      await expectTreeRefusal(
+        'FileOdb<Leaf> get leaf => throw 0;',
+        '`Tree.leaf` is written by the generator: leave it abstract',
+      );
+      await expectTreeRefusal(
+        'Branch twig(int key);',
+        '`Tree.twig` is no folder per key',
+      );
+      await expectTreeRefusal(
+        'void open() {}',
+        '`Tree.open` is no folder per key',
+      );
+    });
+
+    test('refuses a getter of a type no part has', () async {
+      await expectTreeRefusal(
+        'String get name;',
+        '`Tree.name` gives a `String`: a getter of a tree gives a FileOdb',
+      );
+      await expectTreeRefusal(
+        'FileOdb<String> get leaf;',
+        '`Tree.leaf` gives a FileOdb of `String`, which is no model',
+      );
+      await expectTreeRefusal(
+        'Stream<Leaf> get leaves;',
+        '`Tree.leaves` gives a `Stream<Leaf>`: a getter of a tree gives a',
+      );
+    });
+
+    test('refuses a required file of a model it can not build', () async {
+      await expectTreeRefusal(
+        'FileOdb<Plain> get plain;',
+        'reads a missing file as `Plain()`, which `Plain` can not build',
+      );
+      expect(await errorsOf(tree('FileOdb<Plain?> get plain;')), isEmpty);
+    });
+
+    test('refuses two parts that write in the same place', () async {
+      await expectTreeRefusal('''
+  Branch get twigs;
+  Branch twig(String key);
+''', '`Tree.twigs` and `Tree.twig` both write under twigs');
+      await expectTreeRefusal('''
+  FilesOdb<Leaf> get twigs;
+  Branch twig(String key);
+''', '`Tree.twigs` and `Tree.twig` both write under twigs');
+    });
+
+    test('refuses a name another member or the extension takes', () async {
+      await expectTreeRefusal('''
+  FileOdb<Leaf> get twigs;
+  Branch twig(String key);
+''', '`Tree.twig` takes the name `twigs`, which another member already takes');
+      await expectTreeRefusal(
+        'FileOdb<Leaf> get layout;',
+        '`Tree.layout` takes the name `layout`, which the extension of the tree',
+      );
+    });
+
+    test('refuses a tree that holds itself', () async {
+      await expectRefusal(r'''
+@OpalDB()
+abstract interface class Tree {
+  factory Tree() = $Tree;
+  Tree child(String key);
+}
+''', '`Tree.child` holds `Tree` again inside itself');
+      await expectTreeRefusal(
+        'Loop get loop;',
+        '`Inner.outer` holds `Loop` again inside itself',
+      );
+    });
+  });
+}

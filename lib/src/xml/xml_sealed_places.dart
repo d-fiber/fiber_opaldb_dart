@@ -1,0 +1,213 @@
+// Copyright (C) 2026 Fiber
+//
+// All rights reserved. This script, including its code and logic, is the
+// exclusive property of Fiber. Redistribution, reproduction,
+// or modification of any part of this script is strictly prohibited
+// without prior written permission from Fiber.
+//
+// Conditions of use:
+// - The code may not be copied, duplicated, or used, in whole or in part,
+//   for any purpose without explicit authorization.
+// - Redistribution of this code, with or without modification, is not
+//   permitted unless expressly agreed upon by Fiber.
+// - The name "Fiber" and any associated branding, logos, or
+//   trademarks may not be used to endorse or promote derived products
+//   or services without prior written approval.
+//
+// Disclaimer:
+// THIS SCRIPT AND ITS CODE ARE PROVIDED "AS IS" WITHOUT WARRANTY OF ANY KIND,
+// EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE, OR NON-INFRINGEMENT. IN NO EVENT SHALL
+// Fiber BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL,
+// EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING BUT NOT LIMITED TO LOSS OF USE,
+// DATA, PROFITS, OR BUSINESS INTERRUPTION) ARISING OUT OF OR RELATED TO THE USE
+// OR INABILITY TO USE THIS SCRIPT, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+//
+// Unauthorized copying or reproduction of this script, in whole or in part,
+// is a violation of applicable intellectual property laws and will result
+// in legal action.
+
+import 'package:opaldb/src/crypto/odb_crypto.dart';
+import 'package:opaldb/src/schema/odb_field.dart';
+import 'package:opaldb/src/schema/odb_model_type.dart';
+import 'package:opaldb/src/xml/reading.dart';
+import 'package:opaldb/src/xml/xml_model_reading.dart';
+import 'package:opaldb/src/xml/xml_model_writing.dart';
+import 'package:opaldb/src/xml/xml_opened_models.dart';
+import 'package:xml/xml.dart';
+
+/// The sealed fields of [model], of [type], and of the models it holds,
+/// each bound to its place from [path]: `loan/book`, `loan@token`, or
+/// `bookstore/books/book/title` in a class held by a list.
+///
+/// The code generated for a root calls it from its `sealedPlaces`, which its
+/// tree walks to open, seal, rotate and reset.
+List<OdbSealedPlace> xmlSealedPlaces<M extends Object>(
+  OdbModelType<M> type,
+  M model,
+  String path,
+) {
+  final places = _SealedPlaces(type, model, path);
+  type.visitFields(places);
+  return places.places;
+}
+
+/// Opens, by [open], the sealed places of [model], of [type], at [path],
+/// as [xmlSealedPlaces] finds them, those of an entry of a list the model
+/// did not build yet once a caller reaches it.
+///
+/// A read of a file of a million books with a sealed field each opens the
+/// books it reaches, and decodes no other page of the file. [open] is
+/// called once for [model], with the places it holds now, then once for
+/// each entry as it is reached; a refusal of [open] for an entry surfaces
+/// where the caller reaches it.
+///
+/// ```dart
+/// openSealedPlaces(type, copy, 'library', (places) => places.forEach(open));
+/// ```
+void openSealedPlaces<M extends Object>(
+  OdbModelType<M> type,
+  M model,
+  String path,
+  void Function(List<OdbSealedPlace> places) open,
+) {
+  final places = _SealedPlaces(type, model, path, open: open);
+  type.visitFields(places);
+  open(places.places);
+}
+
+/// The sealed places of [model], of [kind], at [path]; none for a class
+/// written by hand.
+List<OdbSealedPlace> sealedPlacesOfKind<C extends Object>(
+  OdbModelKind<C> kind,
+  C model,
+  String path,
+) => switch (kind.asType) {
+  final type? when type.holdsSealed => xmlSealedPlaces(type, model, path),
+  _ => const [],
+};
+
+/// Collects the sealed places of [model] and of the models it holds.
+final class _SealedPlaces<M extends Object>
+    implements OdbFieldVisitor<M, void> {
+  /// The places of [model], of [type], at [path]; with [open], those of an
+  /// entry of a list not built yet go to [open] once it is reached.
+  _SealedPlaces(this.type, this.model, this.path, {this.open});
+
+  /// The type of [model].
+  final OdbModelType<M> type;
+
+  /// The model walked.
+  final M model;
+
+  /// The place of [model] from the root of its file.
+  final String path;
+
+  /// Where the places of an entry reached later go, or `null` to find
+  /// every place now.
+  final void Function(List<OdbSealedPlace> places)? open;
+
+  /// The places found, in the order of the fields.
+  final places = <OdbSealedPlace>[];
+
+  /// The places of [held], of [kind], at [at], found as this walk finds
+  /// them: those of an entry it holds go to [open] too once reached.
+  List<OdbSealedPlace> _of<C extends Object>(
+    OdbModelKind<C> kind,
+    C held,
+    String at,
+  ) {
+    final type = kind.asType;
+    if (type == null || !type.holdsSealed) return const [];
+    final inner = _SealedPlaces(type, held, at, open: open);
+    type.visitFields(inner);
+    return inner.places;
+  }
+
+  @override
+  void value<T extends Object>(OdbValueField<M, T> field) {
+    if (!field.isSealed) return;
+    final holder = field.holderOf(model);
+    final place = 'the sealed value of ${type.labelOf(field)}';
+    places.add(
+      OdbSealedPlace(
+        holder,
+        field.bindingIn(path),
+        clear: () => field.clearTextOf(model),
+        open: (clear) => openSealed(holder, field.codec.read(clear, place)),
+      ),
+    );
+  }
+
+  @override
+  void object<C extends Object>(OdbObjectField<M, C> field) {
+    final holder = field.holderOf(model);
+    final at = field.bindingIn(path);
+    if (field.isSealed) {
+      places.add(
+        OdbSealedPlace(
+          holder,
+          at,
+          clear: () => switch (clearValueOf(holder)) {
+            final value? => writeKind(
+              field.kind,
+              value,
+              field.xmlName,
+            ).toXmlString(),
+            null => null,
+          },
+          open: (clear) {
+            final opened = reuseOpened(
+              field.kind,
+              holder,
+              readKind(field.kind, XmlDocument.parse(clear).rootElement),
+            );
+            openSealed(holder, opened);
+            followOpened(field.kind, holder, opened);
+          },
+        ),
+      );
+      return;
+    }
+    if (holder.clearValue case final held?) {
+      places.addAll(_of(field.kind, held, at));
+    }
+  }
+
+  @override
+  void valueList<V extends Object>(OdbValueListField<M, V> field) {}
+
+  @override
+  void modelList<C extends Object>(OdbModelListField<M, C> field) {
+    if (!field.kind.holdsSealed) return;
+    final at = field.entryBindingIn(path);
+    final list = field.holderOf(model);
+    final open = this.open;
+    if (open != null && list.source != null) {
+      for (final entry in list.builtEntries) {
+        places.addAll(_of(field.kind, entry, at));
+      }
+      list.onTake = (entry) => open(_of(field.kind, entry, at));
+      return;
+    }
+    for (final entry in list) {
+      places.addAll(_of(field.kind, entry, at));
+    }
+  }
+
+  @override
+  void valueMap<K extends Object, V extends Object>(
+    OdbValueMapField<M, K, V> field,
+  ) {}
+
+  @override
+  void modelMap<K extends Object, V extends Object>(
+    OdbModelMapField<M, K, V> field,
+  ) {
+    if (!field.kind.holdsSealed) return;
+    final at = field.valueBindingIn(path);
+    for (final value in field.holderOf(model).values) {
+      places.addAll(_of(field.kind, value, at));
+    }
+  }
+}

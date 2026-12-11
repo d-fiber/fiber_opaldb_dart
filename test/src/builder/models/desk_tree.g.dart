@@ -1,0 +1,218 @@
+// Copyright (C) 2026 Fiber
+//
+// All rights reserved. This script, including its code and logic, is the
+// exclusive property of Fiber. Redistribution, reproduction,
+// or modification of any part of this script is strictly prohibited
+// without prior written permission from Fiber.
+//
+// Conditions of use:
+// - The code may not be copied, duplicated, or used, in whole or in part,
+//   for any purpose without explicit authorization.
+// - Redistribution of this code, with or without modification, is not
+//   permitted unless expressly agreed upon by Fiber.
+// - The name "Fiber" and any associated branding, logos, or
+//   trademarks may not be used to endorse or promote derived products
+//   or services without prior written approval.
+//
+// Disclaimer:
+// THIS SCRIPT AND ITS CODE ARE PROVIDED "AS IS" WITHOUT WARRANTY OF ANY KIND,
+// EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE, OR NON-INFRINGEMENT. IN NO EVENT SHALL
+// Fiber BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL,
+// EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING BUT NOT LIMITED TO LOSS OF USE,
+// DATA, PROFITS, OR BUSINESS INTERRUPTION) ARISING OUT OF OR RELATED TO THE USE
+// OR INABILITY TO USE THIS SCRIPT, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+//
+// Unauthorized copying or reproduction of this script, in whole or in part,
+// is a violation of applicable intellectual property laws and will result
+// in legal action.
+
+// GENERATED CODE - DO NOT MODIFY BY HAND
+import 'package:opaldb/opaldb.dart';
+
+// ignore: unnecessary_import
+import 'annex_tree.g.dart';
+import 'desk_tree.dart';
+import 'wing.dart';
+
+export 'annex_tree.g.dart'
+    show
+        $DeskOdb,
+        $DeskOfField,
+        $DeskOfList,
+        $DeskOfMap,
+        $DeskOfMapEntry,
+        $DeskOfOptional,
+        $DrawerOdb,
+        $DrawerOfField,
+        $DrawerOfList,
+        $DrawerOfMap,
+        $DrawerOfMapEntry,
+        $DrawerOfOptional,
+        $ItemOdb,
+        $ItemOfField,
+        $ItemOfList,
+        $ItemOfMap,
+        $ItemOfMapEntry,
+        $ItemOfOptional,
+        $Wing,
+        $WingTree,
+        DeskOf,
+        DrawerOf,
+        ItemOf,
+        WingContent,
+        WingOf,
+        readDesk,
+        readDrawer,
+        readItem;
+
+final class $Office implements Office {
+  $Office();
+  final _slot = OdbTreeSlot('Office');
+  OdbTreeRoot get _root => _slot.root;
+  String get _folder => _root.folder;
+  late final OdbExists _exists = _root.isExists;
+  @override
+  late final FileOdb<Desk> desk = FileOdb(
+    _folder,
+    'desk.xml',
+    read: readDesk,
+    write: (model) => model.toXml(),
+    empty: Desk.new,
+    root: _root,
+    sealed: (model) => model.sealedPlaces(),
+    codec: OdbFileCodec<Desk>($DeskOdb.odbType),
+  );
+  late final FoldersOdb<Wing> _wings = FoldersOdb(
+    _folder,
+    'wings',
+    (path) => $Wing(_root, path),
+    root: _root,
+  );
+  @override
+  Wing wing(String key) => _wings[key];
+  Iterable<FileOdb<Object?>> treeSealedFiles() sync* {
+    yield desk;
+    for (final key in _wings.keys) {
+      yield* (_wings[key] as $Wing).treeSealedFiles();
+    }
+  }
+
+  Iterable<FileOdb<Object?>> treeFiles() sync* {
+    yield desk;
+    for (final key in _wings.keys) {
+      yield* (_wings[key] as $Wing).treeFiles();
+    }
+  }
+
+  late final _watch = FileWatch<OfficeContent>(
+    () => _root.stampOf(_folder),
+    _read,
+  );
+  OfficeContent _read() {
+    final snapshot = OdbSnapshot();
+    final content = OfficeContent.readFrom(this, snapshot);
+    snapshot.saveWith(_root.autosave, (write) => content._writeTo(this, write));
+    content._live(snapshot.edited);
+    return content;
+  }
+}
+
+extension $OfficeTree on Office {
+  FoldersOdb<Wing> get wings => (this as $Office)._wings;
+  OfficeContent getSync() => (this as $Office)._read();
+  Future<OfficeContent> get() async => getSync();
+  OfficeContent get value => (this as $Office)._watch.value;
+  Stream<OfficeContent> get stream => (this as $Office)._watch.stream;
+  OdbExists get isExists => (this as $Office)._exists;
+  OdbFlag get isInitialized => (this as $Office)._slot.isInitialized;
+  OdbSync get sync => (this as $Office)._root.sync;
+  Stream<OdbSaveState> get saveState => (this as $Office)._root.autosave.states;
+  Future<void> flush() => (this as $Office)._root.autosave.flush();
+  Stream<OdbSyncState> get syncState => (this as $Office)._root.sync.states;
+  Future<bool> initialize({
+    required String path,
+    String? privateKey,
+    OdbWriter? writer,
+    int? assetLimit,
+  }) => (this as $Office)._slot.initialize(
+    path: path,
+    privateKey: privateKey,
+    writer: writer,
+    assetLimit: assetLimit,
+  );
+  OdbLayout get layout => const OdbLayout([
+    OdbLayoutFile('crypto.xml', 'OdbCrypto', isOptional: true),
+    OdbLayoutFile('desk.xml', 'Desk'),
+    OdbLayoutFile('wings/{wing}/desk.xml', 'Desk', isOptional: true),
+  ]);
+  Future<void> rotateKey({required String privateKey}) => OdbTreeCrypto(
+    (this as $Office)._root.crypto,
+    (this as $Office).treeSealedFiles,
+  ).rotate(privateKey: privateKey);
+  Future<int> resetKeys() => OdbTreeCrypto(
+    (this as $Office)._root.crypto,
+    (this as $Office).treeSealedFiles,
+  ).reset();
+  Future<void> create({required DeskOf desk, List<WingOf> wings = const []}) =>
+      createFiles((this as $Office)._root, (this as $Office)._folder, [
+        OdbNewFile(this.desk, desk.toModel()),
+        for (final wingsEntry in wings) ...[
+          OdbNewFile(wing(wingsEntry.key).desk, wingsEntry.desk.toModel()),
+        ],
+      ]);
+  List<String> check() => [
+    for (final path in layout.unknownFiles((this as $Office)._folder))
+      '$path is read by no part of the tree.',
+  ];
+  Future<void> exportXml({required String path}) => exportFiles(
+    (this as $Office).treeFiles(),
+    from: (this as $Office)._root.folder,
+    to: path,
+  );
+}
+
+final class OfficeContent {
+  OfficeContent() {
+    registerContent(
+      this,
+      write: (tree, write) => _writeTo(tree as Office, write),
+      live: _live,
+    );
+  }
+  factory OfficeContent.readFrom(Office tree, OdbSnapshot snapshot) {
+    final content = OfficeContent()..desk.setModel(snapshot.read(tree.desk));
+    for (final key in snapshot.keysOf(tree.wings, tree.wings.keys)) {
+      content._wing.put(key, WingContent.readFrom(tree.wing(key), snapshot));
+    }
+    return content;
+  }
+  final desk = OdbFileContent<Desk, DeskOf>(
+    Desk(),
+    (description) => description.toModel(),
+  );
+  final _wing = OdbFolders(WingContent.new);
+  WingContent wing(String key) => _wing(key);
+  void remove() => OdbFolders.remove(this);
+  void _writeTo(Office tree, OdbTreeWrite write) {
+    write.file(tree.desk, desk.value);
+    for (final key in write.keys(tree.wings, _wing.keys)) {
+      if (_wing.contentOf(key) case final folder?) {
+        writeContent(folder, tree.wing(key), write);
+      } else {
+        write.removed(tree.wings, key);
+      }
+    }
+  }
+
+  void _live(void Function() onEdited) {
+    desk.onEdited = onEdited;
+    _wing.live(onEdited, (folder) => liveContent(folder, onEdited));
+  }
+}
+
+const $OfficeSchema =
+    '0103084465736b086465736b030108636f64650000030a636f64657308636f64'
+    '6500010c64726177657204020c4472617765720c64726177657202000a6c6162'
+    '656c0300030a6974656d73086974656d03084974656d086974656d0100086e61'
+    '6d650300';

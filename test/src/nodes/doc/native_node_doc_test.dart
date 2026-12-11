@@ -1,0 +1,132 @@
+// Copyright (C) 2026 Fiber
+//
+// All rights reserved. This script, including its code and logic, is the
+// exclusive property of Fiber. Redistribution, reproduction,
+// or modification of any part of this script is strictly prohibited
+// without prior written permission from Fiber.
+//
+// Conditions of use:
+// - The code may not be copied, duplicated, or used, in whole or in part,
+//   for any purpose without explicit authorization.
+// - Redistribution of this code, with or without modification, is not
+//   permitted unless expressly agreed upon by Fiber.
+// - The name "Fiber" and any associated branding, logos, or
+//   trademarks may not be used to endorse or promote derived products
+//   or services without prior written approval.
+//
+// Disclaimer:
+// THIS SCRIPT AND ITS CODE ARE PROVIDED "AS IS" WITHOUT WARRANTY OF ANY KIND,
+// EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE, OR NON-INFRINGEMENT. IN NO EVENT SHALL
+// Fiber BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL,
+// EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING BUT NOT LIMITED TO LOSS OF USE,
+// DATA, PROFITS, OR BUSINESS INTERRUPTION) ARISING OUT OF OR RELATED TO THE USE
+// OR INABILITY TO USE THIS SCRIPT, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+//
+// Unauthorized copying or reproduction of this script, in whole or in part,
+// is a violation of applicable intellectual property laws and will result
+// in legal action.
+
+import 'dart:convert';
+
+import 'package:opaldb/src/nodes/doc/doc_shape.dart';
+import 'package:opaldb/src/nodes/doc/native_node_doc.dart';
+import 'package:opaldb/src/nodes/doc/node_doc.dart';
+import 'package:opaldb/src/nodes/doc/node_source.dart';
+import 'package:opaldb/src/nodes/ops/node_bytes.dart';
+import 'package:opaldb/src/nodes/ops/node_writers.dart';
+import 'package:opaldb/src/nodes/view/node_view.dart';
+import 'package:opaldb/src/nodes/view/view_shapes.dart';
+import 'package:opaldb/src/xml/xml_model_rendering.dart';
+import 'package:test/test.dart';
+
+import '../../../../example/tree/library.dart';
+import '../node_convergence_test.dart' show created, store;
+
+List<String> titles(int count) => [
+  for (var index = 0; index < count; index++) 'Book $index',
+];
+
+T filled<T extends NodeSource>(T doc, int count) {
+  created($BookstoreOdb.odbType, store(titles(count))).forEach(doc.apply);
+  return doc;
+}
+
+String rendered(NodeSource doc) => utf8.decode(
+  renderXmlFile(
+    $BookstoreOdb.odbType,
+    NodeView.of($BookstoreOdb.odbType, doc)!.read(),
+  ),
+);
+
+List<Object?> described(NodeRead read) => [
+  read.id,
+  for (final field in read.shape.fields)
+    switch (field) {
+      ShapeValue(:final name) => read.valueOf(name),
+      ShapeObject(:final name) => switch (read.childOf(name)) {
+        null => null,
+        final child => described(child),
+      },
+    },
+];
+
+void main() {
+  test('a view reads every book of the engine as it reads those of Dart', () {
+    final native = filled(NativeNodeDoc(), 600);
+    expect(native.entriesPerRead, greaterThan(1));
+    expect(rendered(native), rendered(filled(NodeDoc(), 600)));
+  });
+
+  test('a window of the engine reads the entries Dart reads, to the end', () {
+    final dart = filled(NodeDoc(), 600);
+    final native = filled(NativeNodeDoc(), 600);
+    final shape = shapeOf($BookOdb.odbType);
+    for (final window in const [
+      [0, 256],
+      [500, 256],
+      [600, 3],
+      [599, 1],
+    ]) {
+      final [from, count] = window;
+      expect(
+        native
+            .readEntries(dart.root!, 'books', from, count, shape)
+            .map(described),
+        dart
+            .readEntries(dart.root!, 'books', from, count, shape)
+            .map(described),
+        reason: 'from $from, $count entries',
+      );
+    }
+  });
+
+  test(
+    'a read of the engine refuses a field out of the order of its shape',
+    () {
+      final native = filled(NativeNodeDoc(), 3);
+      final shape = shapeOf($BookOdb.odbType);
+      final book = native.orderOf(native.root!, 'books').first.id;
+      final read = native.readNode(book, shape);
+      expect(() => read.valueOf('author'), throwsStateError);
+      final again = native.readNode(book, shape);
+      expect(described(again), [
+        book,
+        [native.slotOf(book, 'title'), null, null, 'Book 0'],
+        'x',
+      ]);
+    },
+  );
+
+  test('a file applies to the engine as its operations apply to Dart', () {
+    final ops = created($BookstoreOdb.odbType, store(titles(300)));
+    final out = NodeWriter();
+    final writers = NodeWriters();
+    for (final op in ops) {
+      op.write(out, writers);
+    }
+    final native = NativeNodeDoc();
+    expect(native.applyFile(out.toBytes()), [true, true]);
+    expect(rendered(native), rendered(filled(NodeDoc(), 300)));
+  });
+}

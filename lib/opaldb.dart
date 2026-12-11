@@ -1,0 +1,114 @@
+// Copyright (C) 2026 Fiber
+//
+// All rights reserved. This script, including its code and logic, is the
+// exclusive property of Fiber. Redistribution, reproduction,
+// or modification of any part of this script is strictly prohibited
+// without prior written permission from Fiber.
+//
+// Conditions of use:
+// - The code may not be copied, duplicated, or used, in whole or in part,
+//   for any purpose without explicit authorization.
+// - Redistribution of this code, with or without modification, is not
+//   permitted unless expressly agreed upon by Fiber.
+// - The name "Fiber" and any associated branding, logos, or
+//   trademarks may not be used to endorse or promote derived products
+//   or services without prior written approval.
+//
+// Disclaimer:
+// THIS SCRIPT AND ITS CODE ARE PROVIDED "AS IS" WITHOUT WARRANTY OF ANY KIND,
+// EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE, OR NON-INFRINGEMENT. IN NO EVENT SHALL
+// Fiber BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL,
+// EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING BUT NOT LIMITED TO LOSS OF USE,
+// DATA, PROFITS, OR BUSINESS INTERRUPTION) ARISING OUT OF OR RELATED TO THE USE
+// OR INABILITY TO USE THIS SCRIPT, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+//
+// Unauthorized copying or reproduction of this script, in whole or in part,
+// is a violation of applicable intellectual property laws and will result
+// in legal action.
+
+/// Dart classes written to XML and read back, and the tree of XML files a
+/// project keeps them in.
+///
+/// A class marked `OpalDB` declares a tree of files and folders, each
+/// named after its member: a `FileOdb` per file, a class per folder, a
+/// `FilesOdb` per file per key, and a method per folder per key, read with
+/// `get`, followed with `stream` and written with `save` or `update`. It is
+/// the only annotation: `dart run build_runner build` finds every model the
+/// tree holds and writes all of them into `<library>.g.dart`, which the
+/// library of the tree imports and exports.
+///
+/// A model is a plain class whose fields hold their values in objects
+/// changed in place, `StringOdb`, `IntOdb`, `ObjectOdb`, `ListOdb`, `MapOdb`
+/// and the others; a field is a child element unless its initializer ends
+/// in `.attribute()`, and its value stays sealed in the file when it ends in
+/// `.sealed()`.
+///
+/// The library also exports the classes of `package:xml` the generated code
+/// names, so a model file imports this library alone.
+///
+/// ```dart
+/// import 'package:opaldb/opaldb.dart';
+///
+/// import 'shop.g.dart';
+///
+/// export 'shop.g.dart';
+///
+/// final class Book {
+///   final title = ObjectOdb<Title>();
+///
+///   final authors = ListOdb<String>();
+/// }
+///
+/// final class Title {
+///   final style = StringOdb.optional().attribute();
+///
+///   final text = StringOdb(); // <title style="..."><text>...</text></title>
+/// }
+///
+/// @OpalDB()
+/// abstract interface class Shop {
+///   factory Shop() = $Shop;
+///
+///   FilesOdb<Book> get books; // books/<key>.xml
+/// }
+/// ```
+library;
+
+export 'package:xml/xml.dart'
+    show XmlAttribute, XmlDocument, XmlElement, XmlName, XmlText;
+
+export 'src/annotations/annotations.dart';
+export 'src/crypto/odb_crypto.dart';
+export 'src/crypto/odb_seal.dart';
+export 'src/engine/odb_file_codec.dart';
+export 'src/fields/collections/list_odb.dart';
+export 'src/fields/collections/map_odb.dart';
+export 'src/fields/values/asset_odb.dart';
+export 'src/fields/values/field_marks.dart';
+export 'src/fields/values/object_odb.dart';
+export 'src/fields/values/odb_asset.dart';
+export 'src/fields/values/sealed_value.dart';
+export 'src/fields/values/value_odb.dart';
+export 'src/identity/odb_writer.dart';
+export 'src/schema/odb_field.dart';
+export 'src/schema/odb_model_type.dart';
+export 'src/schema/odb_value_codec.dart';
+export 'src/sync/odb_channel.dart' hide numberedChannel;
+export 'src/sync/odb_relay.dart';
+export 'src/sync/odb_sync.dart';
+export 'src/sync/odb_sync_state.dart';
+export 'src/tree/file_odb.dart';
+export 'src/tree/file_watch.dart';
+export 'src/tree/files_odb.dart';
+export 'src/tree/folders_odb.dart';
+export 'src/tree/odb_autosave.dart';
+export 'src/tree/odb_content.dart';
+export 'src/tree/odb_layout.dart';
+export 'src/tree/odb_snapshot.dart';
+export 'src/tree/odb_tree_root.dart';
+export 'src/xml/reading.dart';
+export 'src/xml/writing.dart';
+export 'src/xml/xml_model_reading.dart';
+export 'src/xml/xml_model_writing.dart';
+export 'src/xml/xml_sealed_places.dart';

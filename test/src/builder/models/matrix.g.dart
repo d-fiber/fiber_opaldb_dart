@@ -1,0 +1,1015 @@
+// Copyright (C) 2026 Fiber
+//
+// All rights reserved. This script, including its code and logic, is the
+// exclusive property of Fiber. Redistribution, reproduction,
+// or modification of any part of this script is strictly prohibited
+// without prior written permission from Fiber.
+//
+// Conditions of use:
+// - The code may not be copied, duplicated, or used, in whole or in part,
+//   for any purpose without explicit authorization.
+// - Redistribution of this code, with or without modification, is not
+//   permitted unless expressly agreed upon by Fiber.
+// - The name "Fiber" and any associated branding, logos, or
+//   trademarks may not be used to endorse or promote derived products
+//   or services without prior written approval.
+//
+// Disclaimer:
+// THIS SCRIPT AND ITS CODE ARE PROVIDED "AS IS" WITHOUT WARRANTY OF ANY KIND,
+// EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE, OR NON-INFRINGEMENT. IN NO EVENT SHALL
+// Fiber BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL,
+// EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING BUT NOT LIMITED TO LOSS OF USE,
+// DATA, PROFITS, OR BUSINESS INTERRUPTION) ARISING OUT OF OR RELATED TO THE USE
+// OR INABILITY TO USE THIS SCRIPT, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+//
+// Unauthorized copying or reproduction of this script, in whole or in part,
+// is a violation of applicable intellectual property laws and will result
+// in legal action.
+
+// GENERATED CODE - DO NOT MODIFY BY HAND
+import 'package:opaldb/opaldb.dart';
+
+import 'matrix.dart';
+
+final OdbModelType<Values> _$ValuesType = OdbModelType(
+  'Values',
+  Values.new,
+  () => [
+    OdbValueField<Values, int>(
+      'revision',
+      (Values model) => model.revision,
+      const OdbIntCodec(),
+      isAttribute: true,
+    ),
+    OdbValueField<Values, String>(
+      'text',
+      (Values model) => model.text,
+      const OdbStringCodec(),
+      isAttribute: true,
+    ),
+    OdbValueField<Values, int>(
+      'whole',
+      (Values model) => model.whole,
+      const OdbIntCodec(),
+      isAttribute: true,
+    ),
+    OdbValueField<Values, double>(
+      'fraction',
+      (Values model) => model.fraction,
+      const OdbDoubleCodec(),
+      isAttribute: true,
+    ),
+    OdbValueField<Values, num>(
+      'number',
+      (Values model) => model.number,
+      const OdbNumCodec(),
+      isAttribute: true,
+    ),
+    OdbValueField<Values, bool>(
+      'flag',
+      (Values model) => model.flag,
+      const OdbBoolCodec(),
+      isAttribute: true,
+    ),
+    OdbValueField<Values, BigInt>(
+      'big',
+      (Values model) => model.big,
+      const OdbBigIntCodec(),
+      isAttribute: true,
+    ),
+    OdbValueField<Values, DateTime>(
+      'moment',
+      (Values model) => model.moment,
+      const OdbDateTimeCodec(),
+      isAttribute: true,
+    ),
+    OdbValueField<Values, Uri>(
+      'link',
+      (Values model) => model.link,
+      const OdbUriCodec(),
+      isAttribute: true,
+    ),
+    OdbValueField<Values, Shade>(
+      'shade',
+      (Values model) => model.shade,
+      const OdbEnumCodec<Shade>(Shade.values),
+      isAttribute: true,
+    ),
+    OdbValueField<Values, String>(
+      'maybeText',
+      (Values model) => model.maybeText,
+      const OdbStringCodec(),
+      isAttribute: true,
+      isRequired: false,
+    ),
+    OdbValueField<Values, int>(
+      'maybeWhole',
+      (Values model) => model.maybeWhole,
+      const OdbIntCodec(),
+      isAttribute: true,
+      isRequired: false,
+    ),
+    OdbValueField<Values, Shade>(
+      'maybeShade',
+      (Values model) => model.maybeShade,
+      const OdbEnumCodec<Shade>(Shade.values),
+      isAttribute: true,
+      isRequired: false,
+    ),
+  ],
+  rootName: 'values',
+);
+Values readValues(XmlElement element) => readXmlModel(_$ValuesType, element);
+
+extension $ValuesOdb on Values {
+  static OdbModelType<Values> get odbType => _$ValuesType;
+  XmlElement toXml() => writeXmlModel(_$ValuesType, this);
+}
+
+final class ValuesOf {
+  const ValuesOf({
+    required this.revision,
+    required this.text,
+    required this.whole,
+    required this.fraction,
+    required this.number,
+    required this.flag,
+    required this.big,
+    required this.moment,
+    required this.link,
+    required this.shade,
+    this.maybeText,
+    this.maybeWhole,
+    this.maybeShade,
+  });
+  final int revision;
+  final String text;
+  final int whole;
+  final double fraction;
+  final num number;
+  final bool flag;
+  final BigInt big;
+  final DateTime moment;
+  final Uri link;
+  final Shade shade;
+  final String? maybeText;
+  final int? maybeWhole;
+  final Shade? maybeShade;
+  Values toModel() => Values()
+    ..revision.set(revision)
+    ..text.set(text)
+    ..whole.set(whole)
+    ..fraction.set(fraction)
+    ..number.set(number)
+    ..flag.set(flag)
+    ..big.set(big)
+    ..moment.set(moment)
+    ..link.set(link)
+    ..shade.set(shade)
+    ..maybeText.set(maybeText)
+    ..maybeWhole.set(maybeWhole)
+    ..maybeShade.set(maybeShade);
+}
+
+extension $ValuesOfField on ObjectOdb<Values> {
+  void set(ValuesOf entry) => setModel(entry.toModel());
+}
+
+extension $ValuesOfOptional on OptionalObjectOdb<Values> {
+  void set(ValuesOf? entry) => setModel(entry?.toModel());
+}
+
+extension $ValuesOfList on ListOdb<Values> {
+  void add(ValuesOf entry) => addModel(entry.toModel());
+  void addAll(Iterable<ValuesOf> entries) =>
+      addAllModels([for (final entry in entries) entry.toModel()]);
+  void insert(int index, ValuesOf entry) => insertModel(index, entry.toModel());
+  void set(Iterable<ValuesOf> entries) =>
+      setModels([for (final entry in entries) entry.toModel()]);
+}
+
+extension $ValuesOfMap<K> on MapOdb<K, Values> {
+  void set(Map<K, ValuesOf> entries) => setModels({
+    for (final entry in entries.entries) entry.key: entry.value.toModel(),
+  });
+}
+
+extension $ValuesOfMapEntry<K> on MapOdbEntry<K, Values> {
+  void set(ValuesOf entry) => setModel(entry.toModel());
+}
+
+final OdbModelType<Shapes> _$ShapesType = OdbModelType(
+  'Shapes',
+  Shapes.new,
+  () => [
+    OdbValueField<Shapes, String>(
+      'title',
+      (Shapes model) => model.title,
+      const OdbStringCodec(),
+    ),
+    OdbValueField<Shapes, OdbAsset>(
+      'cover',
+      (Shapes model) => model.cover,
+      const OdbAssetCodec(),
+      isRequired: false,
+    ),
+    OdbValueListField<Shapes, OdbAsset>(
+      'scans',
+      (Shapes model) => model.scans,
+      'scan',
+      const OdbAssetCodec(),
+    ),
+    OdbValueField<Shapes, String>(
+      'subtitle',
+      (Shapes model) => model.subtitle,
+      const OdbStringCodec(),
+      isRequired: false,
+    ),
+    OdbObjectField<Shapes, Amount>(
+      'price',
+      (Shapes model) => model.price,
+      $AmountOdb.odbType,
+    ),
+    OdbObjectField<Shapes, Amount>(
+      'backup',
+      (Shapes model) => model.backup,
+      $AmountOdb.odbType,
+      isRequired: false,
+    ),
+    OdbObjectField<Shapes, Code>(
+      'code',
+      (Shapes model) => model.code,
+      OdbHandModel<Code>(Code.fromXml, (Code model) => model.toXml()),
+    ),
+    OdbObjectField<Shapes, Values>(
+      'values',
+      (Shapes model) => model.values,
+      $ValuesOdb.odbType,
+      isRequired: false,
+    ),
+    OdbValueListField<Shapes, String>(
+      'tags',
+      (Shapes model) => model.tags,
+      'tag',
+      const OdbStringCodec(),
+    ),
+    OdbValueListField<Shapes, Shade>(
+      'boxes',
+      (Shapes model) => model.boxes,
+      'box',
+      const OdbEnumCodec<Shade>(Shade.values),
+    ),
+    OdbModelListField<Shapes, Amount>(
+      'prices',
+      (Shapes model) => model.prices,
+      'amount',
+      $AmountOdb.odbType,
+    ),
+    OdbModelListField<Shapes, Note>(
+      'notes',
+      (Shapes model) => model.notes,
+      'note',
+      $NoteOdb.odbType,
+    ),
+    OdbObjectField<Shapes, Badge>(
+      'badge',
+      (Shapes model) => model.badge,
+      $BadgeOdb.odbType,
+      isRequired: false,
+    ),
+    OdbObjectField<Shapes, Section>(
+      'outline',
+      (Shapes model) => model.outline,
+      $SectionOdb.odbType,
+      isRequired: false,
+    ),
+    OdbValueMapField<Shapes, String, int>(
+      'scores',
+      (Shapes model) => model.scores,
+      const OdbStringCodec(),
+      const OdbIntCodec(),
+    ),
+    OdbValueMapField<Shapes, Shade, DateTime>(
+      'opened',
+      (Shapes model) => model.opened,
+      const OdbEnumCodec<Shade>(Shade.values),
+      const OdbDateTimeCodec(),
+    ),
+    OdbModelMapField<Shapes, int, Amount>(
+      'rates',
+      (Shapes model) => model.rates,
+      const OdbIntCodec(),
+      $AmountOdb.odbType,
+    ),
+    OdbObjectField<Shapes, Chapter>(
+      'contents',
+      (Shapes model) => model.contents,
+      $ChapterOdb.odbType,
+      isRequired: false,
+    ),
+  ],
+  rootName: 'shapes',
+);
+Shapes readShapes(XmlElement element) => readXmlModel(_$ShapesType, element);
+
+extension $ShapesOdb on Shapes {
+  static OdbModelType<Shapes> get odbType => _$ShapesType;
+  XmlElement toXml() => writeXmlModel(_$ShapesType, this);
+}
+
+final class ShapesOf {
+  const ShapesOf({
+    required this.title,
+    required this.price,
+    required this.code,
+    this.cover,
+    this.scans = const [],
+    this.subtitle,
+    this.backup,
+    this.values,
+    this.tags = const [],
+    this.boxes = const [],
+    this.prices = const [],
+    this.notes = const [],
+    this.badge,
+    this.outline,
+    this.scores = const {},
+    this.opened = const {},
+    this.rates = const {},
+    this.contents,
+  });
+  final String title;
+  final OdbAsset? cover;
+  final List<OdbAsset> scans;
+  final String? subtitle;
+  final AmountOf price;
+  final AmountOf? backup;
+  final Code code;
+  final ValuesOf? values;
+  final List<String> tags;
+  final List<Shade> boxes;
+  final List<AmountOf> prices;
+  final List<NoteOf> notes;
+  final BadgeOf? badge;
+  final SectionOf? outline;
+  final Map<String, int> scores;
+  final Map<Shade, DateTime> opened;
+  final Map<int, AmountOf> rates;
+  final ChapterOf? contents;
+  Shapes toModel() => Shapes()
+    ..title.set(title)
+    ..cover.set(cover)
+    ..scans.setModels(scans)
+    ..subtitle.set(subtitle)
+    ..price.setModel(price.toModel())
+    ..backup.setModel(backup?.toModel())
+    ..code.setModel(code)
+    ..values.setModel(values?.toModel())
+    ..tags.setModels(tags)
+    ..boxes.setModels(boxes)
+    ..prices.setModels([for (final entry in prices) entry.toModel()])
+    ..notes.setModels([for (final entry in notes) entry.toModel()])
+    ..badge.setModel(badge?.toModel())
+    ..outline.setModel(outline?.toModel())
+    ..scores.setModels(scores)
+    ..opened.setModels(opened)
+    ..rates.setModels({
+      for (final entry in rates.entries) entry.key: entry.value.toModel(),
+    })
+    ..contents.setModel(contents?.toModel());
+}
+
+extension $ShapesOfField on ObjectOdb<Shapes> {
+  void set(ShapesOf entry) => setModel(entry.toModel());
+}
+
+extension $ShapesOfOptional on OptionalObjectOdb<Shapes> {
+  void set(ShapesOf? entry) => setModel(entry?.toModel());
+}
+
+extension $ShapesOfList on ListOdb<Shapes> {
+  void add(ShapesOf entry) => addModel(entry.toModel());
+  void addAll(Iterable<ShapesOf> entries) =>
+      addAllModels([for (final entry in entries) entry.toModel()]);
+  void insert(int index, ShapesOf entry) => insertModel(index, entry.toModel());
+  void set(Iterable<ShapesOf> entries) =>
+      setModels([for (final entry in entries) entry.toModel()]);
+}
+
+extension $ShapesOfMap<K> on MapOdb<K, Shapes> {
+  void set(Map<K, ShapesOf> entries) => setModels({
+    for (final entry in entries.entries) entry.key: entry.value.toModel(),
+  });
+}
+
+extension $ShapesOfMapEntry<K> on MapOdbEntry<K, Shapes> {
+  void set(ShapesOf entry) => setModel(entry.toModel());
+}
+
+final OdbModelType<Amount> _$AmountType = OdbModelType(
+  'Amount',
+  Amount.new,
+  () => [
+    OdbValueField<Amount, String>(
+      'value',
+      (Amount model) => model.value,
+      const OdbStringCodec(),
+    ),
+    OdbValueField<Amount, String>(
+      'currency',
+      (Amount model) => model.currency,
+      const OdbStringCodec(),
+      isAttribute: true,
+    ),
+  ],
+  rootName: 'amount',
+);
+Amount readAmount(XmlElement element) => readXmlModel(_$AmountType, element);
+
+extension $AmountOdb on Amount {
+  static OdbModelType<Amount> get odbType => _$AmountType;
+  XmlElement toXml() => writeXmlModel(_$AmountType, this);
+}
+
+final class AmountOf {
+  const AmountOf({required this.value, required this.currency});
+  final String value;
+  final String currency;
+  Amount toModel() => Amount()
+    ..value.set(value)
+    ..currency.set(currency);
+}
+
+extension $AmountOfField on ObjectOdb<Amount> {
+  void set(AmountOf entry) => setModel(entry.toModel());
+}
+
+extension $AmountOfOptional on OptionalObjectOdb<Amount> {
+  void set(AmountOf? entry) => setModel(entry?.toModel());
+}
+
+extension $AmountOfList on ListOdb<Amount> {
+  void add(AmountOf entry) => addModel(entry.toModel());
+  void addAll(Iterable<AmountOf> entries) =>
+      addAllModels([for (final entry in entries) entry.toModel()]);
+  void insert(int index, AmountOf entry) => insertModel(index, entry.toModel());
+  void set(Iterable<AmountOf> entries) =>
+      setModels([for (final entry in entries) entry.toModel()]);
+}
+
+extension $AmountOfMap<K> on MapOdb<K, Amount> {
+  void set(Map<K, AmountOf> entries) => setModels({
+    for (final entry in entries.entries) entry.key: entry.value.toModel(),
+  });
+}
+
+extension $AmountOfMapEntry<K> on MapOdbEntry<K, Amount> {
+  void set(AmountOf entry) => setModel(entry.toModel());
+}
+
+final OdbModelType<Note> _$NoteType = OdbModelType(
+  'Note',
+  Note.new,
+  () => [
+    OdbValueField<Note, String>(
+      'text',
+      (Note model) => model.text,
+      const OdbStringCodec(),
+      isRequired: false,
+    ),
+  ],
+  rootName: 'note',
+);
+Note readNote(XmlElement element) => readXmlModel(_$NoteType, element);
+
+extension $NoteOdb on Note {
+  static OdbModelType<Note> get odbType => _$NoteType;
+  XmlElement toXml() => writeXmlModel(_$NoteType, this);
+}
+
+final class NoteOf {
+  const NoteOf({this.text});
+  final String? text;
+  Note toModel() => Note()..text.set(text);
+}
+
+extension $NoteOfField on ObjectOdb<Note> {
+  void set(NoteOf entry) => setModel(entry.toModel());
+}
+
+extension $NoteOfOptional on OptionalObjectOdb<Note> {
+  void set(NoteOf? entry) => setModel(entry?.toModel());
+}
+
+extension $NoteOfList on ListOdb<Note> {
+  void add(NoteOf entry) => addModel(entry.toModel());
+  void addAll(Iterable<NoteOf> entries) =>
+      addAllModels([for (final entry in entries) entry.toModel()]);
+  void insert(int index, NoteOf entry) => insertModel(index, entry.toModel());
+  void set(Iterable<NoteOf> entries) =>
+      setModels([for (final entry in entries) entry.toModel()]);
+}
+
+extension $NoteOfMap<K> on MapOdb<K, Note> {
+  void set(Map<K, NoteOf> entries) => setModels({
+    for (final entry in entries.entries) entry.key: entry.value.toModel(),
+  });
+}
+
+extension $NoteOfMapEntry<K> on MapOdbEntry<K, Note> {
+  void set(NoteOf entry) => setModel(entry.toModel());
+}
+
+final OdbModelType<Badge> _$BadgeType = OdbModelType(
+  'Badge',
+  Badge.new,
+  () => [
+    OdbValueField<Badge, String>(
+      'label',
+      (Badge model) => model.label,
+      const OdbStringCodec(),
+      isAttribute: true,
+    ),
+    OdbValueField<Badge, Shade>(
+      'shade',
+      (Badge model) => model.shade,
+      const OdbEnumCodec<Shade>(Shade.values),
+      isAttribute: true,
+      isRequired: false,
+    ),
+  ],
+  rootName: 'badge',
+);
+Badge readBadge(XmlElement element) => readXmlModel(_$BadgeType, element);
+
+extension $BadgeOdb on Badge {
+  static OdbModelType<Badge> get odbType => _$BadgeType;
+  XmlElement toXml() => writeXmlModel(_$BadgeType, this);
+}
+
+final class BadgeOf {
+  const BadgeOf({required this.label, this.shade});
+  final String label;
+  final Shade? shade;
+  Badge toModel() => Badge()
+    ..label.set(label)
+    ..shade.set(shade);
+}
+
+extension $BadgeOfField on ObjectOdb<Badge> {
+  void set(BadgeOf entry) => setModel(entry.toModel());
+}
+
+extension $BadgeOfOptional on OptionalObjectOdb<Badge> {
+  void set(BadgeOf? entry) => setModel(entry?.toModel());
+}
+
+extension $BadgeOfList on ListOdb<Badge> {
+  void add(BadgeOf entry) => addModel(entry.toModel());
+  void addAll(Iterable<BadgeOf> entries) =>
+      addAllModels([for (final entry in entries) entry.toModel()]);
+  void insert(int index, BadgeOf entry) => insertModel(index, entry.toModel());
+  void set(Iterable<BadgeOf> entries) =>
+      setModels([for (final entry in entries) entry.toModel()]);
+}
+
+extension $BadgeOfMap<K> on MapOdb<K, Badge> {
+  void set(Map<K, BadgeOf> entries) => setModels({
+    for (final entry in entries.entries) entry.key: entry.value.toModel(),
+  });
+}
+
+extension $BadgeOfMapEntry<K> on MapOdbEntry<K, Badge> {
+  void set(BadgeOf entry) => setModel(entry.toModel());
+}
+
+final OdbModelType<Section> _$SectionType = OdbModelType(
+  'Section',
+  Section.new,
+  () => [
+    OdbValueField<Section, String>(
+      'title',
+      (Section model) => model.title,
+      const OdbStringCodec(),
+      isAttribute: true,
+    ),
+    OdbModelListField<Section, Section>(
+      'sections',
+      (Section model) => model.sections,
+      'section',
+      $SectionOdb.odbType,
+    ),
+  ],
+  rootName: 'section',
+);
+Section readSection(XmlElement element) => readXmlModel(_$SectionType, element);
+
+extension $SectionOdb on Section {
+  static OdbModelType<Section> get odbType => _$SectionType;
+  XmlElement toXml() => writeXmlModel(_$SectionType, this);
+}
+
+final class SectionOf {
+  const SectionOf({required this.title, this.sections = const []});
+  final String title;
+  final List<SectionOf> sections;
+  Section toModel() => Section()
+    ..title.set(title)
+    ..sections.setModels([for (final entry in sections) entry.toModel()]);
+}
+
+extension $SectionOfField on ObjectOdb<Section> {
+  void set(SectionOf entry) => setModel(entry.toModel());
+}
+
+extension $SectionOfOptional on OptionalObjectOdb<Section> {
+  void set(SectionOf? entry) => setModel(entry?.toModel());
+}
+
+extension $SectionOfList on ListOdb<Section> {
+  void add(SectionOf entry) => addModel(entry.toModel());
+  void addAll(Iterable<SectionOf> entries) =>
+      addAllModels([for (final entry in entries) entry.toModel()]);
+  void insert(int index, SectionOf entry) =>
+      insertModel(index, entry.toModel());
+  void set(Iterable<SectionOf> entries) =>
+      setModels([for (final entry in entries) entry.toModel()]);
+}
+
+extension $SectionOfMap<K> on MapOdb<K, Section> {
+  void set(Map<K, SectionOf> entries) => setModels({
+    for (final entry in entries.entries) entry.key: entry.value.toModel(),
+  });
+}
+
+extension $SectionOfMapEntry<K> on MapOdbEntry<K, Section> {
+  void set(SectionOf entry) => setModel(entry.toModel());
+}
+
+final OdbModelType<Chapter> _$ChapterType = OdbModelType(
+  'Chapter',
+  Chapter.new,
+  () => [
+    OdbValueField<Chapter, String>(
+      'title',
+      (Chapter model) => model.title,
+      const OdbStringCodec(),
+      isAttribute: true,
+    ),
+    OdbObjectField<Chapter, Amount>(
+      'price',
+      (Chapter model) => model.price,
+      $AmountOdb.odbType,
+      isRequired: false,
+    ),
+    OdbModelListField<Chapter, Chapter>(
+      'chapters',
+      (Chapter model) => model.chapters,
+      'chapter',
+      $ChapterOdb.odbType,
+    ),
+  ],
+  rootName: 'chapter',
+);
+Chapter readChapter(XmlElement element) => readXmlModel(_$ChapterType, element);
+
+extension $ChapterOdb on Chapter {
+  static OdbModelType<Chapter> get odbType => _$ChapterType;
+  XmlElement toXml() => writeXmlModel(_$ChapterType, this);
+}
+
+final class ChapterOf {
+  const ChapterOf({required this.title, this.price, this.chapters = const []});
+  final String title;
+  final AmountOf? price;
+  final List<ChapterOf> chapters;
+  Chapter toModel() => Chapter()
+    ..title.set(title)
+    ..price.setModel(price?.toModel())
+    ..chapters.setModels([for (final entry in chapters) entry.toModel()]);
+}
+
+extension $ChapterOfField on ObjectOdb<Chapter> {
+  void set(ChapterOf entry) => setModel(entry.toModel());
+}
+
+extension $ChapterOfOptional on OptionalObjectOdb<Chapter> {
+  void set(ChapterOf? entry) => setModel(entry?.toModel());
+}
+
+extension $ChapterOfList on ListOdb<Chapter> {
+  void add(ChapterOf entry) => addModel(entry.toModel());
+  void addAll(Iterable<ChapterOf> entries) =>
+      addAllModels([for (final entry in entries) entry.toModel()]);
+  void insert(int index, ChapterOf entry) =>
+      insertModel(index, entry.toModel());
+  void set(Iterable<ChapterOf> entries) =>
+      setModels([for (final entry in entries) entry.toModel()]);
+}
+
+extension $ChapterOfMap<K> on MapOdb<K, Chapter> {
+  void set(Map<K, ChapterOf> entries) => setModels({
+    for (final entry in entries.entries) entry.key: entry.value.toModel(),
+  });
+}
+
+extension $ChapterOfMapEntry<K> on MapOdbEntry<K, Chapter> {
+  void set(ChapterOf entry) => setModel(entry.toModel());
+}
+
+final OdbModelType<Vault> _$VaultType = OdbModelType(
+  'Vault',
+  Vault.new,
+  () => [
+    OdbModelMapField<Vault, String, Secret>(
+      'secrets',
+      (Vault model) => model.secrets,
+      const OdbStringCodec(),
+      $SecretOdb.odbType,
+    ),
+  ],
+  rootName: 'vault',
+  holdsSealed: true,
+);
+Vault readVault(XmlElement element) => readXmlModel(_$VaultType, element);
+
+extension $VaultOdb on Vault {
+  static OdbModelType<Vault> get odbType => _$VaultType;
+  XmlElement toXml() => writeXmlModel(_$VaultType, this);
+  List<OdbSealedPlace> sealedPlaces([String path = 'vault']) =>
+      xmlSealedPlaces(_$VaultType, this, path);
+}
+
+final class VaultOf {
+  const VaultOf({this.secrets = const {}});
+  final Map<String, SecretOf> secrets;
+  Vault toModel() => Vault()
+    ..secrets.setModels({
+      for (final entry in secrets.entries) entry.key: entry.value.toModel(),
+    });
+}
+
+extension $VaultOfField on ObjectOdb<Vault> {
+  void set(VaultOf entry) => setModel(entry.toModel());
+}
+
+extension $VaultOfOptional on OptionalObjectOdb<Vault> {
+  void set(VaultOf? entry) => setModel(entry?.toModel());
+}
+
+extension $VaultOfList on ListOdb<Vault> {
+  void add(VaultOf entry) => addModel(entry.toModel());
+  void addAll(Iterable<VaultOf> entries) =>
+      addAllModels([for (final entry in entries) entry.toModel()]);
+  void insert(int index, VaultOf entry) => insertModel(index, entry.toModel());
+  void set(Iterable<VaultOf> entries) =>
+      setModels([for (final entry in entries) entry.toModel()]);
+}
+
+extension $VaultOfMap<K> on MapOdb<K, Vault> {
+  void set(Map<K, VaultOf> entries) => setModels({
+    for (final entry in entries.entries) entry.key: entry.value.toModel(),
+  });
+}
+
+extension $VaultOfMapEntry<K> on MapOdbEntry<K, Vault> {
+  void set(VaultOf entry) => setModel(entry.toModel());
+}
+
+final OdbModelType<Secret> _$SecretType = OdbModelType(
+  'Secret',
+  Secret.new,
+  () => [
+    OdbValueField<Secret, String>(
+      'pin',
+      (Secret model) => model.pin,
+      const OdbStringCodec(),
+      isSealed: true,
+    ),
+  ],
+  rootName: 'secret',
+  holdsSealed: true,
+);
+Secret readSecret(XmlElement element) => readXmlModel(_$SecretType, element);
+
+extension $SecretOdb on Secret {
+  static OdbModelType<Secret> get odbType => _$SecretType;
+  XmlElement toXml() => writeXmlModel(_$SecretType, this);
+  List<OdbSealedPlace> sealedPlaces([String path = 'secret']) =>
+      xmlSealedPlaces(_$SecretType, this, path);
+}
+
+final class SecretOf {
+  const SecretOf({required this.pin});
+  final String pin;
+  Secret toModel() => Secret()..pin.set(pin);
+}
+
+extension $SecretOfField on ObjectOdb<Secret> {
+  void set(SecretOf entry) => setModel(entry.toModel());
+}
+
+extension $SecretOfOptional on OptionalObjectOdb<Secret> {
+  void set(SecretOf? entry) => setModel(entry?.toModel());
+}
+
+extension $SecretOfList on ListOdb<Secret> {
+  void add(SecretOf entry) => addModel(entry.toModel());
+  void addAll(Iterable<SecretOf> entries) =>
+      addAllModels([for (final entry in entries) entry.toModel()]);
+  void insert(int index, SecretOf entry) => insertModel(index, entry.toModel());
+  void set(Iterable<SecretOf> entries) =>
+      setModels([for (final entry in entries) entry.toModel()]);
+}
+
+extension $SecretOfMap<K> on MapOdb<K, Secret> {
+  void set(Map<K, SecretOf> entries) => setModels({
+    for (final entry in entries.entries) entry.key: entry.value.toModel(),
+  });
+}
+
+extension $SecretOfMapEntry<K> on MapOdbEntry<K, Secret> {
+  void set(SecretOf entry) => setModel(entry.toModel());
+}
+
+final class $Matrix implements Matrix {
+  $Matrix();
+  final _slot = OdbTreeSlot('Matrix');
+  OdbTreeRoot get _root => _slot.root;
+  String get _folder => _root.folder;
+  late final OdbExists _exists = _root.isExists;
+  @override
+  late final FileOdb<Values> values = FileOdb(
+    _folder,
+    'values.xml',
+    read: readValues,
+    write: (model) => model.toXml(),
+    empty: Values.new,
+    root: _root,
+    codec: OdbFileCodec<Values>($ValuesOdb.odbType),
+  );
+  @override
+  late final FileOdb<Shapes> shapes = FileOdb(
+    _folder,
+    'shapes.xml',
+    read: readShapes,
+    write: (model) => model.toXml(),
+    empty: Shapes.new,
+    root: _root,
+    codec: OdbFileCodec<Shapes>($ShapesOdb.odbType),
+  );
+  @override
+  late final FileOdb<Vault> vault = FileOdb(
+    _folder,
+    'vault.xml',
+    read: readVault,
+    write: (model) => model.toXml(),
+    empty: Vault.new,
+    root: _root,
+    sealed: (model) => model.sealedPlaces(),
+    codec: OdbFileCodec<Vault>($VaultOdb.odbType),
+  );
+  Iterable<FileOdb<Object?>> treeSealedFiles() sync* {
+    yield vault;
+  }
+
+  Iterable<FileOdb<Object?>> treeFiles() sync* {
+    yield values;
+    yield shapes;
+    yield vault;
+  }
+
+  late final _watch = FileWatch<MatrixContent>(
+    () => _root.stampOf(_folder),
+    _read,
+  );
+  MatrixContent _read() {
+    final snapshot = OdbSnapshot();
+    final content = MatrixContent.readFrom(this, snapshot);
+    snapshot.saveWith(_root.autosave, (write) => content._writeTo(this, write));
+    content._live(snapshot.edited);
+    return content;
+  }
+}
+
+extension $MatrixTree on Matrix {
+  MatrixContent getSync() => (this as $Matrix)._read();
+  Future<MatrixContent> get() async => getSync();
+  MatrixContent get value => (this as $Matrix)._watch.value;
+  Stream<MatrixContent> get stream => (this as $Matrix)._watch.stream;
+  OdbExists get isExists => (this as $Matrix)._exists;
+  OdbFlag get isInitialized => (this as $Matrix)._slot.isInitialized;
+  OdbSync get sync => (this as $Matrix)._root.sync;
+  Stream<OdbSaveState> get saveState => (this as $Matrix)._root.autosave.states;
+  Future<void> flush() => (this as $Matrix)._root.autosave.flush();
+  Stream<OdbSyncState> get syncState => (this as $Matrix)._root.sync.states;
+  Future<bool> initialize({
+    required String path,
+    String? privateKey,
+    OdbWriter? writer,
+    int? assetLimit,
+  }) => (this as $Matrix)._slot.initialize(
+    path: path,
+    privateKey: privateKey,
+    writer: writer,
+    assetLimit: assetLimit,
+  );
+  OdbLayout get layout => const OdbLayout([
+    OdbLayoutFile('crypto.xml', 'OdbCrypto', isOptional: true),
+    OdbLayoutFile('values.xml', 'Values'),
+    OdbLayoutFile('shapes.xml', 'Shapes'),
+    OdbLayoutFile('vault.xml', 'Vault'),
+  ]);
+  Future<void> rotateKey({required String privateKey}) => OdbTreeCrypto(
+    (this as $Matrix)._root.crypto,
+    (this as $Matrix).treeSealedFiles,
+  ).rotate(privateKey: privateKey);
+  Future<int> resetKeys() => OdbTreeCrypto(
+    (this as $Matrix)._root.crypto,
+    (this as $Matrix).treeSealedFiles,
+  ).reset();
+  Future<void> create({
+    required ValuesOf values,
+    required ShapesOf shapes,
+    required VaultOf vault,
+  }) => createFiles((this as $Matrix)._root, (this as $Matrix)._folder, [
+    OdbNewFile(this.values, values.toModel()),
+    OdbNewFile(this.shapes, shapes.toModel()),
+    OdbNewFile(this.vault, vault.toModel()),
+  ]);
+  List<String> check() => [
+    for (final path in layout.unknownFiles((this as $Matrix)._folder))
+      '$path is read by no part of the tree.',
+  ];
+  Future<void> exportXml({required String path}) => exportFiles(
+    (this as $Matrix).treeFiles(),
+    from: (this as $Matrix)._root.folder,
+    to: path,
+  );
+}
+
+final class MatrixContent {
+  MatrixContent() {
+    registerContent(
+      this,
+      write: (tree, write) => _writeTo(tree as Matrix, write),
+      live: _live,
+    );
+  }
+  factory MatrixContent.readFrom(Matrix tree, OdbSnapshot snapshot) {
+    final content = MatrixContent()
+      ..values.setModel(snapshot.read(tree.values))
+      ..shapes.setModel(snapshot.read(tree.shapes))
+      ..vault.setModel(snapshot.read(tree.vault));
+    return content;
+  }
+  final values = OdbFileContent<Values, ValuesOf>(
+    Values(),
+    (description) => description.toModel(),
+  );
+  final shapes = OdbFileContent<Shapes, ShapesOf>(
+    Shapes(),
+    (description) => description.toModel(),
+  );
+  final vault = OdbFileContent<Vault, VaultOf>(
+    Vault(),
+    (description) => description.toModel(),
+  );
+  void remove() => OdbFolders.remove(this);
+  void _writeTo(Matrix tree, OdbTreeWrite write) {
+    write
+      ..file(tree.values, values.value)
+      ..file(tree.shapes, shapes.value)
+      ..file(tree.vault, vault.value);
+  }
+
+  void _live(void Function() onEdited) {
+    values.onEdited = onEdited;
+    shapes.onEdited = onEdited;
+    vault.onEdited = onEdited;
+  }
+}
+
+const $MatrixSchema =
+    '01090c56616c7565730c76616c7565730d00107265766973696f6e0301000874'
+    '6578740300000a77686f6c65030100106672616374696f6e0302000c6e756d62'
+    '657203030008666c6167030400066269670305000c6d6f6d656e74030600086c'
+    '696e6b0307000a73686164650308020a6c69676874086461726b00126d617962'
+    '6554657874010000146d6179626557686f6c65010100146d6179626553686164'
+    '650108020a6c69676874086461726b0c5368617065730c73686170657312000a'
+    '7469746c650200000a636f7665720009020a7363616e73087363616e09001073'
+    '75627469746c650000010a70726963650204010c6261636b757000040108636f'
+    '64650200010c76616c75657300010208746167730674616700020a626f786573'
+    '06626f7808020a6c69676874086461726b030c7072696365730c616d6f756e74'
+    '04030a6e6f746573086e6f746505010a62616467650006010e6f75746c696e65'
+    '0007040c73636f7265730001040c6f70656e656408020a6c6967687408646172'
+    '6b06050a726174657301040110636f6e74656e747300080a5661756c740a7661'
+    '756c7401050e7365637265747300090c416d6f756e740c616d6f756e7402000a'
+    '76616c75650200001063757272656e63790300084e6f7465086e6f7465010008'
+    '7465787400000a42616467650a626164676502000a6c6162656c0300000a7368'
+    '6164650108020a6c69676874086461726b0e53656374696f6e0e73656374696f'
+    '6e02000a7469746c650300031073656374696f6e730e73656374696f6e070e43'
+    '6861707465720e6368617074657203000a7469746c650300010a707269636500'
+    '04031063686170746572730e63686170746572080c5365637265740c73656372'
+    '657401000670696e0600';

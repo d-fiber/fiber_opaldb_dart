@@ -1,0 +1,136 @@
+// Copyright (C) 2026 Fiber
+//
+// All rights reserved. This script, including its code and logic, is the
+// exclusive property of Fiber. Redistribution, reproduction,
+// or modification of any part of this script is strictly prohibited
+// without prior written permission from Fiber.
+//
+// Conditions of use:
+// - The code may not be copied, duplicated, or used, in whole or in part,
+//   for any purpose without explicit authorization.
+// - Redistribution of this code, with or without modification, is not
+//   permitted unless expressly agreed upon by Fiber.
+// - The name "Fiber" and any associated branding, logos, or
+//   trademarks may not be used to endorse or promote derived products
+//   or services without prior written approval.
+//
+// Disclaimer:
+// THIS SCRIPT AND ITS CODE ARE PROVIDED "AS IS" WITHOUT WARRANTY OF ANY KIND,
+// EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE, OR NON-INFRINGEMENT. IN NO EVENT SHALL
+// Fiber BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL,
+// EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING BUT NOT LIMITED TO LOSS OF USE,
+// DATA, PROFITS, OR BUSINESS INTERRUPTION) ARISING OUT OF OR RELATED TO THE USE
+// OR INABILITY TO USE THIS SCRIPT, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+//
+// Unauthorized copying or reproduction of this script, in whole or in part,
+// is a violation of applicable intellectual property laws and will result
+// in legal action.
+
+import 'package:opaldb/src/nodes/doc/node_source.dart';
+import 'package:opaldb/src/nodes/ops/node_value.dart';
+import 'package:opaldb/src/schema/odb_field.dart';
+import 'package:opaldb/src/schema/odb_model_type.dart';
+
+/// The ids of every node decoded that the model of the root of [doc], of
+/// [type], reaches: the root, the model of each object field, each entry
+/// of each list, the node of each key of each map, and what they reach;
+/// without building a model, and without decoding a page.
+///
+/// A compaction keeps the writes to these and drops those to a node left
+/// behind, and keeps a page not decoded whose parent is among these
+/// (`NodeDoc.compactedInPages`).
+///
+/// ```dart
+/// doc.compactedInPages(pageSize: 1000, reach: () => reachedNodes(type, doc));
+/// ```
+Set<NodeId> reachedNodes<M extends Object>(
+  OdbModelType<M> type,
+  NodeSource doc,
+) {
+  final reached = <NodeId>{};
+  final root = doc.root;
+  if (root != null) _reach(type, root, doc, reached);
+  return reached;
+}
+
+/// Adds [id], of [type], and what it reaches in [doc], to [reached].
+void _reach<M extends Object>(
+  OdbModelType<M> type,
+  NodeId id,
+  NodeSource doc,
+  Set<NodeId> reached,
+) {
+  if (!reached.add(id)) return;
+  final reach = _Reaching<M>(id, doc, reached);
+  for (final field in type.fields) {
+    field.accept(reach);
+  }
+}
+
+/// Adds the nodes the fields of one node reach.
+final class _Reaching<M extends Object> implements OdbFieldVisitor<M, void> {
+  /// The visitor of the node [id] of [doc], adding to [reached].
+  _Reaching(this.id, this.doc, this.reached);
+
+  /// The node whose fields this visits.
+  final NodeId id;
+
+  /// The document the node lies in.
+  final NodeSource doc;
+
+  /// The nodes reached so far, which this adds to.
+  final Set<NodeId> reached;
+
+  /// Adds [node], of [kind], and what it reaches.
+  void _add<C extends Object>(OdbModelKind<C> kind, NodeId node) {
+    final type = kind.asType;
+    if (type == null) {
+      reached.add(node);
+    } else {
+      _reach(type, node, doc, reached);
+    }
+  }
+
+  @override
+  void value<T extends Object>(OdbValueField<M, T> field) {}
+
+  @override
+  void object<C extends Object>(OdbObjectField<M, C> field) {
+    if (field.isSealed) return;
+    final child = doc.decodedSlotOf(id, field.xmlName);
+    if (child != null) _add(field.kind, child);
+  }
+
+  @override
+  void valueList<V extends Object>(OdbValueListField<M, V> field) {
+    for (final entry in doc.decodedOrderOf(id, field.xmlName)) {
+      reached.add(entry.id);
+    }
+  }
+
+  @override
+  void modelList<C extends Object>(OdbModelListField<M, C> field) {
+    for (final entry in doc.decodedOrderOf(id, field.xmlName)) {
+      _add(field.kind, entry.id);
+    }
+  }
+
+  @override
+  void valueMap<K extends Object, V extends Object>(
+    OdbValueMapField<M, K, V> field,
+  ) {
+    for (final entry in doc.decodedKeysOf(id, field.xmlName)) {
+      reached.add(entry.id);
+    }
+  }
+
+  @override
+  void modelMap<K extends Object, V extends Object>(
+    OdbModelMapField<M, K, V> field,
+  ) {
+    for (final entry in doc.decodedKeysOf(id, field.xmlName)) {
+      _add(field.kind, entry.id);
+    }
+  }
+}

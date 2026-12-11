@@ -1,0 +1,186 @@
+// Copyright (C) 2026 Fiber
+//
+// All rights reserved. This script, including its code and logic, is the
+// exclusive property of Fiber. Redistribution, reproduction,
+// or modification of any part of this script is strictly prohibited
+// without prior written permission from Fiber.
+//
+// Conditions of use:
+// - The code may not be copied, duplicated, or used, in whole or in part,
+//   for any purpose without explicit authorization.
+// - Redistribution of this code, with or without modification, is not
+//   permitted unless expressly agreed upon by Fiber.
+// - The name "Fiber" and any associated branding, logos, or
+//   trademarks may not be used to endorse or promote derived products
+//   or services without prior written approval.
+//
+// Disclaimer:
+// THIS SCRIPT AND ITS CODE ARE PROVIDED "AS IS" WITHOUT WARRANTY OF ANY KIND,
+// EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE, OR NON-INFRINGEMENT. IN NO EVENT SHALL
+// Fiber BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL,
+// EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING BUT NOT LIMITED TO LOSS OF USE,
+// DATA, PROFITS, OR BUSINESS INTERRUPTION) ARISING OUT OF OR RELATED TO THE USE
+// OR INABILITY TO USE THIS SCRIPT, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+//
+// Unauthorized copying or reproduction of this script, in whole or in part,
+// is a violation of applicable intellectual property laws and will result
+// in legal action.
+
+import 'dart:async';
+
+import 'package:opaldb/src/journal/node_store.dart';
+import 'package:rxdart/rxdart.dart';
+
+/// Where the changes of a tree stand: all saved, some waiting, a save
+/// running, or the last save refused.
+///
+/// A tree saves each change of a model it handed out by itself
+/// ([OdbAutosave]), so the caller never calls a save; it shows this state
+/// instead, as an editor shows "Saved" or "Saving…", and tells the user of a
+/// change that could not be written.
+///
+/// ```dart
+/// library.saveState.listen((state) => label.text = switch (state) {
+///   OdbSaved() => 'Saved',
+///   OdbUnsaved() => 'Changed',
+///   OdbSaving() => 'Saving…',
+///   OdbSaveFailed(:final error) => 'Not saved: $error',
+/// });
+/// ```
+sealed class OdbSaveState {
+  /// A state.
+  const OdbSaveState();
+}
+
+/// Every change is in the journal of this writer, which a crash of the
+/// program does not undo; [OdbAutosave.flush] forces it to the disk.
+final class OdbSaved extends OdbSaveState {
+  /// The state of a tree whose changes are all saved.
+  const OdbSaved();
+}
+
+/// Some change waits for the end of the caller's code of this turn, after
+/// which it is saved.
+final class OdbUnsaved extends OdbSaveState {
+  /// The state of a tree with a change not saved yet.
+  const OdbUnsaved();
+}
+
+/// A save is running, and ends in [OdbSaved] or [OdbSaveFailed].
+final class OdbSaving extends OdbSaveState {
+  /// The state of a tree being saved.
+  const OdbSaving();
+}
+
+/// The last save threw [error]: the change stays in its model, not in the
+/// files, until a next change saves it again or the caller reads the model
+/// again.
+///
+/// A tree that does not merge its writers refuses a file another program
+/// changed since its read (an `OdbConflict`); a tree that merges never
+/// refuses, and fails only on what no save can write, a model that misses
+/// a required value or a disk that refuses the write.
+final class OdbSaveFailed extends OdbSaveState {
+  /// The state of a tree whose last save threw [error] at [stackTrace].
+  const OdbSaveFailed(this.error, this.stackTrace);
+
+  /// What the save threw.
+  final Object error;
+
+  /// Where it threw.
+  final StackTrace stackTrace;
+}
+
+/// The saves of a tree: each live model that changed is saved once the
+/// caller's code of this turn ran, one save after another.
+///
+/// A change of a field of a model the tree handed out calls [edited] with
+/// what saves that model. The first one of a turn starts a run, which
+/// waits for the rest of the turn so that a hundred `set` in a loop make
+/// one save, then saves each model that asked, in the order they asked;
+/// changes made while it saves join the run. A save adds only the
+/// operations of what changed to the journal of this writer, so it costs
+/// what changed, and is in the file before the run ends: a crash of the
+/// program then loses nothing. The journal reaches the disk within
+/// `NodeStore.syncAfter`, or at once by [flush].
+///
+/// ```dart
+/// store.name.set('Downtown'); // OdbUnsaved, then OdbSaving, then OdbSaved
+/// await library.flush(); // saved and on the disk
+/// ```
+final class OdbAutosave {
+  /// The saves of the tree whose journals [_store] holds.
+  OdbAutosave(this._store);
+
+  /// The journals of the tree, which [flush] forces to the disk.
+  final NodeStore _store;
+
+  /// What saves each live model that changed since the run took the last
+  /// ones, by the model, in the order they asked.
+  final _waiting = <Object, Future<void> Function()>{};
+
+  /// The run of saves going on, or `null` while none is.
+  Future<void>? _running;
+
+  /// The state, told to each listener of [states] at once and at each
+  /// change.
+  final _state = BehaviorSubject<OdbSaveState>.seeded(
+    const OdbSaved(),
+    sync: true,
+  );
+
+  /// Where the changes stand: once as soon as a listener listens, then at
+  /// each change.
+  Stream<OdbSaveState> get states => _state.stream;
+
+  /// Where the changes stand now.
+  OdbSaveState get state => _state.value;
+
+  /// Hears that [model] changed, which [save] writes, and starts a run of
+  /// saves unless one is going on.
+  void edited(Object model, Future<void> Function() save) {
+    _waiting[model] = save;
+    if (_running != null) return;
+    _tell(const OdbUnsaved());
+    _running = _run();
+  }
+
+  /// Saves each model that asked, after the rest of this turn, until none
+  /// waits, then tells whether every save held.
+  Future<void> _run() async {
+    await Future<void>.value();
+    OdbSaveFailed? failure;
+    while (_waiting.isNotEmpty) {
+      final saves = [..._waiting.values];
+      _waiting.clear();
+      _tell(const OdbSaving());
+      for (final save in saves) {
+        try {
+          await save();
+        } on Object catch (error, stackTrace) {
+          failure = OdbSaveFailed(error, stackTrace);
+        }
+      }
+    }
+    _running = null;
+    _tell(failure ?? const OdbSaved());
+  }
+
+  /// Waits for every change made so far to be saved, then forces the
+  /// journal to the disk, which a program calls before it quits or goes to
+  /// the background.
+  ///
+  /// It never throws: a save that failed shows in [state].
+  Future<void> flush() async {
+    for (var running = _running; running != null; running = _running) {
+      await running;
+    }
+    await _store.flushInBackground();
+  }
+
+  /// Tells [state] to the listeners, unless it is the state already.
+  void _tell(OdbSaveState state) {
+    if (!identical(state, _state.value)) _state.add(state);
+  }
+}
