@@ -1,6 +1,6 @@
 ## 1.0.0
 
-* Adds `@OpalDB`, which declares a tree of files and folders kept in per-writer journals, and the builder that generates its code with `dart run build_runner build`.
+* Adds `@OpalDB`, which declares a tree of files and folders kept in per-writer journals, and the builder that generates its code with `dart run build_runner build`; that code calls only the public API of opaldb, so the package that holds it analyzes without a warning.
 * Adds the fields a model holds its values in: `StringOdb`, `IntOdb`, `ObjectOdb`, `ListOdb`, `MapOdb`, `AssetOdb` and the others, written as elements, as attributes with `.attribute()` or sealed with `.sealed()`.
 * Adds the evolution of models: `.renamedFrom(...)`, `.named(...)`, `.entriesNamed(...)`, `OdbNames` and `OdbEnumNames` keep data written under earlier names readable, a required field reads its default from older data, and `OdbMigration` changes the data of a tree once, at a version older programs no longer write.
 * Adds `exportXml`, which writes a tree, a folder or a file as XML, and `odbEntityMapping`, with which every XML opaldb writes escapes a carriage return of a text as `&#xD;`, so that it reads back the same with every version of `package:xml`.

@@ -112,9 +112,11 @@ final class OdbSnapshot {
   }
 
   /// Makes [collect] give the files and folders the content holds, without
-  /// an autosave: the content a migration reads, which [writeLocked]
-  /// writes once.
-  @internal
+  /// an autosave: the content a migration reads, which the tree writes
+  /// once with its new version.
+  ///
+  /// The generated `initialize` of a tree calls it from the package of the
+  /// tree, so it is public, unlike the writes of the engine it leads to.
   void collectWith(void Function(OdbTreeWrite write) collect) {
     _autosave = null;
     _collect = collect;
