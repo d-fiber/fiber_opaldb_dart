@@ -107,6 +107,27 @@ extension $ShelfOfMapEntry<K> on MapOdbEntry<K, Shelf> {
   void set(ShelfOf entry) => setModel(entry.toModel());
 }
 
+final class $ShelfFields<R extends Object> {
+  const $ShelfFields(this._path);
+  final OdbPath<R, Shelf> _path;
+  OdbStringColumn<R> get label => OdbStringColumn<R>(
+    _path.field('label', holderOf: (Shelf model) => model.label),
+  );
+  $NoteFields<R> get note =>
+      $NoteFields(_path.field('note', holderOf: (Shelf model) => model.note));
+}
+
+extension $ShelfQueries on FilesOdb<Shelf> {
+  OdbQuery<Shelf, $ShelfFields<Shelf>> get query =>
+      queryWith($ShelfFields(OdbPath.of<Shelf>()));
+  OdbQuery<Shelf, $ShelfFields<Shelf>> where(
+    OdbCondition<Shelf> Function($ShelfFields<Shelf> fields) condition,
+  ) => query.where(condition);
+  OdbQuery<Shelf, $ShelfFields<Shelf>> orderBy(
+    OdbOrder<Shelf> Function($ShelfFields<Shelf> fields) order,
+  ) => query.orderBy(order);
+}
+
 final OdbModelType<Tome> _$TomeType = OdbModelType(
   'Tome',
   Tome.new,
@@ -221,6 +242,42 @@ extension $TomeOfMapEntry<K> on MapOdbEntry<K, Tome> {
   void set(TomeOf entry) => setModel(entry.toModel());
 }
 
+final class $TomeFields<R extends Object> {
+  const $TomeFields(this._path);
+  final OdbPath<R, Tome> _path;
+  OdbStringColumn<R> get author => OdbStringColumn<R>(
+    _path.field('author', holderOf: (Tome model) => model.author),
+  );
+  OdbListColumn<R, String> get status => OdbListColumn(
+    _path.list('status', holderOf: (Tome model) => model.status),
+  );
+  OdbEnumColumn<R, Tint> get tint => OdbEnumColumn<R, Tint>(
+    _path.field('tint', holderOf: (Tome model) => model.tint),
+  );
+  OdbListColumn<R, Tint> get tints =>
+      OdbListColumn(_path.list('tints', holderOf: (Tome model) => model.tints));
+  OdbStringColumn<R> get code => OdbStringColumn<R>(
+    _path.field('code', holderOf: (Tome model) => model.code),
+  );
+  OdbStringColumn<R> get size => OdbStringColumn<R>(
+    _path.field('size', holderOf: (Tome model) => model.size),
+  );
+  OdbStringColumn<R> get rank => OdbStringColumn<R>(
+    _path.field('rank', holderOf: (Tome model) => model.rank),
+  );
+}
+
+extension $TomeQueries on FilesOdb<Tome> {
+  OdbQuery<Tome, $TomeFields<Tome>> get query =>
+      queryWith($TomeFields(OdbPath.of<Tome>()));
+  OdbQuery<Tome, $TomeFields<Tome>> where(
+    OdbCondition<Tome> Function($TomeFields<Tome> fields) condition,
+  ) => query.where(condition);
+  OdbQuery<Tome, $TomeFields<Tome>> orderBy(
+    OdbOrder<Tome> Function($TomeFields<Tome> fields) order,
+  ) => query.orderBy(order);
+}
+
 final OdbModelType<Note> _$NoteType = OdbModelType(
   'Note',
   Note.new,
@@ -280,6 +337,28 @@ extension $NoteOfMap<K> on MapOdb<K, Note> {
 
 extension $NoteOfMapEntry<K> on MapOdbEntry<K, Note> {
   void set(NoteOf entry) => setModel(entry.toModel());
+}
+
+final class $NoteFields<R extends Object> {
+  const $NoteFields(this._path);
+  final OdbPath<R, Note> _path;
+  OdbStringColumn<R> get author => OdbStringColumn<R>(
+    _path.field('author', holderOf: (Note model) => model.author),
+  );
+  OdbEnumColumn<R, Tint> get tint => OdbEnumColumn<R, Tint>(
+    _path.field('tint', holderOf: (Note model) => model.tint),
+  );
+}
+
+extension $NoteQueries on FilesOdb<Note> {
+  OdbQuery<Note, $NoteFields<Note>> get query =>
+      queryWith($NoteFields(OdbPath.of<Note>()));
+  OdbQuery<Note, $NoteFields<Note>> where(
+    OdbCondition<Note> Function($NoteFields<Note> fields) condition,
+  ) => query.where(condition);
+  OdbQuery<Note, $NoteFields<Note>> orderBy(
+    OdbOrder<Note> Function($NoteFields<Note> fields) order,
+  ) => query.orderBy(order);
 }
 
 final class $EvolutionV1 implements EvolutionV1 {

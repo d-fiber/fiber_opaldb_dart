@@ -117,6 +117,32 @@ extension $DocumentOfMapEntry<K> on MapOdbEntry<K, Document> {
   void set(DocumentOf entry) => setModel(entry.toModel());
 }
 
+final class $DocumentFields<R extends Object> {
+  const $DocumentFields(this._path);
+  final OdbPath<R, Document> _path;
+  OdbStringColumn<R> get name => OdbStringColumn<R>(
+    _path.field('name', holderOf: (Document model) => model.name),
+  );
+  OdbSortedColumn<R, DateTime> get createdAt => OdbSortedColumn<R, DateTime>(
+    _path.field('createdAt', holderOf: (Document model) => model.createdAt),
+    compare: Comparable.compare,
+  );
+  OdbListColumn<R, String> get pages => OdbListColumn(
+    _path.list('pages', holderOf: (Document model) => model.pages),
+  );
+}
+
+extension $DocumentQueries on FilesOdb<Document> {
+  OdbQuery<Document, $DocumentFields<Document>> get query =>
+      queryWith($DocumentFields(OdbPath.of<Document>()));
+  OdbQuery<Document, $DocumentFields<Document>> where(
+    OdbCondition<Document> Function($DocumentFields<Document> fields) condition,
+  ) => query.where(condition);
+  OdbQuery<Document, $DocumentFields<Document>> orderBy(
+    OdbOrder<Document> Function($DocumentFields<Document> fields) order,
+  ) => query.orderBy(order);
+}
+
 final OdbModelType<Sharing> _$SharingType = OdbModelType(
   'Sharing',
   Sharing.new,
@@ -182,6 +208,25 @@ extension $SharingOfMap<K> on MapOdb<K, Sharing> {
 
 extension $SharingOfMapEntry<K> on MapOdbEntry<K, Sharing> {
   void set(SharingOf entry) => setModel(entry.toModel());
+}
+
+final class $SharingFields<R extends Object> {
+  const $SharingFields(this._path);
+  final OdbPath<R, Sharing> _path;
+  OdbStringColumn<R> get link => OdbStringColumn<R>(
+    _path.field('link', holderOf: (Sharing model) => model.link),
+  );
+}
+
+extension $SharingQueries on FilesOdb<Sharing> {
+  OdbQuery<Sharing, $SharingFields<Sharing>> get query =>
+      queryWith($SharingFields(OdbPath.of<Sharing>()));
+  OdbQuery<Sharing, $SharingFields<Sharing>> where(
+    OdbCondition<Sharing> Function($SharingFields<Sharing> fields) condition,
+  ) => query.where(condition);
+  OdbQuery<Sharing, $SharingFields<Sharing>> orderBy(
+    OdbOrder<Sharing> Function($SharingFields<Sharing> fields) order,
+  ) => query.orderBy(order);
 }
 
 final OdbModelType<Styles> _$StylesType = OdbModelType(
@@ -250,6 +295,21 @@ extension $StylesOfMapEntry<K> on MapOdbEntry<K, Styles> {
   void set(StylesOf entry) => setModel(entry.toModel());
 }
 
+final class $StylesFields<R extends Object> {
+  const $StylesFields(OdbPath<R, Styles> _);
+}
+
+extension $StylesQueries on FilesOdb<Styles> {
+  OdbQuery<Styles, $StylesFields<Styles>> get query =>
+      queryWith($StylesFields(OdbPath.of<Styles>()));
+  OdbQuery<Styles, $StylesFields<Styles>> where(
+    OdbCondition<Styles> Function($StylesFields<Styles> fields) condition,
+  ) => query.where(condition);
+  OdbQuery<Styles, $StylesFields<Styles>> orderBy(
+    OdbOrder<Styles> Function($StylesFields<Styles> fields) order,
+  ) => query.orderBy(order);
+}
+
 final OdbModelType<ColorStyle> _$ColorStyleType = OdbModelType(
   'ColorStyle',
   ColorStyle.new,
@@ -312,6 +372,29 @@ extension $ColorStyleOfMap<K> on MapOdb<K, ColorStyle> {
 
 extension $ColorStyleOfMapEntry<K> on MapOdbEntry<K, ColorStyle> {
   void set(ColorStyleOf entry) => setModel(entry.toModel());
+}
+
+final class $ColorStyleFields<R extends Object> {
+  const $ColorStyleFields(this._path);
+  final OdbPath<R, ColorStyle> _path;
+  OdbStringColumn<R> get name => OdbStringColumn<R>(
+    _path.field('name', holderOf: (ColorStyle model) => model.name),
+  );
+  OdbStringColumn<R> get hex => OdbStringColumn<R>(
+    _path.field('hex', holderOf: (ColorStyle model) => model.hex),
+  );
+}
+
+extension $ColorStyleQueries on FilesOdb<ColorStyle> {
+  OdbQuery<ColorStyle, $ColorStyleFields<ColorStyle>> get query =>
+      queryWith($ColorStyleFields(OdbPath.of<ColorStyle>()));
+  OdbQuery<ColorStyle, $ColorStyleFields<ColorStyle>> where(
+    OdbCondition<ColorStyle> Function($ColorStyleFields<ColorStyle> fields)
+    condition,
+  ) => query.where(condition);
+  OdbQuery<ColorStyle, $ColorStyleFields<ColorStyle>> orderBy(
+    OdbOrder<ColorStyle> Function($ColorStyleFields<ColorStyle> fields) order,
+  ) => query.orderBy(order);
 }
 
 final OdbModelType<TextStyle> _$TextStyleType = OdbModelType(
@@ -409,6 +492,41 @@ extension $TextStyleOfMapEntry<K> on MapOdbEntry<K, TextStyle> {
   void set(TextStyleOf entry) => setModel(entry.toModel());
 }
 
+final class $TextStyleFields<R extends Object> {
+  const $TextStyleFields(this._path);
+  final OdbPath<R, TextStyle> _path;
+  OdbStringColumn<R> get name => OdbStringColumn<R>(
+    _path.field('name', holderOf: (TextStyle model) => model.name),
+  );
+  OdbStringColumn<R> get fontFamily => OdbStringColumn<R>(
+    _path.field('fontFamily', holderOf: (TextStyle model) => model.fontFamily),
+  );
+  OdbSortedColumn<R, double> get fontSize => OdbSortedColumn<R, double>(
+    _path.field('fontSize', holderOf: (TextStyle model) => model.fontSize),
+    compare: Comparable.compare,
+  );
+  OdbSortedColumn<R, int> get fontWeight => OdbSortedColumn<R, int>(
+    _path.field('fontWeight', holderOf: (TextStyle model) => model.fontWeight),
+    compare: Comparable.compare,
+  );
+  OdbSortedColumn<R, double> get lineHeight => OdbSortedColumn<R, double>(
+    _path.field('lineHeight', holderOf: (TextStyle model) => model.lineHeight),
+    compare: Comparable.compare,
+  );
+}
+
+extension $TextStyleQueries on FilesOdb<TextStyle> {
+  OdbQuery<TextStyle, $TextStyleFields<TextStyle>> get query =>
+      queryWith($TextStyleFields(OdbPath.of<TextStyle>()));
+  OdbQuery<TextStyle, $TextStyleFields<TextStyle>> where(
+    OdbCondition<TextStyle> Function($TextStyleFields<TextStyle> fields)
+    condition,
+  ) => query.where(condition);
+  OdbQuery<TextStyle, $TextStyleFields<TextStyle>> orderBy(
+    OdbOrder<TextStyle> Function($TextStyleFields<TextStyle> fields) order,
+  ) => query.orderBy(order);
+}
+
 final OdbModelType<Component> _$ComponentType = OdbModelType(
   'Component',
   Component.new,
@@ -478,6 +596,35 @@ extension $ComponentOfMap<K> on MapOdb<K, Component> {
 
 extension $ComponentOfMapEntry<K> on MapOdbEntry<K, Component> {
   void set(ComponentOf entry) => setModel(entry.toModel());
+}
+
+final class $ComponentFields<R extends Object> {
+  const $ComponentFields(this._path);
+  final OdbPath<R, Component> _path;
+  OdbStringColumn<R> get name => OdbStringColumn<R>(
+    _path.field('name', holderOf: (Component model) => model.name),
+  );
+  OdbStringColumn<R> get description => OdbStringColumn<R>(
+    _path.field(
+      'description',
+      holderOf: (Component model) => model.description,
+    ),
+  );
+  $LayerFields<R> get root => $LayerFields(
+    _path.field('root', holderOf: (Component model) => model.root),
+  );
+}
+
+extension $ComponentQueries on FilesOdb<Component> {
+  OdbQuery<Component, $ComponentFields<Component>> get query =>
+      queryWith($ComponentFields(OdbPath.of<Component>()));
+  OdbQuery<Component, $ComponentFields<Component>> where(
+    OdbCondition<Component> Function($ComponentFields<Component> fields)
+    condition,
+  ) => query.where(condition);
+  OdbQuery<Component, $ComponentFields<Component>> orderBy(
+    OdbOrder<Component> Function($ComponentFields<Component> fields) order,
+  ) => query.orderBy(order);
 }
 
 final OdbModelType<Layer> _$LayerType = OdbModelType(
@@ -685,6 +832,73 @@ extension $LayerOfMapEntry<K> on MapOdbEntry<K, Layer> {
   void set(LayerOf entry) => setModel(entry.toModel());
 }
 
+final class $LayerFields<R extends Object> {
+  const $LayerFields(this._path);
+  final OdbPath<R, Layer> _path;
+  OdbStringColumn<R> get id => OdbStringColumn<R>(
+    _path.field('id', holderOf: (Layer model) => model.id),
+  );
+  OdbStringColumn<R> get name => OdbStringColumn<R>(
+    _path.field('name', holderOf: (Layer model) => model.name),
+  );
+  OdbEnumColumn<R, LayerKind> get kind => OdbEnumColumn<R, LayerKind>(
+    _path.field('kind', holderOf: (Layer model) => model.kind),
+  );
+  OdbSortedColumn<R, double> get x => OdbSortedColumn<R, double>(
+    _path.field('x', holderOf: (Layer model) => model.x),
+    compare: Comparable.compare,
+  );
+  OdbSortedColumn<R, double> get y => OdbSortedColumn<R, double>(
+    _path.field('y', holderOf: (Layer model) => model.y),
+    compare: Comparable.compare,
+  );
+  OdbSortedColumn<R, double> get width => OdbSortedColumn<R, double>(
+    _path.field('width', holderOf: (Layer model) => model.width),
+    compare: Comparable.compare,
+  );
+  OdbSortedColumn<R, double> get height => OdbSortedColumn<R, double>(
+    _path.field('height', holderOf: (Layer model) => model.height),
+    compare: Comparable.compare,
+  );
+  OdbSortedColumn<R, double> get rotation => OdbSortedColumn<R, double>(
+    _path.field('rotation', holderOf: (Layer model) => model.rotation),
+    compare: Comparable.compare,
+  );
+  OdbSortedColumn<R, double> get opacity => OdbSortedColumn<R, double>(
+    _path.field('opacity', holderOf: (Layer model) => model.opacity),
+    compare: Comparable.compare,
+  );
+  OdbBoolColumn<R> get hidden => OdbBoolColumn<R>(
+    _path.field('hidden', holderOf: (Layer model) => model.hidden),
+  );
+  OdbBoolColumn<R> get locked => OdbBoolColumn<R>(
+    _path.field('locked', holderOf: (Layer model) => model.locked),
+  );
+  OdbStringColumn<R> get component => OdbStringColumn<R>(
+    _path.field('component', holderOf: (Layer model) => model.component),
+  );
+  $StrokeFields<R> get stroke => $StrokeFields(
+    _path.field('stroke', holderOf: (Layer model) => model.stroke),
+  );
+  $TextContentFields<R> get text => $TextContentFields(
+    _path.field('text', holderOf: (Layer model) => model.text),
+  );
+  $AutoLayoutFields<R> get layout => $AutoLayoutFields(
+    _path.field('layout', holderOf: (Layer model) => model.layout),
+  );
+}
+
+extension $LayerQueries on FilesOdb<Layer> {
+  OdbQuery<Layer, $LayerFields<Layer>> get query =>
+      queryWith($LayerFields(OdbPath.of<Layer>()));
+  OdbQuery<Layer, $LayerFields<Layer>> where(
+    OdbCondition<Layer> Function($LayerFields<Layer> fields) condition,
+  ) => query.where(condition);
+  OdbQuery<Layer, $LayerFields<Layer>> orderBy(
+    OdbOrder<Layer> Function($LayerFields<Layer> fields) order,
+  ) => query.orderBy(order);
+}
+
 final OdbModelType<Fill> _$FillType = OdbModelType(
   'Fill',
   Fill.new,
@@ -780,6 +994,35 @@ extension $FillOfMapEntry<K> on MapOdbEntry<K, Fill> {
   void set(FillOf entry) => setModel(entry.toModel());
 }
 
+final class $FillFields<R extends Object> {
+  const $FillFields(this._path);
+  final OdbPath<R, Fill> _path;
+  OdbEnumColumn<R, FillKind> get kind => OdbEnumColumn<R, FillKind>(
+    _path.field('kind', holderOf: (Fill model) => model.kind),
+  );
+  OdbStringColumn<R> get color => OdbStringColumn<R>(
+    _path.field('color', holderOf: (Fill model) => model.color),
+  );
+  OdbStringColumn<R> get style => OdbStringColumn<R>(
+    _path.field('style', holderOf: (Fill model) => model.style),
+  );
+  OdbSortedColumn<R, double> get opacity => OdbSortedColumn<R, double>(
+    _path.field('opacity', holderOf: (Fill model) => model.opacity),
+    compare: Comparable.compare,
+  );
+}
+
+extension $FillQueries on FilesOdb<Fill> {
+  OdbQuery<Fill, $FillFields<Fill>> get query =>
+      queryWith($FillFields(OdbPath.of<Fill>()));
+  OdbQuery<Fill, $FillFields<Fill>> where(
+    OdbCondition<Fill> Function($FillFields<Fill> fields) condition,
+  ) => query.where(condition);
+  OdbQuery<Fill, $FillFields<Fill>> orderBy(
+    OdbOrder<Fill> Function($FillFields<Fill> fields) order,
+  ) => query.orderBy(order);
+}
+
 final OdbModelType<Stroke> _$StrokeType = OdbModelType(
   'Stroke',
   Stroke.new,
@@ -840,6 +1083,29 @@ extension $StrokeOfMap<K> on MapOdb<K, Stroke> {
 
 extension $StrokeOfMapEntry<K> on MapOdbEntry<K, Stroke> {
   void set(StrokeOf entry) => setModel(entry.toModel());
+}
+
+final class $StrokeFields<R extends Object> {
+  const $StrokeFields(this._path);
+  final OdbPath<R, Stroke> _path;
+  OdbStringColumn<R> get color => OdbStringColumn<R>(
+    _path.field('color', holderOf: (Stroke model) => model.color),
+  );
+  OdbSortedColumn<R, double> get weight => OdbSortedColumn<R, double>(
+    _path.field('weight', holderOf: (Stroke model) => model.weight),
+    compare: Comparable.compare,
+  );
+}
+
+extension $StrokeQueries on FilesOdb<Stroke> {
+  OdbQuery<Stroke, $StrokeFields<Stroke>> get query =>
+      queryWith($StrokeFields(OdbPath.of<Stroke>()));
+  OdbQuery<Stroke, $StrokeFields<Stroke>> where(
+    OdbCondition<Stroke> Function($StrokeFields<Stroke> fields) condition,
+  ) => query.where(condition);
+  OdbQuery<Stroke, $StrokeFields<Stroke>> orderBy(
+    OdbOrder<Stroke> Function($StrokeFields<Stroke> fields) order,
+  ) => query.orderBy(order);
 }
 
 final OdbModelType<TextContent> _$TextContentType = OdbModelType(
@@ -929,6 +1195,43 @@ extension $TextContentOfMapEntry<K> on MapOdbEntry<K, TextContent> {
   void set(TextContentOf entry) => setModel(entry.toModel());
 }
 
+final class $TextContentFields<R extends Object> {
+  const $TextContentFields(this._path);
+  final OdbPath<R, TextContent> _path;
+  OdbStringColumn<R> get characters => OdbStringColumn<R>(
+    _path.field(
+      'characters',
+      holderOf: (TextContent model) => model.characters,
+    ),
+  );
+  OdbStringColumn<R> get style => OdbStringColumn<R>(
+    _path.field('style', holderOf: (TextContent model) => model.style),
+  );
+  OdbStringColumn<R> get fontFamily => OdbStringColumn<R>(
+    _path.field(
+      'fontFamily',
+      holderOf: (TextContent model) => model.fontFamily,
+    ),
+  );
+  OdbSortedColumn<R, double> get fontSize => OdbSortedColumn<R, double>(
+    _path.field('fontSize', holderOf: (TextContent model) => model.fontSize),
+    compare: Comparable.compare,
+  );
+}
+
+extension $TextContentQueries on FilesOdb<TextContent> {
+  OdbQuery<TextContent, $TextContentFields<TextContent>> get query =>
+      queryWith($TextContentFields(OdbPath.of<TextContent>()));
+  OdbQuery<TextContent, $TextContentFields<TextContent>> where(
+    OdbCondition<TextContent> Function($TextContentFields<TextContent> fields)
+    condition,
+  ) => query.where(condition);
+  OdbQuery<TextContent, $TextContentFields<TextContent>> orderBy(
+    OdbOrder<TextContent> Function($TextContentFields<TextContent> fields)
+    order,
+  ) => query.orderBy(order);
+}
+
 final OdbModelType<AutoLayout> _$AutoLayoutType = OdbModelType(
   'AutoLayout',
   AutoLayout.new,
@@ -1005,6 +1308,38 @@ extension $AutoLayoutOfMapEntry<K> on MapOdbEntry<K, AutoLayout> {
   void set(AutoLayoutOf entry) => setModel(entry.toModel());
 }
 
+final class $AutoLayoutFields<R extends Object> {
+  const $AutoLayoutFields(this._path);
+  final OdbPath<R, AutoLayout> _path;
+  OdbEnumColumn<R, LayoutDirection> get direction =>
+      OdbEnumColumn<R, LayoutDirection>(
+        _path.field(
+          'direction',
+          holderOf: (AutoLayout model) => model.direction,
+        ),
+      );
+  OdbSortedColumn<R, double> get gap => OdbSortedColumn<R, double>(
+    _path.field('gap', holderOf: (AutoLayout model) => model.gap),
+    compare: Comparable.compare,
+  );
+  OdbSortedColumn<R, double> get padding => OdbSortedColumn<R, double>(
+    _path.field('padding', holderOf: (AutoLayout model) => model.padding),
+    compare: Comparable.compare,
+  );
+}
+
+extension $AutoLayoutQueries on FilesOdb<AutoLayout> {
+  OdbQuery<AutoLayout, $AutoLayoutFields<AutoLayout>> get query =>
+      queryWith($AutoLayoutFields(OdbPath.of<AutoLayout>()));
+  OdbQuery<AutoLayout, $AutoLayoutFields<AutoLayout>> where(
+    OdbCondition<AutoLayout> Function($AutoLayoutFields<AutoLayout> fields)
+    condition,
+  ) => query.where(condition);
+  OdbQuery<AutoLayout, $AutoLayoutFields<AutoLayout>> orderBy(
+    OdbOrder<AutoLayout> Function($AutoLayoutFields<AutoLayout> fields) order,
+  ) => query.orderBy(order);
+}
+
 final OdbModelType<Canvas> _$CanvasType = OdbModelType(
   'Canvas',
   Canvas.new,
@@ -1065,6 +1400,25 @@ extension $CanvasOfMap<K> on MapOdb<K, Canvas> {
 
 extension $CanvasOfMapEntry<K> on MapOdbEntry<K, Canvas> {
   void set(CanvasOf entry) => setModel(entry.toModel());
+}
+
+final class $CanvasFields<R extends Object> {
+  const $CanvasFields(this._path);
+  final OdbPath<R, Canvas> _path;
+  OdbStringColumn<R> get background => OdbStringColumn<R>(
+    _path.field('background', holderOf: (Canvas model) => model.background),
+  );
+}
+
+extension $CanvasQueries on FilesOdb<Canvas> {
+  OdbQuery<Canvas, $CanvasFields<Canvas>> get query =>
+      queryWith($CanvasFields(OdbPath.of<Canvas>()));
+  OdbQuery<Canvas, $CanvasFields<Canvas>> where(
+    OdbCondition<Canvas> Function($CanvasFields<Canvas> fields) condition,
+  ) => query.where(condition);
+  OdbQuery<Canvas, $CanvasFields<Canvas>> orderBy(
+    OdbOrder<Canvas> Function($CanvasFields<Canvas> fields) order,
+  ) => query.orderBy(order);
 }
 
 final OdbModelType<Comment> _$CommentType = OdbModelType(
@@ -1188,6 +1542,46 @@ extension $CommentOfMapEntry<K> on MapOdbEntry<K, Comment> {
   void set(CommentOf entry) => setModel(entry.toModel());
 }
 
+final class $CommentFields<R extends Object> {
+  const $CommentFields(this._path);
+  final OdbPath<R, Comment> _path;
+  OdbStringColumn<R> get author => OdbStringColumn<R>(
+    _path.field('author', holderOf: (Comment model) => model.author),
+  );
+  OdbSortedColumn<R, DateTime> get at => OdbSortedColumn<R, DateTime>(
+    _path.field('at', holderOf: (Comment model) => model.at),
+    compare: Comparable.compare,
+  );
+  OdbSortedColumn<R, double> get x => OdbSortedColumn<R, double>(
+    _path.field('x', holderOf: (Comment model) => model.x),
+    compare: Comparable.compare,
+  );
+  OdbSortedColumn<R, double> get y => OdbSortedColumn<R, double>(
+    _path.field('y', holderOf: (Comment model) => model.y),
+    compare: Comparable.compare,
+  );
+  OdbStringColumn<R> get layer => OdbStringColumn<R>(
+    _path.field('layer', holderOf: (Comment model) => model.layer),
+  );
+  OdbBoolColumn<R> get resolved => OdbBoolColumn<R>(
+    _path.field('resolved', holderOf: (Comment model) => model.resolved),
+  );
+  OdbStringColumn<R> get text => OdbStringColumn<R>(
+    _path.field('text', holderOf: (Comment model) => model.text),
+  );
+}
+
+extension $CommentQueries on FilesOdb<Comment> {
+  OdbQuery<Comment, $CommentFields<Comment>> get query =>
+      queryWith($CommentFields(OdbPath.of<Comment>()));
+  OdbQuery<Comment, $CommentFields<Comment>> where(
+    OdbCondition<Comment> Function($CommentFields<Comment> fields) condition,
+  ) => query.where(condition);
+  OdbQuery<Comment, $CommentFields<Comment>> orderBy(
+    OdbOrder<Comment> Function($CommentFields<Comment> fields) order,
+  ) => query.orderBy(order);
+}
+
 final OdbModelType<Reply> _$ReplyType = OdbModelType(
   'Reply',
   Reply.new,
@@ -1255,6 +1649,32 @@ extension $ReplyOfMap<K> on MapOdb<K, Reply> {
 
 extension $ReplyOfMapEntry<K> on MapOdbEntry<K, Reply> {
   void set(ReplyOf entry) => setModel(entry.toModel());
+}
+
+final class $ReplyFields<R extends Object> {
+  const $ReplyFields(this._path);
+  final OdbPath<R, Reply> _path;
+  OdbStringColumn<R> get author => OdbStringColumn<R>(
+    _path.field('author', holderOf: (Reply model) => model.author),
+  );
+  OdbSortedColumn<R, DateTime> get at => OdbSortedColumn<R, DateTime>(
+    _path.field('at', holderOf: (Reply model) => model.at),
+    compare: Comparable.compare,
+  );
+  OdbStringColumn<R> get text => OdbStringColumn<R>(
+    _path.field('text', holderOf: (Reply model) => model.text),
+  );
+}
+
+extension $ReplyQueries on FilesOdb<Reply> {
+  OdbQuery<Reply, $ReplyFields<Reply>> get query =>
+      queryWith($ReplyFields(OdbPath.of<Reply>()));
+  OdbQuery<Reply, $ReplyFields<Reply>> where(
+    OdbCondition<Reply> Function($ReplyFields<Reply> fields) condition,
+  ) => query.where(condition);
+  OdbQuery<Reply, $ReplyFields<Reply>> orderBy(
+    OdbOrder<Reply> Function($ReplyFields<Reply> fields) order,
+  ) => query.orderBy(order);
 }
 
 final class $DesignFile implements DesignFile {

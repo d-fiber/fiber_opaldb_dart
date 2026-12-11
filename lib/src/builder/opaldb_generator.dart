@@ -36,6 +36,7 @@ import 'package:source_gen/source_gen.dart';
 import '../annotations/annotations.dart';
 import 'model_reader.dart';
 import 'model_writer.dart';
+import 'query_writer.dart';
 import 'schema_writer.dart';
 import 'tree_reader.dart';
 import 'tree_writer.dart';
@@ -137,7 +138,7 @@ final class OpaldbGenerator extends Generator {
     };
     return [
       _imports(libraries, shared, input),
-      for (final model in models) ...[writeModel(model), writeBuilder(model)],
+      for (final model in models) ...[writeModel(model), writeBuilder(model), writeQueries(model)],
       for (final tree in written) writeTree(tree, byName),
       ..._entryClasses(library, written),
       for (final tree in trees)

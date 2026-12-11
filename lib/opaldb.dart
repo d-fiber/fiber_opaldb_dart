@@ -50,6 +50,10 @@
 /// in `.attribute()`, and its value stays sealed in the file when it ends in
 /// `.sealed()`.
 ///
+/// A `FilesOdb` of a model answers queries typed by its fields, which the
+/// generated code gives:
+/// `shop.books.where((book) => book.title.text.startsWith('A')).limit(10)`.
+///
 /// The library also exports the classes of `package:xml` the generated code
 /// names, so a model file imports this library alone.
 ///
@@ -97,6 +101,10 @@ export 'src/fields/values/sealed_value.dart';
 export 'src/fields/values/value_odb.dart';
 export 'src/identity/odb_writer.dart';
 export 'src/media/media_limits.dart';
+export 'src/query/odb_column.dart';
+export 'src/query/odb_condition.dart';
+export 'src/query/odb_path.dart';
+export 'src/query/odb_query.dart';
 export 'src/schema/odb_field.dart';
 export 'src/schema/odb_model_type.dart';
 export 'src/schema/odb_names.dart';

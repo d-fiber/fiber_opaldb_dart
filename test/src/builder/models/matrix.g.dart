@@ -199,6 +199,68 @@ extension $ValuesOfMapEntry<K> on MapOdbEntry<K, Values> {
   void set(ValuesOf entry) => setModel(entry.toModel());
 }
 
+final class $ValuesFields<R extends Object> {
+  const $ValuesFields(this._path);
+  final OdbPath<R, Values> _path;
+  OdbSortedColumn<R, int> get revision => OdbSortedColumn<R, int>(
+    _path.field('revision', holderOf: (Values model) => model.revision),
+    compare: Comparable.compare,
+  );
+  OdbStringColumn<R> get text => OdbStringColumn<R>(
+    _path.field('text', holderOf: (Values model) => model.text),
+  );
+  OdbSortedColumn<R, int> get whole => OdbSortedColumn<R, int>(
+    _path.field('whole', holderOf: (Values model) => model.whole),
+    compare: Comparable.compare,
+  );
+  OdbSortedColumn<R, double> get fraction => OdbSortedColumn<R, double>(
+    _path.field('fraction', holderOf: (Values model) => model.fraction),
+    compare: Comparable.compare,
+  );
+  OdbSortedColumn<R, num> get number => OdbSortedColumn<R, num>(
+    _path.field('number', holderOf: (Values model) => model.number),
+    compare: Comparable.compare,
+  );
+  OdbBoolColumn<R> get flag => OdbBoolColumn<R>(
+    _path.field('flag', holderOf: (Values model) => model.flag),
+  );
+  OdbSortedColumn<R, BigInt> get big => OdbSortedColumn<R, BigInt>(
+    _path.field('big', holderOf: (Values model) => model.big),
+    compare: Comparable.compare,
+  );
+  OdbSortedColumn<R, DateTime> get moment => OdbSortedColumn<R, DateTime>(
+    _path.field('moment', holderOf: (Values model) => model.moment),
+    compare: Comparable.compare,
+  );
+  OdbColumn<R, Uri> get link => OdbColumn<R, Uri>(
+    _path.field('link', holderOf: (Values model) => model.link),
+  );
+  OdbEnumColumn<R, Shade> get shade => OdbEnumColumn<R, Shade>(
+    _path.field('shade', holderOf: (Values model) => model.shade),
+  );
+  OdbStringColumn<R> get maybeText => OdbStringColumn<R>(
+    _path.field('maybeText', holderOf: (Values model) => model.maybeText),
+  );
+  OdbSortedColumn<R, int> get maybeWhole => OdbSortedColumn<R, int>(
+    _path.field('maybeWhole', holderOf: (Values model) => model.maybeWhole),
+    compare: Comparable.compare,
+  );
+  OdbEnumColumn<R, Shade> get maybeShade => OdbEnumColumn<R, Shade>(
+    _path.field('maybeShade', holderOf: (Values model) => model.maybeShade),
+  );
+}
+
+extension $ValuesQueries on FilesOdb<Values> {
+  OdbQuery<Values, $ValuesFields<Values>> get query =>
+      queryWith($ValuesFields(OdbPath.of<Values>()));
+  OdbQuery<Values, $ValuesFields<Values>> where(
+    OdbCondition<Values> Function($ValuesFields<Values> fields) condition,
+  ) => query.where(condition);
+  OdbQuery<Values, $ValuesFields<Values>> orderBy(
+    OdbOrder<Values> Function($ValuesFields<Values> fields) order,
+  ) => query.orderBy(order);
+}
+
 final OdbModelType<Shapes> _$ShapesType = OdbModelType(
   'Shapes',
   Shapes.new,
@@ -407,6 +469,51 @@ extension $ShapesOfMapEntry<K> on MapOdbEntry<K, Shapes> {
   void set(ShapesOf entry) => setModel(entry.toModel());
 }
 
+final class $ShapesFields<R extends Object> {
+  const $ShapesFields(this._path);
+  final OdbPath<R, Shapes> _path;
+  OdbStringColumn<R> get title => OdbStringColumn<R>(
+    _path.field('title', holderOf: (Shapes model) => model.title),
+  );
+  OdbStringColumn<R> get subtitle => OdbStringColumn<R>(
+    _path.field('subtitle', holderOf: (Shapes model) => model.subtitle),
+  );
+  $AmountFields<R> get price => $AmountFields(
+    _path.field('price', holderOf: (Shapes model) => model.price),
+  );
+  $AmountFields<R> get backup => $AmountFields(
+    _path.field('backup', holderOf: (Shapes model) => model.backup),
+  );
+  $ValuesFields<R> get values => $ValuesFields(
+    _path.field('values', holderOf: (Shapes model) => model.values),
+  );
+  OdbListColumn<R, String> get tags =>
+      OdbListColumn(_path.list('tags', holderOf: (Shapes model) => model.tags));
+  OdbListColumn<R, Shade> get boxes => OdbListColumn(
+    _path.list('boxes', holderOf: (Shapes model) => model.boxes),
+  );
+  $BadgeFields<R> get badge => $BadgeFields(
+    _path.field('badge', holderOf: (Shapes model) => model.badge),
+  );
+  $SectionFields<R> get outline => $SectionFields(
+    _path.field('outline', holderOf: (Shapes model) => model.outline),
+  );
+  $ChapterFields<R> get contents => $ChapterFields(
+    _path.field('contents', holderOf: (Shapes model) => model.contents),
+  );
+}
+
+extension $ShapesQueries on FilesOdb<Shapes> {
+  OdbQuery<Shapes, $ShapesFields<Shapes>> get query =>
+      queryWith($ShapesFields(OdbPath.of<Shapes>()));
+  OdbQuery<Shapes, $ShapesFields<Shapes>> where(
+    OdbCondition<Shapes> Function($ShapesFields<Shapes> fields) condition,
+  ) => query.where(condition);
+  OdbQuery<Shapes, $ShapesFields<Shapes>> orderBy(
+    OdbOrder<Shapes> Function($ShapesFields<Shapes> fields) order,
+  ) => query.orderBy(order);
+}
+
 final OdbModelType<Amount> _$AmountType = OdbModelType(
   'Amount',
   Amount.new,
@@ -468,6 +575,28 @@ extension $AmountOfMapEntry<K> on MapOdbEntry<K, Amount> {
   void set(AmountOf entry) => setModel(entry.toModel());
 }
 
+final class $AmountFields<R extends Object> {
+  const $AmountFields(this._path);
+  final OdbPath<R, Amount> _path;
+  OdbStringColumn<R> get value => OdbStringColumn<R>(
+    _path.field('value', holderOf: (Amount model) => model.value),
+  );
+  OdbStringColumn<R> get currency => OdbStringColumn<R>(
+    _path.field('currency', holderOf: (Amount model) => model.currency),
+  );
+}
+
+extension $AmountQueries on FilesOdb<Amount> {
+  OdbQuery<Amount, $AmountFields<Amount>> get query =>
+      queryWith($AmountFields(OdbPath.of<Amount>()));
+  OdbQuery<Amount, $AmountFields<Amount>> where(
+    OdbCondition<Amount> Function($AmountFields<Amount> fields) condition,
+  ) => query.where(condition);
+  OdbQuery<Amount, $AmountFields<Amount>> orderBy(
+    OdbOrder<Amount> Function($AmountFields<Amount> fields) order,
+  ) => query.orderBy(order);
+}
+
 final OdbModelType<Note> _$NoteType = OdbModelType(
   'Note',
   Note.new,
@@ -519,6 +648,25 @@ extension $NoteOfMap<K> on MapOdb<K, Note> {
 
 extension $NoteOfMapEntry<K> on MapOdbEntry<K, Note> {
   void set(NoteOf entry) => setModel(entry.toModel());
+}
+
+final class $NoteFields<R extends Object> {
+  const $NoteFields(this._path);
+  final OdbPath<R, Note> _path;
+  OdbStringColumn<R> get text => OdbStringColumn<R>(
+    _path.field('text', holderOf: (Note model) => model.text),
+  );
+}
+
+extension $NoteQueries on FilesOdb<Note> {
+  OdbQuery<Note, $NoteFields<Note>> get query =>
+      queryWith($NoteFields(OdbPath.of<Note>()));
+  OdbQuery<Note, $NoteFields<Note>> where(
+    OdbCondition<Note> Function($NoteFields<Note> fields) condition,
+  ) => query.where(condition);
+  OdbQuery<Note, $NoteFields<Note>> orderBy(
+    OdbOrder<Note> Function($NoteFields<Note> fields) order,
+  ) => query.orderBy(order);
 }
 
 final OdbModelType<Badge> _$BadgeType = OdbModelType(
@@ -584,6 +732,28 @@ extension $BadgeOfMapEntry<K> on MapOdbEntry<K, Badge> {
   void set(BadgeOf entry) => setModel(entry.toModel());
 }
 
+final class $BadgeFields<R extends Object> {
+  const $BadgeFields(this._path);
+  final OdbPath<R, Badge> _path;
+  OdbStringColumn<R> get label => OdbStringColumn<R>(
+    _path.field('label', holderOf: (Badge model) => model.label),
+  );
+  OdbEnumColumn<R, Shade> get shade => OdbEnumColumn<R, Shade>(
+    _path.field('shade', holderOf: (Badge model) => model.shade),
+  );
+}
+
+extension $BadgeQueries on FilesOdb<Badge> {
+  OdbQuery<Badge, $BadgeFields<Badge>> get query =>
+      queryWith($BadgeFields(OdbPath.of<Badge>()));
+  OdbQuery<Badge, $BadgeFields<Badge>> where(
+    OdbCondition<Badge> Function($BadgeFields<Badge> fields) condition,
+  ) => query.where(condition);
+  OdbQuery<Badge, $BadgeFields<Badge>> orderBy(
+    OdbOrder<Badge> Function($BadgeFields<Badge> fields) order,
+  ) => query.orderBy(order);
+}
+
 final OdbModelType<Section> _$SectionType = OdbModelType(
   'Section',
   Section.new,
@@ -645,6 +815,25 @@ extension $SectionOfMap<K> on MapOdb<K, Section> {
 
 extension $SectionOfMapEntry<K> on MapOdbEntry<K, Section> {
   void set(SectionOf entry) => setModel(entry.toModel());
+}
+
+final class $SectionFields<R extends Object> {
+  const $SectionFields(this._path);
+  final OdbPath<R, Section> _path;
+  OdbStringColumn<R> get title => OdbStringColumn<R>(
+    _path.field('title', holderOf: (Section model) => model.title),
+  );
+}
+
+extension $SectionQueries on FilesOdb<Section> {
+  OdbQuery<Section, $SectionFields<Section>> get query =>
+      queryWith($SectionFields(OdbPath.of<Section>()));
+  OdbQuery<Section, $SectionFields<Section>> where(
+    OdbCondition<Section> Function($SectionFields<Section> fields) condition,
+  ) => query.where(condition);
+  OdbQuery<Section, $SectionFields<Section>> orderBy(
+    OdbOrder<Section> Function($SectionFields<Section> fields) order,
+  ) => query.orderBy(order);
 }
 
 final OdbModelType<Chapter> _$ChapterType = OdbModelType(
@@ -718,6 +907,28 @@ extension $ChapterOfMapEntry<K> on MapOdbEntry<K, Chapter> {
   void set(ChapterOf entry) => setModel(entry.toModel());
 }
 
+final class $ChapterFields<R extends Object> {
+  const $ChapterFields(this._path);
+  final OdbPath<R, Chapter> _path;
+  OdbStringColumn<R> get title => OdbStringColumn<R>(
+    _path.field('title', holderOf: (Chapter model) => model.title),
+  );
+  $AmountFields<R> get price => $AmountFields(
+    _path.field('price', holderOf: (Chapter model) => model.price),
+  );
+}
+
+extension $ChapterQueries on FilesOdb<Chapter> {
+  OdbQuery<Chapter, $ChapterFields<Chapter>> get query =>
+      queryWith($ChapterFields(OdbPath.of<Chapter>()));
+  OdbQuery<Chapter, $ChapterFields<Chapter>> where(
+    OdbCondition<Chapter> Function($ChapterFields<Chapter> fields) condition,
+  ) => query.where(condition);
+  OdbQuery<Chapter, $ChapterFields<Chapter>> orderBy(
+    OdbOrder<Chapter> Function($ChapterFields<Chapter> fields) order,
+  ) => query.orderBy(order);
+}
+
 final OdbModelType<Vault> _$VaultType = OdbModelType(
   'Vault',
   Vault.new,
@@ -777,6 +988,21 @@ extension $VaultOfMapEntry<K> on MapOdbEntry<K, Vault> {
   void set(VaultOf entry) => setModel(entry.toModel());
 }
 
+final class $VaultFields<R extends Object> {
+  const $VaultFields(OdbPath<R, Vault> _);
+}
+
+extension $VaultQueries on FilesOdb<Vault> {
+  OdbQuery<Vault, $VaultFields<Vault>> get query =>
+      queryWith($VaultFields(OdbPath.of<Vault>()));
+  OdbQuery<Vault, $VaultFields<Vault>> where(
+    OdbCondition<Vault> Function($VaultFields<Vault> fields) condition,
+  ) => query.where(condition);
+  OdbQuery<Vault, $VaultFields<Vault>> orderBy(
+    OdbOrder<Vault> Function($VaultFields<Vault> fields) order,
+  ) => query.orderBy(order);
+}
+
 final OdbModelType<Secret> _$SecretType = OdbModelType(
   'Secret',
   Secret.new,
@@ -831,6 +1057,25 @@ extension $SecretOfMap<K> on MapOdb<K, Secret> {
 
 extension $SecretOfMapEntry<K> on MapOdbEntry<K, Secret> {
   void set(SecretOf entry) => setModel(entry.toModel());
+}
+
+final class $SecretFields<R extends Object> {
+  const $SecretFields(this._path);
+  final OdbPath<R, Secret> _path;
+  OdbStringColumn<R> get pin => OdbStringColumn<R>(
+    _path.field('pin', holderOf: (Secret model) => model.pin),
+  );
+}
+
+extension $SecretQueries on FilesOdb<Secret> {
+  OdbQuery<Secret, $SecretFields<Secret>> get query =>
+      queryWith($SecretFields(OdbPath.of<Secret>()));
+  OdbQuery<Secret, $SecretFields<Secret>> where(
+    OdbCondition<Secret> Function($SecretFields<Secret> fields) condition,
+  ) => query.where(condition);
+  OdbQuery<Secret, $SecretFields<Secret>> orderBy(
+    OdbOrder<Secret> Function($SecretFields<Secret> fields) order,
+  ) => query.orderBy(order);
 }
 
 final class $Matrix implements Matrix {

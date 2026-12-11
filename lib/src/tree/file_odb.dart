@@ -485,6 +485,14 @@ final class FileOdb<T> {
   @internal
   List<OdbSealedPlace> sealedPlacesOf(T model) => model == null || _sealed == null ? const [] : _sealed(model);
 
+  /// A model of the file as it is now, its sealed fields opened when the
+  /// tree holds its key, and not live: what a query reads the values of
+  /// the file from, and drops.
+  ///
+  /// Throws as [getSync] does.
+  @internal
+  T readQueried() => _copy(open: true);
+
   /// A model of the file whose sealed fields stay closed, which a reset of
   /// the tree reads without any key.
   @internal

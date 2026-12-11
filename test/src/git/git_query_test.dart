@@ -1,0 +1,156 @@
+// Copyright (C) 2026 Fiber
+//
+// All rights reserved. This script, including its code and logic, is the
+// exclusive property of Fiber. Redistribution, reproduction,
+// or modification of any part of this script is strictly prohibited
+// without prior written permission from Fiber.
+//
+// Conditions of use:
+// - The code may not be copied, duplicated, or used, in whole or in part,
+//   for any purpose without explicit authorization.
+// - Redistribution of this code, with or without modification, is not
+//   permitted unless expressly agreed upon by Fiber.
+// - The name "Fiber" and any associated branding, logos, or
+//   trademarks may not be used to endorse or promote derived products
+//   or services without prior written approval.
+//
+// Disclaimer:
+// THIS SCRIPT AND ITS CODE ARE PROVIDED "AS IS" WITHOUT WARRANTY OF ANY KIND,
+// EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE, OR NON-INFRINGEMENT. IN NO EVENT SHALL
+// Fiber BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL,
+// EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING BUT NOT LIMITED TO LOSS OF USE,
+// DATA, PROFITS, OR BUSINESS INTERRUPTION) ARISING OUT OF OR RELATED TO THE USE
+// OR INABILITY TO USE THIS SCRIPT, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+//
+// Unauthorized copying or reproduction of this script, in whole or in part,
+// is a violation of applicable intellectual property laws and will result
+// in legal action.
+
+import 'dart:io';
+
+import 'package:opaldb/opaldb.dart';
+import 'package:opaldb/src/journal/node_store.dart';
+import 'package:test/test.dart';
+
+import '../builder/models/catalog_tree.dart';
+import '../support/git_sandbox.dart';
+
+Novel novel(String title, {required int year}) => Novel()
+  ..title.set(title)
+  ..year.set(year)
+  ..genre.set(Genre.novel)
+  ..author.setModel(Writer()..name.set('Ana'));
+
+void main() {
+  late GitSandbox sandbox;
+  late final OdbWriter ana;
+  late final OdbWriter ray;
+
+  setUpAll(() async {
+    ana = await OdbWriter.generate();
+    ray = await OdbWriter.generate();
+  });
+
+  setUp(() => sandbox = GitSandbox());
+
+  tearDown(() {
+    NodeStore.compactAt = 1 << 20;
+    sandbox.delete();
+  });
+
+  Future<Catalog> open(GitClone clone, OdbWriter writer) async {
+    Directory(clone.tree).createSync(recursive: true);
+    final catalog = Catalog();
+    addTearDown(catalog.close);
+    expect(await catalog.initialize(path: clone.tree, writer: writer), isTrue);
+    return catalog;
+  }
+
+  Future<void> sync(Catalog catalog, GitClone clone) async {
+    await catalog.flush();
+    clone.sync('save');
+  }
+
+  List<String> recentIn(Catalog catalog) =>
+      catalog.novels.where((novel) => novel.year.isGreaterThan(2000)).orderBy((novel) => novel.year).keys;
+
+  test('a pull brings the files of another clone into a query, merged with those of this one', () async {
+    // Arrange
+    final a = sandbox.clone('a');
+    final b = sandbox.clone('b');
+    final first = await open(a, ana);
+    await first.novels['dune'].save(novel('Dune', year: 1965));
+    await first.novels['drift'].save(novel('Drift', year: 2012));
+    await sync(first, a);
+    b.pull();
+    final second = await open(b, ray);
+    await second.novels['essays'].save(novel('Essays', year: 2001));
+    expect(recentIn(second), ['essays', 'drift']);
+    final index = second.novels.queryIndex;
+    final builds = index.builds;
+    await first.novels['tide'].save(novel('Tide', year: 2020));
+    await sync(first, a);
+
+    // Act
+    await second.flush();
+    b.sync('save');
+
+    // Assert
+    expect(recentIn(second), ['essays', 'drift', 'tide']);
+    expect(index.builds, builds);
+  });
+
+  test('a hard reset takes the files back out of a query, whose index is built again', () async {
+    // Arrange
+    final a = sandbox.clone('a');
+    final b = sandbox.clone('b');
+    final first = await open(a, ana);
+    await first.novels['drift'].save(novel('Drift', year: 2012));
+    await sync(first, a);
+    b.pull();
+    final second = await open(b, ray);
+    expect(recentIn(second), ['drift']);
+    await first.novels['tide'].save(novel('Tide', year: 2020));
+    await first.novels['drift'].update((novel) => novel!.year.set(1999));
+    await sync(first, a);
+    b.pull();
+    expect(recentIn(second), ['tide']);
+    final index = second.novels.queryIndex;
+    final builds = index.builds;
+
+    // Act
+    b.git(['reset', '--quiet', '--hard', 'HEAD~1']);
+
+    // Assert
+    expect(recentIn(second), ['drift']);
+    expect(index.builds, builds + 1);
+  });
+
+  test('a compaction another clone pushed replaces a generation, and the index is built again', () async {
+    // Arrange
+    final a = sandbox.clone('a');
+    final b = sandbox.clone('b');
+    final first = await open(a, ana);
+    await first.novels['drift'].save(novel('Drift', year: 2012));
+    await sync(first, a);
+    b.pull();
+    final second = await open(b, ray);
+    expect(recentIn(second), ['drift']);
+    final index = second.novels.queryIndex;
+    final builds = index.builds;
+    NodeStore.compactAt = 1;
+    for (var year = 2001; year < 2006; year++) {
+      await first.novels['year$year'].save(novel('Year $year', year: year));
+    }
+    await first.novels['drift'].update((novel) => novel!.year.set(1999));
+    await sync(first, a);
+
+    // Act
+    b.pull();
+
+    // Assert
+    expect(recentIn(second), ['year2001', 'year2002', 'year2003', 'year2004', 'year2005']);
+    expect(index.builds, greaterThan(builds));
+  });
+}

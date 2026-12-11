@@ -98,6 +98,25 @@ extension $SafeOfMapEntry<K> on MapOdbEntry<K, Safe> {
   void set(SafeOf entry) => setModel(entry.toModel());
 }
 
+final class $SafeFields<R extends Object> {
+  const $SafeFields(this._path);
+  final OdbPath<R, Safe> _path;
+  OdbStringColumn<R> get label => OdbStringColumn<R>(
+    _path.field('label', holderOf: (Safe model) => model.label),
+  );
+}
+
+extension $SafeQueries on FilesOdb<Safe> {
+  OdbQuery<Safe, $SafeFields<Safe>> get query =>
+      queryWith($SafeFields(OdbPath.of<Safe>()));
+  OdbQuery<Safe, $SafeFields<Safe>> where(
+    OdbCondition<Safe> Function($SafeFields<Safe> fields) condition,
+  ) => query.where(condition);
+  OdbQuery<Safe, $SafeFields<Safe>> orderBy(
+    OdbOrder<Safe> Function($SafeFields<Safe> fields) order,
+  ) => query.orderBy(order);
+}
+
 final OdbModelType<Lock> _$LockType = OdbModelType(
   'Lock',
   Lock.new,
@@ -161,6 +180,28 @@ extension $LockOfMap<K> on MapOdb<K, Lock> {
 
 extension $LockOfMapEntry<K> on MapOdbEntry<K, Lock> {
   void set(LockOf entry) => setModel(entry.toModel());
+}
+
+final class $LockFields<R extends Object> {
+  const $LockFields(this._path);
+  final OdbPath<R, Lock> _path;
+  OdbStringColumn<R> get name => OdbStringColumn<R>(
+    _path.field('name', holderOf: (Lock model) => model.name),
+  );
+  OdbStringColumn<R> get pin => OdbStringColumn<R>(
+    _path.field('pin', holderOf: (Lock model) => model.pin),
+  );
+}
+
+extension $LockQueries on FilesOdb<Lock> {
+  OdbQuery<Lock, $LockFields<Lock>> get query =>
+      queryWith($LockFields(OdbPath.of<Lock>()));
+  OdbQuery<Lock, $LockFields<Lock>> where(
+    OdbCondition<Lock> Function($LockFields<Lock> fields) condition,
+  ) => query.where(condition);
+  OdbQuery<Lock, $LockFields<Lock>> orderBy(
+    OdbOrder<Lock> Function($LockFields<Lock> fields) order,
+  ) => query.orderBy(order);
 }
 
 final class $Vault implements Vault {

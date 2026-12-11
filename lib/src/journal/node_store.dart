@@ -325,6 +325,35 @@ final class NodeStore {
 
   /// The folder of the journals.
 
+  /// How many times this store forgot every document it read, which a
+  /// compaction, a generation another writer replaced, or a journal git took
+  /// back makes it do ([refresh]): what was derived from its documents, as
+  /// the indexes of a query, is stale once it moved, and is built again.
+  int get resets => _resets;
+  var _resets = 0;
+
+  /// How many [holding] calls run now, during which [refresh] reads
+  /// nothing.
+  var _holds = 0;
+
+  /// Runs [read] while [refresh] reads nothing new, and returns what it
+  /// returns: a reader that refreshed once then reads many documents, as a
+  /// query does, sees them all at one point of the journals, and lists the
+  /// journals once rather than once per document.
+  ///
+  /// ```dart
+  /// store.refresh();
+  /// final titles = store.holding(() => [for (final path in paths) titleOf(store.doc(path))]);
+  /// ```
+  T holding<T>(T Function() read) {
+    _holds++;
+    try {
+      return read();
+    } finally {
+      _holds--;
+    }
+  }
+
   /// The journal this writer appends to, its latest generation.
   File get own => journals.journalOf(_generation ??= journals.latestGeneration());
 
@@ -412,6 +441,7 @@ final class NodeStore {
   /// Throws an [OdbReadError] naming a journal that holds a record which is
   /// no operation, again at each call until the journal changes.
   void refresh() {
+    if (_holds > 0) return;
     assets.noticeArrivals();
     _applyCaughtUp();
     final logs = journals.latest();
@@ -531,6 +561,7 @@ final class NodeStore {
   /// Forgets every journal read, so that the next [refresh] reads them all
   /// again: what [together] applied without writing goes.
   void _forgetRead() {
+    _resets++;
     _docs.clear();
     _reads.clear();
     _trash.clear();
@@ -645,12 +676,7 @@ final class NodeStore {
       for (final generation in older) journals.journalOf(generation),
     ]);
     _knowledge.writers[replica] = {..._knowledge.known};
-    _docs.clear();
-    _reads.clear();
-    _trash.clear();
-    _knowledge.known.clear();
-    _ahead.clear();
-    _seen = FileStamp.missing;
+    _forgetRead();
     refresh();
   }
 

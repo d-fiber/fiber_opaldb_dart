@@ -779,10 +779,10 @@ abstract interface class Probe {
         expect(
           second,
           holds(
-            r"export 'package:probe/a.g.dart' show $BookOdb, $BookOfField, $BookOfList, "
-            r'$BookOfMap, $BookOfMapEntry, $BookOfOptional, '
+            r"export 'package:probe/a.g.dart' show $BookFields, $BookOdb, $BookOfField, $BookOfList, "
+            r'$BookOfMap, $BookOfMapEntry, $BookOfOptional, $BookQueries, $ShopFields, '
             r'$ShopOdb, $ShopOfField, $ShopOfList, $ShopOfMap, $ShopOfMapEntry, '
-            r'$ShopOfOptional, BookOf, ShopOf, readBook, readShop;',
+            r'$ShopOfOptional, $ShopQueries, BookOf, ShopOf, readBook, readShop;',
           ),
         );
         expect(second, holds(r'OdbFileCodec<Shop>($ShopOdb.odbType)'));
@@ -830,10 +830,10 @@ abstract interface class Desk {
       expect(
         second,
         holds(
-          r"export 'package:probe/a.g.dart' show $BookOdb, $BookOfField, $BookOfList, "
-          r'$BookOfMap, $BookOfMapEntry, $BookOfOptional, $Desk, '
-          r'$DeskTree, $ShopOdb, $ShopOfField, $ShopOfList, $ShopOfMap, '
-          r'$ShopOfMapEntry, $ShopOfOptional, BookOf, DeskContent, '
+          r"export 'package:probe/a.g.dart' show $BookFields, $BookOdb, $BookOfField, $BookOfList, "
+          r'$BookOfMap, $BookOfMapEntry, $BookOfOptional, $BookQueries, $Desk, '
+          r'$DeskTree, $ShopFields, $ShopOdb, $ShopOfField, $ShopOfList, $ShopOfMap, '
+          r'$ShopOfMapEntry, $ShopOfOptional, $ShopQueries, BookOf, DeskContent, '
           'DeskOf, NotesOf, ShopOf, readBook, readShop;',
         ),
       );

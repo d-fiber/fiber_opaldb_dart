@@ -109,6 +109,25 @@ extension $DeskOfMapEntry<K> on MapOdbEntry<K, Desk> {
   void set(DeskOf entry) => setModel(entry.toModel());
 }
 
+final class $DeskFields<R extends Object> {
+  const $DeskFields(this._path);
+  final OdbPath<R, Desk> _path;
+  $DrawerFields<R> get drawer => $DrawerFields(
+    _path.field('drawer', holderOf: (Desk model) => model.drawer),
+  );
+}
+
+extension $DeskQueries on FilesOdb<Desk> {
+  OdbQuery<Desk, $DeskFields<Desk>> get query =>
+      queryWith($DeskFields(OdbPath.of<Desk>()));
+  OdbQuery<Desk, $DeskFields<Desk>> where(
+    OdbCondition<Desk> Function($DeskFields<Desk> fields) condition,
+  ) => query.where(condition);
+  OdbQuery<Desk, $DeskFields<Desk>> orderBy(
+    OdbOrder<Desk> Function($DeskFields<Desk> fields) order,
+  ) => query.orderBy(order);
+}
+
 final OdbModelType<Drawer> _$DrawerType = OdbModelType(
   'Drawer',
   Drawer.new,
@@ -171,6 +190,25 @@ extension $DrawerOfMapEntry<K> on MapOdbEntry<K, Drawer> {
   void set(DrawerOf entry) => setModel(entry.toModel());
 }
 
+final class $DrawerFields<R extends Object> {
+  const $DrawerFields(this._path);
+  final OdbPath<R, Drawer> _path;
+  OdbStringColumn<R> get label => OdbStringColumn<R>(
+    _path.field('label', holderOf: (Drawer model) => model.label),
+  );
+}
+
+extension $DrawerQueries on FilesOdb<Drawer> {
+  OdbQuery<Drawer, $DrawerFields<Drawer>> get query =>
+      queryWith($DrawerFields(OdbPath.of<Drawer>()));
+  OdbQuery<Drawer, $DrawerFields<Drawer>> where(
+    OdbCondition<Drawer> Function($DrawerFields<Drawer> fields) condition,
+  ) => query.where(condition);
+  OdbQuery<Drawer, $DrawerFields<Drawer>> orderBy(
+    OdbOrder<Drawer> Function($DrawerFields<Drawer> fields) order,
+  ) => query.orderBy(order);
+}
+
 final OdbModelType<Item> _$ItemType = OdbModelType(
   'Item',
   Item.new,
@@ -222,6 +260,25 @@ extension $ItemOfMap<K> on MapOdb<K, Item> {
 
 extension $ItemOfMapEntry<K> on MapOdbEntry<K, Item> {
   void set(ItemOf entry) => setModel(entry.toModel());
+}
+
+final class $ItemFields<R extends Object> {
+  const $ItemFields(this._path);
+  final OdbPath<R, Item> _path;
+  OdbStringColumn<R> get name => OdbStringColumn<R>(
+    _path.field('name', holderOf: (Item model) => model.name),
+  );
+}
+
+extension $ItemQueries on FilesOdb<Item> {
+  OdbQuery<Item, $ItemFields<Item>> get query =>
+      queryWith($ItemFields(OdbPath.of<Item>()));
+  OdbQuery<Item, $ItemFields<Item>> where(
+    OdbCondition<Item> Function($ItemFields<Item> fields) condition,
+  ) => query.where(condition);
+  OdbQuery<Item, $ItemFields<Item>> orderBy(
+    OdbOrder<Item> Function($ItemFields<Item> fields) order,
+  ) => query.orderBy(order);
 }
 
 final class $Annex implements Annex {

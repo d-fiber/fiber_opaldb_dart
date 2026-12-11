@@ -105,6 +105,26 @@ extension $BookstoreOfMapEntry<K> on MapOdbEntry<K, Bookstore> {
   void set(BookstoreOf entry) => setModel(entry.toModel());
 }
 
+final class $BookstoreFields<R extends Object> {
+  const $BookstoreFields(this._path);
+  final OdbPath<R, Bookstore> _path;
+  OdbStringColumn<R> get name => OdbStringColumn<R>(
+    _path.field('name', holderOf: (Bookstore model) => model.name),
+  );
+}
+
+extension $BookstoreQueries on FilesOdb<Bookstore> {
+  OdbQuery<Bookstore, $BookstoreFields<Bookstore>> get query =>
+      queryWith($BookstoreFields(OdbPath.of<Bookstore>()));
+  OdbQuery<Bookstore, $BookstoreFields<Bookstore>> where(
+    OdbCondition<Bookstore> Function($BookstoreFields<Bookstore> fields)
+    condition,
+  ) => query.where(condition);
+  OdbQuery<Bookstore, $BookstoreFields<Bookstore>> orderBy(
+    OdbOrder<Bookstore> Function($BookstoreFields<Bookstore> fields) order,
+  ) => query.orderBy(order);
+}
+
 final OdbModelType<Book> _$BookType = OdbModelType(
   'Book',
   Book.new,
@@ -163,6 +183,27 @@ extension $BookOfMap<K> on MapOdb<K, Book> {
 
 extension $BookOfMapEntry<K> on MapOdbEntry<K, Book> {
   void set(BookOf entry) => setModel(entry.toModel());
+}
+
+final class $BookFields<R extends Object> {
+  const $BookFields(this._path);
+  final OdbPath<R, Book> _path;
+  $TitleFields<R> get title =>
+      $TitleFields(_path.field('title', holderOf: (Book model) => model.title));
+  OdbStringColumn<R> get author => OdbStringColumn<R>(
+    _path.field('author', holderOf: (Book model) => model.author),
+  );
+}
+
+extension $BookQueries on FilesOdb<Book> {
+  OdbQuery<Book, $BookFields<Book>> get query =>
+      queryWith($BookFields(OdbPath.of<Book>()));
+  OdbQuery<Book, $BookFields<Book>> where(
+    OdbCondition<Book> Function($BookFields<Book> fields) condition,
+  ) => query.where(condition);
+  OdbQuery<Book, $BookFields<Book>> orderBy(
+    OdbOrder<Book> Function($BookFields<Book> fields) order,
+  ) => query.orderBy(order);
 }
 
 final OdbModelType<Title> _$TitleType = OdbModelType(
@@ -236,6 +277,31 @@ extension $TitleOfMapEntry<K> on MapOdbEntry<K, Title> {
   void set(TitleOf entry) => setModel(entry.toModel());
 }
 
+final class $TitleFields<R extends Object> {
+  const $TitleFields(this._path);
+  final OdbPath<R, Title> _path;
+  OdbStringColumn<R> get style => OdbStringColumn<R>(
+    _path.field('style', holderOf: (Title model) => model.style),
+  );
+  OdbStringColumn<R> get coco => OdbStringColumn<R>(
+    _path.field('coco', holderOf: (Title model) => model.coco),
+  );
+  OdbStringColumn<R> get text => OdbStringColumn<R>(
+    _path.field('text', holderOf: (Title model) => model.text),
+  );
+}
+
+extension $TitleQueries on FilesOdb<Title> {
+  OdbQuery<Title, $TitleFields<Title>> get query =>
+      queryWith($TitleFields(OdbPath.of<Title>()));
+  OdbQuery<Title, $TitleFields<Title>> where(
+    OdbCondition<Title> Function($TitleFields<Title> fields) condition,
+  ) => query.where(condition);
+  OdbQuery<Title, $TitleFields<Title>> orderBy(
+    OdbOrder<Title> Function($TitleFields<Title> fields) order,
+  ) => query.orderBy(order);
+}
+
 final OdbModelType<Settings> _$SettingsType = OdbModelType(
   'Settings',
   Settings.new,
@@ -290,6 +356,25 @@ extension $SettingsOfMap<K> on MapOdb<K, Settings> {
 
 extension $SettingsOfMapEntry<K> on MapOdbEntry<K, Settings> {
   void set(SettingsOf entry) => setModel(entry.toModel());
+}
+
+final class $SettingsFields<R extends Object> {
+  const $SettingsFields(this._path);
+  final OdbPath<R, Settings> _path;
+  OdbBoolColumn<R> get lends => OdbBoolColumn<R>(
+    _path.field('lends', holderOf: (Settings model) => model.lends),
+  );
+}
+
+extension $SettingsQueries on FilesOdb<Settings> {
+  OdbQuery<Settings, $SettingsFields<Settings>> get query =>
+      queryWith($SettingsFields(OdbPath.of<Settings>()));
+  OdbQuery<Settings, $SettingsFields<Settings>> where(
+    OdbCondition<Settings> Function($SettingsFields<Settings> fields) condition,
+  ) => query.where(condition);
+  OdbQuery<Settings, $SettingsFields<Settings>> orderBy(
+    OdbOrder<Settings> Function($SettingsFields<Settings> fields) order,
+  ) => query.orderBy(order);
 }
 
 final OdbModelType<Loan> _$LoanType = OdbModelType(
@@ -358,6 +443,28 @@ extension $LoanOfMapEntry<K> on MapOdbEntry<K, Loan> {
   void set(LoanOf entry) => setModel(entry.toModel());
 }
 
+final class $LoanFields<R extends Object> {
+  const $LoanFields(this._path);
+  final OdbPath<R, Loan> _path;
+  OdbSortedColumn<R, DateTime> get until => OdbSortedColumn<R, DateTime>(
+    _path.field('until', holderOf: (Loan model) => model.until),
+    compare: Comparable.compare,
+  );
+  $BookFields<R> get book =>
+      $BookFields(_path.field('book', holderOf: (Loan model) => model.book));
+}
+
+extension $LoanQueries on FilesOdb<Loan> {
+  OdbQuery<Loan, $LoanFields<Loan>> get query =>
+      queryWith($LoanFields(OdbPath.of<Loan>()));
+  OdbQuery<Loan, $LoanFields<Loan>> where(
+    OdbCondition<Loan> Function($LoanFields<Loan> fields) condition,
+  ) => query.where(condition);
+  OdbQuery<Loan, $LoanFields<Loan>> orderBy(
+    OdbOrder<Loan> Function($LoanFields<Loan> fields) order,
+  ) => query.orderBy(order);
+}
+
 final OdbModelType<Shelf> _$ShelfType = OdbModelType(
   'Shelf',
   Shelf.new,
@@ -411,6 +518,25 @@ extension $ShelfOfMapEntry<K> on MapOdbEntry<K, Shelf> {
   void set(ShelfOf entry) => setModel(entry.toModel());
 }
 
+final class $ShelfFields<R extends Object> {
+  const $ShelfFields(this._path);
+  final OdbPath<R, Shelf> _path;
+  OdbStringColumn<R> get label => OdbStringColumn<R>(
+    _path.field('label', holderOf: (Shelf model) => model.label),
+  );
+}
+
+extension $ShelfQueries on FilesOdb<Shelf> {
+  OdbQuery<Shelf, $ShelfFields<Shelf>> get query =>
+      queryWith($ShelfFields(OdbPath.of<Shelf>()));
+  OdbQuery<Shelf, $ShelfFields<Shelf>> where(
+    OdbCondition<Shelf> Function($ShelfFields<Shelf> fields) condition,
+  ) => query.where(condition);
+  OdbQuery<Shelf, $ShelfFields<Shelf>> orderBy(
+    OdbOrder<Shelf> Function($ShelfFields<Shelf> fields) order,
+  ) => query.orderBy(order);
+}
+
 final OdbModelType<Card> _$CardType = OdbModelType(
   'Card',
   Card.new,
@@ -462,6 +588,25 @@ extension $CardOfMap<K> on MapOdb<K, Card> {
 
 extension $CardOfMapEntry<K> on MapOdbEntry<K, Card> {
   void set(CardOf entry) => setModel(entry.toModel());
+}
+
+final class $CardFields<R extends Object> {
+  const $CardFields(this._path);
+  final OdbPath<R, Card> _path;
+  OdbStringColumn<R> get name => OdbStringColumn<R>(
+    _path.field('name', holderOf: (Card model) => model.name),
+  );
+}
+
+extension $CardQueries on FilesOdb<Card> {
+  OdbQuery<Card, $CardFields<Card>> get query =>
+      queryWith($CardFields(OdbPath.of<Card>()));
+  OdbQuery<Card, $CardFields<Card>> where(
+    OdbCondition<Card> Function($CardFields<Card> fields) condition,
+  ) => query.where(condition);
+  OdbQuery<Card, $CardFields<Card>> orderBy(
+    OdbOrder<Card> Function($CardFields<Card> fields) order,
+  ) => query.orderBy(order);
 }
 
 final class $Library implements Library {

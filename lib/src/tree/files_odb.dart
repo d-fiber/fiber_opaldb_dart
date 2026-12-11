@@ -27,6 +27,7 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
+import 'package:meta/meta.dart';
 import 'package:path/path.dart' as p;
 import 'package:unorm_dart/unorm_dart.dart' as unorm;
 import 'package:xml/xml.dart';
@@ -35,6 +36,8 @@ import '../crypto/odb_crypto.dart';
 import '../engine/odb_file_codec.dart';
 import '../journal/journal_record.dart';
 import '../journal/node_store.dart';
+import '../query/odb_query.dart';
+import '../query/odb_query_index.dart';
 import 'file_odb.dart';
 import 'odb_tree_root.dart';
 
@@ -194,6 +197,34 @@ final class FilesOdb<M extends Object> {
   /// The entries: every one as soon as a listener listens, then all again
   /// each time one is added, changed or removed.
   Stream<Map<String, M>> get stream => _watch.stream;
+
+  /// A query of every entry, whose conditions and orders are built from
+  /// [fields], the fields of the model as a query names them.
+  ///
+  /// The code generated for a model calls it from `where` and `orderBy`,
+  /// with the fields it writes for the model (`$BookFields`), so that a
+  /// caller rarely does:
+  ///
+  /// ```dart
+  /// library.books.where((book) => book.year.isGreaterThan(2000)); // queryWith($BookFields(OdbPath.of<Book>())).where(...)
+  /// ```
+  OdbQuery<M, F> queryWith<F>(F fields) => OdbQuery(_index, fields: fields);
+
+  /// The indexes every query of these entries shares, which a test reads
+  /// to see them reused, or built again.
+  @visibleForTesting
+  OdbQueryIndex<M> get queryIndex => _index;
+
+  /// The indexes every query of these entries shares, which keep what they
+  /// read of each file until it changes.
+  late final _index = OdbQueryIndex<M>(
+    store: _store,
+    keys: () => keys,
+    docPathOf: (key) => this[key].docPath,
+    read: (key) => this[key].readQueried(),
+    live: (key) => this[key].getSync(),
+    watchOf: (stamp, build) => (_root ?? _alone).watchOf(stamp, build),
+  );
 
   /// Removes the file of [key], and the folders it leaves empty.
   Future<void> remove(String key) => this[key].save(null);

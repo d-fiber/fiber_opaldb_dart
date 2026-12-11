@@ -147,18 +147,21 @@ String _filled(FieldSpec field) {
 }
 
 /// The public names the generator writes for the model [name]: its reader,
-/// its extension, its description and the five extensions that take the
-/// description, which the library of a tree that reaches a model another
-/// tree writes exports from that tree.
+/// its extension, its description, the five extensions that take the
+/// description, and its fields and queries (`writeQueries`), which the
+/// library of a tree that reaches a model another tree writes exports from
+/// that tree.
 ///
 /// ```dart
-/// publicNames('Book'); // [readBook, $BookOdb, BookOf, $BookOfField, ...]
+/// publicNames('Book'); // [readBook, $BookOdb, BookOf, $BookOfField, ..., $BookFields, $BookQueries]
 /// ```
 List<String> publicNames(String name) => [
   'read$name',
   '\$${name}Odb',
   '${name}Of',
   for (final kind in ['Field', 'Optional', 'List', 'Map', 'MapEntry']) '\$${name}Of$kind',
+  '\$${name}Fields',
+  '\$${name}Queries',
 ];
 
 /// The source of the descriptor of [model], `_$<Class>Type`, which the

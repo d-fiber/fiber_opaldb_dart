@@ -35,6 +35,25 @@ XML parsers read every `\r\n` and lone `\r` of a document as `\n`, as `package:x
 book.toXml().toXmlString(entityMapping: odbEntityMapping);
 ```
 
+## Queries
+
+A `FilesOdb` of a model answers queries typed by the fields of the model: the generated code gives it `where`, `orderBy` and `query`, whose function receives the fields, so that a typo or a value of the wrong type does not compile.
+
+```dart
+final byRay = shop.books
+    .where((book) => book.authors.contains('Ray') & book.title.startsWith('A').not)
+    .orderBy((book) => book.title.descending)
+    .limit(10);
+
+byRay.keys;        // ['odes', 'drift', ...], in order
+byRay.getSync();   // {'odes': Book, ...}, live models that save by themselves
+byRay.stream.listen(show); // again each time what the query finds changes
+```
+
+A text compares, orders and has `startsWith`, `endsWith` and `contains`; a number, a `BigInt` and a `DateTime` compare and order (`isEqualTo`, `isGreaterThan`, `isAtLeast`, `isLessThan`, `isAtMost`, `isBetween`, `isIn`); a flag has `isTrue` and `isFalse`; an enum orders as declared; a list of values has `contains`, `containsAny`, `isEmpty` and `isNotEmpty`; every value has `isNull` and `isNotNull`; and a model held in a field leads to its own fields, `book.title.text`. Conditions join with `&` and `|`, and `.not` turns one around; a second `orderBy` orders what the first leaves tied, and `offset` and `limit` take a page. A file without the value is in no range and comes last in any order.
+
+A query reads the files as the journals of every writer merge them, a pull included. It keeps in memory what it read of each file, and the files sorted by each value it compared or ordered by, so that asking again reads only the files that changed. These indexes are never written to the disk: they are dropped and built again whenever the tree reads its journals again from the start, after a compaction, or after git took a journal back by a checkout, a reset or a rebase, so that a query never answers from a stale index.
+
 ## Sharing with git
 
 git is how several people, or several machines of one person, share a tree: commit the folder, push, pull, merge, rebase and branch as with any code. opaldb gives git no conflict to solve: each clone writes journals of its own, which only grow, and the files of `.assets/` never change, so every merge takes each file whole from the side that changed it, and opaldb merges the journals when it reads them. Two clones that change the same field keep the later change; two clones that add entries to a list keep both; two clones that create the same file at once keep what both wrote.

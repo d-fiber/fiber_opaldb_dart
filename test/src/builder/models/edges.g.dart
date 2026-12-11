@@ -192,6 +192,49 @@ extension $WordsOfMapEntry<K> on MapOdbEntry<K, Words> {
   void set(WordsOf entry) => setModel(entry.toModel());
 }
 
+final class $WordsFields<R extends Object> {
+  const $WordsFields(this._path);
+  final OdbPath<R, Words> _path;
+  OdbStringColumn<R> get id => OdbStringColumn<R>(
+    _path.field('id', holderOf: (Words model) => model.id),
+  );
+  OdbSortedColumn<R, int> get revision => OdbSortedColumn<R, int>(
+    _path.field('revision', holderOf: (Words model) => model.revision),
+    compare: Comparable.compare,
+  );
+  OdbStringColumn<R> get required => OdbStringColumn<R>(
+    _path.field('required', holderOf: (Words model) => model.required),
+  );
+  OdbStringColumn<R> get get => OdbStringColumn<R>(
+    _path.field('get', holderOf: (Words model) => model.get),
+  );
+  OdbSortedColumn<R, int> get set => OdbSortedColumn<R, int>(
+    _path.field('set', holderOf: (Words model) => model.set),
+    compare: Comparable.compare,
+  );
+  OdbListColumn<R, String> get late =>
+      OdbListColumn(_path.list('late', holderOf: (Words model) => model.late));
+  OdbStringColumn<R> get model => OdbStringColumn<R>(
+    _path.field('model', holderOf: (Words model) => model.model),
+  );
+  OdbStringColumn<R> get element => OdbStringColumn<R>(
+    _path.field('element', holderOf: (Words model) => model.element),
+  );
+  OdbListColumn<R, int> get s =>
+      OdbListColumn(_path.list('s', holderOf: (Words model) => model.s));
+}
+
+extension $WordsQueries on FilesOdb<Words> {
+  OdbQuery<Words, $WordsFields<Words>> get query =>
+      queryWith($WordsFields(OdbPath.of<Words>()));
+  OdbQuery<Words, $WordsFields<Words>> where(
+    OdbCondition<Words> Function($WordsFields<Words> fields) condition,
+  ) => query.where(condition);
+  OdbQuery<Words, $WordsFields<Words>> orderBy(
+    OdbOrder<Words> Function($WordsFields<Words> fields) order,
+  ) => query.orderBy(order);
+}
+
 final OdbModelType<Leaf> _$LeafType = OdbModelType(
   'Leaf',
   Leaf.new,
@@ -243,6 +286,25 @@ extension $LeafOfMap<K> on MapOdb<K, Leaf> {
 
 extension $LeafOfMapEntry<K> on MapOdbEntry<K, Leaf> {
   void set(LeafOf entry) => setModel(entry.toModel());
+}
+
+final class $LeafFields<R extends Object> {
+  const $LeafFields(this._path);
+  final OdbPath<R, Leaf> _path;
+  OdbStringColumn<R> get text => OdbStringColumn<R>(
+    _path.field('text', holderOf: (Leaf model) => model.text),
+  );
+}
+
+extension $LeafQueries on FilesOdb<Leaf> {
+  OdbQuery<Leaf, $LeafFields<Leaf>> get query =>
+      queryWith($LeafFields(OdbPath.of<Leaf>()));
+  OdbQuery<Leaf, $LeafFields<Leaf>> where(
+    OdbCondition<Leaf> Function($LeafFields<Leaf> fields) condition,
+  ) => query.where(condition);
+  OdbQuery<Leaf, $LeafFields<Leaf>> orderBy(
+    OdbOrder<Leaf> Function($LeafFields<Leaf> fields) order,
+  ) => query.orderBy(order);
 }
 
 final OdbModelType<Node> _$NodeType = OdbModelType(
@@ -316,6 +378,25 @@ extension $NodeOfMap<K> on MapOdb<K, Node> {
 
 extension $NodeOfMapEntry<K> on MapOdbEntry<K, Node> {
   void set(NodeOf entry) => setModel(entry.toModel());
+}
+
+final class $NodeFields<R extends Object> {
+  const $NodeFields(this._path);
+  final OdbPath<R, Node> _path;
+  OdbStringColumn<R> get name => OdbStringColumn<R>(
+    _path.field('name', holderOf: (Node model) => model.name),
+  );
+}
+
+extension $NodeQueries on FilesOdb<Node> {
+  OdbQuery<Node, $NodeFields<Node>> get query =>
+      queryWith($NodeFields(OdbPath.of<Node>()));
+  OdbQuery<Node, $NodeFields<Node>> where(
+    OdbCondition<Node> Function($NodeFields<Node> fields) condition,
+  ) => query.where(condition);
+  OdbQuery<Node, $NodeFields<Node>> orderBy(
+    OdbOrder<Node> Function($NodeFields<Node> fields) order,
+  ) => query.orderBy(order);
 }
 
 final OdbModelType<Extremes> _$ExtremesType = OdbModelType(
@@ -555,6 +636,75 @@ extension $ExtremesOfMap<K> on MapOdb<K, Extremes> {
 
 extension $ExtremesOfMapEntry<K> on MapOdbEntry<K, Extremes> {
   void set(ExtremesOf entry) => setModel(entry.toModel());
+}
+
+final class $ExtremesFields<R extends Object> {
+  const $ExtremesFields(this._path);
+  final OdbPath<R, Extremes> _path;
+  OdbStringColumn<R> get text => OdbStringColumn<R>(
+    _path.field('text', holderOf: (Extremes model) => model.text),
+  );
+  OdbStringColumn<R> get label => OdbStringColumn<R>(
+    _path.field('label', holderOf: (Extremes model) => model.label),
+  );
+  OdbSortedColumn<R, int> get whole => OdbSortedColumn<R, int>(
+    _path.field('whole', holderOf: (Extremes model) => model.whole),
+    compare: Comparable.compare,
+  );
+  OdbSortedColumn<R, int> get count => OdbSortedColumn<R, int>(
+    _path.field('count', holderOf: (Extremes model) => model.count),
+    compare: Comparable.compare,
+  );
+  OdbSortedColumn<R, double> get real => OdbSortedColumn<R, double>(
+    _path.field('real', holderOf: (Extremes model) => model.real),
+    compare: Comparable.compare,
+  );
+  OdbSortedColumn<R, double> get ratio => OdbSortedColumn<R, double>(
+    _path.field('ratio', holderOf: (Extremes model) => model.ratio),
+    compare: Comparable.compare,
+  );
+  OdbSortedColumn<R, num> get number => OdbSortedColumn<R, num>(
+    _path.field('number', holderOf: (Extremes model) => model.number),
+    compare: Comparable.compare,
+  );
+  OdbSortedColumn<R, BigInt> get big => OdbSortedColumn<R, BigInt>(
+    _path.field('big', holderOf: (Extremes model) => model.big),
+    compare: Comparable.compare,
+  );
+  OdbSortedColumn<R, DateTime> get moment => OdbSortedColumn<R, DateTime>(
+    _path.field('moment', holderOf: (Extremes model) => model.moment),
+    compare: Comparable.compare,
+  );
+  OdbSortedColumn<R, DateTime> get since => OdbSortedColumn<R, DateTime>(
+    _path.field('since', holderOf: (Extremes model) => model.since),
+    compare: Comparable.compare,
+  );
+  OdbColumn<R, Uri> get link => OdbColumn<R, Uri>(
+    _path.field('link', holderOf: (Extremes model) => model.link),
+  );
+  OdbEnumColumn<R, Phase> get phase => OdbEnumColumn<R, Phase>(
+    _path.field('phase', holderOf: (Extremes model) => model.phase),
+  );
+  OdbListColumn<R, String> get texts => OdbListColumn(
+    _path.list('texts', holderOf: (Extremes model) => model.texts),
+  );
+  OdbListColumn<R, double> get reals => OdbListColumn(
+    _path.list('reals', holderOf: (Extremes model) => model.reals),
+  );
+  OdbStringColumn<R> get secret => OdbStringColumn<R>(
+    _path.field('secret', holderOf: (Extremes model) => model.secret),
+  );
+}
+
+extension $ExtremesQueries on FilesOdb<Extremes> {
+  OdbQuery<Extremes, $ExtremesFields<Extremes>> get query =>
+      queryWith($ExtremesFields(OdbPath.of<Extremes>()));
+  OdbQuery<Extremes, $ExtremesFields<Extremes>> where(
+    OdbCondition<Extremes> Function($ExtremesFields<Extremes> fields) condition,
+  ) => query.where(condition);
+  OdbQuery<Extremes, $ExtremesFields<Extremes>> orderBy(
+    OdbOrder<Extremes> Function($ExtremesFields<Extremes> fields) order,
+  ) => query.orderBy(order);
 }
 
 final class $Edges implements Edges {

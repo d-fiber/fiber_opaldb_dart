@@ -1,0 +1,425 @@
+// Copyright (C) 2026 Fiber
+//
+// All rights reserved. This script, including its code and logic, is the
+// exclusive property of Fiber. Redistribution, reproduction,
+// or modification of any part of this script is strictly prohibited
+// without prior written permission from Fiber.
+//
+// Conditions of use:
+// - The code may not be copied, duplicated, or used, in whole or in part,
+//   for any purpose without explicit authorization.
+// - Redistribution of this code, with or without modification, is not
+//   permitted unless expressly agreed upon by Fiber.
+// - The name "Fiber" and any associated branding, logos, or
+//   trademarks may not be used to endorse or promote derived products
+//   or services without prior written approval.
+//
+// Disclaimer:
+// THIS SCRIPT AND ITS CODE ARE PROVIDED "AS IS" WITHOUT WARRANTY OF ANY KIND,
+// EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE, OR NON-INFRINGEMENT. IN NO EVENT SHALL
+// Fiber BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL,
+// EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING BUT NOT LIMITED TO LOSS OF USE,
+// DATA, PROFITS, OR BUSINESS INTERRUPTION) ARISING OUT OF OR RELATED TO THE USE
+// OR INABILITY TO USE THIS SCRIPT, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+//
+// Unauthorized copying or reproduction of this script, in whole or in part,
+// is a violation of applicable intellectual property laws and will result
+// in legal action.
+
+// GENERATED CODE - DO NOT MODIFY BY HAND
+import 'package:opaldb/opaldb.dart';
+
+import 'catalog_tree.dart';
+
+final OdbModelType<Novel> _$NovelType = OdbModelType(
+  'Novel',
+  Novel.new,
+  () => [
+    OdbValueField<Novel, String>(
+      'title',
+      (Novel model) => model.title,
+      const OdbStringCodec(),
+    ),
+    OdbValueField<Novel, int>(
+      'year',
+      (Novel model) => model.year,
+      const OdbIntCodec(),
+    ),
+    OdbValueField<Novel, double>(
+      'rating',
+      (Novel model) => model.rating,
+      const OdbDoubleCodec(),
+      isRequired: false,
+    ),
+    OdbValueField<Novel, bool>(
+      'isLent',
+      (Novel model) => model.isLent,
+      const OdbBoolCodec(),
+      isAttribute: true,
+      isRequired: false,
+    ),
+    OdbValueField<Novel, Genre>(
+      'genre',
+      (Novel model) => model.genre,
+      const OdbEnumCodec<Genre>(Genre.values),
+    ),
+    OdbValueListField<Novel, String>(
+      'tags',
+      (Novel model) => model.tags,
+      'tag',
+      const OdbStringCodec(),
+    ),
+    OdbObjectField<Novel, Writer>(
+      'author',
+      (Novel model) => model.author,
+      $WriterOdb.odbType,
+    ),
+    OdbValueField<Novel, String>(
+      'note',
+      (Novel model) => model.note,
+      const OdbStringCodec(),
+      isSealed: true,
+      isRequired: false,
+    ),
+  ],
+  rootName: 'novel',
+  holdsSealed: true,
+);
+Novel readNovel(XmlElement element) => readXmlModel(_$NovelType, element);
+
+extension $NovelOdb on Novel {
+  static OdbModelType<Novel> get odbType => _$NovelType;
+  XmlElement toXml() => writeXmlModel(_$NovelType, this);
+  List<OdbSealedPlace> sealedPlaces([String path = 'novel']) =>
+      xmlSealedPlaces(_$NovelType, this, path);
+}
+
+final class NovelOf {
+  const NovelOf({
+    required this.title,
+    required this.year,
+    required this.genre,
+    required this.author,
+    this.rating,
+    this.isLent,
+    this.tags = const [],
+    this.note,
+  });
+  final String title;
+  final int year;
+  final double? rating;
+  final bool? isLent;
+  final Genre genre;
+  final List<String> tags;
+  final WriterOf author;
+  final String? note;
+  Novel toModel() => Novel()
+    ..title.set(title)
+    ..year.set(year)
+    ..rating.set(rating)
+    ..isLent.set(isLent)
+    ..genre.set(genre)
+    ..tags.setModels(tags)
+    ..author.setModel(author.toModel())
+    ..note.set(note);
+}
+
+extension $NovelOfField on ObjectOdb<Novel> {
+  void set(NovelOf entry) => setModel(entry.toModel());
+}
+
+extension $NovelOfOptional on OptionalObjectOdb<Novel> {
+  void set(NovelOf? entry) => setModel(entry?.toModel());
+}
+
+extension $NovelOfList on ListOdb<Novel> {
+  void add(NovelOf entry) => addModel(entry.toModel());
+  void addAll(Iterable<NovelOf> entries) =>
+      addAllModels([for (final entry in entries) entry.toModel()]);
+  void insert(int index, NovelOf entry) => insertModel(index, entry.toModel());
+  void set(Iterable<NovelOf> entries) =>
+      setModels([for (final entry in entries) entry.toModel()]);
+}
+
+extension $NovelOfMap<K> on MapOdb<K, Novel> {
+  void set(Map<K, NovelOf> entries) => setModels({
+    for (final entry in entries.entries) entry.key: entry.value.toModel(),
+  });
+}
+
+extension $NovelOfMapEntry<K> on MapOdbEntry<K, Novel> {
+  void set(NovelOf entry) => setModel(entry.toModel());
+}
+
+final class $NovelFields<R extends Object> {
+  const $NovelFields(this._path);
+  final OdbPath<R, Novel> _path;
+  OdbStringColumn<R> get title => OdbStringColumn<R>(
+    _path.field('title', holderOf: (Novel model) => model.title),
+  );
+  OdbSortedColumn<R, int> get year => OdbSortedColumn<R, int>(
+    _path.field('year', holderOf: (Novel model) => model.year),
+    compare: Comparable.compare,
+  );
+  OdbSortedColumn<R, double> get rating => OdbSortedColumn<R, double>(
+    _path.field('rating', holderOf: (Novel model) => model.rating),
+    compare: Comparable.compare,
+  );
+  OdbBoolColumn<R> get isLent => OdbBoolColumn<R>(
+    _path.field('isLent', holderOf: (Novel model) => model.isLent),
+  );
+  OdbEnumColumn<R, Genre> get genre => OdbEnumColumn<R, Genre>(
+    _path.field('genre', holderOf: (Novel model) => model.genre),
+  );
+  OdbListColumn<R, String> get tags =>
+      OdbListColumn(_path.list('tags', holderOf: (Novel model) => model.tags));
+  $WriterFields<R> get author => $WriterFields(
+    _path.field('author', holderOf: (Novel model) => model.author),
+  );
+  OdbStringColumn<R> get note => OdbStringColumn<R>(
+    _path.field('note', holderOf: (Novel model) => model.note),
+  );
+}
+
+extension $NovelQueries on FilesOdb<Novel> {
+  OdbQuery<Novel, $NovelFields<Novel>> get query =>
+      queryWith($NovelFields(OdbPath.of<Novel>()));
+  OdbQuery<Novel, $NovelFields<Novel>> where(
+    OdbCondition<Novel> Function($NovelFields<Novel> fields) condition,
+  ) => query.where(condition);
+  OdbQuery<Novel, $NovelFields<Novel>> orderBy(
+    OdbOrder<Novel> Function($NovelFields<Novel> fields) order,
+  ) => query.orderBy(order);
+}
+
+final OdbModelType<Writer> _$WriterType = OdbModelType(
+  'Writer',
+  Writer.new,
+  () => [
+    OdbValueField<Writer, String>(
+      'name',
+      (Writer model) => model.name,
+      const OdbStringCodec(),
+    ),
+    OdbValueField<Writer, DateTime>(
+      'born',
+      (Writer model) => model.born,
+      const OdbDateTimeCodec(),
+      isRequired: false,
+    ),
+  ],
+  rootName: 'writer',
+);
+Writer readWriter(XmlElement element) => readXmlModel(_$WriterType, element);
+
+extension $WriterOdb on Writer {
+  static OdbModelType<Writer> get odbType => _$WriterType;
+  XmlElement toXml() => writeXmlModel(_$WriterType, this);
+}
+
+final class WriterOf {
+  const WriterOf({required this.name, this.born});
+  final String name;
+  final DateTime? born;
+  Writer toModel() => Writer()
+    ..name.set(name)
+    ..born.set(born);
+}
+
+extension $WriterOfField on ObjectOdb<Writer> {
+  void set(WriterOf entry) => setModel(entry.toModel());
+}
+
+extension $WriterOfOptional on OptionalObjectOdb<Writer> {
+  void set(WriterOf? entry) => setModel(entry?.toModel());
+}
+
+extension $WriterOfList on ListOdb<Writer> {
+  void add(WriterOf entry) => addModel(entry.toModel());
+  void addAll(Iterable<WriterOf> entries) =>
+      addAllModels([for (final entry in entries) entry.toModel()]);
+  void insert(int index, WriterOf entry) => insertModel(index, entry.toModel());
+  void set(Iterable<WriterOf> entries) =>
+      setModels([for (final entry in entries) entry.toModel()]);
+}
+
+extension $WriterOfMap<K> on MapOdb<K, Writer> {
+  void set(Map<K, WriterOf> entries) => setModels({
+    for (final entry in entries.entries) entry.key: entry.value.toModel(),
+  });
+}
+
+extension $WriterOfMapEntry<K> on MapOdbEntry<K, Writer> {
+  void set(WriterOf entry) => setModel(entry.toModel());
+}
+
+final class $WriterFields<R extends Object> {
+  const $WriterFields(this._path);
+  final OdbPath<R, Writer> _path;
+  OdbStringColumn<R> get name => OdbStringColumn<R>(
+    _path.field('name', holderOf: (Writer model) => model.name),
+  );
+  OdbSortedColumn<R, DateTime> get born => OdbSortedColumn<R, DateTime>(
+    _path.field('born', holderOf: (Writer model) => model.born),
+    compare: Comparable.compare,
+  );
+}
+
+extension $WriterQueries on FilesOdb<Writer> {
+  OdbQuery<Writer, $WriterFields<Writer>> get query =>
+      queryWith($WriterFields(OdbPath.of<Writer>()));
+  OdbQuery<Writer, $WriterFields<Writer>> where(
+    OdbCondition<Writer> Function($WriterFields<Writer> fields) condition,
+  ) => query.where(condition);
+  OdbQuery<Writer, $WriterFields<Writer>> orderBy(
+    OdbOrder<Writer> Function($WriterFields<Writer> fields) order,
+  ) => query.orderBy(order);
+}
+
+final class $Catalog implements Catalog {
+  $Catalog();
+  final _slot = OdbTreeSlot('Catalog');
+  OdbTreeRoot get _root => _slot.root;
+  String get _folder => _root.folder;
+  late final OdbExists _exists = _root.isExists;
+  @override
+  late final FilesOdb<Novel> novels = FilesOdb(
+    _folder,
+    'novels/{key}.xml',
+    read: readNovel,
+    write: (model) => model.toXml(),
+    root: _root,
+    sealed: (model) => model.sealedPlaces(),
+    codec: OdbFileCodec<Novel>($NovelOdb.odbType),
+  );
+  Iterable<FileOdb<Object?>> treeSealedFiles() sync* {
+    for (final key in novels.keys) {
+      yield novels[key];
+    }
+  }
+
+  Iterable<FileOdb<Object?>> treeFiles() sync* {
+    for (final key in novels.keys) {
+      yield novels[key];
+    }
+  }
+
+  late final _watch = _root.watchOf<CatalogContent>(
+    () => _root.stampOf(_folder),
+    _read,
+  );
+  CatalogContent _read() {
+    final snapshot = OdbSnapshot();
+    final content = CatalogContent.readFrom(this, snapshot);
+    snapshot.saveWith(_root.autosave, (write) => content._writeTo(this, write));
+    content._live(snapshot.edited);
+    return content;
+  }
+}
+
+extension $CatalogTree on Catalog {
+  CatalogContent getSync() => (this as $Catalog)._read();
+  Future<CatalogContent> get() async => getSync();
+  CatalogContent get value => (this as $Catalog)._watch.value;
+  Stream<CatalogContent> get stream => (this as $Catalog)._watch.stream;
+  OdbExists get isExists => (this as $Catalog)._exists;
+  OdbFlag get isInitialized => (this as $Catalog)._slot.isInitialized;
+  Stream<OdbSaveState> get saveState =>
+      (this as $Catalog)._root.autosave.states;
+  Future<void> flush() => (this as $Catalog)._root.autosave.flush();
+  Future<void> close() => (this as $Catalog)._slot.close();
+  bool get isClosed => (this as $Catalog)._slot.isClosed;
+  Future<bool> initialize({
+    required String path,
+    String? privateKey,
+    OdbWriter? writer,
+    List<OdbMigration<CatalogContent>> migrations = const [],
+  }) => (this as $Catalog)._slot.initialize(
+    path: path,
+    privateKey: privateKey,
+    writer: writer,
+    migrations: migrations,
+    readContent: (snapshot) {
+      final tree = this as $Catalog;
+      final content = CatalogContent.readFrom(tree, snapshot);
+      snapshot.collectWith((write) => content._writeTo(tree, write));
+      return content;
+    },
+  );
+  OdbLayout get layout => const OdbLayout([
+    OdbLayoutFile('crypto.xml', 'OdbCrypto', isOptional: true),
+    OdbLayoutFile('novels/{key}.xml', 'Novel', isOptional: true),
+  ]);
+  Future<void> rotateKey({required String privateKey}) => OdbTreeCrypto(
+    (this as $Catalog)._root.crypto,
+    (this as $Catalog).treeSealedFiles,
+  ).rotate(privateKey: privateKey);
+  Future<int> resetKeys() => OdbTreeCrypto(
+    (this as $Catalog)._root.crypto,
+    (this as $Catalog).treeSealedFiles,
+  ).reset();
+  Future<void> create({List<NovelsOf> novels = const []}) =>
+      createFiles((this as $Catalog)._root, (this as $Catalog)._folder, [
+        for (final novelsEntry in novels)
+          OdbNewFile(this.novels[novelsEntry.key], novelsEntry.value.toModel()),
+      ]);
+  List<String> check() => [
+    for (final path in layout.unknownFiles((this as $Catalog)._folder))
+      '$path is read by no part of the tree.',
+  ];
+  Future<void> exportXml({required String path}) => exportFiles(
+    (this as $Catalog).treeFiles(),
+    from: (this as $Catalog)._root.folder,
+    to: path,
+  );
+}
+
+final class CatalogContent {
+  CatalogContent() {
+    registerContent(
+      this,
+      write: (tree, write) => _writeTo(tree as Catalog, write),
+      live: _live,
+    );
+  }
+  factory CatalogContent.readFrom(Catalog tree, OdbSnapshot snapshot) {
+    final content = CatalogContent();
+    for (final key in snapshot.keysOf(tree.novels, tree.novels.keys)) {
+      if (snapshot.read(tree.novels[key]) case final model?) {
+        content._novels.put(key, model);
+      }
+    }
+    return content;
+  }
+  final _novels = OdbEntries<Novel, NovelOf>(
+    (description) => description.toModel(),
+  );
+  OdbEntry<Novel, NovelOf> novels(String key) => _novels(key);
+  void remove() => OdbFolders.remove(this);
+  void _writeTo(Catalog tree, OdbTreeWrite write) {
+    for (final key in write.keys(tree.novels, _novels.keys)) {
+      write.file(tree.novels[key], _novels.modelOf(key));
+    }
+  }
+
+  // ignore: use_setters_to_change_properties
+  void _live(void Function() onEdited) {
+    _novels.onEdited = onEdited;
+  }
+}
+
+final class NovelsOf {
+  const NovelsOf({required this.key, required this.value});
+  final String key;
+  final NovelOf value;
+}
+
+const $CatalogSchema =
+    '02020a4e6f76656c0a6e6f76656c08000a7469746c650a7469746c6502000008'
+    '7965617208796561720201000c726174696e670c726174696e670002000c6973'
+    '4c656e740c69734c656e740104000a67656e72650a67656e72650208030c706f'
+    '657472790c706f657472790a6e6f76656c0a6e6f76656c0a65737361790a6573'
+    '73617902087461677308746167730674616700010c617574686f720c61757468'
+    '6f72020200086e6f7465086e6f746504000c5772697465720c77726974657202'
+    '00086e616d65086e616d6502000008626f726e08626f726e0006';

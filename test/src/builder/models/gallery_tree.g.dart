@@ -104,6 +104,25 @@ extension $GalleryOfMapEntry<K> on MapOdbEntry<K, Gallery> {
   void set(GalleryOf entry) => setModel(entry.toModel());
 }
 
+final class $GalleryFields<R extends Object> {
+  const $GalleryFields(this._path);
+  final OdbPath<R, Gallery> _path;
+  OdbStringColumn<R> get title => OdbStringColumn<R>(
+    _path.field('title', holderOf: (Gallery model) => model.title),
+  );
+}
+
+extension $GalleryQueries on FilesOdb<Gallery> {
+  OdbQuery<Gallery, $GalleryFields<Gallery>> get query =>
+      queryWith($GalleryFields(OdbPath.of<Gallery>()));
+  OdbQuery<Gallery, $GalleryFields<Gallery>> where(
+    OdbCondition<Gallery> Function($GalleryFields<Gallery> fields) condition,
+  ) => query.where(condition);
+  OdbQuery<Gallery, $GalleryFields<Gallery>> orderBy(
+    OdbOrder<Gallery> Function($GalleryFields<Gallery> fields) order,
+  ) => query.orderBy(order);
+}
+
 final class $Museum implements Museum {
   $Museum();
   final _slot = OdbTreeSlot('Museum');

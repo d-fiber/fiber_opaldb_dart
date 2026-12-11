@@ -122,6 +122,30 @@ extension $ShelfOfMapEntry<K> on MapOdbEntry<K, Shelf> {
   void set(ShelfOf entry) => setModel(entry.toModel());
 }
 
+final class $ShelfFields<R extends Object> {
+  const $ShelfFields(this._path);
+  final OdbPath<R, Shelf> _path;
+  OdbStringColumn<R> get title => OdbStringColumn<R>(
+    _path.field('title', holderOf: (Shelf model) => model.title),
+  );
+  $NoteFields<R> get note =>
+      $NoteFields(_path.field('note', holderOf: (Shelf model) => model.note));
+  $PlaceFields<R> get place => $PlaceFields(
+    _path.field('place', holderOf: (Shelf model) => model.place),
+  );
+}
+
+extension $ShelfQueries on FilesOdb<Shelf> {
+  OdbQuery<Shelf, $ShelfFields<Shelf>> get query =>
+      queryWith($ShelfFields(OdbPath.of<Shelf>()));
+  OdbQuery<Shelf, $ShelfFields<Shelf>> where(
+    OdbCondition<Shelf> Function($ShelfFields<Shelf> fields) condition,
+  ) => query.where(condition);
+  OdbQuery<Shelf, $ShelfFields<Shelf>> orderBy(
+    OdbOrder<Shelf> Function($ShelfFields<Shelf> fields) order,
+  ) => query.orderBy(order);
+}
+
 final OdbModelType<Volume> _$VolumeType = OdbModelType(
   'Volume',
   Volume.new,
@@ -237,6 +261,45 @@ extension $VolumeOfMapEntry<K> on MapOdbEntry<K, Volume> {
   void set(VolumeOf entry) => setModel(entry.toModel());
 }
 
+final class $VolumeFields<R extends Object> {
+  const $VolumeFields(this._path);
+  final OdbPath<R, Volume> _path;
+  OdbStringColumn<R> get writer => OdbStringColumn<R>(
+    _path.field('writer', holderOf: (Volume model) => model.writer),
+  );
+  OdbListColumn<R, String> get status => OdbListColumn(
+    _path.list('status', holderOf: (Volume model) => model.status),
+  );
+  OdbEnumColumn<R, Tint> get tint => OdbEnumColumn<R, Tint>(
+    _path.field('tint', holderOf: (Volume model) => model.tint),
+  );
+  OdbListColumn<R, Tint> get tints => OdbListColumn(
+    _path.list('tints', holderOf: (Volume model) => model.tints),
+  );
+  OdbStringColumn<R> get code => OdbStringColumn<R>(
+    _path.field('code', holderOf: (Volume model) => model.code),
+  );
+  OdbSortedColumn<R, int> get pages => OdbSortedColumn<R, int>(
+    _path.field('pages', holderOf: (Volume model) => model.pages),
+    compare: Comparable.compare,
+  );
+  OdbSortedColumn<R, int> get rank => OdbSortedColumn<R, int>(
+    _path.field('rank', holderOf: (Volume model) => model.rank),
+    compare: Comparable.compare,
+  );
+}
+
+extension $VolumeQueries on FilesOdb<Volume> {
+  OdbQuery<Volume, $VolumeFields<Volume>> get query =>
+      queryWith($VolumeFields(OdbPath.of<Volume>()));
+  OdbQuery<Volume, $VolumeFields<Volume>> where(
+    OdbCondition<Volume> Function($VolumeFields<Volume> fields) condition,
+  ) => query.where(condition);
+  OdbQuery<Volume, $VolumeFields<Volume>> orderBy(
+    OdbOrder<Volume> Function($VolumeFields<Volume> fields) order,
+  ) => query.orderBy(order);
+}
+
 final OdbModelType<Note> _$NoteType = OdbModelType(
   'Note',
   Note.new,
@@ -299,6 +362,28 @@ extension $NoteOfMapEntry<K> on MapOdbEntry<K, Note> {
   void set(NoteOf entry) => setModel(entry.toModel());
 }
 
+final class $NoteFields<R extends Object> {
+  const $NoteFields(this._path);
+  final OdbPath<R, Note> _path;
+  OdbStringColumn<R> get writer => OdbStringColumn<R>(
+    _path.field('writer', holderOf: (Note model) => model.writer),
+  );
+  OdbEnumColumn<R, Tint> get tint => OdbEnumColumn<R, Tint>(
+    _path.field('tint', holderOf: (Note model) => model.tint),
+  );
+}
+
+extension $NoteQueries on FilesOdb<Note> {
+  OdbQuery<Note, $NoteFields<Note>> get query =>
+      queryWith($NoteFields(OdbPath.of<Note>()));
+  OdbQuery<Note, $NoteFields<Note>> where(
+    OdbCondition<Note> Function($NoteFields<Note> fields) condition,
+  ) => query.where(condition);
+  OdbQuery<Note, $NoteFields<Note>> orderBy(
+    OdbOrder<Note> Function($NoteFields<Note> fields) order,
+  ) => query.orderBy(order);
+}
+
 final OdbModelType<Place> _$PlaceType = OdbModelType(
   'Place',
   Place.new,
@@ -349,6 +434,25 @@ extension $PlaceOfMap<K> on MapOdb<K, Place> {
 
 extension $PlaceOfMapEntry<K> on MapOdbEntry<K, Place> {
   void set(PlaceOf entry) => setModel(entry.toModel());
+}
+
+final class $PlaceFields<R extends Object> {
+  const $PlaceFields(this._path);
+  final OdbPath<R, Place> _path;
+  OdbStringColumn<R> get room => OdbStringColumn<R>(
+    _path.field('room', holderOf: (Place model) => model.room),
+  );
+}
+
+extension $PlaceQueries on FilesOdb<Place> {
+  OdbQuery<Place, $PlaceFields<Place>> get query =>
+      queryWith($PlaceFields(OdbPath.of<Place>()));
+  OdbQuery<Place, $PlaceFields<Place>> where(
+    OdbCondition<Place> Function($PlaceFields<Place> fields) condition,
+  ) => query.where(condition);
+  OdbQuery<Place, $PlaceFields<Place>> orderBy(
+    OdbOrder<Place> Function($PlaceFields<Place> fields) order,
+  ) => query.orderBy(order);
 }
 
 final class $EvolutionV2 implements EvolutionV2 {
