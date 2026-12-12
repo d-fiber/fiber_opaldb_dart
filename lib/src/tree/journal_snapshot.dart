@@ -35,6 +35,8 @@ import 'package:path/path.dart' as p;
 import '../identity/odb_stamp.dart';
 import '../journal/journal_folder.dart';
 import '../journal/node_store.dart';
+import '../journal/tree_file.dart';
+import '../journal/tree_file_place.dart';
 import '../nodes/doc/node_doc.dart';
 import 'git_folder.dart';
 
@@ -124,4 +126,74 @@ final class SnapshotDocs {
 
   /// The document at [path], empty when no operation reached it.
   NodeDoc doc(String path) => docs[path] ?? NodeDoc();
+}
+
+/// The bytes of a tree file at one point of its history, and the documents
+/// each section makes, which a repair compares: the file
+/// before and after a commit, or as the disk holds it.
+///
+/// ```dart
+/// final before = TreeFileSnapshot(await gitBlob(folder, blob));
+/// before.read('theme').doc('theme.xml').exists;
+/// ```
+@internal
+final class TreeFileSnapshot {
+  /// The tree file of [bytes].
+  const TreeFileSnapshot(this.bytes);
+
+  /// The tree file at [path] as the disk holds it, empty when there is none.
+  factory TreeFileSnapshot.onDisk(String path) {
+    final file = File(path);
+    return TreeFileSnapshot(file.existsSync() ? file.readAsBytesSync() : Uint8List(0));
+  }
+
+  /// The bytes of the file.
+  final Uint8List bytes;
+
+  /// The sections of the file that hold records or keys, sorted.
+  List<String> sections() {
+    final sections = <String>[];
+    for (final line in TreeFile.scan(bytes, first: 1).lines) {
+      if (line.damage != null) continue;
+      if (line.section case final section? when !sections.contains(section)) sections.add(section);
+    }
+    return sections..sort();
+  }
+
+  /// The documents [section] makes, every page of each read, and the latest
+  /// stamp it holds.
+  SnapshotDocs read(String section) => _reading(section, (store) {
+    store.refresh();
+    final docs = <String, NodeDoc>{};
+    for (final path in store.documentPaths) {
+      docs[path] = store.doc(path)..nodes;
+    }
+    return SnapshotDocs(docs, store.clock.latest);
+  });
+
+  /// What [reading] gives of a store of [section] that writes nothing, over
+  /// the lines of the file but those of its assets, written to a folder of
+  /// their own, which is removed after.
+  T _reading<T>(String section, T Function(NodeStore store) reading) {
+    final folder = Directory.systemTemp.createTempSync('opaldb_snapshot');
+    try {
+      final path = p.join(folder.path, 'snapshot.tree');
+      File(path).writeAsStringSync(
+        [
+          for (final line in TreeFile.scan(bytes, first: 1).lines)
+            if (line.kind != TreeLineKind.asset) '${line.text}\n',
+        ].join(),
+      );
+      return reading(
+        NodeStore.inFile(
+          path,
+          section: section,
+          author: 'snapshot',
+          place: TreeFilePlace.inside(path, folder: p.join(folder.path, 'state')),
+        ),
+      );
+    } finally {
+      folder.deleteSync(recursive: true);
+    }
+  }
 }

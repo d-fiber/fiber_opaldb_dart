@@ -1044,13 +1044,19 @@ final class NodeStore {
 
   /// The lines of [section] that hold [records], each of at most
   /// [_lineRecords] bytes of records unless one record alone is larger.
-  List<String> _linesOf(List<FileRecord> records) {
+  List<String> _linesOf(List<FileRecord> records) => recordLines(records, section: section, origin: replica);
+
+  /// The lines of the section [section] of a tree file that hold
+  /// [records], written by the epoch [origin], each of at most
+  /// [_lineRecords] bytes of records unless one record alone is larger,
+  /// and each read alone.
+  static List<String> recordLines(List<FileRecord> records, {required String section, required String origin}) {
     final lines = <String>[];
     var out = NodeWriter();
     var tables = JournalTables();
     void end() {
       if (out.length == 0) return;
-      lines.add(TreeFile.lineOf(['j1', TreeFile.wordOf(section), replica, TreeFile.encode(out.written)]));
+      lines.add(TreeFile.lineOf(['j1', TreeFile.wordOf(section), origin, TreeFile.encode(out.written)]));
       out = NodeWriter();
       tables = JournalTables();
     }

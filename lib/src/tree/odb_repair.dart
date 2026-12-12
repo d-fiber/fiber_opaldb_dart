@@ -27,6 +27,7 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
+import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -36,6 +37,9 @@ import '../identity/odb_clock.dart';
 import '../identity/odb_stamp.dart';
 import '../journal/journal_folder.dart';
 import '../journal/journal_record.dart';
+import '../journal/node_store.dart';
+import '../journal/tree_file.dart';
+import '../journal/tree_file_place.dart';
 import '../journal/writer_epoch.dart';
 import '../nodes/doc/doc_revert.dart';
 import '../nodes/ops/node_bytes.dart';
@@ -43,6 +47,7 @@ import '../nodes/ops/node_op.dart';
 import '../nodes/ops/node_value.dart';
 import 'git_folder.dart';
 import 'journal_snapshot.dart';
+import 'write_lock.dart';
 
 /// The error of a tree opened while git holds conflicts in its folder, a
 /// merge, a rebase, a cherry-pick or a revert stopped on them.
@@ -159,6 +164,7 @@ final class OdbRepair {
   ///
   /// Throws a [ProcessException] when git cannot be run.
   static Future<OdbRepair> run(String folder) async {
+    if (FileSystemEntity.isFileSync(folder)) return _repairFile(folder);
     final gitFolder = gitFolderOf(folder);
     final revertHead = gitFolder == null ? null : File(p.join(gitFolder, 'REVERT_HEAD'));
     if (revertHead != null && revertHead.existsSync()) {
@@ -352,6 +358,130 @@ final class OdbRepair {
     final added = [...repaired, ?written];
     if (added.isNotEmpty) await runGit(folder, ['add', '--all', '--', ...added]);
     return OdbRepair._(repaired, unrecoverable, reverted: commit);
+  }
+
+  /// Repairs the tree file at [path]: finishes the revert git stopped in,
+  /// resolves the conflict git left on the file, or takes out the lines
+  /// that no longer read.
+  ///
+  /// A revert keeps every line the commit checked out holds, since git
+  /// cannot take the lines of one commit out of a file merged by union,
+  /// with those a program appended on the disk since, then adds the lines
+  /// that take back the changes of the reverted commit, section by section
+  /// ([revertedOps]). A conflict, which only happens when the line of
+  /// `.gitattributes` was missing for the merge, keeps every line of both
+  /// sides and of the disk: each line reads alone and changes nothing twice.
+  /// Either way, and with no operation of git under way, a line whose
+  /// checksum or shape is wrong goes: a torn write, or a mark of a conflict
+  /// committed by hand. A line of a kind a later version wrote stays.
+  static Future<OdbRepair> _repairFile(String path) async {
+    final folder = p.dirname(path);
+    final name = p.basename(path);
+    final gitFolder = gitFolderOf(folder);
+    final tree = TreeFile(path);
+    final lock = WriteLock(TreeFilePlace.of(path).lockPath);
+    final revertHead = gitFolder == null ? null : File(p.join(gitFolder, 'REVERT_HEAD'));
+    if (revertHead != null && revertHead.existsSync()) {
+      final commit = revertHead.readAsStringSync().trim();
+      final parents = (await runGit(folder, ['rev-list', '--parents', '-n', '1', commit])).trim().split(' ');
+      final before = TreeFileSnapshot(parents.length > 1 ? await _blobAt(folder, parents[1], name) : Uint8List(0));
+      final after = TreeFileSnapshot(await _blobAt(folder, commit, name));
+      final head = await _blobAt(folder, 'HEAD', name);
+      await lock.hold(() {
+        final kept = _keptLines([head, _bytesOf(tree)]);
+        final current = TreeFileSnapshot(_textOf(kept));
+        final epoch = WriterEpoch.newId();
+        final clock = OdbClock(epoch);
+        final sections = {...before.sections(), ...after.sections()};
+        final reads = {
+          for (final section in sections) section: [before.read(section), after.read(section), current.read(section)],
+        };
+        for (final read in reads.values) {
+          for (final docs in read) {
+            clock.observe(docs.latest);
+          }
+        }
+        final lines = <String>[];
+        for (final MapEntry(key: section, value: read) in reads.entries) {
+          final was = read[0];
+          final changed = read[1];
+          final now = read[2];
+          lines.addAll(
+            NodeStore.recordLines(
+              [
+                for (final document in {...was.docs.keys, ...changed.docs.keys})
+                  for (final op in revertedOps(
+                    before: was.doc(document),
+                    after: changed.doc(document),
+                    current: now.doc(document),
+                    clock: clock,
+                  ))
+                    OpRecord(document, op),
+              ],
+              section: section,
+              origin: epoch,
+            ),
+          );
+        }
+        tree.replace([...kept, ...lines]);
+      });
+      await runGit(folder, ['add', '--', name]);
+      return OdbRepair._([name], const [], reverted: commit);
+    }
+    final held = gitFolder == null
+        ? null
+        : _stagesOf([
+            for (final entry in await unmergedIn(folder))
+              if (entry.path == name) entry,
+          ])[name];
+    final sides = [
+      if (held != null)
+        for (final stage in [2, 3])
+          if (held[stage] case final blob?) await gitBlob(folder, blob),
+    ];
+    final isRepaired = await lock.hold(() {
+      final onDisk = _bytesOf(tree);
+      final damaged = [
+        for (final line in TreeFile.scan(onDisk, first: 1).lines)
+          if (line.damage case final damage? when damage != OdbLineDamage.unknown) line,
+      ];
+      if (held == null && damaged.isEmpty) return false;
+      tree.replace(_keptLines([...sides, onDisk]));
+      return true;
+    });
+    if (!isRepaired) return const OdbRepair._([], []);
+    if (held != null) await runGit(folder, ['add', '--', name]);
+    return OdbRepair._([name], const []);
+  }
+
+  /// The lines of the tree files [files] that read, or that a later
+  /// version wrote, each once, in the order met.
+  static List<String> _keptLines(List<Uint8List> files) {
+    final lines = <String>[];
+    final seen = <String>{};
+    for (final bytes in files) {
+      for (final line in TreeFile.scan(bytes, first: 1).lines) {
+        if (line.isComment) continue;
+        if (line.damage case final damage? when damage != OdbLineDamage.unknown) continue;
+        if (seen.add(line.text)) lines.add(line.text);
+      }
+    }
+    return lines;
+  }
+
+  /// The bytes of [tree], none when it does not exist.
+  static Uint8List _bytesOf(TreeFile tree) => tree.file.existsSync() ? tree.file.readAsBytesSync() : Uint8List(0);
+
+  /// The bytes of a tree file of [lines].
+  static Uint8List _textOf(List<String> lines) =>
+      Uint8List.fromList(ascii.encode([for (final line in lines) '$line\n'].join()));
+
+  /// The bytes of the file [name] of [folder] at the commit [commit], none
+  /// when the commit does not hold it.
+  static Future<Uint8List> _blobAt(String folder, String commit, String name) async {
+    final [found] = await gitObjects(folder, ['$commit:./$name']);
+    if (found.split(' ') case [final blob, 'blob', _]) return gitBlob(folder, blob);
+    return Uint8List(0);
   }
 
   /// Whether the journal [name] has a later generation in [folder], or

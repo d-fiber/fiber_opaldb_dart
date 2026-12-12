@@ -68,6 +68,11 @@ final class TreeFilePlace {
   /// in [folder], in the git folder [gitFolder] when it is in a work tree.
   TreeFilePlace._(this.file, this.folder, this.gitFolder);
 
+  /// The place of the tree file at [path] whose state lives in [folder],
+  /// which a snapshot of the file read in a temporary folder takes.
+  factory TreeFilePlace.inside(String path, {required String folder}) =>
+      TreeFilePlace._(canonicalOf(path), folder, null);
+
   /// The place of the tree file at [path], which may not exist yet.
   factory TreeFilePlace.of(String path) {
     final file = canonicalOf(path);
