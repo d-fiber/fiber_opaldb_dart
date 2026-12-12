@@ -352,6 +352,7 @@ extension $AnnexTree on Annex {
       snapshot.collectWith((write) => content._writeTo(tree, write));
       return content;
     },
+    sealing: (keys) => OdbTreeCrypto(keys, (this as $Annex).treeSealedFiles),
   );
   OdbLayout get layout => const OdbLayout([
     OdbLayoutFile('crypto.xml', 'OdbCrypto', isOptional: true),

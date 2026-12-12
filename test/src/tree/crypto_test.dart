@@ -35,6 +35,7 @@ import 'package:opaldb/opaldb.dart';
 import 'package:opaldb/src/journal/journal_record.dart';
 import 'package:opaldb/src/journal/node_store.dart';
 import 'package:opaldb/src/nodes/ops/node_bytes.dart';
+import 'package:opaldb/src/tree/file_odb.dart' show lostKeyHint;
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 
@@ -104,6 +105,13 @@ void main() {
   }
 
   File fileAt(String path) => File(p.join(folder.path, path));
+
+  Directory ringOf(String path) => Directory(p.join(path, '.opaldb', 'keys'));
+
+  String ring() => [
+    if (ringOf(folder.path).existsSync())
+      for (final entity in ringOf(folder.path).listSync()) (entity as File).readAsStringSync(),
+  ].join();
 
   Future<String> exported(FileOdb<Object?> node) async {
     final path = p.join(folder.path, 'export', node.path);
@@ -180,10 +188,8 @@ void main() {
     expect(text, contains('<book>$sealedPrefix'));
     expect(text, isNot(contains('Learning XML')));
     expect(text, contains('until="2026-12-01T00:00:00.000Z"'));
-    expect(
-      fileAt('crypto.xml').readAsStringSync(),
-      contains('publicKey="${OdbKeyPair.of(key).publicKey}"'),
-    );
+    expect(ring(), contains('publicKey="${OdbKeyPair.of(key).publicKey}"'));
+    expect(fileAt('crypto.xml').existsSync(), isFalse);
     final read = (await library.loans['ray'].get())!;
     expect(read.book.isOpen, isTrue);
     expect(titleOf(read), 'Learning XML');
@@ -244,7 +250,7 @@ void main() {
         isStateError,
       ),
     );
-    expect(fileAt('crypto.xml').existsSync(), isFalse);
+    expect(ring(), isEmpty);
     expect(fileAt('loans/ray.xml').existsSync(), isFalse);
   });
 
@@ -271,14 +277,11 @@ void main() {
     },
   );
 
-  test('seals with the key given before crypto.xml exists', () async {
+  test('seals with the key given before the ring holds one', () async {
     final library = await open(key);
-    expect(fileAt('crypto.xml').existsSync(), isFalse);
+    expect(ring(), isEmpty);
     await library.loans['ray'].save(loan('first'));
-    expect(
-      fileAt('crypto.xml').readAsStringSync(),
-      contains(OdbKeyPair.of(key).publicKey),
-    );
+    expect(ring(), contains(OdbKeyPair.of(key).publicKey));
   });
 
   test(
@@ -318,7 +321,7 @@ void main() {
           (error) => error.message,
           'message',
           'loans/ray.xml: The sealed value at loan/book does not open with '
-              'this key.',
+              'this key. $lostKeyHint',
         ),
       ),
     );
@@ -361,6 +364,7 @@ void main() {
       contains('<book>$sealedPrefix'),
     );
     expect(fileAt('members/zoe/crypto.xml').existsSync(), isFalse);
+    expect(ringOf(fileAt('members/zoe').path).existsSync(), isFalse);
     expect(
       titleOf(library.member('zoe').borrowed['xml'].getSync()!),
       'Learning XML',
@@ -374,10 +378,9 @@ void main() {
     final rotated = OdbKeyPair.generate().privateKey;
     await library.rotateKey(privateKey: rotated);
     expect(titleOf(library.loans['ray'].getSync()!), 'first');
-    expect(
-      fileAt('crypto.xml').readAsStringSync(),
-      contains(OdbKeyPair.of(rotated).publicKey),
-    );
+    expect(ring(), contains(OdbKeyPair.of(rotated).publicKey));
+    expect(ring(), contains(OdbKeyPair.of(key).publicKey));
+    expect(ringOf(folder.path).listSync(), hasLength(2));
     final again = await open(rotated);
     expect(titleOf(again.loans['ray'].getSync()!), 'first');
     expect(titleOf(again.member('zoe').borrowed['xml'].getSync()!), 'second');
@@ -413,7 +416,7 @@ void main() {
     await (await open(key)).loans['zoe'].save(loan('second'));
     final library = await open();
     expect(await library.resetKeys(), 2);
-    expect(fileAt('crypto.xml').existsSync(), isFalse);
+    expect(ringOf(folder.path).existsSync(), isFalse);
     final read = library.loans['ray'].getSync()!;
     expect(read.until.value, DateTime.utc(2026, 12));
     expect(read.book.isOpen, isTrue);
@@ -512,7 +515,7 @@ void main() {
       expect(
         refused.single,
         'safe.xml: The sealed value at safe/locks/lock/pin does not open with '
-        'this key.',
+        'this key. $lostKeyHint',
       );
     });
   });

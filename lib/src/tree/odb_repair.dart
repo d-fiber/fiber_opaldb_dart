@@ -173,8 +173,24 @@ final class OdbRepair {
   /// for a repair of a merge, a rebase or a cherry-pick.
   final String? reverted;
 
+  /// Of two texts of the file of one key of the ring, the one a repair
+  /// keeps, the same on every clone: the stamped one, which is longer, over
+  /// the one `initialize` wrote back without a stamp, then the greater.
+  ///
+  /// Both name the same public key, so either opens the same values; the
+  /// stamp keeps the order of the rotations.
+  static Uint8List _laterKeyFile(Uint8List one, Uint8List other) {
+    if (one.length != other.length) return one.length > other.length ? one : other;
+    for (var index = 0; index < one.length; index++) {
+      if (one[index] != other[index]) return one[index] > other[index] ? one : other;
+    }
+    return one;
+  }
+
   /// Resolves the conflicts of a merge, a rebase or a cherry-pick in
-  /// [folder].
+  /// [folder]: a file of the ring of keys git could not merge, the same key
+  /// stamped on one side and written back without a stamp on the other, or
+  /// removed on one side, is kept ([_laterKeyFile]), never removed.
   static Future<OdbRepair> _merge(String folder) async {
     final repaired = <String>[];
     final unrecoverable = <String>[];
@@ -187,6 +203,16 @@ final class OdbRepair {
         final blob = stages[2] ?? stages[3];
         if (blob == null) continue;
         File(p.join(folder, path)).writeAsBytesSync(await gitBlob(folder, blob));
+        repaired.add(path);
+        continue;
+      }
+      if (p.posix.joinAll(parts.take(2)) == _keysFolder) {
+        final sides = [
+          for (final blob in [stages[2], stages[3]])
+            if (blob != null) await gitBlob(folder, blob),
+        ];
+        if (sides.isEmpty) continue;
+        File(p.join(folder, path)).writeAsBytesSync(sides.reduce(_laterKeyFile));
         repaired.add(path);
         continue;
       }
@@ -257,15 +283,21 @@ final class OdbRepair {
     return OdbRepair._(repaired, unrecoverable);
   }
 
+  /// The folder of the ring of keys of a tree, `OdbCrypto.keysFolder`,
+  /// which the repair names without reaching the keys.
+  static const _keysFolder = '.opaldb/keys';
+
   /// Finishes the revert of [commit] git stopped in, in [folder]: `.nodes`
   /// and `.assets` go back to the commit checked out, a conflict there
   /// keeping the side checked out as the disk holds it, and a journal of a
   /// new epoch takes back the changes of [commit] ([revertedOps]).
   ///
   /// A file of `.assets` is never removed: another change may name the
-  /// same bytes. A conflict on a file that is not opaldb's stays, for the
-  /// caller to resolve. A merge commit is reverted against its first
-  /// parent.
+  /// same bytes. Nor is a key of the ring of the tree ([_keysFolder]):
+  /// values sealed under it since the commit stay in the tree, and its
+  /// holder still opens them. A conflict on a file that is not opaldb's
+  /// stays, for the caller to resolve. A merge commit is reverted against
+  /// its first parent.
   static Future<OdbRepair> _revert(String folder, String commit) async {
     final repaired = <String>[];
     final unrecoverable = <String>[];
@@ -279,16 +311,19 @@ final class OdbRepair {
     final head = {
       ...await gitBlobsAt(folder, 'HEAD', '.nodes'),
       ...await gitBlobsAt(folder, 'HEAD', '.assets'),
+      ...await gitBlobsAt(folder, 'HEAD', _keysFolder),
     };
     for (final path in paths) {
-      final top = p.split(path).first;
+      final parts = p.split(path);
+      final top = parts.first;
       final held = stages[path];
-      if (top != '.nodes' && top != '.assets') {
+      final isKept = top == '.assets' || p.posix.joinAll(parts.take(2)) == _keysFolder;
+      if (top != '.nodes' && !isKept) {
         if (held != null) unrecoverable.add('$path: no file of opaldb');
         continue;
       }
       final file = File(p.join(folder, path));
-      final kept = held == null ? head[path] : held[2] ?? (top == '.assets' ? held[3] : null);
+      final kept = held == null ? head[path] : held[2] ?? (isKept ? held[3] : null);
       if (kept != null) {
         if (held == null || !file.existsSync()) {
           final bytes = await gitBlob(folder, kept);

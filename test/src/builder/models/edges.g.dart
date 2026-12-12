@@ -794,6 +794,7 @@ extension $EdgesTree on Edges {
       snapshot.collectWith((write) => content._writeTo(tree, write));
       return content;
     },
+    sealing: (keys) => OdbTreeCrypto(keys, (this as $Edges).treeSealedFiles),
   );
   OdbLayout get layout => const OdbLayout([
     OdbLayoutFile('crypto.xml', 'OdbCrypto', isOptional: true),

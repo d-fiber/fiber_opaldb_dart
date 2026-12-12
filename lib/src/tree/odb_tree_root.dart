@@ -120,11 +120,19 @@ final class OdbTreeSlot {
   /// private key [privateKey] that opens its sealed fields, and answers
   /// whether the tree is initialized now.
   ///
-  /// A [privateKey] of another pair than the one of the tree's `crypto.xml`,
-  /// or a text that is no key, answers `false` and changes nothing: the
-  /// caller tries again with the right key, or with none, which leaves the
-  /// sealed fields closed. A tree initialized already takes the same folder
-  /// again, to give it a key.
+  /// A [privateKey] of a pair the ring of keys of the tree does not hold
+  /// (`.opaldb/keys/`), or a text that is no key, answers `false` and
+  /// changes nothing: the caller tries again with the right key, or with
+  /// none, which leaves the sealed fields closed. The key of a pair the
+  /// ring holds but a later rotation replaced, which two rotations made at
+  /// once on two clones give one of them, answers `false` too, once the
+  /// tree sealed again under the current key every value that key opens,
+  /// through the key operations of its files [sealing] gives: the holder of
+  /// the current key then reads them all. The key of a pair the ring lost,
+  /// which a `git revert` or a `git reset` of the commit of a rotation takes
+  /// out of it, is added back when a sealed value of the tree opens with
+  /// it. A tree initialized already takes the same folder again, to give it
+  /// a key.
   ///
   /// With [writer], this writer that `OdbWriter.generate` gave, the tree
   /// merges the changes of every writer instead of refusing them: each save
@@ -150,6 +158,7 @@ final class OdbTreeSlot {
     OdbWriter? writer,
     List<OdbMigration<C>> migrations = const [],
     C Function(OdbSnapshot snapshot)? readContent,
+    OdbTreeCrypto Function(OdbCrypto keys)? sealing,
   }) async {
     final steps = [...migrations]..sort((a, b) => a.version.compareTo(b.version));
     for (final (index, step) in steps.indexed) {
@@ -181,11 +190,16 @@ final class OdbTreeSlot {
       await OdbGitConflict.check(path);
       await WriteLock(root.store.lockPath).hold(root.store.join);
     }
-    if (privateKey != null && !await root.crypto.initialize(privateKey: privateKey)) {
-      return false;
-    }
+    final isHeld = privateKey == null || await root.crypto.initialize(privateKey: privateKey);
+    if (!isHeld && sealing == null) return false;
     root.codeVersion = steps.isEmpty ? 0 : steps.last.version;
     _root = root;
+    if (!isHeld &&
+        (!await sealing!(root.crypto).restore(privateKey: privateKey) ||
+            !await root.crypto.initialize(privateKey: privateKey))) {
+      _root = held;
+      return false;
+    }
     if (steps.isNotEmpty && readContent != null) {
       try {
         await root.migrate(steps, readContent);
@@ -193,6 +207,12 @@ final class OdbTreeSlot {
         _root = held;
         rethrow;
       }
+    }
+    if (privateKey != null && sealing != null && root.crypto.publicKey != null && !root.crypto.isCurrent) {
+      await sealing(root.crypto).resealToCurrent();
+      root.crypto.drop();
+      _root = held;
+      return false;
     }
     isInitialized.value = true;
     return true;

@@ -423,7 +423,7 @@ final class FileOdb<T> {
     return codec.changedSealsOf(model as Object).any((seal) => !seal.field.isSealed && seal.clear() != null);
   }
 
-  /// Writes the public key of the tree's keys into `crypto.xml` when it is
+  /// Writes the public key of the tree's keys into its ring when it is
   /// not there yet, before a write that seals.
   ///
   /// Throws a [StateError] for a tree opened without keys.
@@ -783,7 +783,10 @@ final class FileOdb<T> {
   ///
   /// Throws an [OdbReadError] naming the file when a value does not open,
   /// from the read, or from the access to the entry of a list that holds
-  /// it.
+  /// it, unless the ring of the tree holds several keys
+  /// ([OdbCrypto.holdsSeveral]): the value may then be sealed under another
+  /// of them, by a rotation another clone made at once, and stays closed
+  /// until a tree given that key seals it again under the current one.
   void _open(T model) {
     if (model == null || _sealed == null) return;
     final String? opening;
@@ -794,20 +797,19 @@ final class FileOdb<T> {
     }
     final key = opening;
     if (key == null) return;
+    final isLenient = _crypto.holdsSeveral;
+    final rotating = _crypto.rotatingKey;
     void open(Iterable<OdbSealedPlace> places) {
-      try {
-        for (final place in places) {
-          if (place.field.isOpen) continue;
-          place.open(
-            openText(
-              place.field.sealedText!,
-              privateKey: key,
-              binding: place.binding,
-            ),
-          );
+      for (final place in places) {
+        if (place.field.isOpen) continue;
+        final String clear;
+        try {
+          clear = _openWith(place, key, rotating);
+        } on OdbSealError catch (error) {
+          if (isLenient) continue;
+          throw OdbReadError('$path: ${error.message} $lostKeyHint');
         }
-      } on OdbSealError catch (error) {
-        throw OdbReadError('$path: ${error.message}');
+        place.open(clear);
       }
     }
 
@@ -816,6 +818,20 @@ final class FileOdb<T> {
       open(sealedPlacesOf(model));
     } else {
       codec.openSealed(model as Object, open);
+    }
+  }
+
+  /// The clear text of [place], opened with [key], or with [rotating], the
+  /// key of a rotation under way, which sealed it already.
+  ///
+  /// Throws an [OdbSealError] when neither opens it.
+  String _openWith(OdbSealedPlace place, String key, String? rotating) {
+    final sealed = place.field.sealedText!;
+    try {
+      return openText(sealed, privateKey: key, binding: place.binding);
+    } on OdbSealError {
+      if (rotating == null) rethrow;
+      return openText(sealed, privateKey: rotating, binding: place.binding);
     }
   }
 
@@ -867,6 +883,15 @@ String xmlFileText(XmlElement root) =>
 /// Whether [node] holds text, which [xmlFileText] does not indent.
 bool _holdsText(XmlNode node) =>
     node is XmlElement && node.children.any((child) => child is XmlText || child is XmlCDATA);
+
+/// What an [OdbReadError] of a sealed value that does not open adds: the
+/// value may be sealed under a key the ring of the tree lost, which a
+/// `git revert` or a `git reset` of the commit of a rotation takes out of
+/// it, and the holder of that key brings it back.
+@internal
+const lostKeyHint =
+    'If a git revert or reset took back the rotation of a key, give '
+    'initialize the private key of that rotation: the tree adds its key back.';
 
 /// The folder at [path], written with `/`, inside [folder].
 ///

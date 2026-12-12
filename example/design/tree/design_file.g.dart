@@ -1774,6 +1774,8 @@ extension $DesignFileTree on DesignFile {
       snapshot.collectWith((write) => content._writeTo(tree, write));
       return content;
     },
+    sealing: (keys) =>
+        OdbTreeCrypto(keys, (this as $DesignFile).treeSealedFiles),
   );
   OdbLayout get layout => const OdbLayout([
     OdbLayoutFile('crypto.xml', 'OdbCrypto', isOptional: true),

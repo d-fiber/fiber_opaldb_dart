@@ -720,6 +720,7 @@ extension $LibraryTree on Library {
       snapshot.collectWith((write) => content._writeTo(tree, write));
       return content;
     },
+    sealing: (keys) => OdbTreeCrypto(keys, (this as $Library).treeSealedFiles),
   );
   OdbLayout get layout => const OdbLayout([
     OdbLayoutFile('crypto.xml', 'OdbCrypto', isOptional: true),

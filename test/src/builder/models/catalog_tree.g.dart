@@ -339,6 +339,7 @@ extension $CatalogTree on Catalog {
       snapshot.collectWith((write) => content._writeTo(tree, write));
       return content;
     },
+    sealing: (keys) => OdbTreeCrypto(keys, (this as $Catalog).treeSealedFiles),
   );
   OdbLayout get layout => const OdbLayout([
     OdbLayoutFile('crypto.xml', 'OdbCrypto', isOptional: true),

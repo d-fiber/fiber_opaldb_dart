@@ -31,11 +31,13 @@ import 'dart:io';
 import 'dart:math';
 
 import 'package:opaldb/opaldb.dart';
+import 'package:opaldb/src/tree/file_odb.dart' show lostKeyHint;
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 
 import '../../../example/models/book.dart';
 import '../../../example/models/bookstore.dart';
+import '../../../example/models/loan.dart';
 import '../../../example/tree/library.dart';
 import '../support/git_sandbox.dart';
 
@@ -55,14 +57,21 @@ List<String> titlesOf(Library library) => [
 
 String stateOf(Library library) => library.bookstore.getSync().toXml().toXmlString();
 
+Loan loan(String title) => Loan()
+  ..until.set(DateTime.utc(2026, 12))
+  ..book.setModel(book(title));
+
 /// One clone of a run, its tree open the whole run, and what the run knows
 /// of the books it added.
 final class Player {
-  Player(this.clone, this.library);
+  Player(this.clone, this.library, this.key);
 
   final GitClone clone;
 
   Library library;
+
+  /// The private key [library] holds.
+  String key;
 
   /// The books added since the last commit and since the last reset or
   /// stash, which may take them away, or not: a journal git does not track
@@ -119,6 +128,38 @@ Future<void> pop(GitClone clone) async {
   clone.git(['stash', 'drop', '--quiet']);
 }
 
+/// Whether the ring of keys of [clone] holds the public key of
+/// [privateKey].
+bool isInRing(GitClone clone, String privateKey) {
+  final publicKey = 'publicKey="${OdbKeyPair.of(privateKey).publicKey}"';
+  final ring = Directory(p.join(clone.tree, '.opaldb', 'keys'));
+  final files = [
+    File(p.join(clone.tree, 'crypto.xml')),
+    if (ring.existsSync()) ...ring.listSync().whereType<File>(),
+  ];
+  return files.any((file) => file.existsSync() && file.readAsStringSync().contains(publicKey));
+}
+
+/// Opens [player] again with the first key of [keys], the latest first,
+/// the tree takes: a key a later rotation replaced seals what it opens
+/// under the current one and is refused, and a key the ring lost comes
+/// back when it opens a value.
+Future<void> openKeyed(Player player, OdbWriter writer, List<String> keys) async {
+  await player.library.close();
+  for (final key in keys.reversed) {
+    final library = Library();
+    addTearDown(library.close);
+    if (await library.initialize(path: player.clone.tree, writer: writer, privateKey: key)) {
+      player
+        ..library = library
+        ..key = key;
+      return;
+    }
+    await library.close();
+  }
+  fail('no key opens ${player.clone.tree}');
+}
+
 Future<Library> openTree(GitClone clone, OdbWriter writer) async {
   Directory(clone.tree).createSync(recursive: true);
   final library = Library();
@@ -141,16 +182,20 @@ void main() {
       final random = Random(seed);
       final sandbox = GitSandbox();
       addTearDown(sandbox.delete);
+      final keys = [OdbKeyPair.generate().privateKey];
       final first = sandbox.clone('p0');
       final starter = await openTree(first, writers[0]);
       await starter.bookstore.save(Bookstore()..name.set('Start'));
       await starter.flush();
       first.sync('start');
       final start = first.git(['rev-parse', 'HEAD']).trim();
-      final players = [Player(first, starter)];
+      final players = [Player(first, starter, keys.first)];
       for (var index = 1; index < 3; index++) {
         final clone = sandbox.clone('p$index')..pull();
-        players.add(Player(clone, await openTree(clone, writers[index])));
+        players.add(Player(clone, await openTree(clone, writers[index]), keys.first));
+      }
+      for (var index = 0; index < players.length; index++) {
+        await openKeyed(players[index], writers[index], keys);
       }
       final pushed = <String>{};
       final removed = <String>{};
@@ -197,17 +242,17 @@ void main() {
         final library = player.library;
         final roll = random.nextInt(100);
         final title = 's$seed-$step';
-        if (roll < 22) {
+        if (roll < 20) {
           log.add('$index add $title');
           await library.bookstore.update(
             (store) => store.books.addModel(book(title)),
           );
           player.pending.add(title);
           added.add(title);
-        } else if (roll < 30) {
+        } else if (roll < 27) {
           log.add('$index name');
           await library.bookstore.update((store) => store.name.set(title));
-        } else if (roll < 38) {
+        } else if (roll < 34) {
           final books = library.bookstore.getSync().books;
           if (books.isEmpty) continue;
           final at = random.nextInt(books.length);
@@ -215,25 +260,25 @@ void main() {
           await library.bookstore.update(
             (store) => store.books[at].author.set(title),
           );
-        } else if (roll < 43) {
+        } else if (roll < 39) {
           final books = library.bookstore.getSync().books;
           if (books.isEmpty) continue;
           final at = random.nextInt(books.length);
           removed.add(books[at].title.value.text.value);
           log.add('$index remove ${books[at].title.value.text.value}');
           await library.bookstore.update((store) => store.books.removeAt(at));
-        } else if (roll < 51) {
+        } else if (roll < 47) {
           log.add('$index commit');
           await commit(player);
-        } else if (roll < 61) {
+        } else if (roll < 56) {
           log.add('$index pull');
           await library.flush();
           if (player.branch == null) await pull(player, isRebase: random.nextBool());
-        } else if (roll < 71) {
+        } else if (roll < 65) {
           final isRebase = random.nextBool();
           log.add('$index push rebase: $isRebase');
           await push(player, isRebase: isRebase);
-        } else if (roll < 77) {
+        } else if (roll < 71) {
           log.add('$index branch');
           await commit(player);
           if (player.branch case final branch?) {
@@ -242,12 +287,12 @@ void main() {
             player.branch = 'b$step';
             player.clone.git(['checkout', '--quiet', '-b', 'b$step']);
           }
-        } else if (roll < 83) {
+        } else if (roll < 76) {
           log.add('$index reset');
           await library.flush();
           player.clone.git(['reset', '--quiet', '--hard']);
           player.pending.clear();
-        } else if (roll < 89) {
+        } else if (roll < 81) {
           await library.flush();
           if (!player.isStashed) {
             log.add('$index stash');
@@ -259,7 +304,7 @@ void main() {
             await pop(player.clone);
             player.isStashed = false;
           }
-        } else if (roll < 95) {
+        } else if (roll < 87) {
           final commits = player.clone
               .git(['log', '--no-merges', '--format=%H', '-n', '12', '--', 'library'])
               .trim()
@@ -280,10 +325,25 @@ void main() {
             await resolving(player.clone, ['revert', '--no-edit', reverted]);
           }
           removed.addAll(before.difference(titlesOf(library).toSet()));
+        } else if (roll < 91) {
+          log.add('$index rotate');
+          if (!isInRing(player.clone, player.key)) await openKeyed(player, writers[index], keys);
+          final next = OdbKeyPair.generate().privateKey;
+          try {
+            await player.library.rotateKey(privateKey: next);
+            keys.add(next);
+            player.key = next;
+          } on OdbReadError catch (error) {
+            expect(error.message, contains(lostKeyHint), reason: log.join(', '));
+            log.add('$index rotation refused');
+          }
+        } else if (roll < 95) {
+          log.add('$index loan $title');
+          if (!isInRing(player.clone, player.key)) await openKeyed(player, writers[index], keys);
+          await player.library.loans[title].save(loan(title));
         } else {
           log.add('$index reopen');
-          await library.close();
-          player.library = await openTree(player.clone, writers[index]);
+          await openKeyed(player, writers[index], keys);
         }
         final fresh = await openTree(player.clone, writers[index]);
         expect(
@@ -317,6 +377,20 @@ void main() {
         reason: log.join(', '),
       );
       expect(titles.difference(added), isEmpty, reason: log.join(', '));
+      final keeper = Player(late, reader, keys.first);
+      final writer = await OdbWriter.generate();
+      for (final key in keys) {
+        final library = Library();
+        addTearDown(library.close);
+        await library.initialize(path: late.tree, writer: writer, privateKey: key);
+        await library.close();
+      }
+      await openKeyed(keeper, writer, keys);
+      for (final id in keeper.library.loans.keys) {
+        final read = keeper.library.loans[id].getSync()!;
+        expect(read.book.isOpen, isTrue, reason: 'loan $id: ${log.join(', ')}');
+        expect(read.book.value.title.value.text.value, id, reason: log.join(', '));
+      }
     }, timeout: const Timeout(Duration(minutes: 2)));
   }
 }

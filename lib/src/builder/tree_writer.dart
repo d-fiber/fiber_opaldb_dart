@@ -121,7 +121,7 @@ String writeTree(TreeSpec tree, Map<String, TreeSpec> trees) {
         'readContent: (snapshot) { final tree = this as $type; '
         'final content = ${name}Content.readFrom(tree, snapshot); '
         'snapshot.collectWith((write) => content._writeTo(tree, write)); '
-        'return content; });',
+        'return content; }${tree.holdsSealed ? ', sealing: (keys) => OdbTreeCrypto(keys, $self.treeSealedFiles)' : ''});',
       );
   }
   source.writeln('OdbLayout get layout => const OdbLayout([');

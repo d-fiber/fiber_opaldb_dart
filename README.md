@@ -73,7 +73,7 @@ Inside the body, every read sees what the body wrote already, and the saves of i
 
 git is how several people, or several machines of one person, share a tree: commit the folder, push, pull, merge, rebase and branch as with any code. opaldb gives git no conflict to solve: each clone writes journals of its own, which only grow, and the files of `.assets/` never change, so every merge takes each file whole from the side that changed it, and opaldb merges the journals when it reads them. Two clones that change the same field keep the later change; two clones that add entries to a list keep both; two clones that create the same file at once keep what both wrote.
 
-What to commit: the whole folder of the tree. opaldb writes, with the first write of a tree, a `.gitignore` and a `.gitattributes` in `.nodes/` and in `.assets/`, which you commit too. They keep out the temporary files and the previews each clone makes again, and mark every journal and file as binary, so that git never merges, diffs or converts the ends of their lines, even with `core.autocrlf`. What stays on the machine lives in `.opaldb/local/`, which ignores itself: the locks of the programs that write, and which journal this clone writes. Never commit it, and never copy it to another clone.
+What to commit: the whole folder of the tree. opaldb writes, with the first write of a tree, a `.gitignore` and a `.gitattributes` in `.nodes/` and in `.assets/`, which you commit too. They keep out the temporary files and the previews each clone makes again, and mark every journal and file as binary, so that git never merges, diffs or converts the ends of their lines, even with `core.autocrlf`. The public keys of a tree that seals, in `.opaldb/keys/`, are committed too. What stays on the machine lives in `.opaldb/local/`, which ignores itself: the locks of the programs that write, and which journal this clone writes. Never commit it, and never copy it to another clone.
 
 ```dart
 await library.flush(); // every save, and every file of .assets, on the disk
@@ -107,6 +107,8 @@ git commit --no-edit             # or git rebase --continue
 ```
 
 A `git stash pop` git stops on, after a revert of a commit the stash came after, is repaired the same way; drop the stash then, with `git stash drop`. `OdbRepair.run('my.library')` does the same from code, and names what it could not resolve.
+
+**Sealed values and their keys.** The public keys of a tree that seals live in `.opaldb/keys/`, one file per key, which you commit: `rotateKey` adds the file of the new key and changes no other, so two clones that rotate at once, or that seal a first value under two keys, merge without a conflict. The key of the later rotation seals from then on, and each field keeps its later write, sealed under one key or the other. Each holder of a key a later rotation replaced gives it to `initialize` once: the tree seals again, under the current key, every value that key opens, then answers `false`, and the holder of the current key reads them all. A revert or a reset of the commit of a rotation can take its key out of the ring while values sealed under it remain: `initialize` given that key adds it back when a value of the tree opens with it, and until then a read of such a value throws an `OdbReadError` that says so. Keep a replaced key until every clone has pulled the rotation.
 
 **Files no tree names any more** stay in `.assets/`: another branch, or a clone that has not pulled yet, may still name them, so opaldb never deletes one on its own.
 

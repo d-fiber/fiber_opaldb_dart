@@ -1134,6 +1134,7 @@ extension $MatrixTree on Matrix {
       snapshot.collectWith((write) => content._writeTo(tree, write));
       return content;
     },
+    sealing: (keys) => OdbTreeCrypto(keys, (this as $Matrix).treeSealedFiles),
   );
   OdbLayout get layout => const OdbLayout([
     OdbLayoutFile('crypto.xml', 'OdbCrypto', isOptional: true),
