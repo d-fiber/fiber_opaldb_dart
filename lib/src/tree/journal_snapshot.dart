@@ -76,22 +76,33 @@ final class JournalSnapshot {
   /// These journals, but for those [changed] names, whose bytes it gives.
   JournalSnapshot changed(Map<String, Uint8List> changed) => JournalSnapshot({...journals, ...changed});
 
+  /// The SHA-256 of each file of `.assets` the documents these journals
+  /// make name now, and those the operations still waiting for the clock
+  /// name too, read as [read] reads them.
+  Set<String> referencedAssets() => _reading((store) => store.sweepFacts().referenced);
+
   /// The documents these journals make, every page of each read, and the
   /// latest stamp they hold: they are written to a folder of their own,
   /// read by a store that writes nothing, and the folder is removed.
-  SnapshotDocs read() {
+  SnapshotDocs read() => _reading((store) {
+    store.refresh();
+    final docs = <String, NodeDoc>{};
+    for (final path in store.documentPaths) {
+      docs[path] = store.doc(path)..nodes;
+    }
+    return SnapshotDocs(docs, store.clock.latest);
+  });
+
+  /// What [reading] gives of a store that writes nothing, over these
+  /// journals written to a folder of their own, which is removed after.
+  T _reading<T>(T Function(NodeStore store) reading) {
     final folder = Directory.systemTemp.createTempSync('opaldb_snapshot');
     try {
       final nodes = Directory(p.join(folder.path, '.nodes'))..createSync();
       for (final MapEntry(key: name, value: bytes) in journals.entries) {
         File(p.join(nodes.path, name)).writeAsBytesSync(bytes);
       }
-      final store = NodeStore(folder.path, 'snapshot', packs: false)..refresh();
-      final docs = <String, NodeDoc>{};
-      for (final path in store.documentPaths) {
-        docs[path] = store.doc(path)..nodes;
-      }
-      return SnapshotDocs(docs, store.clock.latest);
+      return reading(NodeStore(folder.path, 'snapshot', packs: false));
     } finally {
       folder.deleteSync(recursive: true);
     }

@@ -39,6 +39,7 @@ import '../identity/odb_stamp.dart';
 import '../media/asset_fetch.dart';
 import '../media/asset_form.dart';
 import '../media/asset_packer.dart';
+import '../tree/asset_history.dart';
 import 'asset_sweep.dart';
 import 'durable_temporary.dart';
 
@@ -105,13 +106,41 @@ final class AssetStore {
   }
 
   /// Waits for the file [sha256]: completes once the file is here,
-  /// however it came: saved again with the same bytes ([keep]), or brought
+  /// however it came: saved again with the same bytes ([keep]), brought
   /// by a pull, which the next refresh of the journals notices
-  /// ([noticeArrivals]).
+  /// ([noticeArrivals]), or brought back from the history of git.
+  ///
+  /// A file `OdbAssets.sweep` removed while commits a clone had not pushed,
+  /// or that a revert or a reset brings back, still name it is missing
+  /// from the folder although git holds its bytes: the first request of it
+  /// looks for them in the history of the folder ([restoreFromHistory]),
+  /// in the background, which costs nothing outside of git.
   Future<void> request(String sha256) {
     if (holds(sha256)) return Future.value();
-    return _arrivals.putIfAbsent(sha256, Completer.new).future;
+    final arrival = _arrivals.putIfAbsent(sha256, Completer.new).future;
+    if (!_recovered.contains(sha256)) {
+      _recovered.add(sha256);
+      unawaited(_recover(sha256));
+    }
+    return arrival;
   }
+
+  /// Brings the file [sha256] back from the history of git, when git holds
+  /// it, and completes the requests of it; a folder outside of git, or a
+  /// git that cannot run, leaves them waiting for another way.
+  Future<void> _recover(String sha256) async {
+    try {
+      await restoreFromHistory(p.dirname(folder), [sha256]);
+    } on ProcessException {
+      return;
+    } on FileSystemException {
+      return;
+    }
+    noticeArrivals();
+  }
+
+  /// The files a request already looked for in the history of git.
+  final _recovered = <String>[];
 
   /// Completes each request whose file this tree holds now, whichever way
   /// it came.

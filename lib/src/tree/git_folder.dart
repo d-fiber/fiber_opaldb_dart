@@ -26,6 +26,7 @@
 // Unauthorized copying or reproduction of this script, in whole or in part,
 // is a violation of applicable intellectual property laws and will result
 
+import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -116,6 +117,24 @@ Future<Map<String, String>> gitBlobsAt(String folder, String commit, String path
       if (line.split('\t') case [final head, final name] when head.split(' ').length == 3)
         p.joinAll(p.posix.split(name)): head.split(' ')[2],
   };
+}
+
+/// What git prints for each line of [lines] given to `git cat-file
+/// --batch-check` in [folder]: `<id> <type> <size>` for an object that
+/// [lines] names, `<line> missing` for none, one line each, in order.
+///
+/// Throws a [ProcessException] when git cannot be run or fails.
+@internal
+Future<List<String>> gitObjects(String folder, List<String> lines) async {
+  if (lines.isEmpty) return const [];
+  final process = await Process.start('git', ['cat-file', '--batch-check'], workingDirectory: folder);
+  final printed = process.stdout.transform(utf8.decoder).join();
+  final failed = process.stderr.transform(utf8.decoder).join();
+  process.stdin.write(lines.map((line) => '$line\n').join());
+  await process.stdin.close();
+  final code = await process.exitCode;
+  if (code != 0) throw ProcessException('git', ['cat-file', '--batch-check'], await failed, code);
+  return const LineSplitter().convert(await printed);
 }
 
 /// Runs git with [arguments] in [folder], and gives what it printed.

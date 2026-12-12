@@ -110,7 +110,14 @@ A `git stash pop` git stops on, after a revert of a commit the stash came after,
 
 **Sealed values and their keys.** The public keys of a tree that seals live in `.opaldb/keys/`, one file per key, which you commit: `rotateKey` adds the file of the new key and changes no other, so two clones that rotate at once, or that seal a first value under two keys, merge without a conflict. The key of the later rotation seals from then on, and each field keeps its later write, sealed under one key or the other. Each holder of a key a later rotation replaced gives it to `initialize` once: the tree seals again, under the current key, every value that key opens, then answers `false`, and the holder of the current key reads them all. A revert or a reset of the commit of a rotation can take its key out of the ring while values sealed under it remain: `initialize` given that key adds it back when a value of the tree opens with it, and until then a read of such a value throws an `OdbReadError` that says so. Keep a replaced key until every clone has pulled the rotation.
 
-**Files no tree names any more** stay in `.assets/`: another branch, or a clone that has not pulled yet, may still name them, so opaldb never deletes one on its own.
+**Files no tree names any more** stay in `.assets/`: another branch, a tag, a stash, or a clone that has not pulled yet may still name them, so opaldb never deletes one on its own. Remove them when you choose:
+
+```sh
+dart run opaldb:sweep my.library --dry-run # what it would remove
+dart run opaldb:sweep my.library           # removes them; commit the removal
+```
+
+`OdbAssets.sweep('my.library')` does the same from code. It asks git what every branch, tag, remote ref, stash and worktree names, the index and the files on the disk included, and removes a file only when none of them names it and the last commit holds it, so that a save under way never loses its file; it refuses while a merge, a rebase, a cherry-pick, a revert or a bisect is under way. Outside of git it removes a file no document names once it is an hour old. Git cannot see commits a clone has not pushed: sweep once every clone has pushed. A file a clone still names after it pulls the removal, or that a later revert names again, comes back from the history of git the first time it is read, or with `OdbAssets.restore('my.library')`.
 
 **A newer version of the data.** A migration a newer program runs reaches every clone with the next pull; an older program there still reads the tree and refuses to write it with an `OdbVersionError`, until it is updated.
 
