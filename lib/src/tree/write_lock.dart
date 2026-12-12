@@ -157,7 +157,7 @@ final class WriteLock {
     return previous.then((_) async {
       try {
         final taken = await _take();
-        final holding = _Holding(this, outer: within);
+        final holding = _Holding(this, taken, outer: within);
         try {
           return await runZoned(() => Future.sync(action), zoneValues: {_heldKey: holding});
         } finally {
@@ -173,6 +173,47 @@ final class WriteLock {
   /// The key under which a zone keeps the holdings its code runs in.
   static final _heldKey = Object();
 
+  /// Checks, right before a write, that every lock the code runs within
+  /// ([hold]) is still the lock every other holder takes.
+  ///
+  /// A lock file removed while it is held, as `git clean -fdx` removes
+  /// `.opaldb/local/` with the locks in it, leaves this holder locking a
+  /// file no other holder opens, while another program creates and locks
+  /// a new file of the same name: both would write one journal at once.
+  /// The engine then locks the file the path names now, at once, and the
+  /// writer reads its journals again before it writes, as every write of a
+  /// tree does after this check, so that what another program wrote
+  /// meanwhile is never taken for the tail of a crash. Code that holds no
+  /// lock passes.
+  ///
+  /// Throws a [FileSystemException] when another holder has the lock file
+  /// its path names now, before anything is written, and when the lock
+  /// cannot be checked.
+  ///
+  /// ```dart
+  /// await lock.hold(() {
+  ///   WriteLock.keepHeld();
+  ///   journal.writeAsBytesSync(bytes, mode: FileMode.append);
+  /// });
+  /// ```
+  static void keepHeld() {
+    final zone = Zone.current[_heldKey];
+    for (var holding = zone is _Holding ? zone : null; holding != null; holding = holding.outer) {
+      if (!holding.isHeld) continue;
+      final code = opaldbLockKeep(holding.taken);
+      if (code == 2) holding.lock._ignoreLocalFolder();
+      if (code > 0) continue;
+      throw FileSystemException(
+        code == 0
+            ? 'The lock of this file was removed while it was held, by git clean -fdx or by hand, '
+                  'and another program holds it now: nothing was written. Save again, and flush '
+                  'before cleaning the folder.'
+            : 'The lock of this file could not be checked',
+        holding.lock._path,
+      );
+    }
+  }
+
   /// Takes the lock of the engine for [_path], trying again after a wait
   /// that grows from one millisecond to [_longestWait] while another
   /// holder has it, and gives the number that names it.
@@ -180,10 +221,7 @@ final class WriteLock {
   /// Throws a [FileSystemException] when the lock file cannot be created
   /// or locked.
   Future<int> _take() async {
-    if (!_isIgnored) {
-      _ignoreLocalFolder();
-      _isIgnored = true;
-    }
+    _ignoreLocalFolder();
     var wait = const Duration(milliseconds: 1);
     while (true) {
       final taken = using((arena) {
@@ -206,11 +244,9 @@ final class WriteLock {
     }
   }
 
-  /// Whether [_ignoreLocalFolder] ran for this lock.
-  bool _isIgnored = false;
-
   /// Writes the `.gitignore` of the local folder of a tree when [_path]
-  /// lies in it ([fileOf]), unless it is there already.
+  /// lies in it ([fileOf]), unless it is there already: at each take, since
+  /// `git clean -fdx` removes the folder, the `.gitignore` with it.
   void _ignoreLocalFolder() {
     final locks = p.dirname(_path);
     final local = p.dirname(locks);
@@ -354,11 +390,14 @@ bool sameBytes(Uint8List first, Uint8List second) {
 /// listener of a stream or a timer made inside, waits for the lock as any
 /// other code does.
 final class _Holding {
-  /// The holding of [lock], inside [outer].
-  _Holding(this.lock, {required this.outer});
+  /// The holding of [lock], taken as [taken], inside [outer].
+  _Holding(this.lock, this.taken, {required this.outer});
 
   /// The lock held.
   final WriteLock lock;
+
+  /// The number the engine names the lock taken by.
+  final int taken;
 
   /// The holding this one runs within, or `null`.
   final _Holding? outer;

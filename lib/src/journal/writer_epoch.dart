@@ -37,6 +37,7 @@ import 'package:path/path.dart' as p;
 
 import '../identity/odb_stamp.dart';
 import '../nodes/ops/node_bytes.dart';
+import '../tree/write_lock.dart';
 import 'journal_folder.dart';
 
 /// The journal one author of a clone appends to, and how it stood after
@@ -238,7 +239,12 @@ final class WriterEpoch {
   /// another time of change, which the system sets and no copy keeps; a
   /// folder moved or reached by another path has another path. Either
   /// starts a new epoch.
+  ///
+  /// It writes the `.gitignore` of `.opaldb/local/` again when it is
+  /// missing: `git clean -fdx` removes the whole folder, and the state a
+  /// writer writes there next must stay out of the commits.
   static String fingerprintOf(String treeFolder) {
+    writeFileOnce(File(p.join(treeFolder, '.opaldb', 'local', '.gitignore')), '*\n');
     final mark = File(p.join(treeFolder, '.opaldb', 'local', 'clone'));
     if (!mark.existsSync()) {
       mark.parent.createSync(recursive: true);

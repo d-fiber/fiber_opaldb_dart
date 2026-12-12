@@ -615,15 +615,32 @@ final class OdbTreeRoot {
   /// Gives the changes that reached the document at [docPath] to its live
   /// models; a file whose nodes do not read is left as it is, the
   /// next read of it throwing.
-  void _received(String docPath) {
+  ///
+  /// A key of the ring that does not read yet, which git is still writing
+  /// during a checkout or a pull, is read again a moment later, a few
+  /// times: git writes the keys and the journals in no set order, and the
+  /// journals may not move again once the key is whole.
+  void _received(String docPath, {int tries = 0}) {
     for (final refresh in [...?_refreshes[docPath]]) {
       try {
         refresh();
       } on OdbReadError {
         continue;
+      } on FormatException {
+        if (tries >= _keyRereads) continue;
+        Timer(_rereadAfter, () {
+          if (!_isClosed) _received(docPath, tries: tries + 1);
+        });
+        return;
       }
     }
   }
+
+  /// How many times [_received] reads a key of the ring again.
+  static const _keyRereads = 20;
+
+  /// How long [_received] waits before it reads a key of the ring again.
+  static const _rereadAfter = Duration(milliseconds: 50);
 
   /// The stamp of the tree, which moves with any change of any of its
   /// files: the stamp of its journals.

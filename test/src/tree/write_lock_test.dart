@@ -29,13 +29,19 @@
 
 import 'dart:async';
 import 'dart:convert';
+import 'dart:ffi';
 import 'dart:io';
 import 'dart:isolate';
 
+import 'package:ffi/ffi.dart';
+import 'package:opaldb/opaldb.dart';
+import 'package:opaldb/src/tree/native.dart';
 import 'package:opaldb/src/tree/write_lock.dart';
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 
+import '../../../example/models/bookstore.dart';
+import '../../../example/tree/library.dart';
 import '../support/waiting.dart';
 
 final class Holding {
@@ -55,6 +61,13 @@ Future<Holding> holdInAnIsolate(String path) => Isolate.run(() async {
     await Future<void>.delayed(const Duration(milliseconds: 300));
   });
   return Holding(from, DateTime.now().microsecondsSinceEpoch);
+});
+
+/// Takes the lock of [path] as another program would, at once, and gives
+/// the number that names it, or `null` when a holder has it.
+int? takeAsAnother(String path) => using((arena) {
+  final held = arena<Uint64>();
+  return opaldbLockTake(path.toNativeUtf8(allocator: arena).cast(), held) == 1 ? held.value : null;
 });
 
 void main() {
@@ -218,4 +231,82 @@ void main() {
     await listening.cancel();
     expect(waited, greaterThan(const Duration(milliseconds: 500)));
   }, timeout: const Timeout(Duration(minutes: 3)));
+
+  test('locks again, before a write, a lock file git clean removed while it was held', () async {
+    // Arrange
+    final tree = p.join(folder.path, 'my.library');
+    final path = WriteLock.fileOf(tree, name: 'journal.a');
+    int? other;
+
+    // Act
+    await WriteLock(path).hold(() {
+      Directory(p.join(tree, '.opaldb', 'local')).deleteSync(recursive: true);
+      WriteLock.keepHeld();
+      other = takeAsAnother(path);
+    });
+
+    // Assert
+    expect(other, isNull);
+    expect(File(path).existsSync(), isTrue);
+    expect(File(p.join(tree, '.opaldb', 'local', '.gitignore')).readAsStringSync(), '*\n');
+    final after = takeAsAnother(path);
+    expect(after, isNotNull);
+    opaldbLockGiveBack(after!);
+  });
+
+  test('refuses a write once git clean removed the lock held and another program took it', () async {
+    // Arrange
+    final tree = p.join(folder.path, 'my.library');
+    final path = WriteLock.fileOf(tree, name: 'journal.a');
+    int? other;
+
+    // Act
+    final holding = WriteLock(path).hold(() {
+      Directory(p.join(tree, '.opaldb', 'local')).deleteSync(recursive: true);
+      other = takeAsAnother(path);
+      WriteLock.keepHeld();
+    });
+
+    // Assert
+    await expectLater(
+      holding,
+      throwsA(isA<FileSystemException>().having((error) => error.message, 'message', contains('nothing was written'))),
+    );
+    expect(other, isNotNull);
+    opaldbLockGiveBack(other!);
+  });
+
+  test('a save in a transaction writes nothing once git clean removed the lock and another program took it', () async {
+    // Arrange
+    final tree = p.join(folder.path, 'my.library');
+    Directory(tree).createSync();
+    final library = Library();
+    addTearDown(library.close);
+    await library.initialize(path: tree, writer: await OdbWriter.generate());
+    await library.bookstore.save(Bookstore()..name.set('Before'));
+    await library.flush();
+    String journals() => [
+      for (final entity in Directory(p.join(tree, '.nodes')).listSync()..sort((a, b) => a.path.compareTo(b.path)))
+        if (entity is File) '${p.basename(entity.path)}:${entity.lengthSync()}',
+    ].join(',');
+    final before = journals();
+    int? other;
+
+    // Act
+    final saving = library.transaction((tx) async {
+      final locks = Directory(p.join(tree, '.opaldb', 'local', 'locks'));
+      final path = locks.listSync().whereType<File>().single.path;
+      Directory(p.join(tree, '.opaldb', 'local')).deleteSync(recursive: true);
+      other = takeAsAnother(path);
+      await tx.bookstore.save(Bookstore()..name.set('After'));
+    });
+
+    // Assert
+    await expectLater(saving, throwsA(isA<FileSystemException>()));
+    expect(journals(), before);
+    opaldbLockGiveBack(other!);
+    await library.bookstore.save(Bookstore()..name.set('Again'));
+    expect(library.bookstore.getSync().name.value, 'Again');
+    expect(File(p.join(tree, '.opaldb', 'local', '.gitignore')).readAsStringSync(), '*\n');
+  });
 }

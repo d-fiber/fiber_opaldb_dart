@@ -955,7 +955,14 @@ final class NodeStore {
 
   /// Makes sure the journal this writer appends to is the one its epoch
   /// last wrote ([ensureEpoch]).
+  ///
+  /// It first checks that the lock held is still the one every other
+  /// holder takes ([WriteLock.keepHeld]): every write and every compaction
+  /// comes through here, and reads the journals again right after, so that
+  /// a lock file `git clean -fdx` removed while it was held is locked again,
+  /// or the write refused, before anything is written.
   void _ensureEpoch() {
+    WriteLock.keepHeld();
     final author = this.author;
     if (author == null) return;
     _writeGitFiles();

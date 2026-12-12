@@ -52,3 +52,11 @@ external int opaldbLockTake(Pointer<Char> path, Pointer<Uint64> held);
 /// a number the library never gave or took back already.
 @Native<Int32 Function(Uint64)>(symbol: 'opaldb_lock_give_back', isLeaf: true)
 external int opaldbLockGiveBack(int held);
+
+/// Checks that the lock [held] names is still the lock every other holder
+/// takes, before a write: gives one when the path of its file still names
+/// the file locked, two when that file was removed while it was held and
+/// the file the path names now was locked instead, zero when another
+/// holder has that file, and a negative code for a failure.
+@Native<Int32 Function(Uint64)>(symbol: 'opaldb_lock_keep')
+external int opaldbLockKeep(int held);

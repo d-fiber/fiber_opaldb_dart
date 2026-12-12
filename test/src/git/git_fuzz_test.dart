@@ -439,9 +439,18 @@ void main() {
           log.add('$index loan $title');
           if (!isInRing(player.clone, player.key)) await openKeyed(player, writers[index], keys);
           await player.library.loans[title].save(loan(title));
-        } else {
+        } else if (roll < 97) {
           log.add('$index reopen');
           await openKeyed(player, writers[index], keys);
+        } else {
+          log.add('$index clean $title');
+          await commit(player);
+          added.add(title);
+          final saving = library.bookstore.update((store) => store.books.addModel(book(title)));
+          final cleaning = Process.run('git', ['clean', '-fdx', '--quiet'], workingDirectory: player.clone.path);
+          await saving;
+          await cleaning;
+          await flush(player);
         }
         final fresh = await openTree(player.clone, writers[index]);
         expect(
