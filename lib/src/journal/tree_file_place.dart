@@ -49,9 +49,13 @@ import 'writer_epoch.dart';
 ///   `<git dir>/opaldb/<name>-<hash>/`: `git rev-parse --git-dir` names the
 ///   same folder, a worktree has its own, and neither `git clean -fdx` nor a
 ///   checkout ever touches it;
-/// - elsewhere, under the cache folder of the user: `~/Library/Caches` on
-///   macOS and iOS, `$XDG_CACHE_HOME` or `~/.cache` on Linux and Android,
-///   `%LOCALAPPDATA%` on Windows;
+/// - elsewhere, under [localRoot] when the program set it, such as an app
+///   that asks its platform for its cache folder;
+/// - otherwise under the cache folder of the user: `~/Library/Caches` on
+///   macOS and iOS, whose apps get the home of their sandbox,
+///   `$XDG_CACHE_HOME` or `~/.cache` on Linux, `%LOCALAPPDATA%` on Windows,
+///   and on Android, whose apps get no home, the `cache` folder of the app
+///   whose private folder holds the file, `/data/user/0/<app>/cache`;
 /// - and beside the file, in a hidden `.<name>.opaldb/`, only when none of
 ///   those can be written, as in the sandbox of an app whose environment
 ///   names no home.
@@ -81,7 +85,7 @@ final class TreeFilePlace {
     if (gitFolder != null) {
       return TreeFilePlace._(file, p.join(gitFolder, 'opaldb', name), gitFolder);
     }
-    final system = localRoot ?? _systemFolder();
+    final system = localRoot ?? (Platform.isAndroid ? androidFolderOf(file) : null) ?? _systemFolder();
     if (system != null) {
       final folder = p.join(system, name);
       if (_isWritable(folder)) return TreeFilePlace._(file, folder, null);
@@ -90,10 +94,26 @@ final class TreeFilePlace {
   }
 
   /// The folder that holds the state of every tree file outside of git, in
-  /// place of the cache folder of the user, which a test sets so that it
-  /// leaves nothing behind.
-  @visibleForTesting
+  /// place of the cache folder of the user: what `OdbTreeFile.stateRoot`
+  /// sets, and a test so that it leaves nothing behind.
   static String? localRoot;
+
+  /// The folder of opaldb in the `cache` folder of the Android app whose
+  /// private folder, internal or external, holds [file], or `null` for a
+  /// file in none.
+  ///
+  /// An Android app has no home and no cache folder in its environment, but
+  /// every file it can write lies in a folder of its own, which names its
+  /// cache folder.
+  @visibleForTesting
+  static String? androidFolderOf(String file) {
+    final match = _androidApp.firstMatch(file);
+    return match == null ? null : p.posix.join(match.group(1)!, 'cache', 'opaldb');
+  }
+
+  static final _androidApp = RegExp(
+    r'^(/data/user(?:_de)?/\d+/[^/]+|/data/data/[^/]+|/storage/emulated/\d+/Android/data/[^/]+|/sdcard/Android/data/[^/]+)/',
+  );
 
   /// The canonical path of the tree file.
   final String file;

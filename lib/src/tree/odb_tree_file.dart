@@ -110,6 +110,21 @@ abstract final class OdbTreeFile {
   /// committed: a larger file belongs in a folder tree, or out of the tree.
   static const assetLimit = TreeFile.assetLimit;
 
+  /// The folder under which each tree file outside of a git work tree keeps
+  /// what its clone alone needs, its lock and which writer it is, or `null`
+  /// for the cache folder of the user.
+  ///
+  /// A file in a git work tree keeps it in the git folder of the work tree,
+  /// whatever this says. An app sets it before it opens a tree when the
+  /// cache folder of its platform is not the one opaldb finds, as with a
+  /// path from `path_provider`:
+  ///
+  /// ```dart
+  /// OdbTreeFile.stateRoot = p.join((await getApplicationCacheDirectory()).path, 'opaldb');
+  /// ```
+  static String? get stateRoot => TreeFilePlace.localRoot;
+  static set stateRoot(String? folder) => TreeFilePlace.localRoot = folder;
+
   /// The sections the tree file at [path] holds a line of, sorted, `''` for
   /// the section without a name; empty for a file that does not exist.
   ///
