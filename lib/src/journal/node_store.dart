@@ -806,7 +806,7 @@ final class NodeStore {
   /// The next generation is written whole before the older ones go, so a
   /// writer stopped in between leaves two generations, which read as one.
   void compact() {
-    if (isFile) return;
+    if (isFile) return _compactFile();
     _ensureEpoch();
     refresh();
     final out = NodeWriter();
@@ -1000,10 +1000,80 @@ final class NodeStore {
     if (_compactedSize == 0) _compactedSize = from;
   }
 
+  /// Writes the tree file again, [section] as the operations and pages
+  /// that give every document as this writer sees it, every other line as
+  /// it was, each once, and reads it again; the caller holds [lockPath].
+  ///
+  /// A compaction runs on one clone while others append, and git merges the
+  /// two with `merge=union`, so that a merge may keep older lines next to
+  /// the compacted ones. It therefore never forgets a removal and never
+  /// drops a document no longer reached: an older line a merge brings back
+  /// then changes nothing. A file git changed while the compaction read it
+  /// stays as it is, compacted on a later save.
+  void _compactFile() {
+    final tree = _tree!;
+    _ensureEpoch();
+    refresh();
+    final seen = _seen;
+    final bytes = tree.file.readAsBytesSync();
+    if (FileStamp.of([tree.file]) != seen) return;
+    final kept = <String>[];
+    final keptTexts = <String>{};
+    for (final line in TreeFile.scan(bytes, first: 1).lines) {
+      if (line.isComment) continue;
+      if (line.damage case final damage? when damage != OdbLineDamage.unknown) continue;
+      if (line.kind == TreeLineKind.records && line.section == section) continue;
+      if (keptTexts.add(line.text)) kept.add(line.text);
+    }
+    final records = <FileRecord>[];
+    for (final MapEntry(key: path, value: document) in _docs.entries) {
+      final NodeCompaction(:ops, :pages) = document.compactedInPages(pageSize: pageSize);
+      records
+        ..addAll([for (final op in ops) OpRecord(path, op)])
+        ..addAll([for (final page in pages) PageRecord(path, page)]);
+    }
+    records.addAll(_ahead);
+    final lines = _linesOf(records);
+    if (FileStamp.of([tree.file]) != seen) return;
+    _noteEpoch(length: 0, end: Uint8List(0));
+    tree.replace([...kept, ...lines]);
+    _restartFile();
+    refresh();
+    _compactedSize = _sectionBytes;
+  }
+
+  /// The lines of [section] that hold [records], each of at most
+  /// [_lineRecords] bytes of records unless one record alone is larger.
+  List<String> _linesOf(List<FileRecord> records) {
+    final lines = <String>[];
+    var out = NodeWriter();
+    var tables = JournalTables();
+    void end() {
+      if (out.length == 0) return;
+      lines.add(TreeFile.lineOf(['j1', TreeFile.wordOf(section), replica, TreeFile.encode(out.written)]));
+      out = NodeWriter();
+      tables = JournalTables();
+    }
+
+    for (final record in records) {
+      record.writeTo(out, tables);
+      if (out.length >= _lineRecords) end();
+    }
+    end();
+    return lines;
+  }
+
+  /// The bytes of records a line of a compacted tree file holds at most,
+  /// so that a merge or a diff of the file deals in lines of a sane size.
+  static const _lineRecords = 64 * 1024;
+
   /// Compacts the journal of this writer when it holds at least [compactAt]
   /// bytes and twice what its last compaction wrote.
   void _compactIfDue() {
-    if (isFile) return;
+    if (isFile) {
+      if (_sectionBytes >= compactAt && _sectionBytes >= 2 * _compactedSize) _compactFile();
+      return;
+    }
     final size = own.lengthSync();
     if (size >= compactAt && size >= 2 * _compactedSize) compact();
   }

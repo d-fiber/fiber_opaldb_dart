@@ -123,7 +123,7 @@ dart run opaldb:sweep my.library           # removes them; commit the removal
 
 ## One file instead of a folder
 
-A tree can live in one file rather than a folder: give `initialize` `OdbStorage.file()`. Everything goes in that file, as lines of text, one per save, which git merges with its built-in `merge=union` driver: commit the file, push, pull, merge and rebase with no conflict and nothing to set up, on macOS, Linux and Windows alike. Several trees share one file by naming a section each.
+A tree can live in one file rather than a folder: give `initialize` `OdbStorage.file()`. Everything goes in that file, as lines of text, one per save, which git merges with its built-in `merge=union` driver: commit the file, push, pull, merge and rebase with no conflict and nothing to set up, on macOS, Linux and Windows alike. Several trees share one file by naming a section each. A section that grew is compacted in place, which git merges with the writes of other clones as well: the file holds the state, git the history.
 
 ```dart
 await project.initialize(path: 'design.forge', writer: writer, storage: const OdbStorage.file(section: 'project'));
