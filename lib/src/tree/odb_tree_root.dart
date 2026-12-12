@@ -244,7 +244,7 @@ void _refuseOtherKind(String path, OdbStorage storage) {
   if (storage.isFile && type == FileSystemEntityType.directory) {
     throw StateError(
       '$path is a folder: open it with OdbStorage.folder(), or convert it into one file with '
-      'OdbTreeFile.fromFolders.',
+      'OdbTreeFile.fromFolder.',
     );
   }
   if (!storage.isFile && type == FileSystemEntityType.file) {

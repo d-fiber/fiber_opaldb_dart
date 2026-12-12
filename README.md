@@ -132,6 +132,13 @@ await theme.initialize(path: 'design.forge', writer: writer, storage: const OdbS
 
 The first write in a git repository adds `/design.forge merge=union text eol=lf` to the `.gitattributes` next to the file, which you commit; `OdbTreeFile.writeGitAttributes('design.forge')` writes it on demand. What stays on the machine, the lock and which writer this clone is, lives in the git folder of the clone, or in the cache folder of the system outside of git, so `git clean -fdx` loses nothing. A line cut short or changed by hand is left out, never a crash; `OdbTreeFile.inspect('design.forge')` names it. The assets of the tree go in the file too, as lines of base64 named by their SHA-256, each kept once however many saves, sections or clones add it, up to 32 MiB each; `dart run opaldb:sweep design.forge` takes out those nothing names any more, and one a clone still names comes back from the history of git.
 
+A tree kept in a folder moves into a section of a file with `OdbTreeFile.fromFolder`, its documents, keys and assets included; remove the folder once it returns, and commit. Every value keeps its stamp, so the copies two clones make of the folder, each before it pulls the other, merge with no conflict:
+
+```dart
+await OdbTreeFile.fromFolder('shop.library', file: 'design.forge', section: 'shop');
+Directory('shop.library').deleteSync(recursive: true);
+```
+
 Under `merge=union`, `git revert` of an older commit changes nothing: git cannot take out the lines of one commit from a file that keeps the lines of both sides. Revert it the way opaldb can, which takes back what the commit wrote and keeps what came after:
 
 ```sh

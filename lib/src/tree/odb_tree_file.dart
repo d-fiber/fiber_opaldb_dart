@@ -27,12 +27,22 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
+import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:meta/meta.dart';
+import 'package:path/path.dart' as p;
 
+import '../crypto/odb_crypto.dart';
+import '../journal/durable_temporary.dart';
+import '../journal/node_store.dart';
 import '../journal/tree_file.dart';
 import '../journal/tree_file_place.dart';
+import '../journal/writer_epoch.dart';
+import '../media/asset_form.dart';
+import 'asset_history.dart';
+import 'write_lock.dart';
 
 /// What a tree file holds, as [OdbTreeFile.inspect] reads it.
 @immutable
@@ -62,6 +72,24 @@ final class OdbTreeFileReport {
 
   /// The lines a reader leaves out, and why.
   final List<OdbDamagedLine> damaged;
+}
+
+/// What [OdbTreeFile.fromFolder] copied from a folder into a section of a
+/// tree file.
+@immutable
+final class OdbTreeFileCopy {
+  /// A copy of [documents] documents, [keys] keys of the ring and the
+  /// [assets] the file did not hold yet.
+  const OdbTreeFileCopy({required this.documents, required this.keys, required this.assets});
+
+  /// How many documents the folder held, those of files removed included.
+  final int documents;
+
+  /// How many keys of the ring the folder held.
+  final int keys;
+
+  /// The SHA-256 of each asset added to the file, sorted.
+  final List<String> assets;
 }
 
 /// What a program asks of a tree file as a whole, outside of any tree: its
@@ -107,6 +135,104 @@ abstract final class OdbTreeFile {
   /// makes a project calls it before the first commit, so that the very
   /// first merge of the file already keeps the lines of both sides.
   static bool writeGitAttributes(String path) => TreeFilePlace.writeGitAttributes(path);
+
+  /// Copies the tree of the folder [folder] into the section [section] of
+  /// the tree file at [file], which may exist already, and gives what it
+  /// wrote; the folder stays as it is, for the caller to remove once it
+  /// is sure of the copy.
+  ///
+  /// Each document goes as the operations and pages that give it now,
+  /// every value with its stamp, the removals included, so that a copy made
+  /// on two clones, or a copy made again after more writes to the folder,
+  /// merges with the first like any other lines; the keys of the ring go as
+  /// lines of keys, and every asset the folder keeps as lines of assets,
+  /// those the file holds already left out.
+  ///
+  /// Throws a [FileSystemException] when [folder] holds no tree, an
+  /// [ArgumentError] for a section that cannot be one or for an asset over
+  /// [assetLimit], before anything is written.
+  static Future<OdbTreeFileCopy> fromFolder(String folder, {required String file, String section = ''}) async {
+    if (!TreeFile.isSection(section)) {
+      throw ArgumentError.value(section, 'section', 'names no section');
+    }
+    if (!Directory(p.join(folder, '.nodes')).existsSync()) throw FileSystemException('No tree folder', folder);
+    final source = NodeStore(folder, WriterEpoch.newId(), packs: false)..refresh();
+    final records = source.stateRecords();
+    final keys = [for (final key in OdbFolderRing(folder).read()) key.text];
+    final assets = <String, Uint8List>{};
+    final assetFolder = p.join(folder, '.assets');
+    if (Directory(assetFolder).existsSync()) {
+      for (final entity in Directory(assetFolder).listSync()) {
+        final name = p.basename(entity.path);
+        final sha256 = name.length >= 64 ? name.substring(0, 64) : '';
+        if (entity is! File || assets.containsKey(sha256) || !_sha256.hasMatch(sha256)) continue;
+        if (name.length > 64 && AssetForm.values.every((form) => '$sha256${form.suffix}' != name)) continue;
+        final stored = StoredAsset.findIn(assetFolder, sha256);
+        if (stored == null) continue;
+        final size = stored.form == AssetForm.raw ? stored.file.lengthSync() : stored.plainDigest.size;
+        if (size > assetLimit) {
+          throw ArgumentError.value(
+            sha256,
+            'folder',
+            'holds an asset of $size bytes, more than the $assetLimit a tree file keeps',
+          );
+        }
+        assets[sha256] = _plainBytesOf(stored, assetFolder);
+      }
+    }
+    final place = TreeFilePlace.of(file);
+    return WriteLock(place.lockPath).hold(() {
+      final tree = TreeFile(file);
+      final length = tree.length;
+      final held = length <= 0 ? const <TreeFileLine>[] : TreeFile.scan(tree.range(0, length), first: 1).lines;
+      final heldAssets = treeFileAssets(length <= 0 ? Uint8List(0) : tree.range(0, length));
+      final keyLines = [
+        for (final text in keys)
+          TreeFile.lineOf([
+            TreeLineKind.key.word,
+            TreeFile.wordOf(section),
+            TreeFile.encode(Uint8List.fromList(utf8.encode(text))),
+          ]),
+      ];
+      final heldTexts = {for (final line in held) line.text};
+      final lines = [
+        for (final MapEntry(key: sha256, value: bytes) in assets.entries)
+          if (!heldAssets.contains(sha256)) ...TreeFile.assetLinesOf(sha256, bytes),
+        for (final line in keyLines)
+          if (!heldTexts.contains(line)) line,
+        ...NodeStore.recordLines(records, section: section, origin: WriterEpoch.newId()),
+      ];
+      if (lines.isNotEmpty) {
+        tree
+          ..append(lines)
+          ..sync();
+      }
+      place.ensureGitAttributes();
+      return OdbTreeFileCopy(
+        documents: source.documentPaths.length,
+        keys: keys.length,
+        assets: [
+          for (final sha256 in assets.keys)
+            if (!heldAssets.contains(sha256)) sha256,
+        ]..sort(),
+      );
+    });
+  }
+
+  static final _sha256 = RegExp(r'^[0-9a-f]{64}$');
+
+  /// The plain bytes of [stored], an asset of the folder [folder], whatever
+  /// its form.
+  static Uint8List _plainBytesOf(StoredAsset stored, String folder) {
+    if (stored.form == AssetForm.raw) return stored.file.readAsBytesSync();
+    final plain = DurableTemporary.beside(p.join(folder, '${p.basenameWithoutExtension(stored.file.path)}.plain'));
+    try {
+      stored.unpackTo(plain);
+      return plain.readAsBytesSync();
+    } finally {
+      if (plain.existsSync()) plain.deleteSync();
+    }
+  }
 
   static OdbTreeFileReport? _read(String path) {
     final tree = TreeFile(path);

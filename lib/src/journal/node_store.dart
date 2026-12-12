@@ -1044,6 +1044,23 @@ final class NodeStore {
       if (line.kind == TreeLineKind.records && line.section == section) continue;
       if (keptTexts.add(line.text)) kept.add(line.text);
     }
+    final lines = _linesOf(stateRecords());
+    if (FileStamp.of([tree.file]) != seen) return;
+    _noteEpoch(length: 0, end: Uint8List(0));
+    tree.replace([...kept, ...lines]);
+    _restartFile();
+    refresh();
+    _compactedSize = _sectionBytes;
+  }
+
+  /// The operations and pages that give every document read as it is now,
+  /// each value with its stamp and every removal kept, then the operations
+  /// still waiting for the clock: what the compaction of a tree file
+  /// writes, and what a copy of a folder into a tree file writes.
+  ///
+  /// None of it is forgotten, so that older lines a merge keeps beside
+  /// them change nothing.
+  List<FileRecord> stateRecords() {
     final records = <FileRecord>[];
     for (final MapEntry(key: path, value: document) in _docs.entries) {
       final NodeCompaction(:ops, :pages) = document.compactedInPages(pageSize: pageSize);
@@ -1051,14 +1068,7 @@ final class NodeStore {
         ..addAll([for (final op in ops) OpRecord(path, op)])
         ..addAll([for (final page in pages) PageRecord(path, page)]);
     }
-    records.addAll(_ahead);
-    final lines = _linesOf(records);
-    if (FileStamp.of([tree.file]) != seen) return;
-    _noteEpoch(length: 0, end: Uint8List(0));
-    tree.replace([...kept, ...lines]);
-    _restartFile();
-    refresh();
-    _compactedSize = _sectionBytes;
+    return records..addAll(_ahead);
   }
 
   /// The lines of [section] that hold [records], each of at most
