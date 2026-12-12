@@ -31,6 +31,7 @@ import 'dart:io';
 import 'dart:math';
 
 import 'package:opaldb/opaldb.dart';
+import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 
 import '../../../example/models/book.dart';
@@ -78,6 +79,46 @@ final class Player {
   String? branch;
 }
 
+/// Whether git stopped in [clone] in the operation whose state it keeps
+/// under [name] in `.git`.
+bool isUnderWay(GitClone clone, String name) =>
+    FileSystemEntity.typeSync(p.join(clone.path, '.git', name)) != FileSystemEntityType.notFound;
+
+/// Runs git with [arguments] in [clone], and while git stops a merge, a
+/// rebase or a revert on conflicts, repairs the tree and lets git go on.
+Future<void> resolving(GitClone clone, List<String> arguments) async {
+  clone.git(arguments, isChecked: false);
+  for (var round = 0; round < 100; round++) {
+    final isRebasing = isUnderWay(clone, 'rebase-merge') || isUnderWay(clone, 'rebase-apply');
+    final isReverting = isUnderWay(clone, 'REVERT_HEAD');
+    final isMerging = isUnderWay(clone, 'MERGE_HEAD');
+    if (!isRebasing && !isReverting && !isMerging) break;
+    final repair = await OdbRepair.run(clone.tree);
+    expect(repair.unrecoverable, isEmpty);
+    if (isRebasing) {
+      clone
+        ..git(['add', '--all'])
+        ..git(['-c', 'core.editor=true', 'rebase', '--continue'], isChecked: false);
+      if (clone.git(['ls-files', '-u']).trim().isEmpty && isUnderWay(clone, 'rebase-merge')) {
+        clone.git(['rebase', '--skip'], isChecked: false);
+      }
+    } else {
+      clone.git(['commit', '--quiet', '--allow-empty', '--no-edit']);
+    }
+  }
+  expect(clone.git(['ls-files', '-u']).trim(), isEmpty);
+}
+
+/// Pops the stash of [clone], and when git stops on conflicts, repairs the
+/// tree and drops the stash, whose changes the repair kept.
+Future<void> pop(GitClone clone) async {
+  clone.git(['stash', 'pop', '--quiet'], isChecked: false);
+  if (clone.git(['ls-files', '-u']).trim().isEmpty) return;
+  final repair = await OdbRepair.run(clone.tree);
+  expect(repair.unrecoverable, isEmpty);
+  clone.git(['stash', 'drop', '--quiet']);
+}
+
 Future<Library> openTree(GitClone clone, OdbWriter writer) async {
   Directory(clone.tree).createSync(recursive: true);
   final library = Library();
@@ -105,6 +146,7 @@ void main() {
       await starter.bookstore.save(Bookstore()..name.set('Start'));
       await starter.flush();
       first.sync('start');
+      final start = first.git(['rev-parse', 'HEAD']).trim();
       final players = [Player(first, starter)];
       for (var index = 1; index < 3; index++) {
         final clone = sandbox.clone('p$index')..pull();
@@ -122,16 +164,29 @@ void main() {
         player.pending.clear();
       }
 
+      Future<void> pull(Player player, {required bool isRebase}) async {
+        if (!player.clone.hasRemoteCommits) return;
+        await resolving(player.clone, [
+          'pull',
+          '--quiet',
+          if (isRebase) '--rebase' else '--no-rebase',
+          'origin',
+          'main',
+        ]);
+      }
+
+      Future<void> merge(Player player, String branch) async {
+        player.clone.git(['checkout', '--quiet', 'main']);
+        await resolving(player.clone, ['merge', '--quiet', '--no-edit', branch]);
+        player.clone.git(['branch', '--quiet', '-D', branch]);
+        player.branch = null;
+      }
+
       Future<void> push(Player player, {required bool isRebase}) async {
         await commit(player);
-        if (player.branch case final branch?) {
-          player.clone
-            ..git(['checkout', '--quiet', 'main'])
-            ..git(['merge', '--quiet', '--no-edit', branch])
-            ..git(['branch', '--quiet', '-D', branch]);
-          player.branch = null;
-        }
-        player.clone.sync('push', isRebase: isRebase);
+        if (player.branch case final branch?) await merge(player, branch);
+        await pull(player, isRebase: isRebase);
+        player.clone.git(['push', '--quiet', 'origin', 'HEAD:main']);
         pushed.addAll(player.committed);
         player.committed.clear();
       }
@@ -142,17 +197,17 @@ void main() {
         final library = player.library;
         final roll = random.nextInt(100);
         final title = 's$seed-$step';
-        if (roll < 25) {
+        if (roll < 22) {
           log.add('$index add $title');
           await library.bookstore.update(
             (store) => store.books.addModel(book(title)),
           );
           player.pending.add(title);
           added.add(title);
-        } else if (roll < 33) {
+        } else if (roll < 30) {
           log.add('$index name');
           await library.bookstore.update((store) => store.name.set(title));
-        } else if (roll < 41) {
+        } else if (roll < 38) {
           final books = library.bookstore.getSync().books;
           if (books.isEmpty) continue;
           final at = random.nextInt(books.length);
@@ -160,47 +215,39 @@ void main() {
           await library.bookstore.update(
             (store) => store.books[at].author.set(title),
           );
-        } else if (roll < 46) {
+        } else if (roll < 43) {
           final books = library.bookstore.getSync().books;
           if (books.isEmpty) continue;
           final at = random.nextInt(books.length);
           removed.add(books[at].title.value.text.value);
           log.add('$index remove ${books[at].title.value.text.value}');
           await library.bookstore.update((store) => store.books.removeAt(at));
-        } else if (roll < 56) {
+        } else if (roll < 51) {
           log.add('$index commit');
           await commit(player);
-        } else if (roll < 66) {
+        } else if (roll < 61) {
           log.add('$index pull');
           await library.flush();
-          if (player.branch == null) player.clone.pull();
-        } else if (roll < 76) {
+          if (player.branch == null) await pull(player, isRebase: random.nextBool());
+        } else if (roll < 71) {
           final isRebase = random.nextBool();
           log.add('$index push rebase: $isRebase');
           await push(player, isRebase: isRebase);
-        } else if (roll < 82) {
+        } else if (roll < 77) {
           log.add('$index branch');
           await commit(player);
-          if (player.branch == null) {
+          if (player.branch case final branch?) {
+            await merge(player, branch);
+          } else {
             player.branch = 'b$step';
             player.clone.git(['checkout', '--quiet', '-b', 'b$step']);
-          } else {
-            player.clone.git(['checkout', '--quiet', 'main']);
-            player.clone.git([
-              'merge',
-              '--quiet',
-              '--no-edit',
-              player.branch!,
-            ]);
-            player.clone.git(['branch', '--quiet', '-D', player.branch!]);
-            player.branch = null;
           }
-        } else if (roll < 88) {
+        } else if (roll < 83) {
           log.add('$index reset');
           await library.flush();
           player.clone.git(['reset', '--quiet', '--hard']);
           player.pending.clear();
-        } else if (roll < 94) {
+        } else if (roll < 89) {
           await library.flush();
           if (!player.isStashed) {
             log.add('$index stash');
@@ -209,9 +256,30 @@ void main() {
             player.pending.clear();
           } else {
             log.add('$index pop');
-            player.clone.git(['stash', 'pop', '--quiet']);
+            await pop(player.clone);
             player.isStashed = false;
           }
+        } else if (roll < 95) {
+          final commits = player.clone
+              .git(['log', '--no-merges', '--format=%H', '-n', '12', '--', 'library'])
+              .trim()
+              .split('\n')
+              .where((line) => line.isNotEmpty && line != start)
+              .toList();
+          if (commits.isEmpty) continue;
+          final reverted = commits[random.nextInt(commits.length)];
+          final isNoCommit = random.nextBool();
+          log.add('$index revert ${commits.indexOf(reverted)} no-commit: $isNoCommit');
+          await commit(player);
+          final before = titlesOf(library).toSet();
+          if (isNoCommit) {
+            player.clone.git(['revert', '--no-commit', reverted], isChecked: false);
+            if (isUnderWay(player.clone, 'REVERT_HEAD')) await OdbRepair.run(player.clone.tree);
+            player.clone.git(['commit', '--quiet', '--allow-empty', '-m', 'revert']);
+          } else {
+            await resolving(player.clone, ['revert', '--no-edit', reverted]);
+          }
+          removed.addAll(before.difference(titlesOf(library).toSet()));
         } else {
           log.add('$index reopen');
           await library.close();
@@ -228,7 +296,7 @@ void main() {
       for (final player in players) {
         if (player.isStashed) {
           await player.library.flush();
-          player.clone.git(['stash', 'pop', '--quiet']);
+          await pop(player.clone);
           player.isStashed = false;
         }
       }

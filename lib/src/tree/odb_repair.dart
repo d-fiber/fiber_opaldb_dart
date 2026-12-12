@@ -32,23 +32,30 @@ import 'dart:typed_data';
 
 import 'package:path/path.dart' as p;
 
+import '../identity/odb_clock.dart';
 import '../identity/odb_stamp.dart';
 import '../journal/journal_folder.dart';
 import '../journal/journal_record.dart';
 import '../journal/writer_epoch.dart';
+import '../nodes/doc/doc_revert.dart';
 import '../nodes/ops/node_bytes.dart';
 import '../nodes/ops/node_op.dart';
 import '../nodes/ops/node_value.dart';
+import 'git_folder.dart';
+import 'journal_snapshot.dart';
 
 /// The error of a tree opened while git holds conflicts in its folder, a
-/// merge, a rebase or a cherry-pick stopped on them.
+/// merge, a rebase, a cherry-pick or a revert stopped on them.
 ///
-/// opaldb gives git no conflict of its own: every journal is written by
-/// one writer of one clone and only grows. A conflict in `.nodes` comes
-/// from a folder copied with its local state, `.opaldb/local/`, to a place
-/// that looks the same, which made two clones write one journal. Picking
-/// one side of such a conflict drops the writes of the other: run
-/// [OdbRepair.run] instead, or `dart run opaldb:repair <folder>`.
+/// Every journal is written by one writer of one clone and only grows, so
+/// a merge never meets a journal both sides changed but in three cases: a
+/// folder copied with its local state, `.opaldb/local/`, to a place that
+/// looks the same, which made two clones write one journal; a revert of an
+/// older commit, which would take bytes out of the middle of a journal; and
+/// a merge with a branch that took bytes back from a journal another branch
+/// grew, after a revert git made alone. Picking one side of such a conflict
+/// drops writes or brings back what was reverted: run [OdbRepair.run]
+/// instead, or `dart run opaldb:repair <folder>`.
 ///
 /// ```dart
 /// try {
@@ -71,14 +78,16 @@ final class OdbGitConflict implements Exception {
   String toString() =>
       'OdbGitConflict: git holds conflicts in $folder (${paths.join(', ')}): '
       'run `dart run opaldb:repair $folder`, or OdbRepair.run, before '
-      'opening the tree, and never pick one side of a journal.';
+      'opening the tree, then let git go on (`git commit`, or `git revert '
+      '--continue`, `git rebase --continue`); never pick one side of a journal.';
 
-  /// Throws an [OdbGitConflict] when git stopped a merge, a rebase or a
-  /// cherry-pick on conflicts inside [folder]; does nothing when [folder]
-  /// is in no repository, when git is not installed, as on a phone, or
-  /// when no operation is under way, which costs a few checks of files.
+  /// Throws an [OdbGitConflict] when git stopped a merge, a rebase, a
+  /// cherry-pick or a revert on conflicts inside [folder]; does nothing
+  /// when [folder] is in no repository, when git is not installed, as on a
+  /// phone, or when no operation is under way, which costs a few checks of
+  /// files.
   static Future<void> check(String folder) async {
-    final gitFolder = _gitFolderOf(folder);
+    final gitFolder = gitFolderOf(folder);
     if (gitFolder == null) return;
     const underWay = [
       'MERGE_HEAD',
@@ -93,9 +102,9 @@ final class OdbGitConflict implements Exception {
     )) {
       return;
     }
-    final List<_Unmerged> unmerged;
+    final List<GitUnmerged> unmerged;
     try {
-      unmerged = await _unmergedIn(folder);
+      unmerged = await unmergedIn(folder);
     } on ProcessException {
       return;
     }
@@ -104,91 +113,123 @@ final class OdbGitConflict implements Exception {
       for (final entry in unmerged) entry.path,
     ]);
   }
-
-  /// The folder git keeps its state in for the work tree holding [folder],
-  /// or `null` outside of one.
-  static String? _gitFolderOf(String folder) {
-    var current = p.absolute(folder);
-    while (true) {
-      final dotGit = p.join(current, '.git');
-      final type = FileSystemEntity.typeSync(dotGit);
-      if (type == FileSystemEntityType.directory) return dotGit;
-      if (type == FileSystemEntityType.file) {
-        final line = File(dotGit).readAsStringSync().trim();
-        if (!line.startsWith('gitdir:')) return null;
-        return p.normalize(
-          p.join(current, line.substring('gitdir:'.length).trim()),
-        );
-      }
-      final parent = p.dirname(current);
-      if (parent == current) return null;
-      current = parent;
-    }
-  }
 }
 
 /// What [OdbRepair.run] did to the conflicts git left in the folder of a
-/// tree.
+/// tree, or to the revert it stopped in.
 ///
 /// A journal two clones wrote, from a folder copied with its local state,
 /// is resolved without losing a write of either: the file keeps the
 /// journal of one side, and the writes the other side made after the two
 /// parted go to a journal of a new epoch, their stamps moved to it so that
-/// no stamp means two writes. A file of `.assets` two clones packed alike
-/// keeps either side, both giving back the same bytes. Each path resolved
-/// is added to the index of git; the caller then ends the merge, the
-/// rebase or the cherry-pick as usual.
+/// no stamp means two writes. A journal one side took bytes back from, by a
+/// revert git made alone, and the other side grew, keeps the bytes of the
+/// side that grew, and the writes taken back are reverted as below. A file
+/// of `.assets` two clones packed alike keeps either side, both giving back
+/// the same bytes.
+///
+/// A revert git stopped in, `git revert` of an older commit or `git revert
+/// --no-commit` of any, is finished the way a journal allows: a journal is
+/// a history that only grows, so `.nodes` and `.assets` go back to the
+/// commit checked out, and the writes that take back the changes of the
+/// reverted commit go to a journal of a new epoch ([revertedOps]): what the
+/// commit wrote and nobody wrote again since goes back to what it was
+/// before, what it created goes, and what it removed comes back.
+///
+/// Each path resolved is added to the index of git; the caller then ends
+/// the merge, the rebase, the cherry-pick or the revert as usual.
 ///
 /// ```dart
 /// final repair = await OdbRepair.run('my.library');
 /// repair.unrecoverable; // [] once every conflict is resolved
 /// ```
 final class OdbRepair {
-  /// The repair that resolved [repaired] and left [unrecoverable].
-  const OdbRepair._(this.repaired, this.unrecoverable);
+  /// The repair that resolved [repaired] and left [unrecoverable], and
+  /// took back the changes of the commit [reverted].
+  const OdbRepair._(this.repaired, this.unrecoverable, {this.reverted});
 
   /// Resolves the conflicts git left in [folder], the folder of a tree,
-  /// and adds every path it resolved to the index; [unrecoverable] names
-  /// those it left, each with the reason.
+  /// or finishes the revert git stopped in there, and adds every path it
+  /// resolved to the index; [unrecoverable] names those it left, each with
+  /// the reason.
   ///
   /// Throws a [ProcessException] when git cannot be run.
   static Future<OdbRepair> run(String folder) async {
+    final gitFolder = gitFolderOf(folder);
+    final revertHead = gitFolder == null ? null : File(p.join(gitFolder, 'REVERT_HEAD'));
+    if (revertHead != null && revertHead.existsSync()) {
+      return _revert(folder, revertHead.readAsStringSync().trim());
+    }
+    return _merge(folder);
+  }
+
+  /// The paths resolved, relative to the folder of the tree.
+  final List<String> repaired;
+
+  /// The paths left in conflict, each followed by the reason.
+  final List<String> unrecoverable;
+
+  /// The commit whose changes a revert git stopped in took back, or `null`
+  /// for a repair of a merge, a rebase or a cherry-pick.
+  final String? reverted;
+
+  /// Resolves the conflicts of a merge, a rebase or a cherry-pick in
+  /// [folder].
+  static Future<OdbRepair> _merge(String folder) async {
     final repaired = <String>[];
     final unrecoverable = <String>[];
-    final unmerged = await _unmergedIn(folder);
-    final byPath = <String, Map<int, String>>{};
-    for (final entry in unmerged) {
-      (byPath[entry.path] ??= {})[entry.stage] = entry.blob;
-    }
+    final byPath = _stagesOf(await unmergedIn(folder));
     final rewritten = <String>[];
+    final takenBack = <String, _TakenBack>{};
     for (final MapEntry(key: path, value: stages) in byPath.entries) {
       final parts = p.split(path);
       if (parts.first == '.assets') {
         final blob = stages[2] ?? stages[3];
         if (blob == null) continue;
-        File(p.join(folder, path)).writeAsBytesSync(await _blob(folder, blob));
+        File(p.join(folder, path)).writeAsBytesSync(await gitBlob(folder, blob));
         repaired.add(path);
         continue;
       }
       final ours = stages[2];
       final theirs = stages[3];
-      if (parts.first != '.nodes' || parts.length != 2 || ours == null || theirs == null) {
-        unrecoverable.add('$path: no journal both sides changed');
-        continue;
-      }
+      final base = stages[1];
       final name = JournalName.of(File(path));
-      if (name == null) {
+      if (parts.first != '.nodes' || parts.length != 2 || name == null) {
         unrecoverable.add('$path: no journal');
         continue;
       }
+      final onDisk = File(p.join(folder, path));
+      if (ours == null || theirs == null) {
+        final back = base == null || _isReplaced(folder, name, byPath)
+            ? null
+            : _TakenBack.of(
+                ours: ours == null ? Uint8List(0) : onDisk.readAsBytesSync(),
+                theirs: theirs == null ? Uint8List(0) : await gitBlob(folder, theirs),
+                base: await gitBlob(folder, base),
+              );
+        if (back == null) {
+          unrecoverable.add('$path: no journal both sides changed');
+          continue;
+        }
+        onDisk.writeAsBytesSync(back.kept);
+        takenBack[p.basename(path)] = back;
+        repaired.add(path);
+        continue;
+      }
       try {
-        final onDisk = File(p.join(folder, path));
-        final moved = _Parted(
-          ours: onDisk.existsSync() ? onDisk.readAsBytesSync() : await _blob(folder, ours),
-          theirs: await _blob(folder, theirs),
-          writer: name.writer,
-        ).moved();
-        File(p.join(folder, path)).writeAsBytesSync(moved.theirs);
+        final oursBytes = onDisk.existsSync() ? onDisk.readAsBytesSync() : await gitBlob(folder, ours);
+        final theirsBytes = await gitBlob(folder, theirs);
+        final back = base == null
+            ? null
+            : _TakenBack.of(ours: oursBytes, theirs: theirsBytes, base: await gitBlob(folder, base));
+        if (back != null) {
+          onDisk.writeAsBytesSync(back.kept);
+          takenBack[p.basename(path)] = back;
+          repaired.add(path);
+          continue;
+        }
+        final moved = _Parted(ours: oursBytes, theirs: theirsBytes, writer: name.writer).moved();
+        onDisk.writeAsBytesSync(moved.theirs);
         final next = p.join('.nodes', '${moved.epoch}.1.log');
         File(p.join(folder, next)).writeAsBytesSync(moved.journal);
         repaired.add(path);
@@ -197,81 +238,196 @@ final class OdbRepair {
         unrecoverable.add('$path: ${error.message}');
       }
     }
+    if (takenBack.isNotEmpty) {
+      final current = JournalSnapshot.onDisk(folder);
+      final written = _writeReverting(
+        folder,
+        before: current.changed({
+          for (final MapEntry(key: name, value: back) in takenBack.entries) name: back.short,
+        }),
+        after: current.changed({
+          for (final MapEntry(key: name, value: back) in takenBack.entries) name: back.base,
+        }),
+        current: current,
+      );
+      if (written != null) rewritten.add(written);
+    }
     final added = [...repaired, ...rewritten];
-    if (added.isNotEmpty) await _git(folder, ['add', '--', ...added]);
+    if (added.isNotEmpty) await runGit(folder, ['add', '--', ...added]);
     return OdbRepair._(repaired, unrecoverable);
   }
 
-  /// The paths resolved, relative to the folder of the tree.
-  final List<String> repaired;
-
-  /// The paths left in conflict, each followed by the reason.
-  final List<String> unrecoverable;
-}
-
-/// A path git holds in conflict, one [stage] of it: 1 for the common
-/// ancestor, 2 for the side checked out, 3 for the side merged in.
-final class _Unmerged {
-  /// The [stage] of [path], whose bytes are the blob [blob].
-  const _Unmerged(this.path, this.stage, this.blob);
-
-  /// The path, relative to the folder of the tree.
-  final String path;
-
-  /// The stage.
-  final int stage;
-
-  /// The id of the blob of that stage.
-  final String blob;
-}
-
-/// The paths git holds in conflict inside [folder], relative to it.
-Future<List<_Unmerged>> _unmergedIn(String folder) async {
-  final listed = await _git(folder, ['ls-files', '-u', '-z', '--', '.']);
-  return [
-    for (final line in listed.split('\u0000'))
-      if (line.split('\t') case [
-        final head,
-        final path,
-      ] when head.split(' ').length == 3)
-        _Unmerged(
-          p.joinAll(p.posix.split(path)),
-          int.parse(head.split(' ')[2]),
-          head.split(' ')[1],
-        ),
-  ];
-}
-
-/// The bytes of the blob [blob] of the repository holding [folder].
-Future<Uint8List> _blob(String folder, String blob) async {
-  final result = await Process.run(
-    'git',
-    ['cat-file', 'blob', blob],
-    workingDirectory: folder,
-    stdoutEncoding: null,
-  );
-  if (result.exitCode != 0) {
-    throw ProcessException('git', [
-      'cat-file',
-      'blob',
-      blob,
-    ], '${result.stderr}');
-  }
-  return Uint8List.fromList(result.stdout as List<int>);
-}
-
-/// Runs git with [arguments] in [folder], and gives what it printed.
-Future<String> _git(String folder, List<String> arguments) async {
-  final result = await Process.run('git', arguments, workingDirectory: folder);
-  if (result.exitCode != 0) {
-    throw ProcessException(
-      'git',
-      arguments,
-      '${result.stderr}',
-      result.exitCode,
+  /// Finishes the revert of [commit] git stopped in, in [folder]: `.nodes`
+  /// and `.assets` go back to the commit checked out, a conflict there
+  /// keeping the side checked out as the disk holds it, and a journal of a
+  /// new epoch takes back the changes of [commit] ([revertedOps]).
+  ///
+  /// A file of `.assets` is never removed: another change may name the
+  /// same bytes. A conflict on a file that is not opaldb's stays, for the
+  /// caller to resolve. A merge commit is reverted against its first
+  /// parent.
+  static Future<OdbRepair> _revert(String folder, String commit) async {
+    final repaired = <String>[];
+    final unrecoverable = <String>[];
+    final stages = _stagesOf(await unmergedIn(folder));
+    final staged = await runGit(folder, ['diff', '--cached', '--name-only', '--relative', '-z', 'HEAD', '--', '.']);
+    final paths = {
+      ...stages.keys,
+      for (final path in staged.split('\u0000'))
+        if (path.isNotEmpty) p.joinAll(p.posix.split(path)),
+    };
+    final head = {
+      ...await gitBlobsAt(folder, 'HEAD', '.nodes'),
+      ...await gitBlobsAt(folder, 'HEAD', '.assets'),
+    };
+    for (final path in paths) {
+      final top = p.split(path).first;
+      final held = stages[path];
+      if (top != '.nodes' && top != '.assets') {
+        if (held != null) unrecoverable.add('$path: no file of opaldb');
+        continue;
+      }
+      final file = File(p.join(folder, path));
+      final kept = held == null ? head[path] : held[2] ?? (top == '.assets' ? held[3] : null);
+      if (kept != null) {
+        if (held == null || !file.existsSync()) {
+          final bytes = await gitBlob(folder, kept);
+          file
+            ..parent.createSync(recursive: true)
+            ..writeAsBytesSync(bytes);
+        }
+      } else if (top == '.nodes' && file.existsSync()) {
+        file.deleteSync();
+      }
+      repaired.add(path);
+    }
+    final parents = (await runGit(folder, ['rev-list', '--parents', '-n', '1', commit])).trim().split(' ');
+    final written = _writeReverting(
+      folder,
+      before: parents.length > 1
+          ? await JournalSnapshot.atCommit(folder, parents[1])
+          : const JournalSnapshot(<String, Uint8List>{}),
+      after: await JournalSnapshot.atCommit(folder, commit),
+      current: JournalSnapshot.onDisk(folder),
     );
+    final added = [...repaired, ?written];
+    if (added.isNotEmpty) await runGit(folder, ['add', '--all', '--', ...added]);
+    return OdbRepair._(repaired, unrecoverable, reverted: commit);
   }
-  return '${result.stdout}';
+
+  /// Whether the journal [name] has a later generation in [folder], or
+  /// in a side of [byPath]: a side that removed the journal then compacted
+  /// it rather than took it back.
+  static bool _isReplaced(String folder, JournalName name, Map<String, Map<int, String>> byPath) {
+    bool isLater(String path) {
+      final other = JournalName.of(File(path));
+      return other != null && other.writer == name.writer && other.generation > name.generation;
+    }
+
+    final nodes = Directory(p.join(folder, '.nodes'));
+    return byPath.keys.any(isLater) ||
+        nodes.existsSync() && nodes.listSync().any((entity) => entity is File && isLater(entity.path));
+  }
+
+  /// The blob of each stage of each path [unmerged] lists, by path.
+  static Map<String, Map<int, String>> _stagesOf(List<GitUnmerged> unmerged) {
+    final byPath = <String, Map<int, String>>{};
+    for (final entry in unmerged) {
+      (byPath[entry.path] ??= {})[entry.stage] = entry.blob;
+    }
+    return byPath;
+  }
+
+  /// Writes, into a journal of a new epoch of the tree in [folder], the
+  /// operations that take back in [current] the changes that turned
+  /// [before] into [after], and gives its path in the tree; `null` when
+  /// nothing is left to take back.
+  static String? _writeReverting(
+    String folder, {
+    required JournalSnapshot before,
+    required JournalSnapshot after,
+    required JournalSnapshot current,
+  }) {
+    final was = before.read();
+    final changed = after.read();
+    final now = current.read();
+    final epoch = WriterEpoch.newId();
+    final clock = OdbClock(epoch)
+      ..observe(was.latest)
+      ..observe(changed.latest)
+      ..observe(now.latest);
+    final records = [
+      for (final path in {...was.docs.keys, ...changed.docs.keys})
+        for (final op in revertedOps(
+          before: was.doc(path),
+          after: changed.doc(path),
+          current: now.doc(path),
+          clock: clock,
+        ))
+          OpRecord(path, op),
+    ];
+    if (records.isEmpty) return null;
+    final path = p.join('.nodes', '$epoch.1.log');
+    File(p.join(folder, path))
+      ..parent.createSync(recursive: true)
+      ..writeAsBytesSync(_journalOf(records));
+    return path;
+  }
+}
+
+/// The bytes of a journal of [records], one batch.
+Uint8List _journalOf(List<OpRecord> records) {
+  final out = NodeWriter();
+  final tables = JournalTables();
+  for (final record in records) {
+    record.writeTo(out, tables);
+  }
+  final bytes = out.toBytes();
+  final head = NodeWriter();
+  BatchRecord(bytes.length, crc32(bytes)).writeTo(head, JournalTables());
+  return (BytesBuilder(copy: false)
+        ..add(head.toBytes())
+        ..add(bytes))
+      .takeBytes();
+}
+
+/// A journal in conflict whose one side, [short], took bytes back from the
+/// common ancestor [base], as a revert git makes alone does, while the
+/// other side grew [base] into [kept].
+///
+/// The journal keeps [kept], every write of the side that grew, and the
+/// writes [base] holds after [short] are then reverted: picking [kept]
+/// alone would bring them back, picking [short] would drop what the other
+/// side wrote.
+final class _TakenBack {
+  /// The journal [kept], [short] and [base] hold.
+  const _TakenBack({required this.kept, required this.short, required this.base});
+
+  /// The side that took bytes back, and the one that grew, when one of
+  /// [ours] and [theirs] is a part of [base] cut short and [base] a part of
+  /// the other; `null` for any other conflict.
+  static _TakenBack? of({required Uint8List ours, required Uint8List theirs, required Uint8List base}) {
+    if (ours.length < base.length && _startsWith(base, ours) && _startsWith(theirs, base)) {
+      return _TakenBack(kept: theirs, short: ours, base: base);
+    }
+    if (theirs.length < base.length && _startsWith(base, theirs) && _startsWith(ours, base)) {
+      return _TakenBack(kept: ours, short: theirs, base: base);
+    }
+    return null;
+  }
+
+  /// The bytes the journal keeps.
+  final Uint8List kept;
+
+  /// The side cut short.
+  final Uint8List short;
+
+  /// The common ancestor.
+  final Uint8List base;
+
+  /// Whether [bytes] starts with [prefix].
+  static bool _startsWith(Uint8List bytes, Uint8List prefix) =>
+      bytes.length >= prefix.length && _same(Uint8List.sublistView(bytes, 0, prefix.length), prefix);
 }
 
 /// One journal of [writer] two clones wrote after they parted: [ours] and
@@ -308,7 +464,7 @@ final class _Parted {
     final tables = JournalTables();
     var latest = OdbStamp.zero;
     final after = <OpRecord>[];
-    for (final (:at, :record) in _records(ours, tables)) {
+    for (final _Read(:at, :record) in _records(ours, tables)) {
       final isShared = at < shared;
       final stamps = switch (record) {
         OpRecord(:final op) => _stampsOf(op),
@@ -331,19 +487,9 @@ final class _Parted {
             (stamp.wall > latest.wall || stamp.wall == latest.wall && stamp.counter > latest.counter)
         ? OdbStamp(stamp.wall, stamp.counter, epoch)
         : stamp;
-    final out = NodeWriter();
-    final written = JournalTables();
-    for (final OpRecord(:path, :op) in after) {
-      OpRecord(path, _remapped(op, moved)).writeTo(out, written);
-    }
-    final records = out.toBytes();
-    final head = NodeWriter();
-    BatchRecord(records.length, crc32(records)).writeTo(head, JournalTables());
-    final journal =
-        (BytesBuilder(copy: false)
-              ..add(head.toBytes())
-              ..add(records))
-            .takeBytes();
+    final journal = _journalOf([
+      for (final OpRecord(:path, :op) in after) OpRecord(path, _remapped(op, moved)),
+    ]);
     return _Moved(theirs: theirs, epoch: epoch, journal: journal);
   }
 
@@ -423,7 +569,7 @@ bool _same(Uint8List a, Uint8List b) {
 /// Every record of the journal [bytes], the records of a batch included,
 /// each with where its frame starts, read with [tables]; stops at a tail
 /// cut short.
-Iterable<({int at, JournalRecord record})> _records(
+Iterable<_Read> _records(
   Uint8List bytes,
   JournalTables tables,
 ) sync* {
@@ -438,7 +584,7 @@ Iterable<({int at, JournalRecord record})> _records(
       source: 'repair',
     );
     if (record is! BatchRecord) {
-      yield (at: at, record: record);
+      yield _Read(at, record);
       continue;
     }
     final end = input.at + record.length;
@@ -447,13 +593,22 @@ Iterable<({int at, JournalRecord record})> _records(
     while (!batch.isDone) {
       final held = _frame(batch);
       if (held == null) break;
-      yield (
-        at: at,
-        record: JournalRecord.read(NodeReader(held), tables, source: 'repair'),
-      );
+      yield _Read(at, JournalRecord.read(NodeReader(held), tables, source: 'repair'));
     }
     input.at = end;
   }
+}
+
+/// A record of a journal and where its frame starts.
+final class _Read {
+  /// The record [record], whose frame starts at [at].
+  const _Read(this.at, this.record);
+
+  /// Where the frame starts.
+  final int at;
+
+  /// The record.
+  final JournalRecord record;
 }
 
 /// Every stamp [op] holds: its own, and those of the nodes it names.

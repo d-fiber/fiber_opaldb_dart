@@ -87,18 +87,26 @@ git push
 
 Call `flush` before git reads the folder, so that a commit holds every save; commit before you pull, since git refuses to pull a file over one it does not track yet, even of the same bytes, as the `.gitignore` of a tree two clones created on their own.
 
-A program may keep the tree open while git changes the folder: a checkout of another branch, a pull, a `reset --hard`, a `stash` and its `pop`, a revert of the last commit, a `clean -fdx` or a rebase. The tree then reads what the folder holds, the streams tell the change, and the next save goes on from there. A save after git took back writes of this clone goes to a new journal, so that no write ever lands in a journal another branch holds otherwise. Each `git worktree` and each copy of a clone writes journals of its own too.
+A program may keep the tree open while git changes the folder: a checkout of another branch, a pull, a `reset --hard`, a `stash` and its `pop`, a revert, a `clean -fdx` or a rebase. The tree then reads what the folder holds, the streams tell the change, and the next save goes on from there. A save after git took back writes of this clone goes to a new journal, so that no write ever lands in a journal another branch holds otherwise. Each `git worktree` and each copy of a clone writes journals of its own too.
 
-Reverting an older commit that wrote a journal, or picking one side of a journal in a conflict, would drop the writes the journal holds after it: undo a change by saving the old values again instead.
+**Reverting a commit.** `git revert` of any commit works. A journal is a history that only grows, so git cannot take a commit out of the middle of one: when the journal of the commit was written again since, git stops on it, and opening the tree throws an `OdbGitConflict`. Run the repair, which keeps every journal as the branch holds it and writes, in a journal of its own, the changes that take the commit back: what the commit wrote and nobody wrote again since goes back to what it was, what it added goes, what it removed comes back. Then let git go on:
 
-**When git still reports a conflict.** A conflict in `.nodes/` means two clones wrote the same journal, which only happens when a folder was copied with `.opaldb/local/` in a way opaldb could not tell, as a restore of a whole disk. Opening the tree then throws an `OdbGitConflict` naming the files. Do not pick a side; run the repair, which keeps the writes of both sides, then finish the merge:
+```sh
+git revert <commit>              # git stops on .nodes/
+dart run opaldb:repair my.library
+git revert --continue
+```
+
+When git does not stop, it took the bytes of the commit back from the journals itself, which takes its writes back as well. `git revert --no-commit <commit>`, then the repair, then `git commit`, takes the commit back the repair's way in every case, which also covers writes a compaction of another clone copied meanwhile.
+
+**When git still reports a conflict.** A conflict in `.nodes/` comes from one of two things: two clones wrote the same journal, which only happens when a folder was copied with `.opaldb/local/` in a way opaldb could not tell, as a restore of a whole disk; or a branch took back, by a revert git made alone, bytes of a journal that another branch grew since. Opening the tree then throws an `OdbGitConflict` naming the files. Do not pick a side, which would drop writes or bring back what was reverted; run the repair, which keeps the writes of both sides and the revert, then finish the merge or the rebase:
 
 ```sh
 dart run opaldb:repair my.library
-git commit --no-edit
+git commit --no-edit             # or git rebase --continue
 ```
 
-`OdbRepair.run('my.library')` does the same from code, and names what it could not resolve.
+A `git stash pop` git stops on, after a revert of a commit the stash came after, is repaired the same way; drop the stash then, with `git stash drop`. `OdbRepair.run('my.library')` does the same from code, and names what it could not resolve.
 
 **Files no tree names any more** stay in `.assets/`: another branch, or a clone that has not pulled yet, may still name them, so opaldb never deletes one on its own.
 

@@ -32,7 +32,8 @@ import 'dart:io';
 import 'package:opaldb/opaldb.dart';
 
 /// Resolves the conflicts git left in the folder of a tree without losing a
-/// write, as [OdbRepair.run] does, and says what it did.
+/// write, or finishes the revert git stopped in there, as [OdbRepair.run]
+/// does, and says what it did.
 ///
 /// ```sh
 /// dart run opaldb:repair my.library
@@ -47,6 +48,7 @@ Future<void> main(List<String> arguments) async {
   for (final path in repair.repaired) {
     stdout.writeln('repaired $path');
   }
+  if (repair.reverted case final commit?) stdout.writeln('reverted the changes of $commit');
   for (final line in repair.unrecoverable) {
     stderr.writeln('left in conflict: $line');
   }

@@ -390,6 +390,10 @@ final class NodeStore {
       if (value.exists) key,
   ];
 
+  /// The paths of the files an operation reached, those removed since
+  /// included, which a repair compares from one point of git to another.
+  Iterable<String> get documentPaths => [..._docs.keys];
+
   /// Tells a compaction which nodes the model of the document at [path]
   /// reaches, by [reached], so that it drops the writes to the others.
   void know(String path, Set<NodeId> Function(NodeDoc doc) reached) => _reached[path] = reached;
