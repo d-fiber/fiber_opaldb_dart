@@ -43,8 +43,15 @@ import 'node_value.dart';
 /// creations then make one node, a list in it holding the entries of both,
 /// and each value of the root comes in an operation of its own, stamped by
 /// [clock], so that the later write of a field wins as it would in a file
-/// both had read. A file removed and created again gets another anchor,
-/// and starts from nothing.
+/// both had read. A model held by a field of the root, and one held by a
+/// field of that model, down the tree, gets an anchor too, derived from
+/// the anchor of its parent and the name of its field
+/// ([OdbStampAnchor.within]), with its values in operations of their own:
+/// two writers that both fill an object field merge it field by field
+/// instead of keeping one object. An entry of a list or of a map keeps a
+/// stamp of its own, so that the entries of both stay. A file removed and
+/// created again gets another anchor, and every model in it too, and starts
+/// from nothing.
 ///
 /// ```dart
 /// final ops = anchoredCreation(created, last: doc.rootOp, clock: clock);
@@ -56,22 +63,27 @@ List<NodeOp> anchoredCreation(
   required OdbClock clock,
 }) {
   final anchor = OdbStampAnchor.after(last?.stamp);
-  NodeCreateOp held(NodeCreateOp inner) => NodeCreateOp(
-    inner.stamp,
-    switch (inner.place) {
-      final place? => NodePlace(anchor, place.field, place.key),
-      null => null,
-    },
-    inner.values,
-    inner.inner,
-  );
-  return [
-    NodeCreateOp(anchor, null, const {}, [
-      for (final inner in created.inner) held(inner),
-    ]),
-    for (final MapEntry(:key, :value) in created.values.entries) NodeSetOp(clock.next(), anchor, key, value),
-    NodeRootOp(clock.next(), anchor),
-  ];
+  final sets = <NodeOp>[];
+  NodeCreateOp anchored(NodeCreateOp node, OdbStamp id, NodePlace? place) {
+    for (final MapEntry(:key, :value) in node.values.entries) {
+      sets.add(NodeSetOp(clock.next(), id, key, value));
+    }
+    return NodeCreateOp(id, place, const {}, [
+      for (final inner in node.inner)
+        switch (inner.place) {
+          final held? when held.key.isEmpty => anchored(
+            inner,
+            OdbStampAnchor.within(id, held.field),
+            NodePlace(id, held.field, ''),
+          ),
+          final held? => NodeCreateOp(inner.stamp, NodePlace(id, held.field, held.key), inner.values, inner.inner),
+          null => inner,
+        },
+    ]);
+  }
+
+  final root = anchored(created, anchor, null);
+  return [root, ...sets, NodeRootOp(clock.next(), anchor)];
 }
 
 /// The anchors: the ids of the roots that [anchoredCreation] makes.
@@ -86,4 +98,14 @@ extension OdbStampAnchor on OdbStamp {
     null => const OdbStamp(0, 0, '~'),
     final last => OdbStamp(last.wall, last.counter, '~${last.replica}'),
   };
+
+  /// The anchor of the model the field [field] of the anchored node
+  /// [parent] holds, created with it: no name of a field holds a `/`, so
+  /// two fields, or two depths, never share one.
+  ///
+  /// ```dart
+  /// OdbStampAnchor.within(const OdbStamp(0, 0, '~'), 'address'); // 0:0:~/address
+  /// ```
+  static OdbStamp within(OdbStamp parent, String field) =>
+      OdbStamp(parent.wall, parent.counter, '${parent.replica}/$field');
 }

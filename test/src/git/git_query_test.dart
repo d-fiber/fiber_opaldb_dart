@@ -153,4 +153,38 @@ void main() {
     expect(recentIn(second), ['year2001', 'year2002', 'year2003', 'year2004', 'year2005']);
     expect(index.builds, greaterThan(builds));
   });
+
+  test(
+    'two clones that create a file at once, each filling the model of a field, merge that model field by field',
+    () async {
+      // Arrange
+      final a = sandbox.clone('a');
+      final b = sandbox.clone('b');
+      final first = await open(a, ana);
+      final second = await open(b, ray);
+      await second.novels['dune'].save(
+        novel('Dune', year: 1965)
+          ..author.setModel(
+            Writer()
+              ..name.set('Ray')
+              ..born.set(DateTime.utc(1920, 10, 8)),
+          ),
+      );
+      await first.novels['dune'].save(novel('Dune', year: 1966)..author.setModel(Writer()..name.set('Frank')));
+
+      // Act
+      await sync(second, b);
+      await sync(first, a);
+      await sync(second, b);
+      final merged = first.novels['dune'].getSync()!;
+      final there = second.novels['dune'].getSync()!;
+
+      // Assert
+      expect(merged.year.value, 1966);
+      expect(merged.author.value.name.value, 'Frank');
+      expect(merged.author.value.born.value, DateTime.utc(1920, 10, 8));
+      expect(there.author.value.name.value, 'Frank');
+      expect(there.author.value.born.value, DateTime.utc(1920, 10, 8));
+    },
+  );
 }

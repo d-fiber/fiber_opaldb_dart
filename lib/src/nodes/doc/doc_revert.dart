@@ -164,11 +164,15 @@ final class _Revert {
   /// The removal of [node], which the change created, unless it was removed
   /// since; a root, which [_root] takes back, or which keeps the file it
   /// was given when the file was written since, has the values the change
-  /// gave it taken back instead.
+  /// gave it taken back instead, and so has the model of an object field
+  /// created with its file under an anchor ([OdbStampAnchor.within]), which
+  /// another writer that created the same file at once created too.
   List<NodeOp> _uncreated(DocNode node) {
     final now = current[node.id];
     if (now == null || !now.isCreated || now.isRemoved) return const [];
-    if (node.parent == null) return _isRootTakenBack ? const [] : _rewritten(DocNode(node.id), node);
+    if (node.parent == null || node.id.isAnchor) {
+      return _isRootTakenBack ? const [] : _rewritten(DocNode(node.id), node);
+    }
     return [NodeRemoveOp(clock.next(), node.id)];
   }
 

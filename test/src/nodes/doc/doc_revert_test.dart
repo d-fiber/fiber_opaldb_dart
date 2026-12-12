@@ -30,6 +30,7 @@ import 'package:opaldb/src/identity/odb_clock.dart';
 import 'package:opaldb/src/identity/odb_stamp.dart';
 import 'package:opaldb/src/nodes/doc/doc_revert.dart';
 import 'package:opaldb/src/nodes/doc/node_doc.dart';
+import 'package:opaldb/src/nodes/ops/node_anchor.dart';
 import 'package:opaldb/src/nodes/ops/node_op.dart';
 import 'package:opaldb/src/nodes/ops/node_value.dart';
 import 'package:test/test.dart';
@@ -168,5 +169,28 @@ void main() {
     // Assert
     expect(back.valueOf(back.slotOf(one, 'title')!, 'text'), 'T');
     expect(kept.valueOf(kept.slotOf(one, 'title')!, 'text'), 'Other');
+  });
+
+  test('a revert of the creation of a file another writer created at once keeps the model of an object field both '
+      'created, and takes back only what the change wrote in it', () {
+    // Arrange
+    NodeCreateOp addressed(OdbClock clock, Map<String, String> fields) {
+      final id = clock.next();
+      return NodeCreateOp(id, null, const {}, [NodeCreateOp(clock.next(), NodePlace(id, 'address', ''), fields)]);
+    }
+
+    final ana = OdbClock('ana', now: () => 1000);
+    final ray = OdbClock('ray', now: () => 1001);
+    final change = anchoredCreation(addressed(ana, const {'street': 'Main', 'city': 'Paris'}), last: null, clock: ana);
+    final other = anchoredCreation(addressed(ray, const {'street': 'High'}), last: null, clock: ray);
+    final address = OdbStampAnchor.within(OdbStampAnchor.after(null), 'address');
+
+    // Act
+    final doc = reverted(before: const [], after: change, current: [...change, ...other]);
+
+    // Assert
+    expect(doc.slotOf(doc.root!, 'address'), address);
+    expect(doc.valueOf(address, 'street'), 'High');
+    expect(doc.valueOf(address, 'city'), isNull);
   });
 }

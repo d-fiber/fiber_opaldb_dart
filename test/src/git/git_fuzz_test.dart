@@ -39,6 +39,7 @@ import '../../../example/models/book.dart';
 import '../../../example/models/bookstore.dart';
 import '../../../example/models/loan.dart';
 import '../../../example/tree/library.dart';
+import '../builder/models/catalog_tree.dart';
 import '../support/git_sandbox.dart';
 
 /// How many seeds the fuzzer runs, each a sandbox of its own.
@@ -61,14 +62,59 @@ Loan loan(String title) => Loan()
   ..until.set(DateTime.utc(2026, 12))
   ..book.setModel(book(title));
 
-/// One clone of a run, its tree open the whole run, and what the run knows
-/// of the books it added.
+/// The catalog of [clone], a second tree beside its library, whose
+/// novels hold the model of their author.
+String catalogOf(GitClone clone) => p.join(clone.path, 'catalog');
+
+/// What [catalog] holds, every novel by its key.
+String novelsOf(Catalog catalog) {
+  final novels = novelMapOf(catalog);
+  return [
+    for (final key in [...novels.keys]..sort()) '$key:${novels[key]}',
+  ].join('|');
+}
+
+/// The novels of [catalog] by their keys, each as [novelOf] writes it.
+Map<String, String> novelMapOf(Catalog catalog) => {
+  for (final key in catalog.novels.keys) key: novelOf(catalog.novels[key].getSync()!),
+};
+
+/// What [novel] holds, field by field, an unset field as `null`: a revert
+/// of the creation of a novel another clone created too takes back the
+/// values it wrote, a required one included, which its XML would refuse.
+String novelOf(Novel novel) {
+  final author = novel.author.hasValue ? novel.author.value : null;
+  return [
+    novel.title.clearValue,
+    novel.year.clearValue,
+    novel.rating.clearValue,
+    novel.isLent.clearValue,
+    novel.genre.clearValue,
+    novel.tags.join(','),
+    author?.name.clearValue,
+    author?.born.clearValue,
+    novel.note.clearValue,
+  ].join(';');
+}
+
+/// One clone of a run, its trees open the whole run, and what the run
+/// knows of the books it added.
 final class Player {
   Player(this.clone, this.library, this.key);
 
   final GitClone clone;
 
   Library library;
+
+  /// The catalog of [clone] ([catalogOf]).
+  late Catalog catalog;
+
+  /// The novels created with the day their author was born since the last
+  /// commit, as [pending] for books.
+  final pendingBorn = <String>[];
+
+  /// Those committed but not pushed yet.
+  final committedBorn = <String>[];
 
   /// The private key [library] holds.
   String key;
@@ -93,8 +139,17 @@ final class Player {
 bool isUnderWay(GitClone clone, String name) =>
     FileSystemEntity.typeSync(p.join(clone.path, '.git', name)) != FileSystemEntityType.notFound;
 
+/// Repairs both trees of [clone], which git stopped on.
+Future<void> repair(GitClone clone) async {
+  for (final folder in [clone.tree, catalogOf(clone)]) {
+    if (!Directory(folder).existsSync()) continue;
+    final repair = await OdbRepair.run(folder);
+    expect(repair.unrecoverable, isEmpty);
+  }
+}
+
 /// Runs git with [arguments] in [clone], and while git stops a merge, a
-/// rebase or a revert on conflicts, repairs the tree and lets git go on.
+/// rebase or a revert on conflicts, repairs the trees and lets git go on.
 Future<void> resolving(GitClone clone, List<String> arguments) async {
   clone.git(arguments, isChecked: false);
   for (var round = 0; round < 100; round++) {
@@ -102,8 +157,7 @@ Future<void> resolving(GitClone clone, List<String> arguments) async {
     final isReverting = isUnderWay(clone, 'REVERT_HEAD');
     final isMerging = isUnderWay(clone, 'MERGE_HEAD');
     if (!isRebasing && !isReverting && !isMerging) break;
-    final repair = await OdbRepair.run(clone.tree);
-    expect(repair.unrecoverable, isEmpty);
+    await repair(clone);
     if (isRebasing) {
       clone
         ..git(['add', '--all'])
@@ -123,8 +177,7 @@ Future<void> resolving(GitClone clone, List<String> arguments) async {
 Future<void> pop(GitClone clone) async {
   clone.git(['stash', 'pop', '--quiet'], isChecked: false);
   if (clone.git(['ls-files', '-u']).trim().isEmpty) return;
-  final repair = await OdbRepair.run(clone.tree);
-  expect(repair.unrecoverable, isEmpty);
+  await repair(clone);
   clone.git(['stash', 'drop', '--quiet']);
 }
 
@@ -158,6 +211,20 @@ Future<void> openKeyed(Player player, OdbWriter writer, List<String> keys) async
     await library.close();
   }
   fail('no key opens ${player.clone.tree}');
+}
+
+/// Writes what waits in both trees of [player].
+Future<void> flush(Player player) async {
+  await player.library.flush();
+  await player.catalog.flush();
+}
+
+Future<Catalog> openCatalog(GitClone clone, OdbWriter writer) async {
+  Directory(catalogOf(clone)).createSync(recursive: true);
+  final catalog = Catalog();
+  addTearDown(catalog.close);
+  expect(await catalog.initialize(path: catalogOf(clone), writer: writer), isTrue);
+  return catalog;
 }
 
 Future<Library> openTree(GitClone clone, OdbWriter writer) async {
@@ -196,14 +263,19 @@ void main() {
       }
       for (var index = 0; index < players.length; index++) {
         await openKeyed(players[index], writers[index], keys);
+        players[index].catalog = await openCatalog(players[index].clone, writers[index]);
       }
+      final bornPushed = <String>{};
+      final touched = <String>{};
       final pushed = <String>{};
       final removed = <String>{};
       final added = <String>{};
       final log = <String>[];
 
       Future<void> commit(Player player) async {
-        await player.library.flush();
+        player.committedBorn.addAll(player.pendingBorn);
+        player.pendingBorn.clear();
+        await flush(player);
         player.clone.commitAll('step');
         player.committed.addAll(player.pending);
         player.pending.clear();
@@ -234,6 +306,8 @@ void main() {
         player.clone.git(['push', '--quiet', 'origin', 'HEAD:main']);
         pushed.addAll(player.committed);
         player.committed.clear();
+        bornPushed.addAll(player.committedBorn);
+        player.committedBorn.clear();
       }
 
       for (var step = 0; step < steps; step++) {
@@ -242,13 +316,28 @@ void main() {
         final library = player.library;
         final roll = random.nextInt(100);
         final title = 's$seed-$step';
-        if (roll < 20) {
+        if (roll < 17) {
           log.add('$index add $title');
           await library.bookstore.update(
             (store) => store.books.addModel(book(title)),
           );
           player.pending.add(title);
           added.add(title);
+        } else if (roll < 21) {
+          final key = 'n${random.nextInt(3)}';
+          final isBorn = random.nextBool();
+          log.add('$index novel $key born: $isBorn');
+          if (player.catalog.novels[key].getSync() != null) continue;
+          final author = Writer()..name.set('p$index-$step');
+          if (isBorn) author.born.set(DateTime.utc(1900 + step));
+          await player.catalog.novels[key].save(
+            Novel()
+              ..title.set(key)
+              ..year.set(step)
+              ..genre.set(Genre.novel)
+              ..author.setModel(author),
+          );
+          if (isBorn) player.pendingBorn.add(key);
         } else if (roll < 27) {
           log.add('$index name');
           await library.bookstore.update((store) => store.name.set(title));
@@ -272,7 +361,7 @@ void main() {
           await commit(player);
         } else if (roll < 56) {
           log.add('$index pull');
-          await library.flush();
+          await flush(player);
           if (player.branch == null) await pull(player, isRebase: random.nextBool());
         } else if (roll < 65) {
           final isRebase = random.nextBool();
@@ -289,16 +378,19 @@ void main() {
           }
         } else if (roll < 76) {
           log.add('$index reset');
-          await library.flush();
+          await flush(player);
           player.clone.git(['reset', '--quiet', '--hard']);
           player.pending.clear();
+          player.pendingBorn.clear();
         } else if (roll < 81) {
-          await library.flush();
+          await flush(player);
           if (!player.isStashed) {
             log.add('$index stash');
             player.clone.git(['stash', '--quiet']);
             player.isStashed = player.clone.git(['stash', 'list']).trim().isNotEmpty;
             player.pending.clear();
+            player.pendingBorn.clear();
+            player.pendingBorn.clear();
           } else {
             log.add('$index pop');
             await pop(player.clone);
@@ -317,14 +409,20 @@ void main() {
           log.add('$index revert ${commits.indexOf(reverted)} no-commit: $isNoCommit');
           await commit(player);
           final before = titlesOf(library).toSet();
+          final novelsBefore = novelMapOf(player.catalog);
           if (isNoCommit) {
             player.clone.git(['revert', '--no-commit', reverted], isChecked: false);
-            if (isUnderWay(player.clone, 'REVERT_HEAD')) await OdbRepair.run(player.clone.tree);
+            if (isUnderWay(player.clone, 'REVERT_HEAD')) await repair(player.clone);
             player.clone.git(['commit', '--quiet', '--allow-empty', '-m', 'revert']);
           } else {
             await resolving(player.clone, ['revert', '--no-edit', reverted]);
           }
           removed.addAll(before.difference(titlesOf(library).toSet()));
+          final novelsAfter = novelMapOf(player.catalog);
+          touched.addAll([
+            for (final key in {...novelsBefore.keys, ...novelsAfter.keys})
+              if (novelsBefore[key] != novelsAfter[key]) key,
+          ]);
         } else if (roll < 91) {
           log.add('$index rotate');
           if (!isInRing(player.clone, player.key)) await openKeyed(player, writers[index], keys);
@@ -352,10 +450,17 @@ void main() {
           reason: 'step $step of seed $seed: ${log.join(', ')}',
         );
         await fresh.close();
+        final freshCatalog = await openCatalog(player.clone, writers[index]);
+        expect(
+          novelsOf(player.catalog),
+          novelsOf(freshCatalog),
+          reason: 'step $step of seed $seed: ${log.join(', ')}',
+        );
+        await freshCatalog.close();
       }
       for (final player in players) {
         if (player.isStashed) {
-          await player.library.flush();
+          await flush(player);
           await pop(player.clone);
           player.isStashed = false;
         }
@@ -377,6 +482,17 @@ void main() {
         reason: log.join(', '),
       );
       expect(titles.difference(added), isEmpty, reason: log.join(', '));
+      final novels = {for (final player in players) novelsOf(player.catalog)};
+      expect(novels, hasLength(1), reason: log.join(', '));
+      final lateCatalog = await openCatalog(late, await OdbWriter.generate());
+      expect(novelsOf(lateCatalog), novels.single, reason: log.join(', '));
+      for (final key in bornPushed.difference(touched)) {
+        expect(
+          lateCatalog.novels[key].getSync()?.author.value.born.value,
+          isNotNull,
+          reason: '$key: ${log.join(', ')}',
+        );
+      }
       final keeper = Player(late, reader, keys.first);
       final writer = await OdbWriter.generate();
       for (final key in keys) {
