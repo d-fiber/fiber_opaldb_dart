@@ -1,0 +1,310 @@
+// Copyright (C) 2026 Fiber
+//
+// All rights reserved. This script, including its code and logic, is the
+// exclusive property of Fiber. Redistribution, reproduction,
+// or modification of any part of this script is strictly prohibited
+// without prior written permission from Fiber.
+//
+// Conditions of use:
+// - The code may not be copied, duplicated, or used, in whole or in part,
+//   for any purpose without explicit authorization.
+// - Redistribution of this code, with or without modification, is not
+//   permitted unless expressly agreed upon by Fiber.
+// - The name "Fiber" and any associated branding, logos, or
+//   trademarks may not be used to endorse or promote derived products
+//   or services without prior written approval.
+//
+// Disclaimer:
+// THIS SCRIPT AND ITS CODE ARE PROVIDED "AS IS" WITHOUT WARRANTY OF ANY KIND,
+// EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE, OR NON-INFRINGEMENT. IN NO EVENT SHALL
+// Fiber BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL,
+// EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING BUT NOT LIMITED TO LOSS OF USE,
+// DATA, PROFITS, OR BUSINESS INTERRUPTION) ARISING OUT OF OR RELATED TO THE USE
+// OR INABILITY TO USE THIS SCRIPT, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+//
+// Unauthorized copying or reproduction of this script, in whole or in part,
+// is a violation of applicable intellectual property laws and will result
+// in legal action.
+
+import 'dart:io';
+
+import 'package:opaldb/opaldb.dart';
+import 'package:opaldb/src/journal/tree_file_place.dart';
+import 'package:path/path.dart' as p;
+import 'package:test/test.dart';
+
+import '../../../example/models/book.dart';
+import '../../../example/models/bookstore.dart';
+import '../../../example/tree/library.dart';
+import '../support/git_sandbox.dart';
+
+Book book(String title) => Book()
+  ..title.setModel(Title()..text.set(title))
+  ..author.set('x');
+
+List<String> titlesOf(Library library) => [
+  if (library.bookstore.exists)
+    for (final entry in library.bookstore.getSync().books) entry.title.value.text.value,
+];
+
+Future<void> add(Library library, String title) => library.bookstore.exists
+    ? library.bookstore.update((store) => store.books.addModel(book(title)))
+    : library.bookstore.save(Bookstore()..books.addModel(book(title)));
+
+void main() {
+  late GitSandbox sandbox;
+  late final OdbWriter ana;
+  late final OdbWriter ray;
+  late final OdbWriter eve;
+
+  setUpAll(() async {
+    ana = await OdbWriter.generate();
+    ray = await OdbWriter.generate();
+    eve = await OdbWriter.generate();
+  });
+
+  setUp(() => sandbox = GitSandbox());
+  tearDown(() => sandbox.delete());
+
+  String fileOf(GitClone clone) => p.join(clone.path, 'shop.library');
+
+  Future<Library> open(GitClone clone, OdbWriter writer, {String? at}) async {
+    final path = at ?? fileOf(clone);
+    if (!File(path).existsSync()) File(path).createSync(recursive: true);
+    final library = Library();
+    addTearDown(library.close);
+    expect(await library.initialize(path: path, writer: writer, storage: const OdbStorage.file()), isTrue);
+    return library;
+  }
+
+  Future<void> sync(Library library, GitClone clone, {bool isRebase = false}) async {
+    await library.flush();
+    clone.sync('save', isRebase: isRebase);
+  }
+
+  bool isClean(GitClone clone) => clone.git(['status', '--porcelain']).trim().isEmpty;
+
+  test('commits the file and the line of .gitattributes, and nothing else', () async {
+    // Arrange
+    final a = sandbox.clone('a');
+    final library = await open(a, ana);
+
+    // Act
+    await add(library, 'one');
+    await sync(library, a);
+
+    // Assert
+    expect(a.git(['ls-files']).trim().split('\n')..sort(), ['.gitattributes', 'shop.library']);
+    expect(File(p.join(a.path, '.gitattributes')).readAsStringSync(), '/shop.library merge=union text eol=lf\n');
+    expect(a.git(['check-attr', 'merge', 'eol', '--', 'shop.library']), contains('merge: union'));
+    expect(Directory(p.join(a.path, '.git', 'opaldb')).existsSync(), isTrue);
+    expect(isClean(a), isTrue);
+  });
+
+  test('merges and rebases the writes of two clones with no conflict', () async {
+    // Arrange
+    final a = sandbox.clone('a');
+    final first = await open(a, ana);
+    await add(first, 'one');
+    await sync(first, a);
+    final b = sandbox.clone('b');
+    final second = await open(b, ray);
+
+    // Act
+    await add(first, 'ana');
+    await add(second, 'ray');
+    await sync(first, a);
+    await sync(second, b);
+    await add(first, 'ana again');
+    await add(second, 'ray again');
+    await sync(second, b, isRebase: true);
+    await sync(first, a, isRebase: true);
+    await sync(second, b);
+
+    // Assert
+    expect(titlesOf(first)..sort(), ['ana', 'ana again', 'one', 'ray', 'ray again']);
+    expect(titlesOf(second), titlesOf(first));
+    expect(File(fileOf(a)).readAsStringSync(), isNot(contains('<<<<<<<')));
+    expect(isClean(a) && isClean(b), isTrue);
+  });
+
+  test('converges on three clones that each write before they pull', () async {
+    // Arrange
+    final clones = [sandbox.clone('a'), sandbox.clone('b'), sandbox.clone('c')];
+    final writers = [ana, ray, eve];
+    final libraries = [for (var index = 0; index < 3; index++) await open(clones[index], writers[index])];
+
+    // Act
+    for (var round = 0; round < 3; round++) {
+      for (var index = 0; index < 3; index++) {
+        await add(libraries[index], 'w$index r$round');
+        await sync(libraries[index], clones[index], isRebase: round.isOdd);
+      }
+    }
+    for (var index = 0; index < 3; index++) {
+      clones[index].pull();
+    }
+
+    // Assert
+    final expected = titlesOf(libraries.first);
+    expect(expected, hasLength(9));
+    for (final library in libraries) {
+      expect(titlesOf(library), expected);
+    }
+  });
+
+  test('keeps what two clones that both created the file wrote', () async {
+    // Arrange
+    final a = sandbox.clone('a');
+    final b = sandbox.clone('b');
+    final first = await open(a, ana);
+    final second = await open(b, ray);
+
+    // Act
+    await add(first, 'ana');
+    await add(second, 'ray');
+    await sync(first, a);
+    await sync(second, b);
+    await sync(first, a);
+
+    // Assert
+    expect(titlesOf(first)..sort(), ['ana', 'ray']);
+    expect(titlesOf(second)..sort(), ['ana', 'ray']);
+  });
+
+  test('follows checkout, reset, stash, cherry-pick and the revert of the last commit, the tree open', () async {
+    // Arrange
+    final a = sandbox.clone('a');
+    final library = await open(a, ana);
+    await add(library, 'one');
+    await sync(library, a);
+
+    // Act and assert
+    a.git(['checkout', '--quiet', '-b', 'side']);
+    await add(library, 'side');
+    await library.flush();
+    a
+      ..commitAll('side')
+      ..git(['checkout', '--quiet', 'main']);
+    expect(titlesOf(library), ['one']);
+    await add(library, 'two');
+    await library.flush();
+    a
+      ..commitAll('two')
+      ..git(['cherry-pick', 'side']);
+    expect(titlesOf(library)..sort(), ['one', 'side', 'two']);
+    a.git(['revert', '--no-edit', 'HEAD']);
+    expect(titlesOf(library)..sort(), ['one', 'two']);
+    await add(library, 'three');
+    await library.flush();
+    a.git(['stash']);
+    expect(titlesOf(library)..sort(), ['one', 'two']);
+    a.git(['stash', 'pop']);
+    expect(titlesOf(library)..sort(), ['one', 'three', 'two']);
+    a
+      ..commitAll('three')
+      ..git(['reset', '--quiet', '--hard', 'HEAD~1']);
+    expect(titlesOf(library)..sort(), ['one', 'two']);
+    await add(library, 'four');
+    await library.flush();
+    a
+      ..commitAll('four')
+      ..git(['merge', '--quiet', '--no-edit', 'side']);
+    expect(titlesOf(library)..sort(), ['four', 'one', 'side', 'two']);
+  });
+
+  test('writes on after git clean -fdx, whose state lives in the git folder', () async {
+    // Arrange
+    final a = sandbox.clone('a');
+    final library = await open(a, ana);
+    await add(library, 'one');
+    await sync(library, a);
+    final place = TreeFilePlace.of(fileOf(a));
+
+    // Act
+    a.git(['clean', '-fdxq']);
+    await add(library, 'two');
+    await sync(library, a);
+
+    // Assert
+    expect(p.isWithin(TreeFilePlace.canonicalOf(p.join(a.path, '.git')), place.folder), isTrue);
+    expect(File(place.lockPath).existsSync(), isTrue);
+    final reader = await open(sandbox.clone('b'), ray);
+    expect(titlesOf(reader), ['one', 'two']);
+  });
+
+  test('gives a worktree a state of its own, and merges its writes', () async {
+    // Arrange
+    final a = sandbox.clone('a');
+    final library = await open(a, ana);
+    await add(library, 'one');
+    await sync(library, a);
+    final worktree = p.join(sandbox.root.path, 'work');
+    a.git(['worktree', 'add', '--quiet', '-b', 'other', worktree]);
+    final other = GitClone(worktree);
+
+    // Act
+    final second = await open(other, ana);
+    await add(second, 'other');
+    await second.flush();
+    other.commitAll('other');
+    await add(library, 'main');
+    await library.flush();
+    a
+      ..commitAll('main')
+      ..git(['merge', '--quiet', '--no-edit', 'other']);
+
+    // Assert
+    final here = TreeFilePlace.of(fileOf(a)).folder;
+    final there = TreeFilePlace.of(fileOf(other)).folder;
+    expect(here, isNot(there));
+    expect(p.isWithin(TreeFilePlace.canonicalOf(p.join(a.path, '.git', 'worktrees')), there), isTrue);
+    expect(titlesOf(library)..sort(), ['main', 'one', 'other']);
+  });
+
+  test('keeps lines ending with a line feed under core.autocrlf, and merges them', () async {
+    // Arrange
+    final a = sandbox.clone('a', settings: {'core.autocrlf': 'true'});
+    final first = await open(a, ana);
+    await add(first, 'one');
+    await sync(first, a);
+    final b = sandbox.clone('b', settings: {'core.autocrlf': 'true'});
+    final second = await open(b, ray);
+
+    // Act
+    await add(first, 'ana');
+    await add(second, 'ray');
+    await sync(first, a);
+    await sync(second, b);
+    await sync(first, a);
+
+    // Assert
+    for (final clone in [a, b]) {
+      expect(File(fileOf(clone)).readAsBytesSync(), isNot(contains(0x0d)));
+      expect(isClean(clone), isTrue);
+    }
+    expect(titlesOf(first)..sort(), ['ana', 'one', 'ray']);
+    expect(titlesOf(second), titlesOf(first));
+  });
+
+  test('starts a new epoch in a copy of the clone, git folder included', () async {
+    // Arrange
+    final a = sandbox.clone('a');
+    final library = await open(a, ana);
+    await add(library, 'one');
+    await sync(library, a);
+    final copy = p.join(sandbox.root.path, 'copy');
+    Process.runSync('cp', ['-R', a.path, copy]);
+
+    // Act
+    final copied = await open(GitClone(copy), ana);
+    await add(copied, 'copy');
+    await copied.flush();
+
+    // Assert
+    final lines = File(p.join(copy, 'shop.library')).readAsLinesSync().where((line) => line.startsWith('j1')).toList();
+    final origins = {for (final line in lines) line.split(' ')[2]};
+    expect(origins, hasLength(2));
+  }, testOn: '!windows');
+}

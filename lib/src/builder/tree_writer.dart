@@ -113,10 +113,10 @@ String writeTree(TreeSpec tree, Map<String, TreeSpec> trees) {
       ..writeln('bool get isClosed => $self._slot.isClosed;')
       ..writeln(
         'Future<bool> initialize({required String path, String? privateKey, '
-        'OdbWriter? writer, '
+        'OdbWriter? writer, OdbStorage storage = const OdbStorage.folder(), '
         'List<OdbMigration<${name}Content>> migrations = const []}) => '
         '$self._slot.initialize( '
-        'path: path, privateKey: privateKey, writer: writer, '
+        'path: path, privateKey: privateKey, writer: writer, storage: storage, '
         'migrations: migrations, '
         'readContent: (snapshot) { final tree = this as $type; '
         'final content = ${name}Content.readFrom(tree, snapshot); '
@@ -137,7 +137,7 @@ String writeTree(TreeSpec tree, Map<String, TreeSpec> trees) {
     ..writeln(_create(self, tree, trees))
     ..writeln(
       'List<String> check() => [for (final path in '
-      'layout.unknownFiles($self._folder)) '
+      '$self._root.unknownFiles(layout, $self._folder)) '
       r"'$path is read by no part of the tree.',];",
     )
     ..writeln(

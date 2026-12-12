@@ -1,0 +1,226 @@
+// Copyright (C) 2026 Fiber
+//
+// All rights reserved. This script, including its code and logic, is the
+// exclusive property of Fiber. Redistribution, reproduction,
+// or modification of any part of this script is strictly prohibited
+// without prior written permission from Fiber.
+//
+// Conditions of use:
+// - The code may not be copied, duplicated, or used, in whole or in part,
+//   for any purpose without explicit authorization.
+// - Redistribution of this code, with or without modification, is not
+//   permitted unless expressly agreed upon by Fiber.
+// - The name "Fiber" and any associated branding, logos, or
+//   trademarks may not be used to endorse or promote derived products
+//   or services without prior written approval.
+//
+// Disclaimer:
+// THIS SCRIPT AND ITS CODE ARE PROVIDED "AS IS" WITHOUT WARRANTY OF ANY KIND,
+// EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE, OR NON-INFRINGEMENT. IN NO EVENT SHALL
+// Fiber BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL,
+// EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING BUT NOT LIMITED TO LOSS OF USE,
+// DATA, PROFITS, OR BUSINESS INTERRUPTION) ARISING OUT OF OR RELATED TO THE USE
+// OR INABILITY TO USE THIS SCRIPT, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+//
+// Unauthorized copying or reproduction of this script, in whole or in part,
+// is a violation of applicable intellectual property laws and will result
+// in legal action.
+
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:crypto/crypto.dart';
+import 'package:meta/meta.dart';
+import 'package:path/path.dart' as p;
+
+import '../tree/git_folder.dart';
+import '../tree/write_lock.dart';
+import 'writer_epoch.dart';
+
+/// Where a clone keeps what it alone needs of a tree file, and never
+/// commits: the lock every writer of the file takes, the epoch each author
+/// writes in, and the plain bytes of its assets.
+///
+/// None of it lives beside the file, so that the folder a person browses
+/// holds the file alone:
+///
+/// - in a git work tree, under the git folder of the work tree,
+///   `<git dir>/opaldb/<name>-<hash>/`: `git rev-parse --git-dir` names the
+///   same folder, a worktree has its own, and neither `git clean -fdx` nor a
+///   checkout ever touches it;
+/// - elsewhere, under the cache folder of the user: `~/Library/Caches` on
+///   macOS and iOS, `$XDG_CACHE_HOME` or `~/.cache` on Linux and Android,
+///   `%LOCALAPPDATA%` on Windows;
+/// - and beside the file, in a hidden `.<name>.opaldb/`, only when none of
+///   those can be written, as in the sandbox of an app whose environment
+///   names no home.
+///
+/// `<hash>` is the SHA-256 of the canonical path of the file, so that two
+/// files of one name, or a file moved elsewhere, never share a state.
+///
+/// ```dart
+/// final place = TreeFilePlace.of('design.forge');
+/// WriteLock(place.lockPath).hold(() => ...);
+/// ```
+final class TreeFilePlace {
+  /// The place of the file at the canonical path [file], whose state lives
+  /// in [folder], in the git folder [gitFolder] when it is in a work tree.
+  TreeFilePlace._(this.file, this.folder, this.gitFolder);
+
+  /// The place of the tree file at [path], which may not exist yet.
+  factory TreeFilePlace.of(String path) {
+    final file = canonicalOf(path);
+    final gitFolder = gitFolderOf(p.dirname(file));
+    final name = '${_safe(p.basename(file))}-${_hash(file)}';
+    if (gitFolder != null) {
+      return TreeFilePlace._(file, p.join(gitFolder, 'opaldb', name), gitFolder);
+    }
+    final system = localRoot ?? _systemFolder();
+    if (system != null) {
+      final folder = p.join(system, name);
+      if (_isWritable(folder)) return TreeFilePlace._(file, folder, null);
+    }
+    return TreeFilePlace._(file, p.join(p.dirname(file), '.${p.basename(file)}.opaldb'), null);
+  }
+
+  /// The folder that holds the state of every tree file outside of git, in
+  /// place of the cache folder of the user, which a test sets so that it
+  /// leaves nothing behind.
+  @visibleForTesting
+  static String? localRoot;
+
+  /// The canonical path of the tree file.
+  final String file;
+
+  /// The folder of the state of this clone.
+  final String folder;
+
+  /// The git folder of the work tree that holds the file, or `null`
+  /// outside of git.
+  final String? gitFolder;
+
+  /// The lock of the file, which every write of any section takes.
+  String get lockPath => p.join(folder, 'lock');
+
+  /// The folder of the plain bytes of the assets the file holds, read out
+  /// of it, with their packed forms and their previews.
+  String get assetsFolder => p.join(folder, 'assets');
+
+  /// The file of the epoch [author] writes [section] in.
+  File epochFile({required String section, required String author}) =>
+      File(p.join(folder, 'writers', section.isEmpty ? '-' : section, '$author.json'));
+
+  /// What tells this clone of the file from a copy of it: the canonical
+  /// path of the file, and the id and the time of change of `clone`, a
+  /// file of the state made once with a random id.
+  ///
+  /// A copy of the work tree with its git folder makes that file again,
+  /// with another time of change, which no copy keeps, and a moved file has
+  /// another path: either starts a new epoch.
+  String fingerprint() {
+    final mark = File(p.join(folder, 'clone'));
+    if (!mark.existsSync()) {
+      mark.parent.createSync(recursive: true);
+      mark.writeAsStringSync(WriterEpoch.newId());
+    }
+    final changed = mark.statSync().changed.microsecondsSinceEpoch;
+    return '$file\n${mark.readAsStringSync()}\n$changed';
+  }
+
+  /// Makes sure the `.gitattributes` of the folder of the file has the
+  /// line that lets git merge it ([writeGitAttributes]), when the file is in
+  /// a git work tree; a file outside of git gets none.
+  void ensureGitAttributes() {
+    if (gitFolder != null) writeGitAttributes(file);
+  }
+
+  /// Adds to the `.gitattributes` of the folder of the tree file at [path]
+  /// the line that lets git merge it, `/<name> merge=union text eol=lf`,
+  /// unless it holds it already, and says whether it wrote it.
+  ///
+  /// `merge=union` makes git keep the lines both sides added where they
+  /// meet instead of stopping on a conflict, which needs nothing installed
+  /// in any clone. `text` keeps the file a text git merges line by line,
+  /// and `eol=lf` keeps its lines ending with `\n` in every clone, whatever
+  /// `core.autocrlf` says.
+  static bool writeGitAttributes(String path) {
+    final name = p.basename(path);
+    final attributes = File(p.join(p.dirname(path), '.gitattributes'));
+    final text = attributes.existsSync() ? attributes.readAsStringSync() : '';
+    final pattern = patternOf(name);
+    for (final line in const LineSplitter().convert(text)) {
+      final words = line.trim().split(RegExp(r'\s+'));
+      if (words.length < 2 || (words.first != pattern && words.first != name)) continue;
+      if (words.contains('merge=union') && words.contains('eol=lf')) return false;
+    }
+    final separator = text.isEmpty || text.endsWith('\n') ? '' : '\n';
+    replaceFileAtomically(attributes, '$text$separator$pattern merge=union text eol=lf\n');
+    return true;
+  }
+
+  /// The pattern of a `.gitattributes` that names the file [name] of its
+  /// own folder alone: `/<name>`, quoted the way git reads it when the
+  /// name holds a space, a quote or a backslash.
+  static String patternOf(String name) {
+    if (!name.contains(RegExp(r'[\s"\\]'))) return '/$name';
+    final escaped = name.replaceAll(r'\', r'\\').replaceAll('"', r'\"').replaceAll('\t', r'\t').replaceAll('\n', r'\n');
+    return '"/$escaped"';
+  }
+
+  /// The canonical path of [path], which may not exist yet: the links of
+  /// the folders that exist followed, so that every way of naming one file
+  /// gives one path.
+  static String canonicalOf(String path) {
+    var existing = p.normalize(p.absolute(path));
+    final missing = <String>[];
+    while (true) {
+      try {
+        final real = FileSystemEntity.isDirectorySync(existing)
+            ? Directory(existing).resolveSymbolicLinksSync()
+            : File(existing).resolveSymbolicLinksSync();
+        return p.canonicalize(p.joinAll([real, ...missing.reversed]));
+      } on FileSystemException {
+        final parent = p.dirname(existing);
+        if (parent == existing) return p.canonicalize(path);
+        missing.add(p.basename(existing));
+        existing = parent;
+      }
+    }
+  }
+
+  /// The cache folder of the user for opaldb, or `null` when the
+  /// environment names none.
+  static String? _systemFolder() {
+    final environment = Platform.environment;
+    String? under(String? base, List<String> parts) =>
+        base == null || base.isEmpty ? null : p.joinAll([base, ...parts]);
+    if (Platform.isWindows) {
+      return under(environment['LOCALAPPDATA'] ?? environment['APPDATA'], ['opaldb']);
+    }
+    if (Platform.isMacOS || Platform.isIOS) {
+      return under(environment['HOME'], ['Library', 'Caches', 'opaldb']);
+    }
+    return under(environment['XDG_CACHE_HOME'], ['opaldb']) ?? under(environment['HOME'], ['.cache', 'opaldb']);
+  }
+
+  /// Whether [folder] exists or can be made.
+  static bool _isWritable(String folder) {
+    try {
+      Directory(folder).createSync(recursive: true);
+      return true;
+    } on FileSystemException {
+      return false;
+    }
+  }
+
+  /// [name] with only the letters, digits, `.`, `_` and `-` of ASCII, at
+  /// most 40 of them, which every system takes in a name of a folder.
+  static String _safe(String name) {
+    final safe = name.replaceAll(RegExp('[^A-Za-z0-9._-]'), '_');
+    return safe.length > 40 ? safe.substring(0, 40) : safe;
+  }
+
+  /// The first 32 hexadecimal digits of the SHA-256 of [path].
+  static String _hash(String path) => '${sha256.convert(utf8.encode(path))}'.substring(0, 32);
+}

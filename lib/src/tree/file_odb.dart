@@ -338,6 +338,9 @@ final class FileOdb<T> {
   /// ```
   Future<void> exportXml({String? path, String? assets}) async {
     _root.requireExists();
+    if (path == null && _root.isFile) {
+      throw ArgumentError.notNull('path: a tree kept in one file has no folder to export into');
+    }
     final target = File(path ?? file.path);
     final model = _copy(open: false);
     if (model == null) {

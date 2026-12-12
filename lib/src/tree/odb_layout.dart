@@ -74,6 +74,17 @@ final class OdbLayout {
     ]..sort();
   }
 
+  /// The paths of [paths], the documents of a tree file with `/`, that no
+  /// file of this layout matches, sorted; hidden ones are left out.
+  List<String> unknownPaths(Iterable<String> paths) {
+    final patterns = [for (final file in files) file._pattern];
+    return [
+      for (final path in paths)
+        if (!path.split('/').any((part) => part.startsWith('.')) && !patterns.any((pattern) => pattern.hasMatch(path)))
+          path,
+    ]..sort();
+  }
+
   @override
   String toString() => files.join('\n');
 }
@@ -188,7 +199,7 @@ Future<void> createFiles(
   if (files.any((file) => file.needsSeal)) {
     root.crypto.requireSealing();
   }
-  Directory(folder).createSync(recursive: true);
+  await WriteLock(root.store.lockPath).hold(root.makeExist);
   root.isExists.compare();
   await WriteLock(
     root.store.lockPath,

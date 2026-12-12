@@ -250,11 +250,13 @@ extension $VaultTree on Vault {
     required String path,
     String? privateKey,
     OdbWriter? writer,
+    OdbStorage storage = const OdbStorage.folder(),
     List<OdbMigration<VaultContent>> migrations = const [],
   }) => (this as $Vault)._slot.initialize(
     path: path,
     privateKey: privateKey,
     writer: writer,
+    storage: storage,
     migrations: migrations,
     readContent: (snapshot) {
       final tree = this as $Vault;
@@ -282,7 +284,11 @@ extension $VaultTree on Vault {
     [OdbNewFile(this.safe, safe.toModel())],
   );
   List<String> check() => [
-    for (final path in layout.unknownFiles((this as $Vault)._folder)) '$path is read by no part of the tree.',
+    for (final path in (this as $Vault)._root.unknownFiles(
+      layout,
+      (this as $Vault)._folder,
+    ))
+      '$path is read by no part of the tree.',
   ];
   Future<void> exportXml({required String path}) => exportFiles(
     (this as $Vault).treeFiles(),

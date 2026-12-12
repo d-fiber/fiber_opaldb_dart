@@ -340,11 +340,13 @@ extension $AnnexTree on Annex {
     required String path,
     String? privateKey,
     OdbWriter? writer,
+    OdbStorage storage = const OdbStorage.folder(),
     List<OdbMigration<AnnexContent>> migrations = const [],
   }) => (this as $Annex)._slot.initialize(
     path: path,
     privateKey: privateKey,
     writer: writer,
+    storage: storage,
     migrations: migrations,
     readContent: (snapshot) {
       final tree = this as $Annex;
@@ -375,7 +377,11 @@ extension $AnnexTree on Annex {
         ],
       ]);
   List<String> check() => [
-    for (final path in layout.unknownFiles((this as $Annex)._folder)) '$path is read by no part of the tree.',
+    for (final path in (this as $Annex)._root.unknownFiles(
+      layout,
+      (this as $Annex)._folder,
+    ))
+      '$path is read by no part of the tree.',
   ];
   Future<void> exportXml({required String path}) => exportFiles(
     (this as $Annex).treeFiles(),
@@ -473,7 +479,11 @@ extension $WingTree on Wing {
     [OdbNewFile(this.desk, desk.toModel())],
   );
   List<String> check() => [
-    for (final path in layout.unknownFiles((this as $Wing)._folder)) '$path is read by no part of the tree.',
+    for (final path in (this as $Wing)._root.unknownFiles(
+      layout,
+      (this as $Wing)._folder,
+    ))
+      '$path is read by no part of the tree.',
   ];
   Future<void> exportXml({required String path}) => exportFiles(
     (this as $Wing).treeFiles(),

@@ -60,8 +60,7 @@ final OdbModelType<Bookstore> _$BookstoreType = OdbModelType(
   ],
   rootName: 'bookstore',
 );
-Bookstore readBookstore(XmlElement element) =>
-    readXmlModel(_$BookstoreType, element);
+Bookstore readBookstore(XmlElement element) => readXmlModel(_$BookstoreType, element);
 
 extension $BookstoreOdb on Bookstore {
   static OdbModelType<Bookstore> get odbType => _$BookstoreType;
@@ -87,12 +86,9 @@ extension $BookstoreOfOptional on OptionalObjectOdb<Bookstore> {
 
 extension $BookstoreOfList on ListOdb<Bookstore> {
   void add(BookstoreOf entry) => addModel(entry.toModel());
-  void addAll(Iterable<BookstoreOf> entries) =>
-      addAllModels([for (final entry in entries) entry.toModel()]);
-  void insert(int index, BookstoreOf entry) =>
-      insertModel(index, entry.toModel());
-  void set(Iterable<BookstoreOf> entries) =>
-      setModels([for (final entry in entries) entry.toModel()]);
+  void addAll(Iterable<BookstoreOf> entries) => addAllModels([for (final entry in entries) entry.toModel()]);
+  void insert(int index, BookstoreOf entry) => insertModel(index, entry.toModel());
+  void set(Iterable<BookstoreOf> entries) => setModels([for (final entry in entries) entry.toModel()]);
 }
 
 extension $BookstoreOfMap<K> on MapOdb<K, Bookstore> {
@@ -114,11 +110,9 @@ final class $BookstoreFields<R extends Object> {
 }
 
 extension $BookstoreQueries on FilesOdb<Bookstore> {
-  OdbQuery<Bookstore, $BookstoreFields<Bookstore>> get query =>
-      queryWith($BookstoreFields(OdbPath.of<Bookstore>()));
+  OdbQuery<Bookstore, $BookstoreFields<Bookstore>> get query => queryWith($BookstoreFields(OdbPath.of<Bookstore>()));
   OdbQuery<Bookstore, $BookstoreFields<Bookstore>> where(
-    OdbCondition<Bookstore> Function($BookstoreFields<Bookstore> fields)
-    condition,
+    OdbCondition<Bookstore> Function($BookstoreFields<Bookstore> fields) condition,
   ) => query.where(condition);
   OdbQuery<Bookstore, $BookstoreFields<Bookstore>> orderBy(
     OdbOrder<Bookstore> Function($BookstoreFields<Bookstore> fields) order,
@@ -168,11 +162,9 @@ extension $BookOfOptional on OptionalObjectOdb<Book> {
 
 extension $BookOfList on ListOdb<Book> {
   void add(BookOf entry) => addModel(entry.toModel());
-  void addAll(Iterable<BookOf> entries) =>
-      addAllModels([for (final entry in entries) entry.toModel()]);
+  void addAll(Iterable<BookOf> entries) => addAllModels([for (final entry in entries) entry.toModel()]);
   void insert(int index, BookOf entry) => insertModel(index, entry.toModel());
-  void set(Iterable<BookOf> entries) =>
-      setModels([for (final entry in entries) entry.toModel()]);
+  void set(Iterable<BookOf> entries) => setModels([for (final entry in entries) entry.toModel()]);
 }
 
 extension $BookOfMap<K> on MapOdb<K, Book> {
@@ -188,16 +180,14 @@ extension $BookOfMapEntry<K> on MapOdbEntry<K, Book> {
 final class $BookFields<R extends Object> {
   const $BookFields(this._path);
   final OdbPath<R, Book> _path;
-  $TitleFields<R> get title =>
-      $TitleFields(_path.field('title', holderOf: (Book model) => model.title));
+  $TitleFields<R> get title => $TitleFields(_path.field('title', holderOf: (Book model) => model.title));
   OdbStringColumn<R> get author => OdbStringColumn<R>(
     _path.field('author', holderOf: (Book model) => model.author),
   );
 }
 
 extension $BookQueries on FilesOdb<Book> {
-  OdbQuery<Book, $BookFields<Book>> get query =>
-      queryWith($BookFields(OdbPath.of<Book>()));
+  OdbQuery<Book, $BookFields<Book>> get query => queryWith($BookFields(OdbPath.of<Book>()));
   OdbQuery<Book, $BookFields<Book>> where(
     OdbCondition<Book> Function($BookFields<Book> fields) condition,
   ) => query.where(condition);
@@ -260,11 +250,9 @@ extension $TitleOfOptional on OptionalObjectOdb<Title> {
 
 extension $TitleOfList on ListOdb<Title> {
   void add(TitleOf entry) => addModel(entry.toModel());
-  void addAll(Iterable<TitleOf> entries) =>
-      addAllModels([for (final entry in entries) entry.toModel()]);
+  void addAll(Iterable<TitleOf> entries) => addAllModels([for (final entry in entries) entry.toModel()]);
   void insert(int index, TitleOf entry) => insertModel(index, entry.toModel());
-  void set(Iterable<TitleOf> entries) =>
-      setModels([for (final entry in entries) entry.toModel()]);
+  void set(Iterable<TitleOf> entries) => setModels([for (final entry in entries) entry.toModel()]);
 }
 
 extension $TitleOfMap<K> on MapOdb<K, Title> {
@@ -292,8 +280,7 @@ final class $TitleFields<R extends Object> {
 }
 
 extension $TitleQueries on FilesOdb<Title> {
-  OdbQuery<Title, $TitleFields<Title>> get query =>
-      queryWith($TitleFields(OdbPath.of<Title>()));
+  OdbQuery<Title, $TitleFields<Title>> get query => queryWith($TitleFields(OdbPath.of<Title>()));
   OdbQuery<Title, $TitleFields<Title>> where(
     OdbCondition<Title> Function($TitleFields<Title> fields) condition,
   ) => query.where(condition);
@@ -316,8 +303,7 @@ final OdbModelType<Settings> _$SettingsType = OdbModelType(
   ],
   rootName: 'settings',
 );
-Settings readSettings(XmlElement element) =>
-    readXmlModel(_$SettingsType, element);
+Settings readSettings(XmlElement element) => readXmlModel(_$SettingsType, element);
 
 extension $SettingsOdb on Settings {
   static OdbModelType<Settings> get odbType => _$SettingsType;
@@ -340,12 +326,9 @@ extension $SettingsOfOptional on OptionalObjectOdb<Settings> {
 
 extension $SettingsOfList on ListOdb<Settings> {
   void add(SettingsOf entry) => addModel(entry.toModel());
-  void addAll(Iterable<SettingsOf> entries) =>
-      addAllModels([for (final entry in entries) entry.toModel()]);
-  void insert(int index, SettingsOf entry) =>
-      insertModel(index, entry.toModel());
-  void set(Iterable<SettingsOf> entries) =>
-      setModels([for (final entry in entries) entry.toModel()]);
+  void addAll(Iterable<SettingsOf> entries) => addAllModels([for (final entry in entries) entry.toModel()]);
+  void insert(int index, SettingsOf entry) => insertModel(index, entry.toModel());
+  void set(Iterable<SettingsOf> entries) => setModels([for (final entry in entries) entry.toModel()]);
 }
 
 extension $SettingsOfMap<K> on MapOdb<K, Settings> {
@@ -367,8 +350,7 @@ final class $SettingsFields<R extends Object> {
 }
 
 extension $SettingsQueries on FilesOdb<Settings> {
-  OdbQuery<Settings, $SettingsFields<Settings>> get query =>
-      queryWith($SettingsFields(OdbPath.of<Settings>()));
+  OdbQuery<Settings, $SettingsFields<Settings>> get query => queryWith($SettingsFields(OdbPath.of<Settings>()));
   OdbQuery<Settings, $SettingsFields<Settings>> where(
     OdbCondition<Settings> Function($SettingsFields<Settings> fields) condition,
   ) => query.where(condition);
@@ -403,8 +385,7 @@ Loan readLoan(XmlElement element) => readXmlModel(_$LoanType, element);
 extension $LoanOdb on Loan {
   static OdbModelType<Loan> get odbType => _$LoanType;
   XmlElement toXml() => writeXmlModel(_$LoanType, this);
-  List<OdbSealedPlace> sealedPlaces([String path = 'loan']) =>
-      xmlSealedPlaces(_$LoanType, this, path);
+  List<OdbSealedPlace> sealedPlaces([String path = 'loan']) => xmlSealedPlaces(_$LoanType, this, path);
 }
 
 final class LoanOf {
@@ -426,11 +407,9 @@ extension $LoanOfOptional on OptionalObjectOdb<Loan> {
 
 extension $LoanOfList on ListOdb<Loan> {
   void add(LoanOf entry) => addModel(entry.toModel());
-  void addAll(Iterable<LoanOf> entries) =>
-      addAllModels([for (final entry in entries) entry.toModel()]);
+  void addAll(Iterable<LoanOf> entries) => addAllModels([for (final entry in entries) entry.toModel()]);
   void insert(int index, LoanOf entry) => insertModel(index, entry.toModel());
-  void set(Iterable<LoanOf> entries) =>
-      setModels([for (final entry in entries) entry.toModel()]);
+  void set(Iterable<LoanOf> entries) => setModels([for (final entry in entries) entry.toModel()]);
 }
 
 extension $LoanOfMap<K> on MapOdb<K, Loan> {
@@ -450,13 +429,11 @@ final class $LoanFields<R extends Object> {
     _path.field('until', holderOf: (Loan model) => model.until),
     compare: Comparable.compare,
   );
-  $BookFields<R> get book =>
-      $BookFields(_path.field('book', holderOf: (Loan model) => model.book));
+  $BookFields<R> get book => $BookFields(_path.field('book', holderOf: (Loan model) => model.book));
 }
 
 extension $LoanQueries on FilesOdb<Loan> {
-  OdbQuery<Loan, $LoanFields<Loan>> get query =>
-      queryWith($LoanFields(OdbPath.of<Loan>()));
+  OdbQuery<Loan, $LoanFields<Loan>> get query => queryWith($LoanFields(OdbPath.of<Loan>()));
   OdbQuery<Loan, $LoanFields<Loan>> where(
     OdbCondition<Loan> Function($LoanFields<Loan> fields) condition,
   ) => query.where(condition);
@@ -501,11 +478,9 @@ extension $ShelfOfOptional on OptionalObjectOdb<Shelf> {
 
 extension $ShelfOfList on ListOdb<Shelf> {
   void add(ShelfOf entry) => addModel(entry.toModel());
-  void addAll(Iterable<ShelfOf> entries) =>
-      addAllModels([for (final entry in entries) entry.toModel()]);
+  void addAll(Iterable<ShelfOf> entries) => addAllModels([for (final entry in entries) entry.toModel()]);
   void insert(int index, ShelfOf entry) => insertModel(index, entry.toModel());
-  void set(Iterable<ShelfOf> entries) =>
-      setModels([for (final entry in entries) entry.toModel()]);
+  void set(Iterable<ShelfOf> entries) => setModels([for (final entry in entries) entry.toModel()]);
 }
 
 extension $ShelfOfMap<K> on MapOdb<K, Shelf> {
@@ -527,8 +502,7 @@ final class $ShelfFields<R extends Object> {
 }
 
 extension $ShelfQueries on FilesOdb<Shelf> {
-  OdbQuery<Shelf, $ShelfFields<Shelf>> get query =>
-      queryWith($ShelfFields(OdbPath.of<Shelf>()));
+  OdbQuery<Shelf, $ShelfFields<Shelf>> get query => queryWith($ShelfFields(OdbPath.of<Shelf>()));
   OdbQuery<Shelf, $ShelfFields<Shelf>> where(
     OdbCondition<Shelf> Function($ShelfFields<Shelf> fields) condition,
   ) => query.where(condition);
@@ -573,11 +547,9 @@ extension $CardOfOptional on OptionalObjectOdb<Card> {
 
 extension $CardOfList on ListOdb<Card> {
   void add(CardOf entry) => addModel(entry.toModel());
-  void addAll(Iterable<CardOf> entries) =>
-      addAllModels([for (final entry in entries) entry.toModel()]);
+  void addAll(Iterable<CardOf> entries) => addAllModels([for (final entry in entries) entry.toModel()]);
   void insert(int index, CardOf entry) => insertModel(index, entry.toModel());
-  void set(Iterable<CardOf> entries) =>
-      setModels([for (final entry in entries) entry.toModel()]);
+  void set(Iterable<CardOf> entries) => setModels([for (final entry in entries) entry.toModel()]);
 }
 
 extension $CardOfMap<K> on MapOdb<K, Card> {
@@ -599,8 +571,7 @@ final class $CardFields<R extends Object> {
 }
 
 extension $CardQueries on FilesOdb<Card> {
-  OdbQuery<Card, $CardFields<Card>> get query =>
-      queryWith($CardFields(OdbPath.of<Card>()));
+  OdbQuery<Card, $CardFields<Card>> get query => queryWith($CardFields(OdbPath.of<Card>()));
   OdbQuery<Card, $CardFields<Card>> where(
     OdbCondition<Card> Function($CardFields<Card> fields) condition,
   ) => query.where(condition);
@@ -697,8 +668,7 @@ extension $LibraryTree on Library {
   Stream<LibraryContent> get stream => (this as $Library)._watch.stream;
   OdbExists get isExists => (this as $Library)._exists;
   OdbFlag get isInitialized => (this as $Library)._slot.isInitialized;
-  Stream<OdbSaveState> get saveState =>
-      (this as $Library)._root.autosave.states;
+  Stream<OdbSaveState> get saveState => (this as $Library)._root.autosave.states;
   Future<void> flush() => (this as $Library)._root.autosave.flush();
   Future<R> transaction<R>(Future<R> Function(Library tx) body) =>
       (this as $Library)._root.transaction(() => body(this));
@@ -708,11 +678,13 @@ extension $LibraryTree on Library {
     required String path,
     String? privateKey,
     OdbWriter? writer,
+    OdbStorage storage = const OdbStorage.folder(),
     List<OdbMigration<LibraryContent>> migrations = const [],
   }) => (this as $Library)._slot.initialize(
     path: path,
     privateKey: privateKey,
     writer: writer,
+    storage: storage,
     migrations: migrations,
     readContent: (snapshot) {
       final tree = this as $Library;
@@ -751,11 +723,9 @@ extension $LibraryTree on Library {
     List<MemberOf> members = const [],
   }) => createFiles((this as $Library)._root, (this as $Library)._folder, [
     OdbNewFile(this.bookstore, bookstore.toModel()),
-    if (settings case final settings?)
-      OdbNewFile(this.settings, settings.toModel()),
+    if (settings case final settings?) OdbNewFile(this.settings, settings.toModel()),
     OdbNewFile(this.shelves.main, shelves.main.toModel()),
-    for (final loansEntry in loans)
-      OdbNewFile(this.loans[loansEntry.key], loansEntry.value.toModel()),
+    for (final loansEntry in loans) OdbNewFile(this.loans[loansEntry.key], loansEntry.value.toModel()),
     for (final membersEntry in members) ...[
       OdbNewFile(member(membersEntry.key).card, membersEntry.card.toModel()),
       for (final membersBorrowedEntry in membersEntry.borrowed)
@@ -766,7 +736,10 @@ extension $LibraryTree on Library {
     ],
   ]);
   List<String> check() => [
-    for (final path in layout.unknownFiles((this as $Library)._folder))
+    for (final path in (this as $Library)._root.unknownFiles(
+      layout,
+      (this as $Library)._folder,
+    ))
       '$path is read by no part of the tree.',
   ];
   Future<void> exportXml({required String path}) => exportFiles(
@@ -889,7 +862,10 @@ extension $ShelvesTree on Shelves {
     [OdbNewFile(this.main, main.toModel())],
   );
   List<String> check() => [
-    for (final path in layout.unknownFiles((this as $Shelves)._folder))
+    for (final path in (this as $Shelves)._root.unknownFiles(
+      layout,
+      (this as $Shelves)._folder,
+    ))
       '$path is read by no part of the tree.',
   ];
   Future<void> exportXml({required String path}) => exportFiles(
@@ -1004,7 +980,10 @@ extension $MemberTree on Member {
       ),
   ]);
   List<String> check() => [
-    for (final path in layout.unknownFiles((this as $Member)._folder))
+    for (final path in (this as $Member)._root.unknownFiles(
+      layout,
+      (this as $Member)._folder,
+    ))
       '$path is read by no part of the tree.',
   ];
   Future<void> exportXml({required String path}) => exportFiles(

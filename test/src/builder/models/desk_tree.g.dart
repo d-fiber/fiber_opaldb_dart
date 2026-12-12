@@ -141,11 +141,13 @@ extension $OfficeTree on Office {
     required String path,
     String? privateKey,
     OdbWriter? writer,
+    OdbStorage storage = const OdbStorage.folder(),
     List<OdbMigration<OfficeContent>> migrations = const [],
   }) => (this as $Office)._slot.initialize(
     path: path,
     privateKey: privateKey,
     writer: writer,
+    storage: storage,
     migrations: migrations,
     readContent: (snapshot) {
       final tree = this as $Office;
@@ -176,7 +178,11 @@ extension $OfficeTree on Office {
         ],
       ]);
   List<String> check() => [
-    for (final path in layout.unknownFiles((this as $Office)._folder)) '$path is read by no part of the tree.',
+    for (final path in (this as $Office)._root.unknownFiles(
+      layout,
+      (this as $Office)._folder,
+    ))
+      '$path is read by no part of the tree.',
   ];
   Future<void> exportXml({required String path}) => exportFiles(
     (this as $Office).treeFiles(),

@@ -28,6 +28,7 @@
 // in legal action.
 
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
 import 'dart:typed_data';
@@ -52,6 +53,8 @@ import 'asset_sweep.dart';
 import 'journal_folder.dart';
 import 'journal_record.dart';
 import 'recent_removal.dart';
+import 'tree_file.dart';
+import 'tree_file_place.dart';
 import 'writer_epoch.dart';
 import 'writer_knowledge.dart';
 
@@ -111,9 +114,59 @@ final class NodeStore {
        clock = OdbClock(replica, now: now),
        assets = AssetStore(p.join(folder, '.assets'), replica: replica),
        journals = JournalFolder(folder, replica),
-       _knowledge = WriterKnowledge(replica) {
+       _knowledge = WriterKnowledge(replica),
+       section = '',
+       _tree = null,
+       _place = null {
     if (packs) assets.packer.scan();
     assets.trash = _trash;
+  }
+
+  /// The store of the section [section] of the tree file at [folder], whose
+  /// state lives in [place], this writer being [replica].
+  NodeStore._inFile(
+    this.folder,
+    String replica, {
+    required this.section,
+    required TreeFilePlace place,
+    required this.author,
+    int Function()? now,
+  }) : _replica = replica,
+       _now = now ?? (() => DateTime.now().millisecondsSinceEpoch),
+       clock = OdbClock(replica, now: now),
+       assets = AssetStore(place.assetsFolder, replica: replica),
+       journals = JournalFolder(place.folder, replica),
+       _knowledge = WriterKnowledge(replica),
+       _tree = TreeFile(folder),
+       _place = place {
+    assets.trash = _trash;
+  }
+
+  /// The store of the section [section] of the tree file at [file], written
+  /// by [author] in this clone, whose epoch is the one this clone last
+  /// wrote that section in for that author, or a new one ([WriterEpoch]).
+  ///
+  /// The lock, the epochs and the plain bytes of the assets live in the
+  /// state of the clone ([TreeFilePlace]), never beside the file; [place]
+  /// puts them elsewhere, which a reading of a file outside of any tree
+  /// gives. Nothing is written before the first write.
+  factory NodeStore.inFile(
+    String file, {
+    required String section,
+    required String author,
+    TreeFilePlace? place,
+    int Function()? now,
+  }) {
+    final at = place ?? TreeFilePlace.of(file);
+    final epoch = WriterEpoch.read(at.epochFile(section: section, author: author));
+    return NodeStore._inFile(
+      file,
+      epoch?.id ?? WriterEpoch.newId(),
+      section: section,
+      place: at,
+      author: author,
+      now: now,
+    );
   }
 
   /// The store of the tree in [folder] written by [author] in this clone,
@@ -133,6 +186,50 @@ final class NodeStore {
       author: author,
     );
   }
+
+  /// The section of the tree file this store reads and writes, `''` for
+  /// the section without a name or a store of a folder.
+  final String section;
+
+  /// The tree file this store keeps its journal in, or `null` for a store
+  /// of a folder.
+  final TreeFile? _tree;
+
+  /// Where the clone keeps its state of the tree file, or `null` for a
+  /// store of a folder.
+  final TreeFilePlace? _place;
+
+  /// Whether this store keeps its journal in one tree file.
+  bool get isFile => _tree != null;
+
+  /// How many bytes the lines of [section] took at the last reading of the
+  /// tree file, its own appends since included.
+  int get sectionBytes => _sectionBytes;
+
+  /// What was read of the tree file.
+  final _file = _FileRead();
+
+  /// How many bytes the lines of [section] took when the file was read, the
+  /// size a compaction is weighed against.
+  var _sectionBytes = 0;
+
+  /// The texts of the public keys of [section] the tree file holds, each
+  /// once.
+  final _keyTexts = <String>[];
+
+  /// The lines of the tree file left out at its last reading, and why:
+  /// their checksum did not match, their shape was none of a tree file, or
+  /// their records did not read. A reader never fails on one, and
+  /// `OdbTreeFile.inspect` lists them.
+  List<OdbDamagedLine> get damaged => List.unmodifiable(_damaged);
+  final _damaged = <OdbDamagedLine>[];
+
+  /// The folder whose changes tell that the journals moved: `.nodes` of a
+  /// folder, or the folder that holds a tree file.
+  String get watchedFolder => switch (_tree) {
+    final tree? => tree.file.parent.path,
+    null => journals.directory.path,
+  };
 
   /// The author whose journals this store keeps safe from git, the id of
   /// the writer of a tree that merges, `default` for one that does not; or
@@ -218,7 +315,11 @@ final class NodeStore {
   void flush() {
     _syncTimer?.cancel();
     _syncTimer = null;
-    journals.sync();
+    if (_tree case final tree?) {
+      tree.sync();
+    } else {
+      journals.sync();
+    }
   }
 
   /// Forces to the disk what [flush] forces, from an isolate of its own
@@ -232,7 +333,7 @@ final class NodeStore {
   Future<void> flushInBackground() {
     _syncTimer?.cancel();
     _syncTimer = null;
-    return journals.syncInBackground();
+    return _tree?.syncInBackground() ?? journals.syncInBackground();
   }
 
   /// Lets go of everything the store read, its documents first, and of the
@@ -248,7 +349,7 @@ final class NodeStore {
   /// Sets the timer of the next sync, unless one is set already.
   void _syncSoon() => _syncTimer ??= Timer(syncAfter, () {
     _syncTimer = null;
-    unawaited(journals.syncInBackground());
+    unawaited(_tree?.syncInBackground() ?? journals.syncInBackground());
   });
 
   /// The id of this writer, which names its journal and every stamp it
@@ -359,13 +460,21 @@ final class NodeStore {
 
   /// The path of the lock file of the journal of this writer, the same for
   /// every generation and, with an [author], for every epoch.
+  ///
+  /// A tree file has one lock, in the state of the clone, which every
+  /// section and every author takes: its lines are appended one writer at a
+  /// time.
   String get lockPath => switch (author) {
+    _ when _place != null => _place.lockPath,
     final author? => WriteLock.fileOf(folder, name: 'writer.$author'),
     null => journals.lockPath,
   };
 
   /// The stamp of every journal, which moves when any of them grows.
-  FileStamp get stamp => FileStamp.of(journals.latest());
+  FileStamp get stamp => switch (_tree) {
+    final tree? => FileStamp.of([tree.file]),
+    null => FileStamp.of(journals.latest()),
+  };
 
   /// For each writer, the stamp up to which this store holds every
   /// operation of that writer, or one that replaced its effect; a writer
@@ -426,8 +535,12 @@ final class NodeStore {
   /// A journal that does not read leaves the journal of this writer for
   /// its first write, and the error for the first read of the file it
   /// breaks.
+  ///
+  /// A tree file is never written by a join: opening a file changes
+  /// nothing git would see but its `.gitattributes`.
   void join() {
     _ensureEpoch();
+    if (isFile) return;
     if (own.existsSync()) return;
     _knowledge.meet(replica);
     try {
@@ -448,6 +561,10 @@ final class NodeStore {
     if (_holds > 0) return;
     assets.noticeArrivals();
     _applyCaughtUp();
+    if (isFile) {
+      _refreshFile();
+      return;
+    }
     final logs = journals.latest();
     final now = FileStamp.of(logs);
     if (now == _seen) return;
@@ -591,16 +708,23 @@ final class NodeStore {
           _applyOwn(path, ops);
         }
       }
-      final journal = own;
-      final read = _reads[journal.path] ??= _JournalRead(isOrdered: true);
-      final out = NodeWriter();
-      for (final _Gathered(:path, :ops) in gathered) {
-        for (final op in ops) {
-          OpRecord(path, op).writeTo(out, read.tables);
+      if (isFile) {
+        _appendRecords([
+          for (final _Gathered(:path, :ops) in gathered)
+            for (final op in ops) OpRecord(path, op),
+        ]);
+      } else {
+        final journal = own;
+        final read = _reads[journal.path] ??= _JournalRead(isOrdered: true);
+        final out = NodeWriter();
+        for (final _Gathered(:path, :ops) in gathered) {
+          for (final op in ops) {
+            OpRecord(path, op).writeTo(out, read.tables);
+          }
         }
+        final from = _append(journal, _batched(out.written), read);
+        if (_compactedSize == 0) _compactedSize = from;
       }
-      final from = _append(journal, _batched(out.written), read);
-      if (_compactedSize == 0) _compactedSize = from;
     } on Object {
       _forgetRead();
       rethrow;
@@ -642,6 +766,10 @@ final class NodeStore {
     _knowledge.known.clear();
     _ahead.clear();
     _seen = FileStamp.missing;
+    _file.reset();
+    _sectionBytes = 0;
+    _keyTexts.clear();
+    _damaged.clear();
   }
 
   /// Keeps [record] in [_ahead] when its latest stamp is too far ahead of
@@ -678,6 +806,7 @@ final class NodeStore {
   /// The next generation is written whole before the older ones go, so a
   /// writer stopped in between leaves two generations, which read as one.
   void compact() {
+    if (isFile) return;
     _ensureEpoch();
     refresh();
     final out = NodeWriter();
@@ -763,7 +892,7 @@ final class NodeStore {
   /// compaction; a sweep that fails, a journal that does not read for
   /// instance, removes nothing.
   void sweepAssets() {
-    if (!assets.isSweepDue) return;
+    if (isFile || !assets.isSweepDue) return;
     assets.noteSweep();
     final folder = this.folder;
     final replica = this.replica;
@@ -859,6 +988,10 @@ final class NodeStore {
   /// compacts the journal next when it grew enough ([_compactIfDue]).
   void _keep(String path, List<NodeOp> ops) {
     final from = _write(path, ops);
+    if (isFile) {
+      _applyOwn(path, ops);
+      return;
+    }
     final document = doc(path);
     for (final op in ops) {
       document.apply(op);
@@ -870,6 +1003,7 @@ final class NodeStore {
   /// Compacts the journal of this writer when it holds at least [compactAt]
   /// bytes and twice what its last compaction wrote.
   void _compactIfDue() {
+    if (isFile) return;
     final size = own.lengthSync();
     if (size >= compactAt && size >= 2 * _compactedSize) compact();
   }
@@ -880,6 +1014,7 @@ final class NodeStore {
   int _write(String path, List<NodeOp> ops) {
     _ensureEpoch();
     refresh();
+    if (isFile) return _appendRecords([for (final op in ops) OpRecord(path, op)]);
     final journal = own;
     final read = _reads[journal.path] ??= _JournalRead(isOrdered: true);
     final out = NodeWriter();
@@ -894,6 +1029,7 @@ final class NodeStore {
   void _note(JournalRecord record) {
     _ensureEpoch();
     refresh();
+    if (isFile) return;
     final journal = own;
     final read = _reads[journal.path] ??= _JournalRead(isOrdered: true);
     final out = NodeWriter();
@@ -966,11 +1102,12 @@ final class NodeStore {
     final author = this.author;
     if (author == null) return;
     _writeGitFiles();
-    final fingerprint = WriterEpoch.fingerprintOf(folder);
-    final file = _epochFileOf(folder, author);
+    final place = _place;
+    final fingerprint = place?.fingerprint() ?? WriterEpoch.fingerprintOf(folder);
+    final file = place?.epochFile(section: section, author: author) ?? _epochFileOf(folder, author);
     final held = WriterEpoch.read(file);
     if (held != null) clock.observe(held.clock);
-    final epoch = held != null && held.fingerprint == fingerprint && held.isOn(journals)
+    final epoch = held != null && held.fingerprint == fingerprint && (place != null || held.isOn(journals))
         ? held
         : (WriterEpoch.fresh(fingerprint, clock: clock.latest)..write(file));
     if (epoch.id != replica) _switchTo(epoch.id);
@@ -984,6 +1121,11 @@ final class NodeStore {
     final author = this.author;
     final epoch = _epoch;
     if (author == null || epoch == null) return;
+    if (_place case final place?) {
+      _epoch = epoch.after(generation: 0, length: 0, end: Uint8List(0), clock: clock.latest)
+        ..write(place.epochFile(section: section, author: author));
+      return;
+    }
     _epoch = epoch.after(
       generation: _generation ?? journals.latestGeneration(),
       length: length,
@@ -1015,9 +1157,16 @@ final class NodeStore {
   /// so that a clone that pulls the tree before it writes never makes them
   /// on its own: git refuses to pull a file over one it does not track,
   /// even of the same bytes.
+  ///
+  /// A tree file gets the line of the `.gitattributes` of its folder that
+  /// lets git merge it instead ([TreeFilePlace.ensureGitAttributes]).
   void _writeGitFiles() {
     if (_isGitReady) return;
     _isGitReady = true;
+    if (_place case final place?) {
+      place.ensureGitAttributes();
+      return;
+    }
     for (final MapEntry(key: path, value: text) in gitFiles.entries) {
       writeFileOnce(File(p.join(folder, path)), text);
     }
@@ -1031,6 +1180,178 @@ final class NodeStore {
     '.assets/.gitignore': '.*\n!/.gitignore\n!/.gitattributes\n*.preview\n*.writing\n',
     '.assets/.gitattributes': '* binary\n',
   };
+
+  /// Reads the lines the tree file gained since the last read, and applies
+  /// those of [section]; reads it again from the start when it is no longer
+  /// what was read, shorter or with other bytes where the read ended, as
+  /// git leaves it after a checkout, a reset, a revert or a compaction of
+  /// another program.
+  ///
+  /// A line that does not read is left out and noted in [damaged], never
+  /// thrown: the rest of the file reads as if it were not there.
+  void _refreshFile() {
+    final tree = _tree!;
+    final now = FileStamp.of([tree.file]);
+    if (now == _seen) return;
+    final length = tree.length;
+    if (length < 0) {
+      if (_file.at > 0) _restartFile();
+      _seen = now;
+      return;
+    }
+    if (_file.at > 0 && (length < _file.at || !_file.isOn(tree))) _restartFile();
+    if (length > _file.at) {
+      final bytes = tree.range(_file.at, length);
+      final scan = TreeFile.scan(bytes, first: _file.line);
+      for (final line in scan.lines) {
+        _applyLine(line);
+      }
+      if (scan.length > 0) {
+        _file
+          ..at += scan.length
+          ..line += scan.lines.length
+          ..ended(Uint8List.sublistView(bytes, 0, scan.length));
+      }
+    }
+    _seen = now;
+  }
+
+  /// Forgets everything read of the tree file, so that it is read again
+  /// from its start.
+  void _restartFile() {
+    _forgetRead();
+    _knowledge.clear();
+  }
+
+  /// Applies [line] of the tree file: the records and the keys of
+  /// [section], each line on its own.
+  void _applyLine(TreeFileLine line) {
+    if (line.isComment) return;
+    if (line.damage case final damage?) {
+      _damaged.add(OdbDamagedLine(line: line.number, damage: damage));
+      return;
+    }
+    if (line.section != section) return;
+    switch (line.kind) {
+      case TreeLineKind.records:
+        _sectionBytes += line.text.length + 1;
+        final records = _recordsOf(line);
+        if (records == null) {
+          _damaged.add(OdbDamagedLine(line: line.number, damage: OdbLineDamage.unreadable));
+          return;
+        }
+        final read = _JournalRead(isOrdered: false);
+        for (final record in records) {
+          _applyRecord(record, read, null);
+        }
+      case TreeLineKind.key:
+        _sectionBytes += line.text.length + 1;
+        try {
+          final text = utf8.decode(TreeFile.decode(line.words[2]));
+          if (!_keyTexts.contains(text)) _keyTexts.add(text);
+        } on FormatException {
+          _damaged.add(OdbDamagedLine(line: line.number, damage: OdbLineDamage.unreadable));
+        }
+      case TreeLineKind.asset || null:
+        return;
+    }
+  }
+
+  /// The operations and pages of the line of records [line], every one of
+  /// them read before any applies, or `null` when one does not read.
+  List<FileRecord>? _recordsOf(TreeFileLine line) {
+    final source = '${p.basename(folder)} ${line.words[2]}';
+    try {
+      final input = NodeReader(TreeFile.decode(line.words[3]));
+      final read = _JournalRead(isOrdered: false);
+      final records = <FileRecord>[];
+      while (!input.isDone) {
+        final body = _frameOf(input);
+        if (body == null) return null;
+        final record = _recordOf(body, read, source);
+        if (record is! FileRecord) return null;
+        records.add(record);
+      }
+      return records;
+    } on FormatException {
+      return null;
+    } on OdbReadError {
+      return null;
+    }
+  }
+
+  /// Adds [records] to the tree file as one line of [section], and returns
+  /// where the line starts; the caller applies their operations.
+  int _appendRecords(List<FileRecord> records) {
+    final out = NodeWriter();
+    final tables = JournalTables();
+    for (final record in records) {
+      record.writeTo(out, tables);
+    }
+    return _appendLines([
+      TreeFile.lineOf(['j1', TreeFile.wordOf(section), replica, TreeFile.encode(out.written)]),
+    ]);
+  }
+
+  /// Adds [lines] to the end of the tree file, at once, and returns where
+  /// they start.
+  ///
+  /// The epoch notes the clock first, so that a crash right after the
+  /// write never lets a later run give a stamp the lines hold. The lines
+  /// count as read when nothing was left unread before them.
+  int _appendLines(List<String> lines) {
+    final tree = _tree!;
+    _noteEpoch(length: 0, end: Uint8List(0));
+    final written = tree.append(lines);
+    _syncSoon();
+    final isCaughtUp = _file.at == written.start;
+    if (isCaughtUp) {
+      final from = written.end > 4096 ? written.end - 4096 : 0;
+      _file
+        ..at = written.end
+        ..line += written.lines
+        ..ended(tree.range(from, written.end));
+      for (final line in lines) {
+        _sectionBytes += line.length + 1;
+      }
+      _seen = FileStamp.of([tree.file]);
+    }
+    return written.start;
+  }
+
+  /// The texts of the public keys [section] holds, each once, as the tree
+  /// file holds them now.
+  List<String> get keyTexts {
+    refresh();
+    return [..._keyTexts];
+  }
+
+  /// Adds the public key [text] to [section], unless it holds it already;
+  /// the caller holds [lockPath].
+  void addKey(String text) {
+    _ensureEpoch();
+    refresh();
+    if (_keyTexts.contains(text)) return;
+    _appendLines([
+      TreeFile.lineOf(['k1', TreeFile.wordOf(section), TreeFile.encode(Uint8List.fromList(utf8.encode(text)))]),
+    ]);
+    _keyTexts.add(text);
+  }
+
+  /// Removes every public key of [section] from the tree file, which a
+  /// reset of the keys does; the caller holds [lockPath].
+  void clearKeys() {
+    _ensureEpoch();
+    final tree = _tree!;
+    final length = tree.length;
+    if (length <= 0) return;
+    final lines = TreeFile.scan(tree.range(0, length), first: 1).lines;
+    tree.replace([
+      for (final line in lines)
+        if (!line.isComment && !(line.kind == TreeLineKind.key && line.section == section)) line.text,
+    ]);
+    _forgetRead();
+  }
 
   /// Whether a journal read since the last [refresh] is no longer what was
   /// read of it: gone, shorter, or with other bytes where the read ended,
@@ -1244,7 +1565,10 @@ final class NodeStore {
         }
         if (_waits(record)) return;
         clock.observe(op.latest);
-        if (_isKnown(op) && !_holdsUnknown(op)) return;
+        // The lines of a tree file come in any order once git merged or
+        // picked them, so what this writer wrote last says nothing of an
+        // older line read later: each applies, which changes nothing twice.
+        if (!isFile && _isKnown(op) && !_holdsUnknown(op)) return;
         doc(path).apply(op);
         if ((op.stamp.replica == writer || op.stamp.isAnchor) && writer != null && read.isOrdered) {
           _knowledge.know(writer, op.latest);
@@ -1443,6 +1767,47 @@ final class _JournalRead {
     final from = end.length > 4096 ? end.length - 4096 : 0;
     tailLength = end.length - from;
     tail = crc32(end, from);
+  }
+}
+
+/// What a store read of its tree file: how far, which line comes next, and
+/// the last bytes read, which tell a file git replaced from the one read.
+final class _FileRead {
+  /// The bytes read, up to the end of the last line that ended.
+  int at = 0;
+
+  /// The number of the next line, from 1.
+  int line = 1;
+
+  /// How many bytes before [at] [tail] covers, 4 KiB at most.
+  int tailLength = 0;
+
+  /// The CRC-32 of the [tailLength] bytes before [at].
+  int tail = 0;
+
+  /// Notes that [end] are the bytes just before [at].
+  void ended(Uint8List end) {
+    final from = end.length > 4096 ? end.length - 4096 : 0;
+    tailLength = end.length - from;
+    tail = crc32(end, from);
+  }
+
+  /// Whether [tree] still holds, before [at], the bytes read there.
+  bool isOn(TreeFile tree) {
+    if (tailLength == 0) return true;
+    try {
+      return crc32(tree.range(at - tailLength, at)) == tail;
+    } on FileSystemException {
+      return false;
+    }
+  }
+
+  /// Forgets what was read, so that the file is read from its start.
+  void reset() {
+    at = 0;
+    line = 1;
+    tailLength = 0;
+    tail = 0;
   }
 }
 

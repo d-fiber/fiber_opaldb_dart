@@ -66,8 +66,7 @@ final OdbModelType<Document> _$DocumentType = OdbModelType(
   ],
   rootName: 'document',
 );
-Document readDocument(XmlElement element) =>
-    readXmlModel(_$DocumentType, element);
+Document readDocument(XmlElement element) => readXmlModel(_$DocumentType, element);
 
 extension $DocumentOdb on Document {
   static OdbModelType<Document> get odbType => _$DocumentType;
@@ -99,12 +98,9 @@ extension $DocumentOfOptional on OptionalObjectOdb<Document> {
 
 extension $DocumentOfList on ListOdb<Document> {
   void add(DocumentOf entry) => addModel(entry.toModel());
-  void addAll(Iterable<DocumentOf> entries) =>
-      addAllModels([for (final entry in entries) entry.toModel()]);
-  void insert(int index, DocumentOf entry) =>
-      insertModel(index, entry.toModel());
-  void set(Iterable<DocumentOf> entries) =>
-      setModels([for (final entry in entries) entry.toModel()]);
+  void addAll(Iterable<DocumentOf> entries) => addAllModels([for (final entry in entries) entry.toModel()]);
+  void insert(int index, DocumentOf entry) => insertModel(index, entry.toModel());
+  void set(Iterable<DocumentOf> entries) => setModels([for (final entry in entries) entry.toModel()]);
 }
 
 extension $DocumentOfMap<K> on MapOdb<K, Document> {
@@ -133,8 +129,7 @@ final class $DocumentFields<R extends Object> {
 }
 
 extension $DocumentQueries on FilesOdb<Document> {
-  OdbQuery<Document, $DocumentFields<Document>> get query =>
-      queryWith($DocumentFields(OdbPath.of<Document>()));
+  OdbQuery<Document, $DocumentFields<Document>> get query => queryWith($DocumentFields(OdbPath.of<Document>()));
   OdbQuery<Document, $DocumentFields<Document>> where(
     OdbCondition<Document> Function($DocumentFields<Document> fields) condition,
   ) => query.where(condition);
@@ -169,8 +164,7 @@ Sharing readSharing(XmlElement element) => readXmlModel(_$SharingType, element);
 extension $SharingOdb on Sharing {
   static OdbModelType<Sharing> get odbType => _$SharingType;
   XmlElement toXml() => writeXmlModel(_$SharingType, this);
-  List<OdbSealedPlace> sealedPlaces([String path = 'sharing']) =>
-      xmlSealedPlaces(_$SharingType, this, path);
+  List<OdbSealedPlace> sealedPlaces([String path = 'sharing']) => xmlSealedPlaces(_$SharingType, this, path);
 }
 
 final class SharingOf {
@@ -192,12 +186,9 @@ extension $SharingOfOptional on OptionalObjectOdb<Sharing> {
 
 extension $SharingOfList on ListOdb<Sharing> {
   void add(SharingOf entry) => addModel(entry.toModel());
-  void addAll(Iterable<SharingOf> entries) =>
-      addAllModels([for (final entry in entries) entry.toModel()]);
-  void insert(int index, SharingOf entry) =>
-      insertModel(index, entry.toModel());
-  void set(Iterable<SharingOf> entries) =>
-      setModels([for (final entry in entries) entry.toModel()]);
+  void addAll(Iterable<SharingOf> entries) => addAllModels([for (final entry in entries) entry.toModel()]);
+  void insert(int index, SharingOf entry) => insertModel(index, entry.toModel());
+  void set(Iterable<SharingOf> entries) => setModels([for (final entry in entries) entry.toModel()]);
 }
 
 extension $SharingOfMap<K> on MapOdb<K, Sharing> {
@@ -219,8 +210,7 @@ final class $SharingFields<R extends Object> {
 }
 
 extension $SharingQueries on FilesOdb<Sharing> {
-  OdbQuery<Sharing, $SharingFields<Sharing>> get query =>
-      queryWith($SharingFields(OdbPath.of<Sharing>()));
+  OdbQuery<Sharing, $SharingFields<Sharing>> get query => queryWith($SharingFields(OdbPath.of<Sharing>()));
   OdbQuery<Sharing, $SharingFields<Sharing>> where(
     OdbCondition<Sharing> Function($SharingFields<Sharing> fields) condition,
   ) => query.where(condition);
@@ -278,11 +268,9 @@ extension $StylesOfOptional on OptionalObjectOdb<Styles> {
 
 extension $StylesOfList on ListOdb<Styles> {
   void add(StylesOf entry) => addModel(entry.toModel());
-  void addAll(Iterable<StylesOf> entries) =>
-      addAllModels([for (final entry in entries) entry.toModel()]);
+  void addAll(Iterable<StylesOf> entries) => addAllModels([for (final entry in entries) entry.toModel()]);
   void insert(int index, StylesOf entry) => insertModel(index, entry.toModel());
-  void set(Iterable<StylesOf> entries) =>
-      setModels([for (final entry in entries) entry.toModel()]);
+  void set(Iterable<StylesOf> entries) => setModels([for (final entry in entries) entry.toModel()]);
 }
 
 extension $StylesOfMap<K> on MapOdb<K, Styles> {
@@ -300,8 +288,7 @@ final class $StylesFields<R extends Object> {
 }
 
 extension $StylesQueries on FilesOdb<Styles> {
-  OdbQuery<Styles, $StylesFields<Styles>> get query =>
-      queryWith($StylesFields(OdbPath.of<Styles>()));
+  OdbQuery<Styles, $StylesFields<Styles>> get query => queryWith($StylesFields(OdbPath.of<Styles>()));
   OdbQuery<Styles, $StylesFields<Styles>> where(
     OdbCondition<Styles> Function($StylesFields<Styles> fields) condition,
   ) => query.where(condition);
@@ -329,8 +316,7 @@ final OdbModelType<ColorStyle> _$ColorStyleType = OdbModelType(
   ],
   rootName: 'colorStyle',
 );
-ColorStyle readColorStyle(XmlElement element) =>
-    readXmlModel(_$ColorStyleType, element);
+ColorStyle readColorStyle(XmlElement element) => readXmlModel(_$ColorStyleType, element);
 
 extension $ColorStyleOdb on ColorStyle {
   static OdbModelType<ColorStyle> get odbType => _$ColorStyleType;
@@ -356,12 +342,9 @@ extension $ColorStyleOfOptional on OptionalObjectOdb<ColorStyle> {
 
 extension $ColorStyleOfList on ListOdb<ColorStyle> {
   void add(ColorStyleOf entry) => addModel(entry.toModel());
-  void addAll(Iterable<ColorStyleOf> entries) =>
-      addAllModels([for (final entry in entries) entry.toModel()]);
-  void insert(int index, ColorStyleOf entry) =>
-      insertModel(index, entry.toModel());
-  void set(Iterable<ColorStyleOf> entries) =>
-      setModels([for (final entry in entries) entry.toModel()]);
+  void addAll(Iterable<ColorStyleOf> entries) => addAllModels([for (final entry in entries) entry.toModel()]);
+  void insert(int index, ColorStyleOf entry) => insertModel(index, entry.toModel());
+  void set(Iterable<ColorStyleOf> entries) => setModels([for (final entry in entries) entry.toModel()]);
 }
 
 extension $ColorStyleOfMap<K> on MapOdb<K, ColorStyle> {
@@ -389,8 +372,7 @@ extension $ColorStyleQueries on FilesOdb<ColorStyle> {
   OdbQuery<ColorStyle, $ColorStyleFields<ColorStyle>> get query =>
       queryWith($ColorStyleFields(OdbPath.of<ColorStyle>()));
   OdbQuery<ColorStyle, $ColorStyleFields<ColorStyle>> where(
-    OdbCondition<ColorStyle> Function($ColorStyleFields<ColorStyle> fields)
-    condition,
+    OdbCondition<ColorStyle> Function($ColorStyleFields<ColorStyle> fields) condition,
   ) => query.where(condition);
   OdbQuery<ColorStyle, $ColorStyleFields<ColorStyle>> orderBy(
     OdbOrder<ColorStyle> Function($ColorStyleFields<ColorStyle> fields) order,
@@ -435,8 +417,7 @@ final OdbModelType<TextStyle> _$TextStyleType = OdbModelType(
   ],
   rootName: 'textStyle',
 );
-TextStyle readTextStyle(XmlElement element) =>
-    readXmlModel(_$TextStyleType, element);
+TextStyle readTextStyle(XmlElement element) => readXmlModel(_$TextStyleType, element);
 
 extension $TextStyleOdb on TextStyle {
   static OdbModelType<TextStyle> get odbType => _$TextStyleType;
@@ -474,12 +455,9 @@ extension $TextStyleOfOptional on OptionalObjectOdb<TextStyle> {
 
 extension $TextStyleOfList on ListOdb<TextStyle> {
   void add(TextStyleOf entry) => addModel(entry.toModel());
-  void addAll(Iterable<TextStyleOf> entries) =>
-      addAllModels([for (final entry in entries) entry.toModel()]);
-  void insert(int index, TextStyleOf entry) =>
-      insertModel(index, entry.toModel());
-  void set(Iterable<TextStyleOf> entries) =>
-      setModels([for (final entry in entries) entry.toModel()]);
+  void addAll(Iterable<TextStyleOf> entries) => addAllModels([for (final entry in entries) entry.toModel()]);
+  void insert(int index, TextStyleOf entry) => insertModel(index, entry.toModel());
+  void set(Iterable<TextStyleOf> entries) => setModels([for (final entry in entries) entry.toModel()]);
 }
 
 extension $TextStyleOfMap<K> on MapOdb<K, TextStyle> {
@@ -516,11 +494,9 @@ final class $TextStyleFields<R extends Object> {
 }
 
 extension $TextStyleQueries on FilesOdb<TextStyle> {
-  OdbQuery<TextStyle, $TextStyleFields<TextStyle>> get query =>
-      queryWith($TextStyleFields(OdbPath.of<TextStyle>()));
+  OdbQuery<TextStyle, $TextStyleFields<TextStyle>> get query => queryWith($TextStyleFields(OdbPath.of<TextStyle>()));
   OdbQuery<TextStyle, $TextStyleFields<TextStyle>> where(
-    OdbCondition<TextStyle> Function($TextStyleFields<TextStyle> fields)
-    condition,
+    OdbCondition<TextStyle> Function($TextStyleFields<TextStyle> fields) condition,
   ) => query.where(condition);
   OdbQuery<TextStyle, $TextStyleFields<TextStyle>> orderBy(
     OdbOrder<TextStyle> Function($TextStyleFields<TextStyle> fields) order,
@@ -551,8 +527,7 @@ final OdbModelType<Component> _$ComponentType = OdbModelType(
   ],
   rootName: 'component',
 );
-Component readComponent(XmlElement element) =>
-    readXmlModel(_$ComponentType, element);
+Component readComponent(XmlElement element) => readXmlModel(_$ComponentType, element);
 
 extension $ComponentOdb on Component {
   static OdbModelType<Component> get odbType => _$ComponentType;
@@ -580,12 +555,9 @@ extension $ComponentOfOptional on OptionalObjectOdb<Component> {
 
 extension $ComponentOfList on ListOdb<Component> {
   void add(ComponentOf entry) => addModel(entry.toModel());
-  void addAll(Iterable<ComponentOf> entries) =>
-      addAllModels([for (final entry in entries) entry.toModel()]);
-  void insert(int index, ComponentOf entry) =>
-      insertModel(index, entry.toModel());
-  void set(Iterable<ComponentOf> entries) =>
-      setModels([for (final entry in entries) entry.toModel()]);
+  void addAll(Iterable<ComponentOf> entries) => addAllModels([for (final entry in entries) entry.toModel()]);
+  void insert(int index, ComponentOf entry) => insertModel(index, entry.toModel());
+  void set(Iterable<ComponentOf> entries) => setModels([for (final entry in entries) entry.toModel()]);
 }
 
 extension $ComponentOfMap<K> on MapOdb<K, Component> {
@@ -616,11 +588,9 @@ final class $ComponentFields<R extends Object> {
 }
 
 extension $ComponentQueries on FilesOdb<Component> {
-  OdbQuery<Component, $ComponentFields<Component>> get query =>
-      queryWith($ComponentFields(OdbPath.of<Component>()));
+  OdbQuery<Component, $ComponentFields<Component>> get query => queryWith($ComponentFields(OdbPath.of<Component>()));
   OdbQuery<Component, $ComponentFields<Component>> where(
-    OdbCondition<Component> Function($ComponentFields<Component> fields)
-    condition,
+    OdbCondition<Component> Function($ComponentFields<Component> fields) condition,
   ) => query.where(condition);
   OdbQuery<Component, $ComponentFields<Component>> orderBy(
     OdbOrder<Component> Function($ComponentFields<Component> fields) order,
@@ -815,11 +785,9 @@ extension $LayerOfOptional on OptionalObjectOdb<Layer> {
 
 extension $LayerOfList on ListOdb<Layer> {
   void add(LayerOf entry) => addModel(entry.toModel());
-  void addAll(Iterable<LayerOf> entries) =>
-      addAllModels([for (final entry in entries) entry.toModel()]);
+  void addAll(Iterable<LayerOf> entries) => addAllModels([for (final entry in entries) entry.toModel()]);
   void insert(int index, LayerOf entry) => insertModel(index, entry.toModel());
-  void set(Iterable<LayerOf> entries) =>
-      setModels([for (final entry in entries) entry.toModel()]);
+  void set(Iterable<LayerOf> entries) => setModels([for (final entry in entries) entry.toModel()]);
 }
 
 extension $LayerOfMap<K> on MapOdb<K, Layer> {
@@ -889,8 +857,7 @@ final class $LayerFields<R extends Object> {
 }
 
 extension $LayerQueries on FilesOdb<Layer> {
-  OdbQuery<Layer, $LayerFields<Layer>> get query =>
-      queryWith($LayerFields(OdbPath.of<Layer>()));
+  OdbQuery<Layer, $LayerFields<Layer>> get query => queryWith($LayerFields(OdbPath.of<Layer>()));
   OdbQuery<Layer, $LayerFields<Layer>> where(
     OdbCondition<Layer> Function($LayerFields<Layer> fields) condition,
   ) => query.where(condition);
@@ -977,11 +944,9 @@ extension $FillOfOptional on OptionalObjectOdb<Fill> {
 
 extension $FillOfList on ListOdb<Fill> {
   void add(FillOf entry) => addModel(entry.toModel());
-  void addAll(Iterable<FillOf> entries) =>
-      addAllModels([for (final entry in entries) entry.toModel()]);
+  void addAll(Iterable<FillOf> entries) => addAllModels([for (final entry in entries) entry.toModel()]);
   void insert(int index, FillOf entry) => insertModel(index, entry.toModel());
-  void set(Iterable<FillOf> entries) =>
-      setModels([for (final entry in entries) entry.toModel()]);
+  void set(Iterable<FillOf> entries) => setModels([for (final entry in entries) entry.toModel()]);
 }
 
 extension $FillOfMap<K> on MapOdb<K, Fill> {
@@ -1013,8 +978,7 @@ final class $FillFields<R extends Object> {
 }
 
 extension $FillQueries on FilesOdb<Fill> {
-  OdbQuery<Fill, $FillFields<Fill>> get query =>
-      queryWith($FillFields(OdbPath.of<Fill>()));
+  OdbQuery<Fill, $FillFields<Fill>> get query => queryWith($FillFields(OdbPath.of<Fill>()));
   OdbQuery<Fill, $FillFields<Fill>> where(
     OdbCondition<Fill> Function($FillFields<Fill> fields) condition,
   ) => query.where(condition);
@@ -1068,11 +1032,9 @@ extension $StrokeOfOptional on OptionalObjectOdb<Stroke> {
 
 extension $StrokeOfList on ListOdb<Stroke> {
   void add(StrokeOf entry) => addModel(entry.toModel());
-  void addAll(Iterable<StrokeOf> entries) =>
-      addAllModels([for (final entry in entries) entry.toModel()]);
+  void addAll(Iterable<StrokeOf> entries) => addAllModels([for (final entry in entries) entry.toModel()]);
   void insert(int index, StrokeOf entry) => insertModel(index, entry.toModel());
-  void set(Iterable<StrokeOf> entries) =>
-      setModels([for (final entry in entries) entry.toModel()]);
+  void set(Iterable<StrokeOf> entries) => setModels([for (final entry in entries) entry.toModel()]);
 }
 
 extension $StrokeOfMap<K> on MapOdb<K, Stroke> {
@@ -1098,8 +1060,7 @@ final class $StrokeFields<R extends Object> {
 }
 
 extension $StrokeQueries on FilesOdb<Stroke> {
-  OdbQuery<Stroke, $StrokeFields<Stroke>> get query =>
-      queryWith($StrokeFields(OdbPath.of<Stroke>()));
+  OdbQuery<Stroke, $StrokeFields<Stroke>> get query => queryWith($StrokeFields(OdbPath.of<Stroke>()));
   OdbQuery<Stroke, $StrokeFields<Stroke>> where(
     OdbCondition<Stroke> Function($StrokeFields<Stroke> fields) condition,
   ) => query.where(condition);
@@ -1141,8 +1102,7 @@ final OdbModelType<TextContent> _$TextContentType = OdbModelType(
   ],
   rootName: 'textContent',
 );
-TextContent readTextContent(XmlElement element) =>
-    readXmlModel(_$TextContentType, element);
+TextContent readTextContent(XmlElement element) => readXmlModel(_$TextContentType, element);
 
 extension $TextContentOdb on TextContent {
   static OdbModelType<TextContent> get odbType => _$TextContentType;
@@ -1177,12 +1137,9 @@ extension $TextContentOfOptional on OptionalObjectOdb<TextContent> {
 
 extension $TextContentOfList on ListOdb<TextContent> {
   void add(TextContentOf entry) => addModel(entry.toModel());
-  void addAll(Iterable<TextContentOf> entries) =>
-      addAllModels([for (final entry in entries) entry.toModel()]);
-  void insert(int index, TextContentOf entry) =>
-      insertModel(index, entry.toModel());
-  void set(Iterable<TextContentOf> entries) =>
-      setModels([for (final entry in entries) entry.toModel()]);
+  void addAll(Iterable<TextContentOf> entries) => addAllModels([for (final entry in entries) entry.toModel()]);
+  void insert(int index, TextContentOf entry) => insertModel(index, entry.toModel());
+  void set(Iterable<TextContentOf> entries) => setModels([for (final entry in entries) entry.toModel()]);
 }
 
 extension $TextContentOfMap<K> on MapOdb<K, TextContent> {
@@ -1223,12 +1180,10 @@ extension $TextContentQueries on FilesOdb<TextContent> {
   OdbQuery<TextContent, $TextContentFields<TextContent>> get query =>
       queryWith($TextContentFields(OdbPath.of<TextContent>()));
   OdbQuery<TextContent, $TextContentFields<TextContent>> where(
-    OdbCondition<TextContent> Function($TextContentFields<TextContent> fields)
-    condition,
+    OdbCondition<TextContent> Function($TextContentFields<TextContent> fields) condition,
   ) => query.where(condition);
   OdbQuery<TextContent, $TextContentFields<TextContent>> orderBy(
-    OdbOrder<TextContent> Function($TextContentFields<TextContent> fields)
-    order,
+    OdbOrder<TextContent> Function($TextContentFields<TextContent> fields) order,
   ) => query.orderBy(order);
 }
 
@@ -1257,8 +1212,7 @@ final OdbModelType<AutoLayout> _$AutoLayoutType = OdbModelType(
   ],
   rootName: 'autoLayout',
 );
-AutoLayout readAutoLayout(XmlElement element) =>
-    readXmlModel(_$AutoLayoutType, element);
+AutoLayout readAutoLayout(XmlElement element) => readXmlModel(_$AutoLayoutType, element);
 
 extension $AutoLayoutOdb on AutoLayout {
   static OdbModelType<AutoLayout> get odbType => _$AutoLayoutType;
@@ -1290,12 +1244,9 @@ extension $AutoLayoutOfOptional on OptionalObjectOdb<AutoLayout> {
 
 extension $AutoLayoutOfList on ListOdb<AutoLayout> {
   void add(AutoLayoutOf entry) => addModel(entry.toModel());
-  void addAll(Iterable<AutoLayoutOf> entries) =>
-      addAllModels([for (final entry in entries) entry.toModel()]);
-  void insert(int index, AutoLayoutOf entry) =>
-      insertModel(index, entry.toModel());
-  void set(Iterable<AutoLayoutOf> entries) =>
-      setModels([for (final entry in entries) entry.toModel()]);
+  void addAll(Iterable<AutoLayoutOf> entries) => addAllModels([for (final entry in entries) entry.toModel()]);
+  void insert(int index, AutoLayoutOf entry) => insertModel(index, entry.toModel());
+  void set(Iterable<AutoLayoutOf> entries) => setModels([for (final entry in entries) entry.toModel()]);
 }
 
 extension $AutoLayoutOfMap<K> on MapOdb<K, AutoLayout> {
@@ -1311,13 +1262,12 @@ extension $AutoLayoutOfMapEntry<K> on MapOdbEntry<K, AutoLayout> {
 final class $AutoLayoutFields<R extends Object> {
   const $AutoLayoutFields(this._path);
   final OdbPath<R, AutoLayout> _path;
-  OdbEnumColumn<R, LayoutDirection> get direction =>
-      OdbEnumColumn<R, LayoutDirection>(
-        _path.field(
-          'direction',
-          holderOf: (AutoLayout model) => model.direction,
-        ),
-      );
+  OdbEnumColumn<R, LayoutDirection> get direction => OdbEnumColumn<R, LayoutDirection>(
+    _path.field(
+      'direction',
+      holderOf: (AutoLayout model) => model.direction,
+    ),
+  );
   OdbSortedColumn<R, double> get gap => OdbSortedColumn<R, double>(
     _path.field('gap', holderOf: (AutoLayout model) => model.gap),
     compare: Comparable.compare,
@@ -1332,8 +1282,7 @@ extension $AutoLayoutQueries on FilesOdb<AutoLayout> {
   OdbQuery<AutoLayout, $AutoLayoutFields<AutoLayout>> get query =>
       queryWith($AutoLayoutFields(OdbPath.of<AutoLayout>()));
   OdbQuery<AutoLayout, $AutoLayoutFields<AutoLayout>> where(
-    OdbCondition<AutoLayout> Function($AutoLayoutFields<AutoLayout> fields)
-    condition,
+    OdbCondition<AutoLayout> Function($AutoLayoutFields<AutoLayout> fields) condition,
   ) => query.where(condition);
   OdbQuery<AutoLayout, $AutoLayoutFields<AutoLayout>> orderBy(
     OdbOrder<AutoLayout> Function($AutoLayoutFields<AutoLayout> fields) order,
@@ -1385,11 +1334,9 @@ extension $CanvasOfOptional on OptionalObjectOdb<Canvas> {
 
 extension $CanvasOfList on ListOdb<Canvas> {
   void add(CanvasOf entry) => addModel(entry.toModel());
-  void addAll(Iterable<CanvasOf> entries) =>
-      addAllModels([for (final entry in entries) entry.toModel()]);
+  void addAll(Iterable<CanvasOf> entries) => addAllModels([for (final entry in entries) entry.toModel()]);
   void insert(int index, CanvasOf entry) => insertModel(index, entry.toModel());
-  void set(Iterable<CanvasOf> entries) =>
-      setModels([for (final entry in entries) entry.toModel()]);
+  void set(Iterable<CanvasOf> entries) => setModels([for (final entry in entries) entry.toModel()]);
 }
 
 extension $CanvasOfMap<K> on MapOdb<K, Canvas> {
@@ -1411,8 +1358,7 @@ final class $CanvasFields<R extends Object> {
 }
 
 extension $CanvasQueries on FilesOdb<Canvas> {
-  OdbQuery<Canvas, $CanvasFields<Canvas>> get query =>
-      queryWith($CanvasFields(OdbPath.of<Canvas>()));
+  OdbQuery<Canvas, $CanvasFields<Canvas>> get query => queryWith($CanvasFields(OdbPath.of<Canvas>()));
   OdbQuery<Canvas, $CanvasFields<Canvas>> where(
     OdbCondition<Canvas> Function($CanvasFields<Canvas> fields) condition,
   ) => query.where(condition);
@@ -1524,12 +1470,9 @@ extension $CommentOfOptional on OptionalObjectOdb<Comment> {
 
 extension $CommentOfList on ListOdb<Comment> {
   void add(CommentOf entry) => addModel(entry.toModel());
-  void addAll(Iterable<CommentOf> entries) =>
-      addAllModels([for (final entry in entries) entry.toModel()]);
-  void insert(int index, CommentOf entry) =>
-      insertModel(index, entry.toModel());
-  void set(Iterable<CommentOf> entries) =>
-      setModels([for (final entry in entries) entry.toModel()]);
+  void addAll(Iterable<CommentOf> entries) => addAllModels([for (final entry in entries) entry.toModel()]);
+  void insert(int index, CommentOf entry) => insertModel(index, entry.toModel());
+  void set(Iterable<CommentOf> entries) => setModels([for (final entry in entries) entry.toModel()]);
 }
 
 extension $CommentOfMap<K> on MapOdb<K, Comment> {
@@ -1572,8 +1515,7 @@ final class $CommentFields<R extends Object> {
 }
 
 extension $CommentQueries on FilesOdb<Comment> {
-  OdbQuery<Comment, $CommentFields<Comment>> get query =>
-      queryWith($CommentFields(OdbPath.of<Comment>()));
+  OdbQuery<Comment, $CommentFields<Comment>> get query => queryWith($CommentFields(OdbPath.of<Comment>()));
   OdbQuery<Comment, $CommentFields<Comment>> where(
     OdbCondition<Comment> Function($CommentFields<Comment> fields) condition,
   ) => query.where(condition);
@@ -1634,11 +1576,9 @@ extension $ReplyOfOptional on OptionalObjectOdb<Reply> {
 
 extension $ReplyOfList on ListOdb<Reply> {
   void add(ReplyOf entry) => addModel(entry.toModel());
-  void addAll(Iterable<ReplyOf> entries) =>
-      addAllModels([for (final entry in entries) entry.toModel()]);
+  void addAll(Iterable<ReplyOf> entries) => addAllModels([for (final entry in entries) entry.toModel()]);
   void insert(int index, ReplyOf entry) => insertModel(index, entry.toModel());
-  void set(Iterable<ReplyOf> entries) =>
-      setModels([for (final entry in entries) entry.toModel()]);
+  void set(Iterable<ReplyOf> entries) => setModels([for (final entry in entries) entry.toModel()]);
 }
 
 extension $ReplyOfMap<K> on MapOdb<K, Reply> {
@@ -1667,8 +1607,7 @@ final class $ReplyFields<R extends Object> {
 }
 
 extension $ReplyQueries on FilesOdb<Reply> {
-  OdbQuery<Reply, $ReplyFields<Reply>> get query =>
-      queryWith($ReplyFields(OdbPath.of<Reply>()));
+  OdbQuery<Reply, $ReplyFields<Reply>> get query => queryWith($ReplyFields(OdbPath.of<Reply>()));
   OdbQuery<Reply, $ReplyFields<Reply>> where(
     OdbCondition<Reply> Function($ReplyFields<Reply> fields) condition,
   ) => query.where(condition);
@@ -1751,8 +1690,7 @@ extension $DesignFileTree on DesignFile {
   Stream<DesignFileContent> get stream => (this as $DesignFile)._watch.stream;
   OdbExists get isExists => (this as $DesignFile)._exists;
   OdbFlag get isInitialized => (this as $DesignFile)._slot.isInitialized;
-  Stream<OdbSaveState> get saveState =>
-      (this as $DesignFile)._root.autosave.states;
+  Stream<OdbSaveState> get saveState => (this as $DesignFile)._root.autosave.states;
   Future<void> flush() => (this as $DesignFile)._root.autosave.flush();
   Future<R> transaction<R>(Future<R> Function(DesignFile tx) body) =>
       (this as $DesignFile)._root.transaction(() => body(this));
@@ -1762,11 +1700,13 @@ extension $DesignFileTree on DesignFile {
     required String path,
     String? privateKey,
     OdbWriter? writer,
+    OdbStorage storage = const OdbStorage.folder(),
     List<OdbMigration<DesignFileContent>> migrations = const [],
   }) => (this as $DesignFile)._slot.initialize(
     path: path,
     privateKey: privateKey,
     writer: writer,
+    storage: storage,
     migrations: migrations,
     readContent: (snapshot) {
       final tree = this as $DesignFile;
@@ -1774,8 +1714,7 @@ extension $DesignFileTree on DesignFile {
       snapshot.collectWith((write) => content._writeTo(tree, write));
       return content;
     },
-    sealing: (keys) =>
-        OdbTreeCrypto(keys, (this as $DesignFile).treeSealedFiles),
+    sealing: (keys) => OdbTreeCrypto(keys, (this as $DesignFile).treeSealedFiles),
   );
   OdbLayout get layout => const OdbLayout([
     OdbLayoutFile('crypto.xml', 'OdbCrypto', isOptional: true),
@@ -1803,28 +1742,29 @@ extension $DesignFileTree on DesignFile {
     required DesignSystemOf system,
     SharingOf? sharing,
     List<PageOf> pages = const [],
-  }) =>
-      createFiles((this as $DesignFile)._root, (this as $DesignFile)._folder, [
-        OdbNewFile(this.document, document.toModel()),
-        OdbNewFile(this.system.styles, system.styles.toModel()),
-        for (final systemComponentsEntry in system.components)
-          OdbNewFile(
-            this.system.components[systemComponentsEntry.key],
-            systemComponentsEntry.value.toModel(),
-          ),
-        if (sharing case final sharing?)
-          OdbNewFile(this.sharing, sharing.toModel()),
-        for (final pagesEntry in pages) ...[
-          OdbNewFile(page(pagesEntry.key).canvas, pagesEntry.canvas.toModel()),
-          for (final pagesCommentsEntry in pagesEntry.comments)
-            OdbNewFile(
-              page(pagesEntry.key).comments[pagesCommentsEntry.key],
-              pagesCommentsEntry.value.toModel(),
-            ),
-        ],
-      ]);
+  }) => createFiles((this as $DesignFile)._root, (this as $DesignFile)._folder, [
+    OdbNewFile(this.document, document.toModel()),
+    OdbNewFile(this.system.styles, system.styles.toModel()),
+    for (final systemComponentsEntry in system.components)
+      OdbNewFile(
+        this.system.components[systemComponentsEntry.key],
+        systemComponentsEntry.value.toModel(),
+      ),
+    if (sharing case final sharing?) OdbNewFile(this.sharing, sharing.toModel()),
+    for (final pagesEntry in pages) ...[
+      OdbNewFile(page(pagesEntry.key).canvas, pagesEntry.canvas.toModel()),
+      for (final pagesCommentsEntry in pagesEntry.comments)
+        OdbNewFile(
+          page(pagesEntry.key).comments[pagesCommentsEntry.key],
+          pagesCommentsEntry.value.toModel(),
+        ),
+    ],
+  ]);
   List<String> check() => [
-    for (final path in layout.unknownFiles((this as $DesignFile)._folder))
+    for (final path in (this as $DesignFile)._root.unknownFiles(
+      layout,
+      (this as $DesignFile)._folder,
+    ))
       '$path is read by no part of the tree.',
   ];
   Future<void> exportXml({required String path}) => exportFiles(
@@ -1934,8 +1874,7 @@ extension $DesignSystemTree on DesignSystem {
   DesignSystemContent getSync() => (this as $DesignSystem)._read();
   Future<DesignSystemContent> get() async => getSync();
   DesignSystemContent get value => (this as $DesignSystem)._watch.value;
-  Stream<DesignSystemContent> get stream =>
-      (this as $DesignSystem)._watch.stream;
+  Stream<DesignSystemContent> get stream => (this as $DesignSystem)._watch.stream;
   OdbExists get isExists => (this as $DesignSystem)._exists;
   OdbLayout get layout => const OdbLayout([
     OdbLayoutFile('styles.xml', 'Styles'),
@@ -1957,7 +1896,10 @@ extension $DesignSystemTree on DesignSystem {
     ],
   );
   List<String> check() => [
-    for (final path in layout.unknownFiles((this as $DesignSystem)._folder))
+    for (final path in (this as $DesignSystem)._root.unknownFiles(
+      layout,
+      (this as $DesignSystem)._folder,
+    ))
       '$path is read by no part of the tree.',
   ];
   Future<void> exportXml({required String path}) => exportFiles(
@@ -1979,8 +1921,7 @@ final class DesignSystemContent {
     DesignSystem tree,
     OdbSnapshot snapshot,
   ) {
-    final content = DesignSystemContent()
-      ..styles.setModel(snapshot.read(tree.styles));
+    final content = DesignSystemContent()..styles.setModel(snapshot.read(tree.styles));
     for (final key in snapshot.keysOf(tree.components, tree.components.keys)) {
       if (snapshot.read(tree.components[key]) case final model?) {
         content._components.put(key, model);
@@ -2082,7 +2023,10 @@ extension $PageTree on Page {
       ),
   ]);
   List<String> check() => [
-    for (final path in layout.unknownFiles((this as $Page)._folder))
+    for (final path in (this as $Page)._root.unknownFiles(
+      layout,
+      (this as $Page)._folder,
+    ))
       '$path is read by no part of the tree.',
   ];
   Future<void> exportXml({required String path}) => exportFiles(

@@ -327,11 +327,13 @@ extension $CatalogTree on Catalog {
     required String path,
     String? privateKey,
     OdbWriter? writer,
+    OdbStorage storage = const OdbStorage.folder(),
     List<OdbMigration<CatalogContent>> migrations = const [],
   }) => (this as $Catalog)._slot.initialize(
     path: path,
     privateKey: privateKey,
     writer: writer,
+    storage: storage,
     migrations: migrations,
     readContent: (snapshot) {
       final tree = this as $Catalog;
@@ -358,7 +360,11 @@ extension $CatalogTree on Catalog {
         for (final novelsEntry in novels) OdbNewFile(this.novels[novelsEntry.key], novelsEntry.value.toModel()),
       ]);
   List<String> check() => [
-    for (final path in layout.unknownFiles((this as $Catalog)._folder)) '$path is read by no part of the tree.',
+    for (final path in (this as $Catalog)._root.unknownFiles(
+      layout,
+      (this as $Catalog)._folder,
+    ))
+      '$path is read by no part of the tree.',
   ];
   Future<void> exportXml({required String path}) => exportFiles(
     (this as $Catalog).treeFiles(),

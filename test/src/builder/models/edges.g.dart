@@ -782,11 +782,13 @@ extension $EdgesTree on Edges {
     required String path,
     String? privateKey,
     OdbWriter? writer,
+    OdbStorage storage = const OdbStorage.folder(),
     List<OdbMigration<EdgesContent>> migrations = const [],
   }) => (this as $Edges)._slot.initialize(
     path: path,
     privateKey: privateKey,
     writer: writer,
+    storage: storage,
     migrations: migrations,
     readContent: (snapshot) {
       final tree = this as $Edges;
@@ -823,7 +825,11 @@ extension $EdgesTree on Edges {
     for (final keyedEntry in keyed) OdbNewFile(this.keyed[keyedEntry.key], keyedEntry.value.toModel()),
   ]);
   List<String> check() => [
-    for (final path in layout.unknownFiles((this as $Edges)._folder)) '$path is read by no part of the tree.',
+    for (final path in (this as $Edges)._root.unknownFiles(
+      layout,
+      (this as $Edges)._folder,
+    ))
+      '$path is read by no part of the tree.',
   ];
   Future<void> exportXml({required String path}) => exportFiles(
     (this as $Edges).treeFiles(),

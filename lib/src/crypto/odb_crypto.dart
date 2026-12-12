@@ -82,8 +82,8 @@ final class OdbCrypto {
   /// The keys of a tree, holding [privateKey] when given.
   OdbCrypto({String? privateKey}) : this._(_KeyState(privateKey), null);
 
-  /// The keys of [_state] for the tree of [_folder].
-  OdbCrypto._(this._state, this._folder);
+  /// The keys of [_state] whose public keys [_ring] keeps.
+  OdbCrypto._(this._state, this._ring);
 
   /// The name of the file that held the public key of a tree made before
   /// the ring, at the root of its folder.
@@ -96,9 +96,9 @@ final class OdbCrypto {
   /// The private key and the callback, shared by every tree the keys go to.
   final _KeyState _state;
 
-  /// The folder of the tree whose ring holds the public keys, or `null`
-  /// before a tree takes these keys.
-  final String? _folder;
+  /// Where the public keys of the tree live, or `null` before a tree takes
+  /// these keys.
+  final OdbKeyRing? _ring;
 
   /// The private key held, given by [initialize] or by a rotation, or
   /// `null`.
@@ -131,19 +131,19 @@ final class OdbCrypto {
     return true;
   }
 
-  /// These keys for the tree at [folder], unless a tree took them already:
-  /// the folders of a tree share the public key of its root.
+  /// These keys for the tree at [folder], their ring kept in files there,
+  /// unless a tree took them already: the folders of a tree share the
+  /// public key of its root.
   @internal
-  OdbCrypto boundTo(String folder) => _folder == null ? OdbCrypto._(_state, folder) : this;
+  OdbCrypto boundTo(String folder) => boundToRing(OdbFolderRing(folder));
 
-  /// The file that held the public key of a tree made before the ring.
-  File get _file => File(p.join(_folder!, keyFile));
+  /// These keys for a tree whose public keys [ring] keeps, unless a tree
+  /// took them already.
+  @internal
+  OdbCrypto boundToRing(OdbKeyRing ring) => _ring == null ? OdbCrypto._(_state, ring) : this;
 
-  /// The folder of the ring.
-  Directory get _ring => Directory(p.joinAll([_folder!, ...p.posix.split(keysFolder)]));
-
-  /// The lock file of the keys ([WriteLock.fileOf]).
-  String get _lockPath => WriteLock.fileOf(_folder!, name: 'crypto');
+  /// The lock of the keys.
+  String get _lockPath => _ring!.lockPath;
 
   /// Every public key of the ring, the current one last: by their stamps,
   /// then by their texts, which two clones order alike.
@@ -151,16 +151,7 @@ final class OdbCrypto {
   /// Throws a [FormatException] when a file of the ring, or `crypto.xml`,
   /// holds no public key.
   @internal
-  List<OdbTreeKey> get keys {
-    final keys = <OdbTreeKey>[
-      if (_file.existsSync()) OdbTreeKey.read(_file.readAsStringSync(), name: keyFile),
-      if (_ring.existsSync())
-        for (final entity in _ring.listSync())
-          if (entity is File && entity.path.endsWith('.xml') && !p.basename(entity.path).startsWith('.'))
-            OdbTreeKey.read(entity.readAsStringSync(), name: p.basename(entity.path)),
-    ];
-    return keys..sort();
-  }
+  List<OdbTreeKey> get keys => _ring!.read()..sort();
 
   /// The public key that seals every new value, the one of the latest
   /// stamp in the ring, or `null` when the ring is empty.
@@ -249,8 +240,7 @@ final class OdbCrypto {
   /// private key, which a reset does once every sealed value is gone.
   @internal
   Future<void> forget() => WriteLock(_lockPath).hold(() {
-    if (_file.existsSync()) _file.deleteSync();
-    if (_ring.existsSync()) _ring.deleteSync(recursive: true);
+    _ring!.clear();
     _state.privateKey = null;
   });
 
@@ -268,8 +258,69 @@ final class OdbCrypto {
   @internal
   void drop() => _state.privateKey = null;
 
-  /// Writes the file of [key] into the ring.
-  void _write(OdbTreeKey key) => writeFileAtomically(File(p.join(_ring.path, key.fileName)), key.text);
+  /// Writes [key] into the ring.
+  void _write(OdbTreeKey key) => _ring!.write(key);
+}
+
+/// Where the public keys of a tree live: files of a folder, or lines of a
+/// tree file.
+///
+/// Every key is added on its own and none is ever changed, so that two
+/// clones that add a key each merge without a conflict.
+@internal
+abstract interface class OdbKeyRing {
+  /// The lock every change of the keys takes.
+  String get lockPath;
+
+  /// Every key of the ring, in no order.
+  ///
+  /// Throws a [FormatException] when a key holds no public key.
+  List<OdbTreeKey> read();
+
+  /// Adds [key] to the ring.
+  void write(OdbTreeKey key);
+
+  /// Removes every key of the ring.
+  void clear();
+}
+
+/// The ring of a tree kept in a folder: one file per key in
+/// `.opaldb/keys/`, and `crypto.xml` at the root for a tree made before the
+/// ring.
+@internal
+final class OdbFolderRing implements OdbKeyRing {
+  /// The ring of the tree in [folder].
+  OdbFolderRing(this.folder);
+
+  /// The folder of the tree.
+  final String folder;
+
+  /// The file that held the public key of a tree made before the ring.
+  File get _file => File(p.join(folder, OdbCrypto.keyFile));
+
+  /// The folder of the ring.
+  Directory get _keys => Directory(p.joinAll([folder, ...p.posix.split(OdbCrypto.keysFolder)]));
+
+  @override
+  String get lockPath => WriteLock.fileOf(folder, name: 'crypto');
+
+  @override
+  List<OdbTreeKey> read() => [
+    if (_file.existsSync()) OdbTreeKey.read(_file.readAsStringSync(), name: OdbCrypto.keyFile),
+    if (_keys.existsSync())
+      for (final entity in _keys.listSync())
+        if (entity is File && entity.path.endsWith('.xml') && !p.basename(entity.path).startsWith('.'))
+          OdbTreeKey.read(entity.readAsStringSync(), name: p.basename(entity.path)),
+  ];
+
+  @override
+  void write(OdbTreeKey key) => writeFileAtomically(File(p.join(_keys.path, key.fileName)), key.text);
+
+  @override
+  void clear() {
+    if (_file.existsSync()) _file.deleteSync();
+    if (_keys.existsSync()) _keys.deleteSync(recursive: true);
+  }
 }
 
 /// One public key of the ring of a tree, and the stamp of the rotation that

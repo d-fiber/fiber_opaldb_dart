@@ -37,16 +37,20 @@ import '../crypto/odb_crypto.dart';
 import '../identity/odb_writer.dart';
 import '../journal/journal_watch.dart';
 import '../journal/node_store.dart';
+import '../journal/tree_file.dart';
 import '../nodes/ops/node_anchor.dart';
 import '../nodes/ops/node_op.dart';
 import '../nodes/view/node_view.dart';
 import '../xml/reading.dart';
+import 'file_key_ring.dart';
 import 'file_watch.dart';
 import 'odb_autosave.dart';
 import 'odb_closed_error.dart';
+import 'odb_layout.dart';
 import 'odb_migration.dart';
 import 'odb_repair.dart';
 import 'odb_snapshot.dart';
+import 'odb_storage.dart';
 import 'write_lock.dart';
 
 /// The place of a tree before and after `initialize`: the root it was given,
@@ -156,10 +160,18 @@ final class OdbTreeSlot {
     required String path,
     String? privateKey,
     OdbWriter? writer,
+    OdbStorage storage = const OdbStorage.folder(),
     List<OdbMigration<C>> migrations = const [],
     C Function(OdbSnapshot snapshot)? readContent,
     OdbTreeCrypto Function(OdbCrypto keys)? sealing,
   }) async {
+    if (!TreeFile.isSection(storage.section)) {
+      throw ArgumentError.value(
+        storage.section,
+        'storage',
+        'names no section: 1 to 64 lowercase letters, digits, ".", "_" or "-", starting with a letter or a digit',
+      );
+    }
     final steps = [...migrations]..sort((a, b) => a.version.compareTo(b.version));
     for (final (index, step) in steps.indexed) {
       if (step.version < 1 || (index > 0 && steps[index - 1].version == step.version)) {
@@ -185,8 +197,14 @@ final class OdbTreeSlot {
         'was first given.',
       );
     }
-    final root = held ?? OdbTreeRoot(path, writer: writer, name: name);
-    if (Directory(path).existsSync()) {
+    if (held != null && held.storage != storage) {
+      throw StateError(
+        '$name is initialized as ${held.storage}: a tree keeps the storage it was first given.',
+      );
+    }
+    _refuseOtherKind(path, storage);
+    final root = held ?? OdbTreeRoot(path, writer: writer, name: name, storage: storage);
+    if (root.isExists.value) {
       await OdbGitConflict.check(path);
       await WriteLock(root.store.lockPath).hold(root.store.join);
     }
@@ -216,6 +234,21 @@ final class OdbTreeSlot {
     }
     isInitialized.value = true;
     return true;
+  }
+}
+
+/// Throws a [StateError] when [path] holds the other kind of tree than
+/// [storage] says: a folder opened as a file, or a file as a folder.
+void _refuseOtherKind(String path, OdbStorage storage) {
+  final type = FileSystemEntity.typeSync(path);
+  if (storage.isFile && type == FileSystemEntityType.directory) {
+    throw StateError(
+      '$path is a folder: open it with OdbStorage.folder(), or convert it into one file with '
+      'OdbTreeFile.fromFolders.',
+    );
+  }
+  if (!storage.isFile && type == FileSystemEntityType.file) {
+    throw StateError('$path is a file: open it with OdbStorage.file().');
   }
 }
 
@@ -275,10 +308,49 @@ final class OdbTreeRoot {
   ///
   /// [name], the class of the tree, names it in the error of a use after
   /// [close].
-  OdbTreeRoot(this.folder, {this.writer, this.name = 'The tree'})
-    : crypto = OdbCrypto().boundTo(folder),
-      isExists = OdbExists(folder),
-      store = NodeStore.of(folder, author: writer?.id ?? defaultAuthor);
+  ///
+  /// With a [storage] of a file, [folder] names that file: every part of
+  /// the tree is read from its lines of the section of [storage], and the
+  /// paths of the files of the tree only name documents in it.
+  OdbTreeRoot(this.folder, {this.writer, this.name = 'The tree', this.storage = const OdbStorage.folder()})
+    : store = storage.isFile
+          ? NodeStore.inFile(folder, section: storage.section, author: writer?.id ?? defaultAuthor)
+          : NodeStore.of(folder, author: writer?.id ?? defaultAuthor),
+      isExists = OdbExists(folder, isFile: storage.isFile) {
+    crypto = storage.isFile ? OdbCrypto().boundToRing(FileKeyRing(store)) : OdbCrypto().boundTo(folder);
+  }
+
+  /// Where the tree keeps its data.
+  final OdbStorage storage;
+
+  /// Whether the tree is kept in one file.
+  bool get isFile => storage.isFile;
+
+  /// The paths of the files of the tree under its folder [path] that no
+  /// file of [layout] matches, as `check()` lists them: the files of the
+  /// folder on the disk, or the documents of a tree file.
+  List<String> unknownFiles(OdbLayout layout, String path) {
+    if (!isFile) return layout.unknownFiles(path);
+    store.refresh();
+    final relative = p.posix.joinAll(p.split(p.relative(path, from: folder)));
+    final prefix = relative == '.' ? '' : '$relative/';
+    return layout.unknownPaths([
+      for (final document in store.paths)
+        if (document.startsWith(prefix) && !document.startsWith('.opaldb/')) document.substring(prefix.length),
+    ]);
+  }
+
+  /// Makes the folder of the tree, or its file, when it does not exist yet,
+  /// which `create` does before it writes the first files; a new tree file
+  /// holds its header alone.
+  void makeExist() {
+    if (!isFile) {
+      Directory(folder).createSync(recursive: true);
+      return;
+    }
+    if (File(folder).existsSync()) return;
+    TreeFile(folder).append(const []);
+  }
 
   /// The name of the class of the tree, which [OdbClosedError] gives.
   final String name;
@@ -314,7 +386,13 @@ final class OdbTreeRoot {
   /// until [close], which ends its stream.
   OdbExists existsOf(String path) {
     if (p.equals(path, folder)) return isExists;
-    final exists = OdbExists(path);
+    final relative = p.posix.joinAll(p.split(p.relative(path, from: folder)));
+    final exists = isFile
+        ? OdbExists.of(path, () {
+            store.refresh();
+            return store.paths.any((document) => document.startsWith('$relative/'));
+          })
+        : OdbExists(path);
     _existences.add(exists);
     return exists;
   }
@@ -353,7 +431,7 @@ final class OdbTreeRoot {
     await autosave.close(refusal);
     _isClosed = true;
     if (_refreshes.isNotEmpty) {
-      JournalWatch.unfollow(store.journals.directory.path, _journalsMoved);
+      JournalWatch.unfollow(store.watchedFolder, _journalsMoved);
       _refreshes.clear();
     }
     for (final watch in _watches) {
@@ -446,7 +524,7 @@ final class OdbTreeRoot {
     List<OdbMigration<C>> migrations,
     C Function(OdbSnapshot snapshot) readContent,
   ) async {
-    if (!Directory(folder).existsSync()) return;
+    if (!isExists.value) return;
     if (storedVersion >= migrations.last.version) return;
     if (!store.paths.any((path) => !path.startsWith('.opaldb/'))) return;
     await WriteLock(store.lockPath).hold(() async {
@@ -493,7 +571,7 @@ final class OdbTreeRoot {
   void onReceived(String docPath, void Function() refresh) {
     requireOpen();
     if (_refreshes.isEmpty) {
-      JournalWatch.follow(store.journals.directory.path, _journalsMoved);
+      JournalWatch.follow(store.watchedFolder, _journalsMoved);
     }
     (_refreshes[docPath] ??= []).add(refresh);
   }
@@ -650,7 +728,7 @@ final class OdbTreeRoot {
   final String folder;
 
   /// The keys of the tree, which hold no private key until one is given.
-  final OdbCrypto crypto;
+  late final OdbCrypto crypto;
 
   /// Whether [folder] exists, now and as it changes.
   final OdbExists isExists;
@@ -674,11 +752,19 @@ final class OdbTreeRoot {
 /// library.isExists.stream.listen(print); // false, then true once created
 /// ```
 final class OdbExists {
-  /// Whether [folder] exists.
-  OdbExists(this.folder);
+  /// Whether [folder] exists, or the file at [folder] when [isFile].
+  OdbExists(this.folder, {bool isFile = false})
+    : _check = isFile ? (() => File(folder).existsSync()) : (() => Directory(folder).existsSync());
+
+  /// Whether [folder] exists, as [check] says, for a folder of a tree file,
+  /// which exists while a document lies in it.
+  OdbExists.of(this.folder, bool Function() check) : _check = check;
 
   /// The folder followed.
   final String folder;
+
+  /// Asks whether [folder] exists now.
+  final bool Function() _check;
 
   /// The watch behind [stream].
   late final _watch = FileWatch<bool>(
@@ -698,7 +784,7 @@ final class OdbExists {
   }
 
   /// Whether the folder exists now, asked of the disk.
-  bool get _exists => Directory(folder).existsSync();
+  bool get _exists => _check();
 
   /// Whether the folder exists: once as soon as a listener listens, then at
   /// each change, compared every 250 ms while one listens, until the tree

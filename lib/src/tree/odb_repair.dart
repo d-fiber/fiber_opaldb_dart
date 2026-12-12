@@ -102,9 +102,13 @@ final class OdbGitConflict implements Exception {
     )) {
       return;
     }
+    final isFile = FileSystemEntity.isFileSync(folder);
     final List<GitUnmerged> unmerged;
     try {
-      unmerged = await unmergedIn(folder);
+      unmerged = [
+        for (final entry in await unmergedIn(isFile ? p.dirname(folder) : folder))
+          if (!isFile || entry.path == p.basename(folder)) entry,
+      ];
     } on ProcessException {
       return;
     }

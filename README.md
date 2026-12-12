@@ -121,6 +121,17 @@ dart run opaldb:sweep my.library           # removes them; commit the removal
 
 **A newer version of the data.** A migration a newer program runs reaches every clone with the next pull; an older program there still reads the tree and refuses to write it with an `OdbVersionError`, until it is updated.
 
+## One file instead of a folder
+
+A tree can live in one file rather than a folder: give `initialize` `OdbStorage.file()`. Everything goes in that file, as lines of text, one per save, which git merges with its built-in `merge=union` driver: commit the file, push, pull, merge and rebase with no conflict and nothing to set up, on macOS, Linux and Windows alike. Several trees share one file by naming a section each.
+
+```dart
+await project.initialize(path: 'design.forge', writer: writer, storage: const OdbStorage.file(section: 'project'));
+await theme.initialize(path: 'design.forge', writer: writer, storage: const OdbStorage.file(section: 'theme'));
+```
+
+The first write in a git repository adds `/design.forge merge=union text eol=lf` to the `.gitattributes` next to the file, which you commit; `OdbTreeFile.writeGitAttributes('design.forge')` writes it on demand. What stays on the machine, the lock and which writer this clone is, lives in the git folder of the clone, or in the cache folder of the system outside of git, so `git clean -fdx` loses nothing. A line cut short or changed by hand is left out, never a crash; `OdbTreeFile.inspect('design.forge')` names it.
+
 ## Closing a tree
 
 A tree holds what it read, the watch of its journals and the streams it handed out until you close it. `close` saves what waits, as `flush` does, then lets go of all of it: every stream of the tree, of its files and of its folders ends, and any later use throws an `OdbClosedError`. Build a new tree to use the folder again.

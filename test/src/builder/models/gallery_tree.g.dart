@@ -168,11 +168,13 @@ extension $MuseumTree on Museum {
     required String path,
     String? privateKey,
     OdbWriter? writer,
+    OdbStorage storage = const OdbStorage.folder(),
     List<OdbMigration<MuseumContent>> migrations = const [],
   }) => (this as $Museum)._slot.initialize(
     path: path,
     privateKey: privateKey,
     writer: writer,
+    storage: storage,
     migrations: migrations,
     readContent: (snapshot) {
       final tree = this as $Museum;
@@ -188,7 +190,11 @@ extension $MuseumTree on Museum {
     [OdbNewFile(this.gallery, gallery.toModel())],
   );
   List<String> check() => [
-    for (final path in layout.unknownFiles((this as $Museum)._folder)) '$path is read by no part of the tree.',
+    for (final path in (this as $Museum)._root.unknownFiles(
+      layout,
+      (this as $Museum)._folder,
+    ))
+      '$path is read by no part of the tree.',
   ];
   Future<void> exportXml({required String path}) => exportFiles(
     (this as $Museum).treeFiles(),

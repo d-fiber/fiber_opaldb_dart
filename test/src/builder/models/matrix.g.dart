@@ -1122,11 +1122,13 @@ extension $MatrixTree on Matrix {
     required String path,
     String? privateKey,
     OdbWriter? writer,
+    OdbStorage storage = const OdbStorage.folder(),
     List<OdbMigration<MatrixContent>> migrations = const [],
   }) => (this as $Matrix)._slot.initialize(
     path: path,
     privateKey: privateKey,
     writer: writer,
+    storage: storage,
     migrations: migrations,
     readContent: (snapshot) {
       final tree = this as $Matrix;
@@ -1160,7 +1162,11 @@ extension $MatrixTree on Matrix {
     OdbNewFile(this.vault, vault.toModel()),
   ]);
   List<String> check() => [
-    for (final path in layout.unknownFiles((this as $Matrix)._folder)) '$path is read by no part of the tree.',
+    for (final path in (this as $Matrix)._root.unknownFiles(
+      layout,
+      (this as $Matrix)._folder,
+    ))
+      '$path is read by no part of the tree.',
   ];
   Future<void> exportXml({required String path}) => exportFiles(
     (this as $Matrix).treeFiles(),
