@@ -26,14 +26,18 @@
 // Unauthorized copying or reproduction of this script, in whole or in part,
 // is a violation of applicable intellectual property laws and will result
 
+import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:meta/meta.dart';
 import 'package:path/path.dart' as p;
 
 import '../journal/durable_temporary.dart';
+import '../journal/tree_file.dart';
 import '../media/asset_form.dart';
 import 'git_folder.dart';
+import 'write_lock.dart';
 
 /// Brings back into `.assets` of the tree in [folder] the files [sha256s]
 /// it no longer holds, from the git history of its folder, and gives the
@@ -90,4 +94,70 @@ Future<List<String>> restoreFromHistory(String folder, List<String> sha256s) asy
     }
   }
   return restored;
+}
+
+/// Brings back into the tree file at [file], from the history of git, the
+/// lines of each asset of [sha256s] it no longer holds whole, and gives the
+/// SHA-256 of each asset it brought back; the lines are added holding the
+/// lock at [lockPath], so that the file holds them again, to commit.
+///
+/// The latest commit of any ref or reflog whose file holds every part of an
+/// asset gives its lines. An asset no commit ever held whole does not come
+/// back; nothing comes back outside of git.
+@internal
+Future<List<String>> restoreTreeFileAssets(String file, List<String> sha256s, {required String lockPath}) async {
+  final folder = p.dirname(file);
+  final name = p.basename(file);
+  if (gitFolderOf(folder) == null) return const [];
+  final restored = <String>[];
+  final lines = <String>[];
+  for (final sha256 in sha256s) {
+    if (treeFileAssets(File(file).existsSync() ? File(file).readAsBytesSync() : Uint8List(0)).contains(sha256)) {
+      continue;
+    }
+    final commits = await runGit(folder, ['log', '--all', '--reflog', '--format=%H', '-S$sha256', '--', name]);
+    for (final commit in const LineSplitter().convert(commits)) {
+      final [found] = await gitObjects(folder, ['$commit:./$name']);
+      if (found.split(' ') case [final blob, 'blob', ...]) {
+        final held = treeFileAssetLines(await gitBlob(folder, blob), sha256);
+        if (held.isEmpty) continue;
+        lines.addAll(held);
+        restored.add(sha256);
+        break;
+      }
+    }
+  }
+  if (lines.isEmpty) return const [];
+  await WriteLock(lockPath).hold(() => TreeFile(file).append(lines));
+  return restored;
+}
+
+/// The SHA-256 of each asset the tree file [bytes] holds whole.
+@internal
+List<String> treeFileAssets(Uint8List bytes) {
+  final parts = <String, Map<int, int>>{};
+  final whole = <String>[];
+  for (final line in TreeFile.scan(bytes, first: 1).lines) {
+    if (line.kind != TreeLineKind.asset || line.damage != null) continue;
+    final part = AssetPart.parse(line.words[2])!;
+    final held = parts.putIfAbsent('${line.words[1]} ${part.parts}', () => {});
+    held[part.part] = 0;
+    if (held.length == part.parts && !whole.contains(line.words[1])) whole.add(line.words[1]);
+  }
+  return whole..sort();
+}
+
+/// The lines of the tree file [bytes] that hold the asset [sha256] whole,
+/// one per part, or none when it does not hold every part.
+@internal
+List<String> treeFileAssetLines(Uint8List bytes, String sha256) {
+  final byCount = <int, Map<int, String>>{};
+  for (final line in TreeFile.scan(bytes, first: 1).lines) {
+    if (line.kind != TreeLineKind.asset || line.damage != null || line.words[1] != sha256) continue;
+    final part = AssetPart.parse(line.words[2])!;
+    (byCount[part.parts] ??= {})[part.part] = line.text;
+    final held = byCount[part.parts]!;
+    if (held.length == part.parts) return [for (var index = 1; index <= part.parts; index++) held[index]!];
+  }
+  return const [];
 }

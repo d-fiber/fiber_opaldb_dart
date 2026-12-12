@@ -33,23 +33,27 @@ import 'dart:io';
 import 'dart:isolate';
 import 'dart:typed_data';
 
+import 'package:crypto/crypto.dart' as crypto;
 import 'package:meta/meta.dart';
 import 'package:path/path.dart' as p;
 
 import '../identity/odb_clock.dart';
 import '../identity/odb_known.dart';
 import '../identity/odb_stamp.dart';
+import '../media/asset_form.dart';
 import '../nodes/doc/node_doc.dart';
 import '../nodes/ops/node_anchor.dart';
 import '../nodes/ops/node_bytes.dart';
 import '../nodes/ops/node_op.dart';
 import '../nodes/ops/node_value.dart';
 import '../nodes/pages/node_page.dart';
+import '../tree/asset_history.dart';
 import '../tree/file_watch.dart';
 import '../tree/write_lock.dart';
 import '../xml/reading.dart';
 import 'asset_store.dart';
 import 'asset_sweep.dart';
+import 'durable_temporary.dart';
 import 'journal_folder.dart';
 import 'journal_record.dart';
 import 'recent_removal.dart';
@@ -139,7 +143,9 @@ final class NodeStore {
        _knowledge = WriterKnowledge(replica),
        _tree = TreeFile(folder),
        _place = place {
-    assets.trash = _trash;
+    assets
+      ..trash = _trash
+      ..recover = _recoverAssets;
   }
 
   /// The store of the section [section] of the tree file at [file], written
@@ -216,6 +222,17 @@ final class NodeStore {
   /// The texts of the public keys of [section] the tree file holds, each
   /// once.
   final _keyTexts = <String>[];
+
+  /// The parts of each asset read from the tree file so far, by SHA-256,
+  /// until it is whole.
+  final _assetParts = <String, _AssetParts>{};
+
+  /// The SHA-256 of each asset the tree file holds whole.
+  final _fileAssets = <String>{};
+
+  /// The SHA-256 of each asset saved since the last write, which the next
+  /// write adds to the tree file before its records.
+  final _pendingAssets = <String>[];
 
   /// The lines of the tree file left out at its last reading, and why:
   /// their checksum did not match, their shape was none of a tree file, or
@@ -769,6 +786,8 @@ final class NodeStore {
     _file.reset();
     _sectionBytes = 0;
     _keyTexts.clear();
+    _assetParts.clear();
+    _fileAssets.clear();
     _damaged.clear();
   }
 
@@ -1307,6 +1326,7 @@ final class NodeStore {
       _damaged.add(OdbDamagedLine(line: line.number, damage: damage));
       return;
     }
+    if (line.kind == TreeLineKind.asset) return _applyAssetPart(line);
     if (line.section != section) return;
     switch (line.kind) {
       case TreeLineKind.records:
@@ -1331,6 +1351,92 @@ final class NodeStore {
       case TreeLineKind.asset || null:
         return;
     }
+  }
+
+  /// Notes the part of an asset [line] holds; the last part of an asset
+  /// puts its bytes in the folder of [assets], unless it holds them.
+  ///
+  /// The assets are shared by every section, so that each store of the file
+  /// reads them all.
+  void _applyAssetPart(TreeFileLine line) {
+    final sha256 = line.words[1];
+    if (_fileAssets.contains(sha256)) return;
+    final part = AssetPart.parse(line.words[2])!;
+    final parts = _assetParts[sha256];
+    final held = parts == null || parts.count != part.parts
+        ? _assetParts[sha256] = _AssetParts(part.parts, isHeld: assets.holds(sha256))
+        : parts;
+    held.add(part.part, held.isHeld ? null : line.words[3]);
+    if (!held.isWhole) return;
+    _assetParts.remove(sha256);
+    if (!held.isHeld) {
+      final bytes = held.bytes();
+      if (crypto.sha256.convert(bytes).toString() != sha256) {
+        _damaged.add(OdbDamagedLine(line: line.number, damage: OdbLineDamage.unreadable));
+        return;
+      }
+      final target = p.join(assets.folder, sha256);
+      Directory(assets.folder).createSync(recursive: true);
+      DurableTemporary.beside(target)
+        ..writeAsBytesSync(bytes, flush: true)
+        ..renameSync(target);
+      assets.noticeArrivals();
+    }
+    _fileAssets.add(sha256);
+  }
+
+  /// The SHA-256 of each asset the tree file holds whole, as it reads now.
+  List<String> get fileAssets {
+    refresh();
+    return [..._fileAssets]..sort();
+  }
+
+  /// Notes the asset [sha256], which [assets] keeps, so that the next write
+  /// adds it to the tree file, unless the file holds it already.
+  ///
+  /// Throws an [ArgumentError] for an asset over [TreeFile.assetLimit].
+  void shareAsset(String sha256) {
+    if (!isFile || _fileAssets.contains(sha256) || _pendingAssets.contains(sha256)) return;
+    final stored = StoredAsset.find(assets.folder, sha256);
+    if (stored == null) return;
+    final size = stored.form == AssetForm.raw ? stored.file.lengthSync() : stored.plainDigest.size;
+    if (size > TreeFile.assetLimit) {
+      throw ArgumentError.value(
+        sha256,
+        'asset',
+        'holds $size bytes, more than the ${TreeFile.assetLimit} a tree file keeps: keep it in a folder tree',
+      );
+    }
+    _pendingAssets.add(sha256);
+  }
+
+  /// The lines of the asset [sha256], or none when [assets] lost it.
+  List<String> _assetLinesOf(String sha256) {
+    final bytes = _plainBytesOf(sha256);
+    return bytes == null ? const [] : TreeFile.assetLinesOf(sha256, bytes);
+  }
+
+  /// The plain bytes of the asset [sha256] that [assets] holds, whatever
+  /// its form, or `null` when it holds none.
+  Uint8List? _plainBytesOf(String sha256) {
+    final stored = StoredAsset.find(assets.folder, sha256);
+    if (stored == null) return null;
+    if (stored.form == AssetForm.raw) return stored.file.readAsBytesSync();
+    final plain = DurableTemporary.beside(p.join(assets.folder, sha256));
+    try {
+      stored.unpackTo(plain);
+      return plain.readAsBytesSync();
+    } finally {
+      if (plain.existsSync()) plain.deleteSync();
+    }
+  }
+
+  /// Brings the assets [sha256s] back into the tree file from the history
+  /// of git, and reads it again; gives those it brought back.
+  Future<List<String>> _recoverAssets(List<String> sha256s) async {
+    final back = await restoreTreeFileAssets(folder, sha256s, lockPath: lockPath);
+    if (back.isNotEmpty) refresh();
+    return back;
   }
 
   /// The operations and pages of the line of records [line], every one of
@@ -1364,9 +1470,17 @@ final class NodeStore {
     for (final record in records) {
       record.writeTo(out, tables);
     }
-    return _appendLines([
+    final shared = [
+      for (final sha256 in _pendingAssets)
+        if (!_fileAssets.contains(sha256)) sha256,
+    ];
+    final start = _appendLines([
+      for (final sha256 in shared) ..._assetLinesOf(sha256),
       TreeFile.lineOf(['j1', TreeFile.wordOf(section), replica, TreeFile.encode(out.written)]),
     ]);
+    _fileAssets.addAll(shared);
+    _pendingAssets.clear();
+    return start;
   }
 
   /// Adds [lines] to the end of the tree file, at once, and returns where
@@ -1897,4 +2011,35 @@ final class _Gathered {
 
   /// The operations.
   final List<NodeOp> ops;
+}
+
+/// The parts of one asset of a tree file read so far.
+final class _AssetParts {
+  _AssetParts(this.count, {required this.isHeld});
+
+  /// How many parts the asset has.
+  final int count;
+
+  /// Whether the folder of assets holds the asset already, so that its
+  /// parts are counted and not kept.
+  final bool isHeld;
+
+  /// The base64url text of each part read, by its number, `null` for an
+  /// asset held already.
+  final _texts = <int, String?>{};
+
+  /// Notes the part [part], whose text is [text].
+  void add(int part, String? text) => _texts[part] = text;
+
+  /// Whether every part was read.
+  bool get isWhole => _texts.length == count;
+
+  /// The bytes of the asset, its parts in order.
+  Uint8List bytes() {
+    final builder = BytesBuilder(copy: false);
+    for (var part = 1; part <= count; part++) {
+      builder.add(TreeFile.decode(_texts[part]!));
+    }
+    return builder.takeBytes();
+  }
 }

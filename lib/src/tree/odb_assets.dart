@@ -33,10 +33,13 @@ import 'dart:typed_data';
 import 'package:path/path.dart' as p;
 
 import '../journal/durable_temporary.dart';
+import '../journal/tree_file.dart';
+import '../journal/tree_file_place.dart';
 import '../media/asset_form.dart';
 import 'asset_history.dart';
 import 'git_folder.dart';
 import 'journal_snapshot.dart';
+import 'write_lock.dart';
 
 /// Why [OdbAssets.sweep] removed nothing: git, which it needs to see what
 /// every branch names, could not read the repository, or an operation of
@@ -119,6 +122,7 @@ abstract final class OdbAssets {
   /// print('${sweep.removed.length} files removed: commit the removal.');
   /// ```
   static Future<OdbAssetSweep> sweep(String folder, {bool isDryRun = false}) async {
+    if (FileSystemEntity.isFileSync(folder)) return _sweepFile(folder, isDryRun: isDryRun);
     final assets = p.join(folder, '.assets');
     final stored = _storedIn(assets);
     if (stored.isEmpty) return const OdbAssetSweep(removed: [], kept: []);
@@ -194,6 +198,15 @@ abstract final class OdbAssets {
   /// final back = await OdbAssets.restore('my.library');
   /// ```
   static Future<List<String>> restore(String folder) {
+    if (FileSystemEntity.isFileSync(folder)) {
+      final snapshot = TreeFileSnapshot.onDisk(folder);
+      final held = treeFileAssets(snapshot.bytes);
+      final missing = [
+        for (final sha256 in snapshot.referencedAssets())
+          if (!held.contains(sha256)) sha256,
+      ]..sort();
+      return restoreTreeFileAssets(folder, missing, lockPath: TreeFilePlace.of(folder).lockPath);
+    }
     final assets = p.join(folder, '.assets');
     final missing = [
       for (final sha256 in JournalSnapshot.onDisk(folder).referencedAssets())
@@ -202,12 +215,98 @@ abstract final class OdbAssets {
     return restoreFromHistory(folder, missing);
   }
 
-  /// The SHA-256 a document names in anything git holds for the tree in
-  /// [folder], [gitFolder] holding the state of git.
-  static Future<Set<String>> _referencedInGit(String folder, String gitFolder) async {
-    final String prefix;
+  /// The sweep of the tree file at [path]: the lines of each asset nothing
+  /// names, as [sweep] tells, go from the file, rewritten holding its lock.
+  static Future<OdbAssetSweep> _sweepFile(String path, {required bool isDryRun}) async {
+    final held = treeFileAssets(TreeFileSnapshot.onDisk(path).bytes);
+    if (held.isEmpty) return const OdbAssetSweep(removed: [], kept: []);
+    final folder = p.dirname(path);
+    final gitFolder = gitFolderOf(folder);
+    final referenced = gitFolder == null
+        ? TreeFileSnapshot.onDisk(path).referencedAssets()
+        : await _referencedInGitFile(path, gitFolder);
+    final committed = gitFolder == null ? null : await _committedInFile(path);
+    final removed = <String>[];
+    final kept = <String>[];
+    for (final sha256 in held) {
+      if (referenced.contains(sha256)) continue;
+      (committed == null || committed.contains(sha256) ? removed : kept).add(sha256);
+    }
+    if (isDryRun || removed.isEmpty) return OdbAssetSweep(removed: removed, kept: kept);
+    final gone = <String>[];
+    await WriteLock(TreeFilePlace.of(path).lockPath).hold(() {
+      final snapshot = TreeFileSnapshot.onDisk(path);
+      final again = snapshot.referencedAssets();
+      for (final sha256 in removed) {
+        (again.contains(sha256) ? kept : gone).add(sha256);
+      }
+      if (gone.isEmpty) return;
+      TreeFile(path).replace([
+        for (final line in TreeFile.scan(snapshot.bytes, first: 1).lines)
+          if (!line.isComment && !(line.kind == TreeLineKind.asset && gone.contains(line.words[1]))) line.text,
+      ]);
+    });
+    kept.sort();
+    return OdbAssetSweep(removed: gone, kept: kept);
+  }
+
+  /// The SHA-256 a document of any section names in anything git holds for
+  /// the tree file at [path], [gitFolder] holding the state of git.
+  static Future<Set<String>> _referencedInGitFile(String path, String gitFolder) async {
+    final folder = p.dirname(path);
+    final name = p.basename(path);
+    final prefix = await _gitPrefix(folder);
+    _refuseUnderWay(folder, gitFolder);
+    final roots = await _rootsOf(folder);
+    final referenced = <String>{};
+    for (final worktree in await _worktrees(folder)) {
+      roots.add(worktree.head);
+      final file = p.join(worktree.path, prefix, name);
+      if (!File(file).existsSync()) continue;
+      referenced.addAll(TreeFileSnapshot.onDisk(file).referencedAssets());
+      final listed = await runGit(p.dirname(file), ['ls-files', '-s', '-z', '--', name]);
+      for (final line in listed.split('\u0000')) {
+        if (line.split('\t') case [final head, _]) {
+          if (head.split(' ') case [_, final blob, '0']) {
+            referenced.addAll(TreeFileSnapshot(await gitBlob(folder, blob)).referencedAssets());
+          }
+        }
+      }
+    }
+    final found = await gitObjects(folder, [
+      for (final root in {...roots}) '$root:$prefix$name',
+    ]);
+    final blobs = <String>{
+      for (final line in found)
+        if (line.split(' ') case [final id, 'blob', _]) id,
+    };
+    for (final blob in blobs) {
+      referenced.addAll(TreeFileSnapshot(await gitBlob(folder, blob)).referencedAssets());
+    }
+    return referenced;
+  }
+
+  /// The SHA-256 of each asset the last commit holds whole in the tree file
+  /// at [path], none before the first commit.
+  static Future<List<String>> _committedInFile(String path) async {
     try {
-      prefix = (await runGit(folder, ['rev-parse', '--show-prefix'])).trim();
+      final [found] = await gitObjects(p.dirname(path), ['HEAD:./${p.basename(path)}']);
+      if (found.split(' ') case [final blob, 'blob', _]) {
+        return treeFileAssets(await gitBlob(p.dirname(path), blob));
+      }
+      return const [];
+    } on ProcessException {
+      return const [];
+    }
+  }
+
+  /// The path of [folder] in its repository, ending with `/`, or empty at
+  /// its root.
+  ///
+  /// Throws an [OdbSweepRefused] when git cannot read the repository.
+  static Future<String> _gitPrefix(String folder) async {
+    try {
+      return (await runGit(folder, ['rev-parse', '--show-prefix'])).trim();
     } on ProcessException catch (error) {
       throw OdbSweepRefused(
         folder,
@@ -216,6 +315,11 @@ abstract final class OdbAssets {
             'what every branch, tag, stash and remote ref names. Install git, or sweep where it runs.',
       );
     }
+  }
+
+  /// Throws an [OdbSweepRefused] while git has a merge, a rebase, a
+  /// cherry-pick, a revert or a bisect under way in [gitFolder].
+  static void _refuseUnderWay(String folder, String gitFolder) {
     const underWay = [
       'MERGE_HEAD',
       'REBASE_HEAD',
@@ -232,11 +336,22 @@ abstract final class OdbAssets {
         reason: 'git has an operation under way ($name): finish or abort it, then sweep again.',
       );
     }
-    final roots = <String>[
-      'HEAD',
-      ...const LineSplitter().convert(await runGit(folder, ['for-each-ref', '--format=%(objectname)'])),
-      for (final stash in await _stashes(folder)) ...[stash, '$stash^2', '$stash^3'],
-    ];
+  }
+
+  /// `HEAD`, every ref and every stash of the repository holding [folder],
+  /// with the index and the files a stash keeps.
+  static Future<List<String>> _rootsOf(String folder) async => [
+    'HEAD',
+    ...const LineSplitter().convert(await runGit(folder, ['for-each-ref', '--format=%(objectname)'])),
+    for (final stash in await _stashes(folder)) ...[stash, '$stash^2', '$stash^3'],
+  ];
+
+  /// The SHA-256 a document names in anything git holds for the tree in
+  /// [folder], [gitFolder] holding the state of git.
+  static Future<Set<String>> _referencedInGit(String folder, String gitFolder) async {
+    final prefix = await _gitPrefix(folder);
+    _refuseUnderWay(folder, gitFolder);
+    final roots = await _rootsOf(folder);
     final referenced = <String>{};
     final worktrees = await _worktrees(folder);
     for (final worktree in worktrees) {

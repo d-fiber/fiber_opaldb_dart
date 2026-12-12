@@ -129,7 +129,7 @@ final class SnapshotDocs {
 }
 
 /// The bytes of a tree file at one point of its history, and the documents
-/// each section makes, which a repair compares: the file
+/// each section makes, which a repair compares and a sweep reads: the file
 /// before and after a commit, or as the disk holds it.
 ///
 /// ```dart
@@ -170,6 +170,12 @@ final class TreeFileSnapshot {
     }
     return SnapshotDocs(docs, store.clock.latest);
   });
+
+  /// The SHA-256 of each asset a document of any section names now, and
+  /// those the operations still waiting for the clock name too.
+  Set<String> referencedAssets() => {
+    for (final section in sections()) ..._reading(section, (store) => store.sweepFacts().referenced),
+  };
 
   /// What [reading] gives of a store of [section] that writes nothing, over
   /// the lines of the file but those of its assets, written to a folder of

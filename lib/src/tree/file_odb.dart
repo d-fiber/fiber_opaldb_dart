@@ -662,6 +662,7 @@ final class FileOdb<T> {
     if (model != null && codec != null) {
       for (final asset in codec.newAssetsOf(model)) {
         _store.assets.keep(asset);
+        _store.shareAsset(asset.sha256);
       }
     }
     _store.append(docPath, change._takeOps());

@@ -232,6 +232,34 @@ final class TreeFile {
   /// of base64url.
   static const assetPartSize = 48 * 1024;
 
+  /// The most bytes one asset of a tree file holds, 32 MiB.
+  ///
+  /// The file holds every asset ever saved in it, as base64 text a third
+  /// larger than its bytes, which every clone downloads and reads on open:
+  /// a larger file belongs in a folder tree, or out of the tree.
+  static const assetLimit = 32 * 1024 * 1024;
+
+  /// The lines that hold [bytes], the asset [sha256], cut in parts of
+  /// [assetPartSize].
+  static List<String> assetLinesOf(String sha256, Uint8List bytes) {
+    final parts = bytes.isEmpty ? 1 : (bytes.length + assetPartSize - 1) ~/ assetPartSize;
+    return [
+      for (var index = 0; index < parts; index++)
+        lineOf([
+          TreeLineKind.asset.word,
+          sha256,
+          '${index + 1}/$parts',
+          encode(
+            Uint8List.sublistView(
+              bytes,
+              index * assetPartSize,
+              index == parts - 1 ? bytes.length : (index + 1) * assetPartSize,
+            ),
+          ),
+        ]),
+    ];
+  }
+
   /// Whether the file was appended to since its last [sync].
   var _isUnsynced = false;
 

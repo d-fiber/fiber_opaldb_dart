@@ -74,6 +74,14 @@ final class OdbTreeFileReport {
 /// report.damaged; // [] for a file every line of which reads
 /// ```
 abstract final class OdbTreeFile {
+  /// The most bytes one asset of a tree file holds, 32 MiB: a save that
+  /// names a larger one throws an [ArgumentError] and writes nothing.
+  ///
+  /// Every clone downloads and reads the whole file, its assets as base64
+  /// text a third larger than their bytes, and git keeps each version
+  /// committed: a larger file belongs in a folder tree, or out of the tree.
+  static const assetLimit = TreeFile.assetLimit;
+
   /// The sections the tree file at [path] holds a line of, sorted, `''` for
   /// the section without a name; empty for a file that does not exist.
   ///

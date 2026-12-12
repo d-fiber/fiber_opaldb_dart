@@ -130,7 +130,7 @@ final class AssetStore {
   /// git that cannot run, leaves them waiting for another way.
   Future<void> _recover(String sha256) async {
     try {
-      await restoreFromHistory(p.dirname(folder), [sha256]);
+      await (recover ?? (sha256s) => restoreFromHistory(p.dirname(folder), sha256s))([sha256]);
     } on ProcessException {
       return;
     } on FileSystemException {
@@ -138,6 +138,11 @@ final class AssetStore {
     }
     noticeArrivals();
   }
+
+  /// How a request brings missing files back from the history of git, for
+  /// a store whose files git does not keep in `.assets`: a tree file keeps
+  /// them as lines; `null` looks for them in `.assets` beside [folder].
+  Future<List<String>> Function(List<String> sha256s)? recover;
 
   /// The files a request already looked for in the history of git.
   final _recovered = <String>[];
