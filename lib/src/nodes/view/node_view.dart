@@ -29,7 +29,6 @@
 
 import 'package:xml/xml.dart';
 
-import '../../fields/collections/list_odb.dart';
 import '../../fields/values/odb_asset.dart';
 import '../../schema/odb_schema.dart';
 import '../../schema/odb_value_codec.dart';
@@ -42,7 +41,10 @@ import '../ops/node_field.dart';
 import '../ops/node_value.dart';
 import 'model_node_ids.dart';
 import 'node_values.dart';
+import 'view_list.dart';
 import 'view_shapes.dart';
+
+part 'view_reader.dart';
 
 /// A document of nodes as a writer read it at one moment, which the models
 /// a tree hands out are views on: each model reads its values from the
@@ -64,6 +66,10 @@ import 'view_shapes.dart';
 /// entry is reached, so an entry a caller reached stays as it was read
 /// while the document changes; the tree builds a new view once the
 /// document changed, for the next reads.
+///
+/// The reader that fills a model field by field lives in the part
+/// `view_reader.dart` ([ViewReader]), which shares the reads this class
+/// keeps to itself; the entries of each list are a [ViewList].
 ///
 /// ```dart
 /// final view = NodeView.of(bookstoreType, doc)!;
@@ -114,7 +120,7 @@ final class NodeView<M extends Object> {
 
   /// The entries of the list [field] of [node], which this view reads once
   /// and keeps.
-  ViewList listOf(NodeId node, String field) => _lists[NodeField(node, field)] ??= ViewList._(doc, node, field);
+  ViewList listOf(NodeId node, String field) => _lists[NodeField(node, field)] ??= ViewList(doc, node, field);
 
   /// The entries of the list [field] of [node], in order, with their keys.
   List<NodeEntry> entriesOf(NodeId node, String field) => listOf(node, field).entries;
@@ -278,296 +284,8 @@ final class NodeView<M extends Object> {
   ) => readValue(codec, doc.valueOf(entry, '')!, name);
 }
 
-/// The entries of one list of a [NodeView], read from the document the
-/// first time they are needed and kept, in that order.
-///
-/// A list of a model reads its entries from here, by their index, its
-/// origin; the save of that list finds by identity that its origins are
-/// indexes among these entries. The order is read at the first use, the
-/// read of the model that holds the list, or the first save that needs it
-/// after a rebase, so that saving a million books that hold no list reads
-/// no list of theirs.
-///
-/// ```dart
-/// final books = view.listOf(store, 'books');
-/// books.idAt(0); // the node of the first book
-/// ```
-final class ViewList {
-  /// The entries of the list [_field] of [_node] of [_doc].
-  ViewList._(this._doc, this._node, this._field);
-
-  /// The document read.
-  final NodeSource _doc;
-
-  /// The node that holds the list.
-  final NodeId _node;
-
-  /// The name of the field of the list.
-  final String _field;
-
-  /// The entries, in order, each with its id and key, which the document
-  /// never changes once given.
-  late final List<NodeEntry> entries = _doc.orderOf(_node, _field);
-
-  /// The window of entries read last, or `null` before one.
-  _ViewWindow? _window;
-
-  /// The number of entries.
-  int get length => entries.length;
-
-  /// The node of the entry at [origin].
-  NodeId idAt(int origin) => entries[origin].id;
-
-  /// What the node of the entry at [origin] holds, read by [shape] with
-  /// the entries after it, [NodeSource.entriesPerRead] of them in all, at
-  /// once ([NodeSource.readEntries]), so that building a million books from
-  /// a document of the engine reads it four thousand times, not five
-  /// million.
-  ///
-  /// A window serves only while the document stays as it read it, and an
-  /// entry whose node in the window is not the one this list holds at
-  /// [origin], the list having changed since this view first read it, is
-  /// read alone: each entry reads what its node holds when it is reached.
-  NodeRead readAt(int origin, NodeShape shape) {
-    final id = idAt(origin);
-    final count = _doc.entriesPerRead;
-    if (count == 1) return _doc.readNode(id, shape);
-    final length = _doc.length;
-    var window = _window;
-    if (window == null || !window.holds(origin, shape, length)) {
-      window = _window = _ViewWindow(
-        origin,
-        shape,
-        length,
-        _doc.readEntries(_node, _field, origin, count, shape),
-      );
-    }
-    final at = origin - window.from;
-    final read = at < window.reads.length ? window.reads[at] : null;
-    return read != null && read.isOf(id) ? read : _doc.readNode(id, shape);
-  }
-}
-
-/// The entries of a [ViewList] read at once, by [ViewList.readAt].
-final class _ViewWindow {
-  /// The entries [reads] from the rank [from], read by [shape] from a
-  /// document of [length] operations.
-  _ViewWindow(this.from, this.shape, this.length, this.reads);
-
-  /// The rank of the first entry.
-  final int from;
-
-  /// The shape the entries were read by.
-  final NodeShape shape;
-
-  /// The length of the document when it was read ([NodeSource.length]).
-  final int length;
-
-  /// The entries read, in order.
-  final List<NodeRead> reads;
-
-  /// Whether this window holds the entry at [origin] read by [shape], from
-  /// a document still of [now] operations.
-  bool holds(int origin, NodeShape shape, int now) =>
-      now == length && identical(shape, this.shape) && origin >= from && origin < from + reads.length;
-}
-
-/// The entries of one list of a [NodeView] that a rebase gives a list,
-/// found the first time they are needed ([target]).
-///
-/// After a save, each list of the model saved reads the entries of the
-/// document as the new view holds them; finding the node of a list held
-/// by a book reads the node of that book, which decodes its page. A rebase
-/// gives this instead, which finds the entries the first time a save or a
-/// read of a new entry asks for them: rebasing a million books that each
-/// hold a list reads none of those lists.
-///
-/// ```dart
-/// final tags = ViewListLater(() => view.listOf(bookId(), 'tags'));
-/// viewListOf(tags); // finds the list of the book now
-/// ```
-final class ViewListLater {
-  /// The entries [_find] finds the first time they are needed.
-  ViewListLater(this._find);
-
-  /// What finds the entries.
-  final ViewList Function() _find;
-
-  /// The entries, found the first time.
-  late final ViewList target = _find();
-}
-
-/// The entries a list reads, given as its [ListOdb.source]: the entries
-/// of a view, or those a rebase left to find, found now; `null` for a
-/// list built here.
-ViewList? viewListOf(Object? source) => switch (source) {
-  final ViewList list => list,
-  final ViewListLater later => later.target,
-  _ => null,
-};
-
 /// Whether the content read now is that of a migration, whose values the
 /// models of this program can not read, a text where a field now reads a
 /// number, read as missing rather than refused: the migration reads them
 /// as they are stored (`OdbMigrating.stored`).
 bool isMigrating = false;
-
-/// Fills a model, field by field, with what its node holds, given by
-/// [NodeView.readerOf].
-///
-/// Each field reads its value, a sealed field its sealed text, unopened,
-/// and each field is unchanged after it, so that a save of the model
-/// writes only what the caller changes next. A list reads its entries
-/// lazily, an entry built the first time it is reached and noted as the
-/// node it stands for ([nodeIdOf]), which a refresh finds it by.
-///
-/// ```dart
-/// bookType.visitFields(view.readerOf(book, id, save));
-/// ```
-final class ViewReader<M extends Object> implements OdbFieldVisitor<M, void> {
-  /// The reader of [model], the node [read] describes in [view], whose
-  /// fields call [onEdited] at a change.
-  ViewReader._(
-    this.view,
-    this.type,
-    this.model,
-    this.id,
-    this.read,
-    this.onEdited,
-  );
-
-  /// The view the model reads.
-  final NodeView<Object> view;
-
-  /// The type of [model], which gives the default of a required field its
-  /// node holds no value for.
-  final OdbModelType<M> type;
-
-  /// The model filled.
-  final M model;
-
-  /// The id of its node.
-  final NodeId id;
-
-  /// What its node holds, read in the order of the fields.
-  final NodeRead read;
-
-  /// What each field calls at a change, or `null` for a model that is not
-  /// live.
-  final void Function()? onEdited;
-
-  @override
-  void value<T extends Object>(OdbValueField<M, T> field) {
-    final value = read.valueOf(field.storedName);
-    final holder = field.holderOf(model);
-    if (value is NodeSealed) {
-      holder.readSealed(value.text, onEdited);
-    } else {
-      holder.readAs(
-        value == null ? type.defaultOf(field) : _read(field, value),
-        onEdited,
-      );
-    }
-  }
-
-  /// The value [field] holds, [value] as its node keeps it; its default
-  /// for a value that does not read while [isMigrating].
-  T? _read<T extends Object>(OdbValueField<M, T> field, Object value) {
-    if (!isMigrating) return view.readValue(field.codec, value, field.name);
-    try {
-      return view.readValue(field.codec, value, field.name);
-    } on OdbReadError {
-      return type.defaultOf(field);
-    }
-  }
-
-  @override
-  void object<C extends Object>(OdbObjectField<M, C> field) {
-    final holder = field.holderOf(model);
-    if (field.isSealed) {
-      final value = read.valueOf(field.storedName);
-      if (value is NodeSealed) {
-        holder.readSealed(value.text, onEdited);
-      } else {
-        holder.readAs(null, onEdited);
-      }
-      return;
-    }
-    final held = read.childOf(field.storedName);
-    final child = view._childOf(id, field.storedName, held?.id);
-    holder.readAs(
-      child == null
-          ? type.defaultModelOf(field)
-          : held != null && held.isOf(child)
-          ? view._heldKind(field.kind, child, held, onEdited)
-          : view.buildKind(field.kind, child, onEdited),
-      onEdited,
-    );
-  }
-
-  @override
-  void valueList<V extends Object>(OdbValueListField<M, V> field) {
-    final view = this.view;
-    final entries = view.listOf(id, field.storedName);
-    final codec = field.codec;
-    final name = field.name;
-    field.holderOf(model)
-      ..readFrom(
-        entries,
-        entries.length,
-        take: (origin) => view.readValue(
-          codec,
-          entries.readAt(origin, entryValueShape).valueOf('')!,
-          name,
-        ),
-      )
-      ..onEdited = onEdited;
-  }
-
-  @override
-  void modelList<C extends Object>(OdbModelListField<M, C> field) {
-    final view = this.view;
-    final entries = view.listOf(id, field.storedName);
-    final kind = field.kind;
-    final shape = shapeOf(kind);
-    field.holderOf(model)
-      ..readFrom(
-        entries,
-        entries.length,
-        take: (origin) => view._entryAt(kind, shape, entries, origin, onEdited),
-      )
-      ..onEdited = onEdited;
-  }
-
-  @override
-  void valueMap<K extends Object, V extends Object>(
-    OdbValueMapField<M, K, V> field,
-  ) {
-    field.holderOf(model)
-      ..readFrom({
-        for (final MapEntry(key: text, value: node) in view.keysOf(id, field.storedName).entries)
-          field.keyCodec.read(text, 'a key of ${field.name}'): view.readEntry(
-            field.codec,
-            node,
-            field.name,
-          ),
-      })
-      ..onEdited = onEdited;
-  }
-
-  @override
-  void modelMap<K extends Object, V extends Object>(
-    OdbModelMapField<M, K, V> field,
-  ) {
-    field.holderOf(model)
-      ..readFrom({
-        for (final MapEntry(key: text, value: node) in view.keysOf(id, field.storedName).entries)
-          field.keyCodec.read(text, 'a key of ${field.name}'): view.buildKind(
-            field.kind,
-            node,
-            onEdited,
-          ),
-      }, movesReplaced: true)
-      ..onEdited = onEdited;
-  }
-}

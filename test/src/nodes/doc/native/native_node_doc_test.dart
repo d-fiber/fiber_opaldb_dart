@@ -31,7 +31,7 @@ import 'dart:convert';
 
 import 'package:opaldb/src/model/xml/xml_model_rendering.dart';
 import 'package:opaldb/src/nodes/doc/doc_shape.dart';
-import 'package:opaldb/src/nodes/doc/native_node_doc.dart';
+import 'package:opaldb/src/nodes/doc/native/native_node_doc.dart';
 import 'package:opaldb/src/nodes/doc/node_doc.dart';
 import 'package:opaldb/src/nodes/doc/node_source.dart';
 import 'package:opaldb/src/nodes/ops/node_bytes.dart';
@@ -40,8 +40,8 @@ import 'package:opaldb/src/nodes/view/node_view.dart';
 import 'package:opaldb/src/nodes/view/view_shapes.dart';
 import 'package:test/test.dart';
 
-import '../../../../example/tree/library.dart';
-import '../node_convergence_test.dart' show created, store;
+import '../../../../../example/tree/library.dart';
+import '../../node_convergence_test.dart' show created, store;
 
 List<String> titles(int count) => [
   for (var index = 0; index < count; index++) 'Book $index',

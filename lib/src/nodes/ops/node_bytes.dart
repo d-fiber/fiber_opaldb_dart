@@ -28,9 +28,9 @@
 // in legal action.
 
 import 'dart:convert';
-import 'dart:ffi';
-import 'dart:io';
 import 'dart:typed_data';
+
+import 'node_crc.dart';
 
 /// Bytes written one value after the other into a buffer that grows, as
 /// the nodes of a document are stored: whole numbers in seven bits a byte,
@@ -314,119 +314,9 @@ final class NodeReader {
 int crc32(Uint8List bytes, [int start = 0, int? end]) {
   final stop = end ?? bytes.length;
   if (stop - start >= 4096) {
-    if (_NativeCrc.instance case final native?) {
+    if (NativeCrc.instance case final native?) {
       return native.of(bytes, start, stop);
     }
   }
-  return _sliced(bytes, start, stop);
-}
-
-/// The CRC-32 of the bytes of [bytes] from [start] to [stop], eight bytes
-/// at a time by eight tables ([_crcTables]).
-int _sliced(Uint8List bytes, int start, int stop) {
-  final tables = _crcTables;
-  final t0 = tables[0];
-  final t1 = tables[1];
-  final t2 = tables[2];
-  final t3 = tables[3];
-  final t4 = tables[4];
-  final t5 = tables[5];
-  final t6 = tables[6];
-  final t7 = tables[7];
-  var crc = 0xFFFFFFFF;
-  var at = start;
-  while (at + 8 <= stop) {
-    final low = crc ^ (bytes[at] | bytes[at + 1] << 8 | bytes[at + 2] << 16 | bytes[at + 3] << 24);
-    crc =
-        t7[low & 0xFF] ^
-        t6[(low >> 8) & 0xFF] ^
-        t5[(low >> 16) & 0xFF] ^
-        t4[(low >> 24) & 0xFF] ^
-        t3[bytes[at + 4]] ^
-        t2[bytes[at + 5]] ^
-        t1[bytes[at + 6]] ^
-        t0[bytes[at + 7]];
-    at += 8;
-  }
-  for (; at < stop; at++) {
-    crc = t0[(crc ^ bytes[at]) & 0xFF] ^ (crc >> 8);
-  }
-  return crc ^ 0xFFFFFFFF;
-}
-
-/// The eight tables of [_sliced]: the first one entry per byte, each next
-/// one the first advanced by a byte more.
-final List<Uint32List> _crcTables = () {
-  final tables = List.generate(8, (_) => Uint32List(256));
-  for (var byte = 0; byte < 256; byte++) {
-    var crc = byte;
-    for (var bit = 0; bit < 8; bit++) {
-      crc = crc & 1 == 1 ? 0xEDB88320 ^ (crc >> 1) : crc >> 1;
-    }
-    tables[0][byte] = crc;
-  }
-  for (var byte = 0; byte < 256; byte++) {
-    for (var slice = 1; slice < 8; slice++) {
-      final previous = tables[slice - 1][byte];
-      tables[slice][byte] = (previous >> 8) ^ tables[0][previous & 0xFF];
-    }
-  }
-  return tables;
-}();
-
-/// The `crc32` of the zlib the system holds, reached by `dart:ffi`, with a
-/// buffer of native memory the bytes are copied into.
-final class _NativeCrc {
-  /// The `crc32` of zlib, and `malloc` and `free` of the C library.
-  _NativeCrc(this._compute, this._malloc, this._free);
-
-  /// The `crc32` of zlib, or `null` where no zlib is found: on Windows, or
-  /// a system without it.
-  static final _NativeCrc? instance = () {
-    if (Platform.isWindows) return null;
-    try {
-      final zlib = DynamicLibrary.open(
-        Platform.isMacOS || Platform.isIOS ? 'libz.dylib' : 'libz.so.1',
-      );
-      final process = DynamicLibrary.process();
-      return _NativeCrc(
-        zlib.lookupFunction<Uint64 Function(Uint64, Pointer<Uint8>, Uint32), int Function(int, Pointer<Uint8>, int)>(
-          'crc32',
-        ),
-        process.lookupFunction<Pointer<Uint8> Function(IntPtr), Pointer<Uint8> Function(int)>('malloc'),
-        process.lookupFunction<Void Function(Pointer<Uint8>), void Function(Pointer<Uint8>)>('free'),
-      );
-    } on Object {
-      return null;
-    }
-  }();
-
-  /// `crc32(crc, bytes, length)` of zlib.
-  final int Function(int crc, Pointer<Uint8> bytes, int length) _compute;
-
-  /// `malloc(size)` of the C library.
-  final Pointer<Uint8> Function(int size) _malloc;
-
-  /// `free(pointer)` of the C library.
-  final void Function(Pointer<Uint8> pointer) _free;
-
-  /// The CRC-32 of the bytes of [bytes] from [start] to [stop], copied
-  /// into native memory, by pieces of at most a gigabyte since zlib counts
-  /// a length in 32 bits.
-  int of(Uint8List bytes, int start, int stop) {
-    final length = stop - start;
-    final buffer = _malloc(length);
-    if (buffer.address == 0) return _sliced(bytes, start, stop);
-    try {
-      buffer.asTypedList(length).setRange(0, length, bytes, start);
-      var crc = 0;
-      for (var at = 0; at < length; at += 1 << 30) {
-        final piece = length - at < 1 << 30 ? length - at : 1 << 30;
-        crc = _compute(crc, buffer + at, piece);
-      }
-      return crc;
-    } finally {
-      _free(buffer);
-    }
-  }
+  return slicedCrc32(bytes, start, stop);
 }

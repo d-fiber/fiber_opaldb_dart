@@ -31,7 +31,7 @@ import 'dart:typed_data';
 
 import 'package:opaldb/src/identity/odb_stamp.dart';
 import 'package:opaldb/src/nodes/ops/node_bytes.dart';
-import 'package:opaldb/src/nodes/pages/node_page.dart';
+import 'package:opaldb/src/nodes/pages/node_id_filter.dart';
 import 'package:test/test.dart';
 
 void main() {

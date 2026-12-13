@@ -55,63 +55,6 @@ final class NodeCompaction {
   final List<NodePage> pages;
 }
 
-/// The nodes a compaction keeps of a document, and those it leaves out,
-/// whose operations it makes only when it writes them.
-///
-/// The operations of a node follow from the node alone ([createOf],
-/// [othersOf]): the compaction of a list of a million books makes those
-/// of one page at a time, rather than two million creations held at once
-/// beside the document, which made the peak of the save of such a list.
-final class _KeptOps {
-  /// The nodes [nodes] kept, in the order of the document, and the ids of
-  /// those [left] out.
-  _KeptOps(this.nodes, this.left);
-
-  /// The nodes kept, in the order of the document.
-  final List<DocNode> nodes;
-
-  /// The ids of the nodes decoded the compaction leaves out.
-  final List<NodeId> left;
-
-  /// The creation of [node], kept, without what it holds: with the values
-  /// written by it for a live node, without values for a removed one, or
-  /// `null` when its creation has not arrived.
-  static NodeCreateOp? createOf(DocNode node) {
-    if (!node.isCreated) return null;
-    if (node.isRemoved) return NodeCreateOp(node.id, node.place, const {});
-    final values = NodeValues();
-    node.forEachWrite((field, value, stamp) {
-      if (stamp == node.id) values[field] = value;
-    });
-    return NodeCreateOp(node.id, node.place, values);
-  }
-
-  /// The operations of [node], kept, other than its creation: its removal
-  /// for a removed node, its writes after its creation otherwise, and its
-  /// latest move.
-  static List<NodeOp> othersOf(DocNode node) {
-    final moved = _latestMove(node);
-    if (node.removed case final removed?) {
-      return [NodeRemoveOp(removed, node.id), ?moved];
-    }
-    final ops = <NodeOp>[];
-    node.forEachWrite((field, value, stamp) {
-      if (!node.isCreated || stamp != node.id) {
-        ops.add(NodeSetOp(stamp, node.id, field, value));
-      }
-    });
-    if (moved != null) ops.add(moved);
-    return ops;
-  }
-
-  /// The latest move of [node], or `null` when its place is the one its
-  /// creation gave, or none.
-  static NodePlaceOp? _latestMove(DocNode node) {
-    final at = node.placedAt;
-    return at != null && at != node.id ? NodePlaceOp(at, node.id, node.place!) : null;
-  }
-}
-
 /// What a compaction keeps once no page left undecoded may hold a node it
 /// leaves out ([_DocCompaction._compactedSettled]), with the nodes the
 /// model reached for it.
@@ -120,7 +63,7 @@ final class _Settled {
   const _Settled(this.kept, this.reached);
 
   /// The operations kept, by node.
-  final _KeptOps kept;
+  final KeptOps kept;
 
   /// The nodes decoded the model reaches, or `null` for a compaction made
   /// without the model, which keeps every node live.
@@ -139,9 +82,40 @@ final class _Settled {
 ///
 /// ```dart
 /// final settled = _compactedSettled(reach, forget);
-/// _opsOf(settled.kept, ids); // the operations kept of ids
+/// KeptOps.opsOf(settled.kept.nodes); // the operations kept
 /// ```
 extension _DocCompaction on NodeDoc {
+  /// What [NodeDoc.compactedInPages] gives for [pageSize], [reach] and
+  /// [forget]: the nodes kept, those of a list of [pageSize] entries or
+  /// more cut in pages ([DocPageCuts]), the others outside every page.
+  NodeCompaction _compactInPages(
+    int pageSize,
+    Set<NodeId>? Function()? reach,
+    bool Function(NodeRemoveOp removal)? forget,
+  ) {
+    final settled = _compactedSettled(reach, forget);
+    final kept = settled.kept;
+    final paged = {
+      ..._fields.listsOfAtLeast(pageSize),
+      ..._pages.fields,
+    };
+    final owners = <NodeId, NodeId?>{};
+    final held = <NodeId, List<DocNode>>{};
+    final rest = <DocNode>[];
+    for (final node in kept.nodes) {
+      if (_pageOwner(node.id, paged, owners) case final owner?) {
+        (held[owner] ??= []).add(node);
+      } else {
+        rest.add(node);
+      }
+    }
+    final pages = DocPageCuts(_nodes).pagesOf(held, pageSize);
+    return NodeCompaction(
+      ops: [?rootOp, ...KeptOps.opsOf(rest)],
+      pages: [...pages, ..._keptPages(settled.reached)],
+    );
+  }
+
   /// The entry of a list of [paged] that holds [id] in a page: the node
   /// itself when it is such an entry, the entry above it when one is, or
   /// `null` for a node no page holds; [owners] keeps the answers of one
@@ -164,75 +138,6 @@ extension _DocCompaction on NodeDoc {
     }
     return owners[id] = owner;
   }
-
-  /// The entries [owners], gathered by the list that holds them, each list
-  /// sorted by key, then by id; the key of each entry is looked up once,
-  /// not at each comparison, which for a list of a million entries saves
-  /// some forty million lookups.
-  Iterable<List<NodeId>> _entriesByField(Iterable<NodeId> owners) {
-    final byField = <NodeField, List<NodeId>>{};
-    for (final owner in owners) {
-      final node = _nodes[owner]!;
-      (byField[NodeField(node.parent!, node.fieldName!)] ??= []).add(owner);
-    }
-    return [
-      for (final entries in byField.values)
-        [
-          for (final keyed in [
-            for (final id in entries) _KeyedEntry(_keyOf(id), id),
-          ]..sort())
-            keyed.id,
-        ],
-    ];
-  }
-
-  /// [entries], sorted entries of one list, cut where [_cutsAfter] says,
-  /// never between two entries of one key.
-  List<List<NodeId>> _chunks(List<NodeId> entries, int pageSize) {
-    final chunks = <List<NodeId>>[];
-    var start = 0;
-    for (var end = 1; end <= entries.length; end++) {
-      if (end < entries.length &&
-          (!_cutsAfter(entries[end - 1], end - start, pageSize) || _keyOf(entries[end]) == _keyOf(entries[end - 1]))) {
-        continue;
-      }
-      chunks.add(entries.sublist(start, end));
-      start = end;
-    }
-    return chunks;
-  }
-
-  /// The page of the entries [entries], consecutive entries of one list,
-  /// whose operations are [ops], counting those that are created and not
-  /// removed.
-  NodePage _pageOf(List<NodeId> entries, List<NodeOp> ops) {
-    final place = _nodes[entries.first]!.place!;
-    return NodePage.of(
-      parent: place.parent,
-      field: place.field,
-      first: _keyOf(entries.first),
-      last: _keyOf(entries.last),
-      count: entries.where((id) {
-        final node = _nodes[id]!;
-        return node.isCreated && !node.isRemoved;
-      }).length,
-      ops: ops,
-    );
-  }
-
-  /// The position key of the node [id], which has a place.
-  String _keyOf(NodeId id) => _nodes[id]!.key!;
-
-  /// The operations of the nodes [nodes], kept: their creations, each
-  /// holding those of the nodes created in it, then their other
-  /// operations, made now ([_KeptOps.createOf], [_KeptOps.othersOf]).
-  List<NodeOp> _opsOf(Iterable<DocNode> nodes) => [
-    ..._nested({
-      for (final node in nodes)
-        if (_KeptOps.createOf(node) case final create?) node.id: create,
-    }),
-    for (final node in nodes) ..._KeptOps.othersOf(node),
-  ];
 
   /// The pages not decoded that a compaction keeps as they are: each whose
   /// parent [reached] holds, or whose parent this document holds no
@@ -282,7 +187,7 @@ extension _DocCompaction on NodeDoc {
   /// reaches it ([reached]) or a node above it was removed, once this
   /// document holds its creation and those above it; one without a
   /// creation nor a write is left out.
-  _KeptOps _compactedNodes(
+  KeptOps _compactedNodes(
     Set<NodeId>? reached,
     bool Function(NodeRemoveOp removal)? forget,
   ) {
@@ -303,13 +208,13 @@ extension _DocCompaction on NodeDoc {
       }
       if (reached != null && !reached.contains(id) && _isCreated(id, created) ||
           holdsRemovals && _isUnderRemoved(id, under) && _isCreated(id, created) ||
-          !node.isCreated && !node.holdsWrites && _KeptOps._latestMove(node) == null) {
+          !node.isCreated && !node.holdsWrites && KeptOps.latestMove(node) == null) {
         left.add(id);
         continue;
       }
       nodes.add(node);
     }
-    return _KeptOps(nodes, left);
+    return KeptOps(nodes, left);
   }
 
   /// Whether a node above [id] was removed, which leaves [id] out of every
@@ -335,69 +240,5 @@ extension _DocCompaction on NodeDoc {
     final parent = node?.parent;
     final created = (node?.isCreated ?? false) && (parent == null || _isCreated(parent, held));
     return held[id] = created;
-  }
-}
-
-/// The creations of [creates] each holding those of the nodes created in
-/// it, so that a model and what it holds come back in one operation: a
-/// creation whose parent is not among them stands alone.
-List<NodeCreateOp> _nested(Map<NodeId, NodeCreateOp> creates) {
-  final inner = <NodeId, List<NodeId>>{};
-  final tops = <NodeId>[];
-  for (final MapEntry(key: id, value: create) in creates.entries) {
-    final parent = create.place?.parent;
-    if (parent != null && creates.containsKey(parent)) {
-      (inner[parent] ??= []).add(id);
-    } else {
-      tops.add(id);
-    }
-  }
-  NodeCreateOp build(NodeId id) {
-    final create = creates[id]!;
-    final held = inner[id];
-    if (held == null) return create;
-    return NodeCreateOp(create.stamp, create.place, create.values, [
-      for (final child in held) build(child),
-    ]);
-  }
-
-  return [for (final id in tops) build(id)];
-}
-
-/// Whether a page that holds [length] entries, the last of them [last],
-/// ends there: past half of [pageSize], after an entry whose hash half of
-/// [pageSize] divides, about [pageSize] entries in all, or once it holds
-/// twice [pageSize].
-///
-/// Cutting by the entries and not by their count gives two writers that
-/// compacted the same entries the same pages, but for those around an
-/// entry one of them inserted, so that a reader takes most pages once,
-/// and a side skips most of what it holds already; a cut every
-/// [pageSize] entries moved every page after an insertion. The bounds
-/// keep a page close to [pageSize]: cut only by the hash, a page that a
-/// read reaches would hold twice as many entries on average, which
-/// doubled what decoding one book costs (relevé du 2026-11-17).
-bool _cutsAfter(NodeId last, int length, int pageSize) {
-  final half = pageSize ~/ 2;
-  if (length >= 2 * pageSize) return true;
-  return length >= half && NodeIdFilter.hashOf(last) % (half < 1 ? 1 : half) == 0;
-}
-
-/// An entry of a list and its key, looked up once before a sort.
-final class _KeyedEntry implements Comparable<_KeyedEntry> {
-  /// The entry [id] at [key].
-  _KeyedEntry(this.key, this.id);
-
-  /// The key of the entry in its list.
-  final String key;
-
-  /// The id of the entry.
-  final NodeId id;
-
-  /// Orders by key, then by id for two entries at one key.
-  @override
-  int compareTo(_KeyedEntry other) {
-    final order = key.compareTo(other.key);
-    return order != 0 ? order : id.compareTo(other.id);
   }
 }

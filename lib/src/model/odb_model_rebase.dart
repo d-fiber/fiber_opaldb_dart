@@ -29,6 +29,7 @@
 
 import '../nodes/ops/node_value.dart';
 import '../nodes/view/node_view.dart';
+import '../nodes/view/view_list.dart';
 import '../schema/odb_schema.dart';
 import 'xml/xml_opened_models.dart';
 

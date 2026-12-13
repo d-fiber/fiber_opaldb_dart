@@ -33,17 +33,20 @@ import '../ops/node_entry.dart';
 import '../ops/node_field.dart';
 import '../ops/node_op.dart';
 import '../ops/node_value.dart';
-import '../ops/node_values_map.dart';
 import '../pages/node_page.dart';
 import 'doc_fields.dart';
 import 'doc_node.dart';
+import 'doc_page_cuts.dart';
+import 'doc_read.dart';
 import 'doc_shape.dart';
+import 'kept_ops.dart';
 import 'node_source.dart';
 import 'paged_order.dart';
 import 'undecoded_pages.dart';
 
 part 'doc_compaction.dart';
 part 'doc_pages.dart';
+part 'doc_writes.dart';
 
 /// A document of nodes as every writer holds it once it applied the same
 /// operations, whatever their order: the latest write of each field and
@@ -76,9 +79,10 @@ part 'doc_pages.dart';
 /// pages are not all decoded gives the same answers as one that decoded
 /// them all.
 ///
-/// This class holds the state of the document and its whole surface. What
-/// decides when a page is decoded lives in the part `doc_pages.dart`, and
-/// how the document writes itself again in the part `doc_compaction.dart`,
+/// This class holds the state of the document and its whole surface. How
+/// each operation applies lives in the part `doc_writes.dart`, what
+/// decides when a page is decoded in the part `doc_pages.dart`, and how
+/// the document writes itself again in the part `doc_compaction.dart`,
 /// each a private extension that shares the private state of this class;
 /// the nodes of each field are kept by [DocFields], and the pages not
 /// decoded by [UndecodedPages].
@@ -307,7 +311,7 @@ final class NodeDoc implements NodeSource {
   /// copying every value first made a view read about fifteen per cent
   /// slower.
   @override
-  NodeRead readNode(NodeId node, NodeShape shape) => _DocRead(this, node, shape);
+  NodeRead readNode(NodeId node, NodeShape shape) => DocRead(this, node, shape);
 
   /// One: a read of a node costs no crossing, and a list read entry by
   /// entry decodes only the pages of the entries a caller reaches.
@@ -397,7 +401,7 @@ final class NodeDoc implements NodeSource {
   }) {
     readPagesWhere((page) => !skips(page));
     final kept = _compactedSettled(null, forget).kept;
-    return [?rootOp, ..._opsOf(kept.nodes)];
+    return [?rootOp, ...KeptOps.opsOf(kept.nodes)];
   }
 
   /// The operations [compactedSkipping] gives, skipping none, the entries
@@ -434,36 +438,7 @@ final class NodeDoc implements NodeSource {
     required int pageSize,
     Set<NodeId>? Function()? reach,
     bool Function(NodeRemoveOp removal)? forget,
-  }) {
-    final settled = _compactedSettled(reach, forget);
-    final kept = settled.kept;
-    final paged = {
-      ..._fields.listsOfAtLeast(pageSize),
-      ..._pages.fields,
-    };
-    final owners = <NodeId, NodeId?>{};
-    final held = <NodeId, List<DocNode>>{};
-    final rest = <DocNode>[];
-    for (final node in kept.nodes) {
-      if (_pageOwner(node.id, paged, owners) case final owner?) {
-        (held[owner] ??= []).add(node);
-      } else {
-        rest.add(node);
-      }
-    }
-    final pages = [
-      for (final entries in _entriesByField(held.keys))
-        for (final chunk in _chunks(entries, pageSize))
-          _pageOf(
-            chunk,
-            _opsOf([for (final owner in chunk) ...held[owner]!]),
-          ),
-    ];
-    return NodeCompaction(
-      ops: [?rootOp, ..._opsOf(rest)],
-      pages: [...pages, ..._keptPages(settled.reached)],
-    );
-  }
+  }) => _compactInPages(pageSize, reach, forget);
 
   /// Applies [received], and says whether it changed this document: a write
   /// later than the one a field or a place holds replaces it, the earliest
@@ -496,149 +471,5 @@ final class NodeDoc implements NodeSource {
       if (op.stamp.isAfter(latest)) latest = op.stamp;
     }
     return changed;
-  }
-
-  /// [op] without what it does to a node of [forgotten], or `null` when
-  /// that is all it does: a creation of a forgotten node goes with the
-  /// creations it holds.
-  NodeOp? _withoutForgotten(NodeOp op) => switch (op) {
-    NodeCreateOp(:final id) when forgotten.contains(id) => null,
-    NodeCreateOp(:final inner) => NodeCreateOp(op.stamp, op.place, op.values, [
-      for (final held in inner)
-        if (_withoutForgotten(held) case final NodeCreateOp kept) kept,
-    ]),
-    NodeSetOp(:final node) ||
-    NodePlaceOp(:final node) ||
-    NodeRemoveOp(:final node) when forgotten.contains(node) => null,
-    NodeRootOp(:final root?) when forgotten.contains(root) => null,
-    _ => op,
-  };
-
-  /// The node [id], met by a write before or after its creation; one not
-  /// created yet joins the nodes a page taken in later may hold.
-  DocNode _met(NodeId id) {
-    final node = _nodes[id] ??= DocNode(id);
-    if (!node.isCreated) _pending.add(id);
-    return node;
-  }
-
-  /// The node [id], met by a write of a value; one not created yet waits
-  /// for its creation without making a page taken in later decode
-  /// ([_written]).
-  DocNode _metByWrite(NodeId id) {
-    final node = _nodes[id] ??= DocNode(id);
-    if (!node.isCreated) _written.add(id);
-    return node;
-  }
-
-  /// Applies the creation [op] and the creations it holds; whether one of
-  /// them changed this document.
-  ///
-  /// A held creation that changed the document counts in [length] as an
-  /// operation of its own, except while a page decodes: the page counted
-  /// once when it came, and its decoding changes nothing a view shows.
-  bool _create(NodeCreateOp op) {
-    final node = _nodes[op.id] ??= DocNode(op.id);
-    var changed = false;
-    if (!node.isCreated) {
-      for (final MapEntry(:key, :value) in op.values.entries) {
-        node.write(key, value, op.stamp);
-      }
-      if (op.place case final place?) _place(node, place, op.stamp);
-      node.isCreated = true;
-      _pending.remove(op.id);
-      _written.remove(op.id);
-      _index(node);
-      changed = true;
-    }
-    for (final inner in op.inner) {
-      if (_create(inner)) {
-        changed = true;
-        if (!_decoding) _length++;
-        if (inner.latest.isAfter(latest)) latest = inner.latest;
-      }
-    }
-    return changed;
-  }
-
-  /// Notes the removal of [node] at [stamp], the earliest one staying;
-  /// whether it changed this document.
-  bool _remove(DocNode node, OdbStamp stamp) {
-    final known = node.removed;
-    if (known != null && !known.isAfter(stamp)) return false;
-    if (known == null && node.isCreated) _fields.unorder(node);
-    node.removed = stamp;
-    return true;
-  }
-
-  /// Gives the file the root [root] at [stamp] when it is later than the
-  /// write it holds; whether it changed this document.
-  bool _writeRoot(NodeId? root, OdbStamp stamp) {
-    final known = _root;
-    if (known != null && !stamp.isAfter(known.stamp)) return false;
-    _root = NodeRootOp(stamp, root);
-    return true;
-  }
-
-  /// Gives [node] the place [place] at [stamp] when it is later than the
-  /// one it holds, and orders it there once it is created; whether it
-  /// changed this document.
-  ///
-  /// A move received before the creation of its node only notes the place:
-  /// a node joins a list or a field with its creation, so that no writer
-  /// sees an entry without the values it was created with.
-  bool _place(DocNode node, NodePlace place, OdbStamp stamp) {
-    final known = node.placedAt;
-    if (known != null && !stamp.isAfter(known)) return false;
-    final indexed = node.isCreated;
-    if (indexed) _fields.remove(node);
-    node
-      ..place = place
-      ..placedAt = stamp;
-    if (indexed) _index(node);
-    return true;
-  }
-
-  /// Notes [node], created, in the field its place names, and its parent
-  /// among the nodes a page may hold while the parent is not created.
-  void _index(DocNode node) {
-    final parent = node.parent;
-    if (parent == null) return;
-    if (!(_nodes[parent]?.isCreated ?? false)) _pending.add(parent);
-    _fields.add(node);
-  }
-}
-
-/// A [NodeRead] of a [NodeDoc], which asks the document each field when the
-/// view asks for it.
-final class _DocRead implements NodeRead {
-  /// The read of the node [id] of [_doc] by [shape].
-  _DocRead(this._doc, this.id, this.shape);
-
-  /// The document read.
-  final NodeDoc _doc;
-
-  @override
-  final NodeId id;
-
-  @override
-  final NodeShape shape;
-
-  @override
-  bool isOf(NodeId node) => id == node;
-
-  @override
-  NodeValue valueOf(String field) => _doc.valueOf(id, field);
-
-  @override
-  NodeRead? childOf(String field) {
-    final child = _doc.slotOf(id, field);
-    if (child == null) return null;
-    final held = shape.fields[shape.indexOf(field)];
-    return _DocRead(
-      _doc,
-      child,
-      held is ShapeObject ? held.shape : NodeShape.empty,
-    );
   }
 }

@@ -31,7 +31,7 @@ import 'dart:collection';
 
 import 'package:opaldb/src/identity/odb_stamp.dart';
 import 'package:opaldb/src/nodes/doc/doc_shape.dart';
-import 'package:opaldb/src/nodes/doc/native_node_doc.dart';
+import 'package:opaldb/src/nodes/doc/native/native_node_doc.dart';
 import 'package:opaldb/src/nodes/doc/node_doc.dart';
 import 'package:opaldb/src/nodes/doc/node_source.dart';
 import 'package:opaldb/src/nodes/ops/node_entry.dart';

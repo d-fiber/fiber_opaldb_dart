@@ -27,20 +27,19 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import '../../fields/collections/list_odb.dart';
 import '../../fields/collections/map_odb.dart';
 import '../../identity/odb_clock.dart';
-import '../../identity/odb_positions.dart';
 import '../../schema/odb_model_cleanness.dart';
 import '../../schema/odb_schema.dart';
 import '../../schema/odb_value_codec.dart';
 import '../../xml/reading.dart';
-import '../ops/node_entry.dart';
 import '../ops/node_op.dart';
 import '../ops/node_value.dart';
+import 'list_places.dart';
 import 'node_flatten.dart';
 import 'node_values.dart';
 import 'node_view.dart';
+import 'view_list.dart';
 
 /// The operations that turn the document of [view] into [model], a model
 /// read from it that a caller changed, each stamped by [clock].
@@ -213,9 +212,11 @@ final class _Differ<M extends Object> implements OdbFieldVisitor<M, void> {
     final list = field.holderOf(after);
     if (!list.isChanged) return;
     final source = _view.listOf(id, field.storedName);
-    _ListPlaces(
-      differ: this,
+    ListPlaces(
+      parent: id,
       name: field.storedName,
+      clock: save.clock,
+      ops: save.ops,
       list: list,
       entries: source.entries,
       isCopy: identical(viewListOf(list.source), source),
@@ -231,9 +232,11 @@ final class _Differ<M extends Object> implements OdbFieldVisitor<M, void> {
     final source = _view.listOf(id, field.storedName);
     final isCopy = identical(viewListOf(list.source), source);
     if (list.isChanged) {
-      _ListPlaces(
-        differ: this,
+      ListPlaces(
+        parent: id,
         name: field.storedName,
+        clock: save.clock,
+        ops: save.ops,
         list: list,
         entries: source.entries,
         isCopy: isCopy,
@@ -328,244 +331,6 @@ final class _Differ<M extends Object> implements OdbFieldVisitor<M, void> {
   ) => value == null ? null : nodeValueOf(codec, value);
 }
 
-/// The operations that give one list of one node the order of a list read
-/// from it: removals for the entries it no longer holds, new places for those
-/// out of order, and creations for the new ones; a list set whole, no
-/// longer read from the node, removes all of them.
-///
-/// The entries kept in place are the longest run that is already in the
-/// order of its keys, so a move or a sort writes the fewest places.
-///
-/// The entries between two that stay take their keys together, from a
-/// chain of this writer (`OdbPositions.run`), so that another writer
-/// inserting at the same place, in one save or in several, sees the
-/// entries of each side by side and not dealt out in turn.
-///
-/// ```dart
-/// _ListPlaces(differ: this, name: 'books', list: list, entries: entries,
-///     isCopy: true, create: create).write();
-/// ```
-final class _ListPlaces<E extends Object> {
-  /// The places of [list], the list [name] of the node of [differ], which
-  /// held [entries], read from them when [isCopy], [create] adding the
-  /// creation of a new entry at a place.
-  _ListPlaces({
-    required this.differ,
-    required this.name,
-    required this.list,
-    required this.entries,
-    required this.isCopy,
-    required this.create,
-  });
-
-  /// The differ of the node that holds the list.
-  final _Differ<Object> differ;
-
-  /// The name of the field of the list.
-  final String name;
-
-  /// The list as the caller changed it.
-  final ListOdb<E> list;
-
-  /// The entries the list held, in order, each with its id and key.
-  final List<NodeEntry> entries;
-
-  /// Whether [list] reads the entries [entries], its origins indexes among
-  /// them ([ListOdb.source]): a list set whole reads none.
-  final bool isCopy;
-
-  /// Adds the creation of a new entry at a place, with its stamp.
-  final void Function(E entry, NodePlace place) create;
-
-  /// Adds the operations that give the list the order of [list].
-  void write() {
-    if (isCopy && _writeInPlace()) return;
-    final _Origins(:origins, :added) = _origins();
-    _removeDropped(origins);
-    final stays = _staying(origins);
-    for (final gap in _gaps(stays)) {
-      _placeGap(gap, origins, added);
-    }
-  }
-
-  /// The index in [entries] of each entry of [list], `-1` for an entry
-  /// added or a list that reads no entries, with the entry itself for each one
-  /// added, `null` for the others.
-  _Origins<E> _origins() {
-    final origins = <int>[];
-    final added = <E?>[];
-    for (var piece = 0; piece < list.pieceCount; piece++) {
-      final inserted = list.pieceEntries(piece);
-      if (inserted != null) {
-        for (final entry in inserted) {
-          origins.add(-1);
-          added.add(entry);
-        }
-        continue;
-      }
-      final first = list.pieceStart(piece);
-      for (var at = 0; at < list.pieceLength(piece); at++) {
-        origins.add(isCopy ? first + at : -1);
-        added.add(null);
-      }
-    }
-    return _Origins(origins, added);
-  }
-
-  /// Adds the removal of each entry of [entries] that no index of
-  /// [origins] names.
-  void _removeDropped(List<int> origins) {
-    final kept = List.filled(entries.length, false);
-    for (final origin in origins) {
-      if (origin >= 0) kept[origin] = true;
-    }
-    for (var origin = 0; origin < entries.length; origin++) {
-      if (!kept[origin]) {
-        differ._add(NodeRemoveOp(differ._stamp(), entries[origin].id));
-      }
-    }
-  }
-
-  /// Which entries of [list], whose indexes in [entries] are [origins],
-  /// keep their place: the longest run of their ranks, unless two entries
-  /// of one key it keeps side by side leave no key for those between them
-  /// ([_placesFit]), when it is the longest run of their keys instead.
-  List<bool> _staying(List<int> origins) {
-    final byRank = _longestRun<int>(
-      List.generate(origins.length, (index) {
-        final origin = origins[index];
-        return origin < 0 ? null : origin;
-      }),
-      (a, b) => a.compareTo(b),
-    );
-    if (_placesFit(byRank, origins)) return byRank;
-    return _longestRun<String>(
-      List.generate(
-        origins.length,
-        (index) => origins[index] < 0 ? null : _keyAt(origins, index),
-      ),
-      (a, b) => a.compareTo(b),
-    );
-  }
-
-  /// Whether a key fits between the two entries that stay around each gap
-  /// of [stays]: the one before has a smaller key than the one after.
-  ///
-  /// The entries of a list come sorted by key, so the longest run of their
-  /// ranks is the longest run of their keys, found without reading a key;
-  /// only two entries a writer gave the same key, which [_longestRun] of
-  /// the ranks may keep side by side around a new one, leave no key between
-  /// them.
-  bool _placesFit(List<bool> stays, List<int> origins) => _gaps(stays).every(
-    (gap) =>
-        gap.start == 0 ||
-        gap.end == stays.length ||
-        _keyAt(origins, gap.start - 1).compareTo(_keyAt(origins, gap.end)) < 0,
-  );
-
-  /// Gives the entries of [gap], between two that stay, keys from one
-  /// chain of this writer: a move for an entry the list held, whose index
-  /// [origins] gives, a creation for one [added] or that [list] holds.
-  void _placeGap(
-    _Gap gap,
-    List<int> origins,
-    List<E?> added,
-  ) {
-    final keys = OdbPositions.run(
-      gap.start > 0 ? _keyAt(origins, gap.start - 1) : null,
-      gap.end < origins.length ? _keyAt(origins, gap.end) : null,
-      gap.end - gap.start,
-      differ.save.clock.replica,
-    );
-    var index = gap.start;
-    for (final key in keys) {
-      final origin = origins[index];
-      final place = differ._placeIn(name, key);
-      if (origin >= 0) {
-        differ._add(NodePlaceOp(differ._stamp(), entries[origin].id, place));
-      } else {
-        create(added[index] ?? list[index], place);
-      }
-      index++;
-    }
-  }
-
-  /// The key the entry at [index] of [list] held, whose index in
-  /// [entries] [origins] gives.
-  String _keyAt(List<int> origins, int index) => entries[origins[index]].key;
-
-  /// Adds what [write] adds when [list] only inserted and removed entries
-  /// of [entries], working run by run of its pieces instead of entry by
-  /// entry, and says whether it did; it adds nothing, and says no, for a
-  /// list that moved or sorted an entry, or that inserts between two
-  /// entries of one key, which [write] takes entry by entry.
-  ///
-  /// Inserting one book into a list of a million holds three pieces, the
-  /// books before, the new one and the books after: the save reads the keys
-  /// of the two books around the new one, and nothing else.
-  bool _writeInPlace() {
-    final groups = _groups();
-    if (groups == null) return false;
-    final keys = <List<String>>[];
-    for (final group in groups) {
-      final groupKeys = _keysOf(group);
-      if (groupKeys == null) return false;
-      keys.add(groupKeys);
-    }
-    for (var at = 0; at < groups.length; at++) {
-      final _Group(:start, :end, :inserted) = groups[at];
-      for (var origin = start; origin < end; origin++) {
-        differ._add(NodeRemoveOp(differ._stamp(), entries[origin].id));
-      }
-      for (var entry = 0; entry < inserted.length; entry++) {
-        create(inserted[entry], differ._placeIn(name, keys[at][entry]));
-      }
-    }
-    return true;
-  }
-
-  /// The pieces of [list] as groups, each the entries of [entries] from
-  /// `start` to `end` it dropped, and the entries `inserted` after them,
-  /// or `null` when a piece goes back in [entries], a move.
-  List<_Group<E>>? _groups() {
-    final groups = <_Group<E>>[];
-    var next = 0;
-    var inserted = <E>[];
-    for (var piece = 0; piece < list.pieceCount; piece++) {
-      final added = list.pieceEntries(piece);
-      if (added != null) {
-        inserted = [...inserted, ...added];
-        continue;
-      }
-      final start = list.pieceStart(piece);
-      if (start < next) return null;
-      groups.add(_Group(next, start, inserted));
-      inserted = [];
-      next = start + list.pieceLength(piece);
-    }
-    groups.add(_Group(next, entries.length, inserted));
-    return groups;
-  }
-
-  /// The keys of the entries [group] inserts, between the entries around
-  /// it, or `null` when those two share a key, which leaves none between.
-  List<String>? _keysOf(_Group<E> group) {
-    final _Group(:start, :end, :inserted) = group;
-    if (inserted.isEmpty) return const [];
-    final previous = start > 0 ? entries[start - 1].key : null;
-    final following = end < entries.length ? entries[end].key : null;
-    if (previous != null && following != null && previous.compareTo(following) >= 0) {
-      return null;
-    }
-    return OdbPositions.run(
-      previous,
-      following,
-      inserted.length,
-      differ.save.clock.replica,
-    );
-  }
-}
-
 /// The keys of [after], a map read where the keys were [before], that a
 /// caller removed and set again, which a read map moves to its end: those that
 /// come after a key that came after them in [before].
@@ -587,108 +352,4 @@ Set<K> _movedKeys<K>(Iterable<K> before, Iterable<K> after) {
     }
   }
   return moved;
-}
-
-/// The runs of entries [stays] does not keep, each from its first index
-/// to the index past its last.
-///
-/// ```dart
-/// _gaps([true, false, false, true, false]); // _Gap(1, 3), _Gap(4, 5)
-/// ```
-Iterable<_Gap> _gaps(List<bool> stays) sync* {
-  var index = 0;
-  while (index < stays.length) {
-    if (stays[index]) {
-      index++;
-      continue;
-    }
-    var end = index;
-    while (end < stays.length && !stays[end]) {
-      end++;
-    }
-    yield _Gap(index, end);
-    index = end;
-  }
-}
-
-/// Which of [keys], `null` left out, form the longest run in strictly
-/// increasing order by [compare]: the entries that keep their place.
-List<bool> _longestRun<T extends Object>(
-  List<T?> keys,
-  int Function(T a, T b) compare,
-) {
-  final tails = <int>[];
-  final previous = List<int>.filled(keys.length, -1);
-  for (var index = 0; index < keys.length; index++) {
-    final key = keys[index];
-    if (key == null) continue;
-    var low = 0;
-    var high = tails.length;
-    while (low < high) {
-      final middle = (low + high) >> 1;
-      if (compare(keys[tails[middle]]!, key) < 0) {
-        low = middle + 1;
-      } else {
-        high = middle;
-      }
-    }
-    if (low > 0) previous[index] = tails[low - 1];
-    if (low == tails.length) {
-      tails.add(index);
-    } else {
-      tails[low] = index;
-    }
-  }
-  final run = List.filled(keys.length, false);
-  for (var at = tails.isEmpty ? -1 : tails.last; at >= 0; at = previous[at]) {
-    run[at] = true;
-  }
-  return run;
-}
-
-/// Where each entry of a changed list comes from ([_ListPlaces._origins]),
-/// the two lists side by side, one item per entry of the list.
-final class _Origins<E> {
-  /// The origins [origins], with the entries [added].
-  const _Origins(this.origins, this.added);
-
-  /// The index in the entries the list held of each entry, `-1` for an
-  /// entry added, or for any entry of a list that reads no entries.
-  final List<int> origins;
-
-  /// Each entry added, at the index of its origin `-1`, `null` for an entry
-  /// the list held, which the list itself gives.
-  final List<E?> added;
-}
-
-/// A run of consecutive entries of a list that do not keep their place
-/// ([_gaps]), from [start] to the index past its last.
-final class _Gap {
-  /// The run from [start] to [end], [end] excluded.
-  const _Gap(this.start, this.end);
-
-  /// The index of the first entry of the run.
-  final int start;
-
-  /// The index past the last entry of the run.
-  final int end;
-}
-
-/// A piece of a list that only inserted and removed entries
-/// ([_ListPlaces._groups]): the entries it held from [start] to [end] that
-/// it dropped, then the entries [inserted] in their place.
-final class _Group<E> {
-  /// The group that drops the entries from [start] to [end] and inserts
-  /// [inserted].
-  const _Group(this.start, this.end, this.inserted);
-
-  /// The index, among the entries the list held, of the first entry
-  /// dropped, or of the entry the insertion comes before when none is.
-  final int start;
-
-  /// The index past the last entry dropped, [start] when none is.
-  final int end;
-
-  /// The entries inserted after those dropped, in order, maybe none.
-  final List<E> inserted;
 }
