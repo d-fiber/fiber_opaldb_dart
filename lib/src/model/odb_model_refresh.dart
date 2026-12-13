@@ -30,9 +30,8 @@
 import '../nodes/ops/node_value.dart';
 import '../nodes/view/model_node_ids.dart';
 import '../nodes/view/node_view.dart';
-import '../schema/odb_field.dart';
-import '../schema/odb_model_type.dart';
-import '../xml/xml_opened_models.dart';
+import '../schema/odb_schema.dart';
+import 'xml/xml_opened_models.dart';
 
 /// Makes [model], of [type], a model read from [view] in place: the
 /// changes another writer made since [model] was read appear in it, and

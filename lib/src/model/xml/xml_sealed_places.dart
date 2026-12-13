@@ -29,12 +29,11 @@
 
 import 'package:xml/xml.dart';
 
-import '../crypto/odb_crypto.dart';
-import '../schema/odb_field.dart';
-import '../schema/odb_model_type.dart';
-import 'odb_entity_mapping.dart';
-import 'reading.dart';
-import 'xml_line_ends.dart';
+import '../../crypto/odb_crypto.dart';
+import '../../schema/odb_schema.dart';
+import '../../xml/odb_entity_mapping.dart';
+import '../../xml/reading.dart';
+import '../../xml/xml_line_ends.dart';
 import 'xml_model_reading.dart';
 import 'xml_model_writing.dart';
 import 'xml_opened_models.dart';

@@ -27,10 +27,7 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'package:meta/meta.dart';
-import 'package:xml/xml.dart';
-
-import 'odb_field.dart';
+part of 'odb_schema.dart';
 
 /// What the generator says about one class of models: its name, how it is
 /// built, and each field it writes, in the order of the file.

@@ -39,14 +39,14 @@ import '../nodes/view/node_diff.dart';
 import '../nodes/view/node_flatten.dart';
 import '../nodes/view/node_reach.dart';
 import '../nodes/view/node_view.dart';
-import '../schema/odb_model_type.dart';
-import '../xml/xml_model_rendering.dart';
-import '../xml/xml_sealed_places.dart';
+import '../schema/odb_model_cleanness.dart';
+import '../schema/odb_schema.dart';
 import 'odb_changed_seals.dart';
-import 'odb_model_cleanness.dart';
 import 'odb_model_rebase.dart';
 import 'odb_model_refresh.dart';
 import 'odb_new_assets.dart';
+import 'xml/xml_model_rendering.dart';
+import 'xml/xml_sealed_places.dart';
 
 /// The engine of `opaldb` bound to the root [type] of a file, which a
 /// `FileOdb` reads, writes and seals its models through.

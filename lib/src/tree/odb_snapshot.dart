@@ -30,11 +30,11 @@
 import 'package:meta/meta.dart';
 import 'package:path/path.dart' as p;
 
+import '../disk/file_watch.dart';
+import '../disk/write_lock.dart';
 import 'file_odb.dart';
-import 'file_watch.dart';
 import 'folders_odb.dart';
 import 'odb_autosave.dart';
-import 'write_lock.dart';
 
 /// What one read of a whole tree saw of each of its files, which its write
 /// compares with the tree.

@@ -29,11 +29,10 @@
 
 import 'package:xml/xml.dart';
 
-import '../schema/odb_field.dart';
-import '../schema/odb_map_names.dart';
-import '../schema/odb_model_type.dart';
-import '../schema/odb_value_codec.dart';
-import 'reading.dart';
+import '../../schema/odb_map_names.dart';
+import '../../schema/odb_schema.dart';
+import '../../schema/odb_value_codec.dart';
+import '../../xml/reading.dart';
 
 /// The model of [type] that [element] holds, read from its attributes and
 /// children; the name of [element] itself is not checked.

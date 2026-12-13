@@ -31,9 +31,9 @@ import 'dart:io';
 
 import 'package:path/path.dart' as p;
 
+import '../disk/write_lock.dart';
 import 'file_odb.dart';
 import 'odb_tree_root.dart';
-import 'write_lock.dart';
 
 /// The files a tree reads, every one with its path, which the generator
 /// writes from the classes of the tree.

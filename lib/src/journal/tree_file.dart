@@ -35,8 +35,8 @@ import 'dart:typed_data';
 import 'package:meta/meta.dart';
 import 'package:path/path.dart' as p;
 
+import '../disk/disk_sync.dart';
 import '../nodes/ops/node_bytes.dart';
-import 'disk_sync.dart';
 
 /// What a line of a tree file holds, told by its first word.
 ///

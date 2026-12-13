@@ -32,14 +32,14 @@ import 'dart:typed_data';
 
 import 'package:path/path.dart' as p;
 
-import '../journal/durable_temporary.dart';
+import '../disk/durable_temporary.dart';
+import '../disk/git_folder.dart';
+import '../disk/write_lock.dart';
+import '../journal/asset_history.dart';
 import '../journal/tree_file.dart';
 import '../journal/tree_file_place.dart';
 import '../media/asset_form.dart';
-import 'asset_history.dart';
-import 'git_folder.dart';
 import 'journal_snapshot.dart';
-import 'write_lock.dart';
 
 /// Why [OdbAssets.sweep] removed nothing: git, which it needs to see what
 /// every branch names, could not read the repository, or an operation of

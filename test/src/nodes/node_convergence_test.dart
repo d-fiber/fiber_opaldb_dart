@@ -32,10 +32,11 @@ import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:opaldb/opaldb.dart';
-import 'package:opaldb/src/engine/odb_model_rebase.dart';
 import 'package:opaldb/src/identity/odb_clock.dart';
 import 'package:opaldb/src/identity/odb_positions.dart';
 import 'package:opaldb/src/identity/odb_stamp.dart';
+import 'package:opaldb/src/model/odb_model_rebase.dart';
+import 'package:opaldb/src/model/xml/xml_model_rendering.dart';
 import 'package:opaldb/src/nodes/doc/node_doc.dart';
 import 'package:opaldb/src/nodes/ops/node_bytes.dart';
 import 'package:opaldb/src/nodes/ops/node_op.dart';
@@ -45,7 +46,6 @@ import 'package:opaldb/src/nodes/view/node_diff.dart';
 import 'package:opaldb/src/nodes/view/node_flatten.dart';
 import 'package:opaldb/src/nodes/view/node_reach.dart';
 import 'package:opaldb/src/nodes/view/node_view.dart';
-import 'package:opaldb/src/xml/xml_model_rendering.dart';
 import 'package:test/test.dart';
 
 import '../../../example/models/book.dart';

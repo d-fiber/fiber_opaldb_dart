@@ -33,6 +33,8 @@ import 'dart:typed_data';
 
 import 'package:path/path.dart' as p;
 
+import '../disk/git_folder.dart';
+import '../disk/write_lock.dart';
 import '../identity/odb_clock.dart';
 import '../identity/odb_stamp.dart';
 import '../journal/journal_folder.dart';
@@ -45,9 +47,7 @@ import '../nodes/doc/doc_revert.dart';
 import '../nodes/ops/node_bytes.dart';
 import '../nodes/ops/node_op.dart';
 import '../nodes/ops/node_value.dart';
-import 'git_folder.dart';
 import 'journal_snapshot.dart';
-import 'write_lock.dart';
 
 /// The error of a tree opened while git holds conflicts in its folder, a
 /// merge, a rebase, a cherry-pick or a revert stopped on them.

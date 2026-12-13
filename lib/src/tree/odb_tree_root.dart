@@ -34,6 +34,8 @@ import 'package:path/path.dart' as p;
 import 'package:rxdart/rxdart.dart';
 
 import '../crypto/odb_crypto.dart';
+import '../disk/file_watch.dart';
+import '../disk/write_lock.dart';
 import '../identity/odb_writer.dart';
 import '../journal/journal_watch.dart';
 import '../journal/node_store.dart';
@@ -43,7 +45,6 @@ import '../nodes/ops/node_op.dart';
 import '../nodes/view/node_view.dart';
 import '../xml/reading.dart';
 import 'file_key_ring.dart';
-import 'file_watch.dart';
 import 'odb_autosave.dart';
 import 'odb_closed_error.dart';
 import 'odb_layout.dart';
@@ -51,7 +52,7 @@ import 'odb_migration.dart';
 import 'odb_repair.dart';
 import 'odb_snapshot.dart';
 import 'odb_storage.dart';
-import 'write_lock.dart';
+import 'odb_tree_crypto.dart';
 
 /// The place of a tree before and after `initialize`: the root it was given,
 /// and whether it has one.

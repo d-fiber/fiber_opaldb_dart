@@ -29,9 +29,9 @@
 
 import 'package:meta/meta.dart';
 
+import '../disk/file_watch.dart';
 import '../journal/node_store.dart';
 import '../nodes/doc/node_doc.dart';
-import '../tree/file_watch.dart';
 import 'odb_condition.dart';
 import 'odb_path.dart';
 

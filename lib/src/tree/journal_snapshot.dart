@@ -32,13 +32,13 @@ import 'dart:typed_data';
 import 'package:meta/meta.dart';
 import 'package:path/path.dart' as p;
 
+import '../disk/git_folder.dart';
 import '../identity/odb_stamp.dart';
 import '../journal/journal_folder.dart';
 import '../journal/node_store.dart';
 import '../journal/tree_file.dart';
 import '../journal/tree_file_place.dart';
 import '../nodes/doc/node_doc.dart';
-import 'git_folder.dart';
 
 /// The journals of a tree at one point of its history, by their names in
 /// `.nodes`, and the documents they make, which a repair compares: the

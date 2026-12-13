@@ -29,13 +29,13 @@
 
 import 'package:xml/xml.dart';
 
-import '../fields/values/sealed_value.dart';
-import '../schema/odb_field.dart';
-import '../schema/odb_map_names.dart';
-import '../schema/odb_model_type.dart';
-import '../schema/odb_value_codec.dart';
-import 'field_texts.dart';
-import 'writing.dart';
+import '../../fields/values/sealed_value.dart';
+import '../../schema/odb_map_names.dart';
+import '../../schema/odb_schema.dart';
+import '../../schema/odb_value_codec.dart';
+import '../../xml/field_texts.dart';
+import '../../xml/unset_field_error.dart';
+import '../../xml/writing.dart';
 
 /// The element of [model], of [type], named [name] or, for a root, after
 /// its own element.

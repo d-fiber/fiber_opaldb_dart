@@ -32,9 +32,9 @@ import 'dart:io';
 import 'package:meta/meta.dart';
 import 'package:path/path.dart' as p;
 
+import '../disk/write_lock.dart';
 import 'files_odb.dart';
 import 'odb_tree_root.dart';
-import 'write_lock.dart';
 
 /// The folders of a tree that hold one tree each, one folder per key.
 ///

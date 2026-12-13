@@ -27,8 +27,8 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'package:opaldb/src/engine/odb_model_rebase.dart';
 import 'package:opaldb/src/identity/odb_clock.dart';
+import 'package:opaldb/src/model/odb_model_rebase.dart';
 import 'package:opaldb/src/nodes/doc/node_doc.dart';
 import 'package:opaldb/src/nodes/ops/node_op.dart';
 import 'package:opaldb/src/nodes/view/node_diff.dart';

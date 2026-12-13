@@ -27,16 +27,7 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'dart:convert';
-import 'dart:typed_data';
-
-import 'package:meta/meta.dart';
-import '../fields/collections/list_odb.dart';
-import '../fields/collections/map_odb.dart';
-import '../fields/values/sealed_value.dart';
-import 'odb_map_names.dart';
-import 'odb_model_type.dart';
-import 'odb_value_codec.dart';
+part of 'odb_schema.dart';
 
 /// One field of a model as its file holds it: an attribute, a value or model
 /// element, a list or a map.

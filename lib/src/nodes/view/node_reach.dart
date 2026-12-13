@@ -27,8 +27,7 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import '../../schema/odb_field.dart';
-import '../../schema/odb_model_type.dart';
+import '../../schema/odb_schema.dart';
 import '../doc/node_doc.dart';
 import '../doc/node_source.dart';
 import '../ops/node_value.dart';

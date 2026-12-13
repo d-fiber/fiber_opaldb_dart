@@ -34,13 +34,13 @@ import 'dart:typed_data';
 import 'package:meta/meta.dart';
 import 'package:path/path.dart' as p;
 
+import '../disk/disk_sync.dart';
+import '../disk/write_lock.dart';
 import '../identity/odb_known.dart';
 import '../identity/odb_stamp.dart';
 import '../nodes/ops/node_bytes.dart';
 import '../nodes/ops/node_value.dart';
-import '../tree/write_lock.dart';
 import '../xml/reading.dart';
-import 'disk_sync.dart';
 import 'journal_record.dart';
 import 'recent_removal.dart';
 

@@ -38,22 +38,23 @@ import 'package:xml/xml.dart';
 
 import '../crypto/odb_crypto.dart';
 import '../crypto/odb_seal.dart';
-import '../engine/odb_file_codec.dart';
+import '../disk/durable_temporary.dart';
+import '../disk/file_watch.dart';
+import '../disk/write_lock.dart';
 import '../fields/values/odb_asset.dart';
-import '../journal/durable_temporary.dart';
 import '../journal/node_store.dart';
+import '../model/odb_file_codec.dart';
 import '../nodes/doc/node_doc.dart';
 import '../nodes/doc/node_source.dart';
 import '../nodes/ops/node_anchor.dart';
 import '../nodes/ops/node_op.dart';
 import '../nodes/view/node_view.dart';
-import '../schema/odb_model_type.dart';
+import '../schema/odb_schema.dart';
 import '../xml/odb_entity_mapping.dart';
 import '../xml/reading.dart';
+import '../xml/xml_file_text.dart';
 import '../xml/xml_line_ends.dart';
-import 'file_watch.dart';
 import 'odb_tree_root.dart';
-import 'write_lock.dart';
 
 /// One file of a tree, read as a model and written back.
 ///
@@ -869,24 +870,6 @@ final class FileOdb<T> {
     }
   }
 }
-
-/// The text of a file whose root element is [root]: an XML declaration, then
-/// the element indented by two spaces, then a new line.
-///
-/// Only elements that hold elements alone are indented: an element that
-/// holds text keeps its text as it is, spaces and new lines included, since
-/// indenting it would change the value a read gives back.
-///
-/// ```dart
-/// xmlFileText(XmlElement.tag('note')); // '<?xml version="1.0" encoding="UTF-8"?>\n<note/>\n'
-/// ```
-String xmlFileText(XmlElement root) =>
-    '<?xml version="1.0" encoding="UTF-8"?>\n'
-    '${root.toXmlString(pretty: true, indent: '  ', preserveWhitespace: _holdsText, entityMapping: odbEntityMapping)}\n';
-
-/// Whether [node] holds text, which [xmlFileText] does not indent.
-bool _holdsText(XmlNode node) =>
-    node is XmlElement && node.children.any((child) => child is XmlText || child is XmlCDATA);
 
 /// What an [OdbReadError] of a sealed value that does not open adds: the
 /// value may be sealed under a key the ring of the tree lost, which a

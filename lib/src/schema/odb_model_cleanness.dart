@@ -27,8 +27,7 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import '../schema/odb_field.dart';
-import '../schema/odb_model_type.dart';
+import 'odb_schema.dart';
 
 /// Whether [model], of [type], holds what the document of its file held
 /// when it was read: no field set, no list or map changed, and so for each

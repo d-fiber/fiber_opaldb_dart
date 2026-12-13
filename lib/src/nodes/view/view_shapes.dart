@@ -27,8 +27,7 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import '../../schema/odb_field.dart';
-import '../../schema/odb_model_type.dart';
+import '../../schema/odb_schema.dart';
 import '../doc/doc_shape.dart';
 
 /// The shape a view reads a node of [kind] by, the same each time for a

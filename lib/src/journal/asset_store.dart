@@ -33,15 +33,15 @@ import 'dart:io';
 
 import 'package:path/path.dart' as p;
 
-import '../fields/values/file_digest.dart';
+import '../disk/durable_temporary.dart';
 import '../fields/values/odb_asset.dart';
 import '../identity/odb_stamp.dart';
 import '../media/asset_fetch.dart';
 import '../media/asset_form.dart';
 import '../media/asset_packer.dart';
-import '../tree/asset_history.dart';
+import '../media/file_digest.dart';
+import 'asset_history.dart';
 import 'asset_sweep.dart';
-import 'durable_temporary.dart';
 
 /// The bytes of the files of a tree (`OdbAsset`), each in a file of
 /// [folder] named by its SHA-256, in the form it is kept in, and its

@@ -29,9 +29,8 @@
 
 import '../nodes/ops/node_value.dart';
 import '../nodes/view/node_view.dart';
-import '../schema/odb_field.dart';
-import '../schema/odb_model_type.dart';
-import '../xml/xml_opened_models.dart';
+import '../schema/odb_schema.dart';
+import 'xml/xml_opened_models.dart';
 
 /// Makes [model], of [type], saved, a model read from [view], the view of
 /// the document after its save: each field holds what the document now

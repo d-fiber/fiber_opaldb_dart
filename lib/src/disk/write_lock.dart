@@ -36,7 +36,7 @@ import 'dart:typed_data';
 import 'package:ffi/ffi.dart';
 import 'package:path/path.dart' as p;
 
-import '../journal/disk_sync.dart';
+import 'disk_sync.dart';
 import 'native.dart';
 
 /// The lock of one file of a tree, held by one writer at a time across the

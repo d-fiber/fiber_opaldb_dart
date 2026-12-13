@@ -27,25 +27,15 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-/// What every writer of `opaldb` writes for one field, or refuses, in the
-/// same words: `requireValue` for a class written by hand, the element
-/// writer of `toXml()`, and the export to bytes.
+/// What every writer of `opaldb` writes for one sealed field, in the same
+/// words: the element writer of `toXml()` and the export to bytes.
 ///
 /// The library is not exported, since a class written by hand reaches the
-/// same texts through `requireValue` and `sealedTextOf`.
+/// same texts through `sealedTextOf`.
 library;
 
 import '../fields/values/sealed_value.dart';
 import 'writing.dart';
-
-/// The refusal of the field [label] (`Book.title`), required, that holds
-/// no value, since a file written without it would not read back.
-///
-/// ```dart
-/// throw unsetFieldError('Book.title');
-/// // StateError: Book.title holds no value: set it before writing.
-/// ```
-StateError unsetFieldError(String label) => StateError('$label holds no value: set it before writing.');
 
 /// The sealed text a sealed [field], named [label] in a refusal, writes:
 /// its sealed text, an empty text for a required field that holds none, or

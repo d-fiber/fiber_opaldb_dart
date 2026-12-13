@@ -34,8 +34,7 @@ import 'package:xml/xml.dart';
 
 import '../nodes/doc/node_source.dart';
 import '../nodes/ops/node_value.dart';
-import '../schema/odb_field.dart';
-import '../schema/odb_model_type.dart';
+import '../schema/odb_schema.dart';
 import 'file_odb.dart';
 
 /// One step of the data of a tree, from the version before to [version]:

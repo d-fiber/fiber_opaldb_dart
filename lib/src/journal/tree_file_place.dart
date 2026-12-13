@@ -34,8 +34,8 @@ import 'package:crypto/crypto.dart';
 import 'package:meta/meta.dart';
 import 'package:path/path.dart' as p;
 
-import '../tree/git_folder.dart';
-import '../tree/write_lock.dart';
+import '../disk/git_folder.dart';
+import '../disk/write_lock.dart';
 import 'writer_epoch.dart';
 
 /// Where a clone keeps what it alone needs of a tree file, and never

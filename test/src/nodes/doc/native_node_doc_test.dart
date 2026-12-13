@@ -29,6 +29,7 @@
 
 import 'dart:convert';
 
+import 'package:opaldb/src/model/xml/xml_model_rendering.dart';
 import 'package:opaldb/src/nodes/doc/doc_shape.dart';
 import 'package:opaldb/src/nodes/doc/native_node_doc.dart';
 import 'package:opaldb/src/nodes/doc/node_doc.dart';
@@ -37,7 +38,6 @@ import 'package:opaldb/src/nodes/ops/node_bytes.dart';
 import 'package:opaldb/src/nodes/ops/node_writers.dart';
 import 'package:opaldb/src/nodes/view/node_view.dart';
 import 'package:opaldb/src/nodes/view/view_shapes.dart';
-import 'package:opaldb/src/xml/xml_model_rendering.dart';
 import 'package:test/test.dart';
 
 import '../../../../example/tree/library.dart';

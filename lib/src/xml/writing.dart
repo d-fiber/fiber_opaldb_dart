@@ -30,7 +30,7 @@
 import 'package:xml/xml.dart';
 
 import '../fields/values/sealed_value.dart';
-import 'field_texts.dart';
+import 'unset_field_error.dart';
 
 /// An element named [name] that holds [text] and nothing else, the way a value
 /// field is written (`<author>Erik T. Ray</author>`).

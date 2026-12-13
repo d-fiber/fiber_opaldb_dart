@@ -30,10 +30,9 @@
 import 'dart:convert';
 
 import '../fields/values/sealed_value.dart';
-import '../schema/odb_field.dart';
-import '../schema/odb_model_type.dart';
+import '../schema/odb_schema.dart';
 import '../xml/odb_bytes.dart';
-import '../xml/xml_model_rendering.dart';
+import 'xml/xml_model_rendering.dart';
 
 /// The sealed fields of [model], of [type], and of the models it holds
 /// that may hold a value to seal: those set since the read, in the entries

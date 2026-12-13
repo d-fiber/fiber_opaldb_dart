@@ -32,14 +32,14 @@ import 'dart:typed_data';
 
 import 'package:xml/xml.dart';
 
-import '../schema/odb_field.dart';
-import '../schema/odb_map_names.dart';
-import '../schema/odb_model_type.dart';
-import '../schema/odb_value_codec.dart';
-import 'field_texts.dart';
-import 'odb_bytes.dart';
-import 'odb_entity_mapping.dart';
-import 'writing.dart';
+import '../../schema/odb_map_names.dart';
+import '../../schema/odb_schema.dart';
+import '../../schema/odb_value_codec.dart';
+import '../../xml/field_texts.dart';
+import '../../xml/odb_bytes.dart';
+import '../../xml/odb_entity_mapping.dart';
+import '../../xml/unset_field_error.dart';
+import '../../xml/writing.dart';
 
 /// The bytes of the file of [model], a root of [type]: the XML
 /// declaration, the element indented by two spaces, then a new line, the

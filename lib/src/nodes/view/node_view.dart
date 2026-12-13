@@ -31,8 +31,7 @@ import 'package:xml/xml.dart';
 
 import '../../fields/collections/list_odb.dart';
 import '../../fields/values/odb_asset.dart';
-import '../../schema/odb_field.dart';
-import '../../schema/odb_model_type.dart';
+import '../../schema/odb_schema.dart';
 import '../../schema/odb_value_codec.dart';
 import '../../xml/reading.dart';
 import '../../xml/xml_line_ends.dart';

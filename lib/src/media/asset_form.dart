@@ -34,8 +34,8 @@ import 'package:ffi/ffi.dart';
 import 'package:meta/meta.dart';
 import 'package:path/path.dart' as p;
 
-import '../fields/values/file_digest.dart';
-import '../journal/durable_temporary.dart';
+import '../disk/durable_temporary.dart';
+import 'file_digest.dart';
 import 'media_limits.dart';
 import 'native.dart';
 

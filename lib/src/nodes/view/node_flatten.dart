@@ -29,8 +29,7 @@
 
 import '../../identity/odb_clock.dart';
 import '../../identity/odb_positions.dart';
-import '../../schema/odb_field.dart';
-import '../../schema/odb_model_type.dart';
+import '../../schema/odb_schema.dart';
 import '../../xml/odb_entity_mapping.dart';
 import '../ops/node_op.dart';
 import '../ops/node_value.dart';

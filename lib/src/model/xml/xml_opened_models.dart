@@ -27,10 +27,9 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import '../fields/values/sealed_value.dart';
-import '../schema/odb_field.dart';
-import '../schema/odb_model_type.dart';
-import 'odb_entity_mapping.dart';
+import '../../fields/values/sealed_value.dart';
+import '../../schema/odb_schema.dart';
+import '../../xml/odb_entity_mapping.dart';
 import 'xml_model_writing.dart';
 
 /// Makes [model], the model a field sealed whole holds once opened, tell

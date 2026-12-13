@@ -29,7 +29,7 @@
 
 import 'dart:io';
 
-import 'package:opaldb/src/journal/disk_sync.dart';
+import 'package:opaldb/src/disk/disk_sync.dart';
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 

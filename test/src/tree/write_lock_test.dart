@@ -35,8 +35,8 @@ import 'dart:isolate';
 
 import 'package:ffi/ffi.dart';
 import 'package:opaldb/opaldb.dart';
-import 'package:opaldb/src/tree/native.dart';
-import 'package:opaldb/src/tree/write_lock.dart';
+import 'package:opaldb/src/disk/native.dart';
+import 'package:opaldb/src/disk/write_lock.dart';
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 

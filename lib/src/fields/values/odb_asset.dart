@@ -34,10 +34,10 @@ import 'package:crypto/crypto.dart' as crypto;
 import 'package:meta/meta.dart';
 import 'package:path/path.dart' as p;
 
-import '../../journal/durable_temporary.dart';
+import '../../disk/durable_temporary.dart';
 import '../../media/asset_fetch.dart';
 import '../../media/asset_form.dart';
-import 'file_digest.dart';
+import '../../media/file_digest.dart';
 
 /// A file a model holds: its name, its media type, its size and the
 /// SHA-256 of its bytes, which name it in the tree.
