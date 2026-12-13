@@ -27,12 +27,13 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'dart:convert';
-
-import 'field_spec.dart';
-import 'model_reader.dart';
-import 'tree_reader.dart';
-import 'value_codec.dart';
+import '../specs/field_entry.dart';
+import '../specs/field_spec.dart';
+import '../specs/model_ref.dart';
+import '../specs/model_spec.dart';
+import '../specs/tree_spec.dart';
+import 'reached_models.dart';
+import 'schema_bytes.dart';
 
 /// The source of `$<Root>Schema`, the schema of every model the tree
 /// [root] reaches, its folders in [trees] included, as the engine of
@@ -72,21 +73,21 @@ import 'value_codec.dart';
 /// for one schema, where hexadecimal keeps 32 bytes a line.
 ///
 /// ```dart
-/// writeSchema(libraryTree, trees, models);
+/// writeSchema(libraryTree, trees: trees, models: models);
 /// // const $LibrarySchema =
 /// //     '0107124c696272617279...'
 /// //     '...';
 /// ```
 String writeSchema(
-  TreeSpec root,
-  Map<String, TreeSpec> trees,
-  List<ModelSpec> models,
-) {
-  final reached = reachedModels(root, trees, models);
+  TreeSpec root, {
+  required Map<String, TreeSpec> trees,
+  required List<ModelSpec> models,
+}) {
+  final reached = reachedModels(root, trees: trees, models: models);
   final index = {
-    for (final (position, model) in reached.indexed) model.className: position,
+    for (var position = 0; position < reached.length; position++) reached[position].className: position,
   };
-  final out = _SchemaBytes()
+  final out = SchemaBytes()
     ..byte(schemaVersion)
     ..uint(reached.length);
   for (final model in reached) {
@@ -95,7 +96,7 @@ String writeSchema(
       ..text(model.rootName)
       ..uint(model.fields.length);
     for (final field in model.fields) {
-      _writeField(out, field, index);
+      _writeField(field, out: out, index: index);
     }
   }
   final hex = [
@@ -116,48 +117,6 @@ const _hexPerLine = 64;
 /// The version of the schema [writeSchema] writes, its first byte, which
 /// an engine that reads another version refuses rather than misreads.
 const schemaVersion = 2;
-
-/// Every model the tree [root] reaches through its files and the files of
-/// its folders in [trees], in the order [writeSchema] writes them: the
-/// model of each file in the order of the members, folders walked where
-/// they stand, then the classes each model holds, breadth first.
-///
-/// A class written by hand is left out, since [models] does not describe
-/// it; a field names it by 0 instead.
-List<ModelSpec> reachedModels(
-  TreeSpec root,
-  Map<String, TreeSpec> trees,
-  List<ModelSpec> models,
-) {
-  final byName = {for (final model in models) model.className: model};
-  final reached = <String, ModelSpec>{};
-  final queue = <ModelSpec>[];
-  void reach(String name) {
-    final model = byName[name];
-    if (model == null || reached.containsKey(name)) return;
-    reached[name] = model;
-    queue.add(model);
-  }
-
-  final walked = <String>{};
-  void walk(TreeSpec tree) {
-    if (!walked.add(tree.className)) return;
-    for (final part in tree.parts) {
-      if (part.model case final model?) reach(model.name!);
-      if (trees[part.tree?.name] case final folder?) walk(folder);
-    }
-  }
-
-  walk(root);
-  while (queue.isNotEmpty) {
-    for (final field in queue.removeAt(0).fields) {
-      if (field.model case final held? when !held.hasOwnMethods) {
-        reach(held.className);
-      }
-    }
-  }
-  return [...reached.values];
-}
 
 /// The kinds of field of a schema, each written as its index.
 enum _FieldKind {
@@ -190,88 +149,47 @@ const _requiredFlag = 2;
 const _sealedFlag = 4;
 
 /// Writes [field] into [out], naming the models it holds by their place in
-/// [index].
-void _writeField(_SchemaBytes out, FieldSpec field, Map<String, int> index) {
-  final model = field.model;
-  final kind = switch (field.holder) {
-    Holder.list => model == null ? _FieldKind.valueList : _FieldKind.modelList,
-    Holder.map => model == null ? _FieldKind.valueMap : _FieldKind.modelMap,
-    Holder.value || Holder.optional => model == null ? _FieldKind.value : _FieldKind.object,
+/// [index]: its kind and names, then its flags, the element of its entries
+/// or the codec of its keys, then its codec or the class it holds.
+void _writeField(FieldSpec field, {required SchemaBytes out, required Map<String, int> index}) {
+  final kind = switch (field.entry) {
+    ValueEntry() => switch (field.holder) {
+      Holder.list => _FieldKind.valueList,
+      Holder.map => _FieldKind.valueMap,
+      Holder.value || Holder.optional => _FieldKind.value,
+    },
+    ModelEntry() => switch (field.holder) {
+      Holder.list => _FieldKind.modelList,
+      Holder.map => _FieldKind.modelMap,
+      Holder.value || Holder.optional => _FieldKind.object,
+    },
   };
   out
     ..byte(kind.index)
     ..text(field.xmlName)
     ..text(field.storedName);
-  final flags =
-      (field.role == Role.attribute ? _attributeFlag : 0) |
-      (field.holder == Holder.value ? _requiredFlag : 0) |
-      (field.isSealed ? _sealedFlag : 0);
-  switch (kind) {
-    case _FieldKind.value:
-      out.byte(flags);
-      _writeCodec(out, field.codec!);
-    case _FieldKind.object:
-      out.byte(flags);
-      _writeHeld(out, model!, index);
-    case _FieldKind.valueList:
+  switch (field.holder) {
+    case Holder.value || Holder.optional:
+      out.byte(
+        (field.role == Role.attribute ? _attributeFlag : 0) |
+            (field.holder == Holder.value ? _requiredFlag : 0) |
+            (field.isSealed ? _sealedFlag : 0),
+      );
+    case Holder.list:
       out.text(field.entryName);
-      _writeCodec(out, field.codec!);
-    case _FieldKind.modelList:
-      out.text(field.entryName);
-      _writeHeld(out, model!, index);
-    case _FieldKind.valueMap:
-      _writeCodec(out, field.keyCodec!);
-      _writeCodec(out, field.codec!);
-    case _FieldKind.modelMap:
-      _writeCodec(out, field.keyCodec!);
-      _writeHeld(out, model!, index);
+    case Holder.map:
+      out.codec(field.keyCodec!);
   }
-}
-
-/// Writes [codec] into [out]: the byte of its kind, then the names of the
-/// values of an enum.
-void _writeCodec(_SchemaBytes out, ValueCodec codec) {
-  out.byte(codec.kind.code);
-  if (codec.kind != CodecKind.enumeration) return;
-  out.uint(codec.enumValues.length);
-  for (final (index, text) in codec.enumValues.indexed) {
-    out
-      ..text(text)
-      ..text(codec.enumStored[index]);
+  switch (field.entry) {
+    case ValueEntry(:final codec):
+      out.codec(codec);
+    case ModelEntry(:final model):
+      _writeHeld(model, out: out, index: index);
   }
 }
 
 /// Writes the class [model] a field holds into [out]: 0 for a class
 /// written by hand, its place in [index] plus one for a model.
-void _writeHeld(_SchemaBytes out, ModelRef model, Map<String, int> index) {
+void _writeHeld(ModelRef model, {required SchemaBytes out, required Map<String, int> index}) {
   out.uint(model.hasOwnMethods ? 0 : index[model.className]! + 1);
-}
-
-/// The bytes of a schema being written, numbers and texts as `NodeWriter`
-/// writes them.
-final class _SchemaBytes {
-  /// The bytes written.
-  final bytes = <int>[];
-
-  /// Writes the byte [value], from 0 to 255.
-  void byte(int value) => bytes.add(value);
-
-  /// Writes [value], 0 or more, seven bits a byte, the lowest first, the
-  /// high bit of each byte but the last set.
-  void uint(int value) {
-    var rest = value;
-    while (rest >= 0x80) {
-      bytes.add((rest & 0x7F) | 0x80);
-      rest >>= 7;
-    }
-    bytes.add(rest);
-  }
-
-  /// Writes [value] as its UTF-8 after its length doubled, whose clear low
-  /// bit says that UTF-8 follows.
-  void text(String value) {
-    final encoded = utf8.encode(value);
-    uint(encoded.length << 1);
-    bytes.addAll(encoded);
-  }
 }

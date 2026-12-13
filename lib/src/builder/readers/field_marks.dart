@@ -192,7 +192,7 @@ final class FieldMarks {
 /// it is a string literal.
 final class _MarkCall {
   /// The call of [name] with the literal [text], written [source].
-  const _MarkCall(this.name, this.text, this.source);
+  const _MarkCall(this.name, {required this.text, required this.source});
 
   /// The call [invocation] of the method [name].
   factory _MarkCall.of(String name, MethodInvocation invocation) {
@@ -203,7 +203,7 @@ final class _MarkCall {
             _ => null,
           }
         : null;
-    return _MarkCall(name, text, '.$name${invocation.argumentList}');
+    return _MarkCall(name, text: text, source: '.$name${invocation.argumentList}');
   }
 
   /// The name of the method.

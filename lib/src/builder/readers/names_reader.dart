@@ -31,6 +31,9 @@ import 'package:analyzer/dart/constant/value.dart';
 import 'package:analyzer/dart/element/element.dart';
 import 'package:source_gen/source_gen.dart';
 
+import '../support/dart_names.dart';
+import '../support/opaldb_library.dart';
+
 /// The names of a model class in its files, as its `OdbNames` constant
 /// declares them, or as its name gives them.
 ///
@@ -62,18 +65,17 @@ final class ClassNames {
 /// earlier name given twice or equal to the name now.
 ClassNames classNamesOf(ClassElement element) {
   final name = element.name!;
-  final lowered = '${name[0].toLowerCase()}${name.substring(1)}';
-  final constant = _namesConstant(element, 'OdbNames');
-  if (constant == null) return ClassNames(lowered);
+  final constant = _namesConstant(element, type: 'OdbNames');
+  if (constant == null) return ClassNames(lowered(name));
   final value = _valueOf(constant);
   final named = value.getField('named')?.toStringValue();
   final earlier = [
     for (final each in value.getField('renamedFrom')?.toListValue() ?? const <DartObject>[]) each.toStringValue()!,
   ];
   final label = '`$name.${constant.name}`';
-  final xmlName = named ?? lowered;
-  if (named != null) checkXmlName(named, '$label names the class', constant);
-  checkEarlierNames(xmlName, earlier, label, constant);
+  final xmlName = named ?? lowered(name);
+  if (named != null) checkXmlName(named, subject: '$label names the class', element: constant);
+  checkEarlierNames(xmlName, earlier: earlier, label: label, element: constant);
   return ClassNames(xmlName, earlierNames: earlier);
 }
 
@@ -83,7 +85,7 @@ ClassNames classNamesOf(ClassElement element) {
 final class EnumNames {
   /// The texts of the enum [constant] declares, [xmlTexts] and
   /// [storedTexts] in the order of the values.
-  const EnumNames(this.constant, this.xmlTexts, this.storedTexts);
+  const EnumNames(this.constant, {required this.xmlTexts, required this.storedTexts});
 
   /// The name of the static constant, `names` for `Shade.names`, or `null`
   /// for an enum written by the names of its values.
@@ -106,8 +108,8 @@ final class EnumNames {
 /// value now.
 EnumNames enumNamesOf(EnumElement element) {
   final values = [for (final constant in element.constants) constant.name!];
-  final constant = _namesConstant(element, 'OdbEnumNames');
-  if (constant == null) return EnumNames(null, values, values);
+  final constant = _namesConstant(element, type: 'OdbEnumNames');
+  if (constant == null) return EnumNames(null, xmlTexts: values, storedTexts: values);
   final enumName = element.name!;
   final label = '`$enumName.${constant.name}`';
   if (constant.isPrivate) {
@@ -130,7 +132,8 @@ EnumNames enumNamesOf(EnumElement element) {
   };
   final xmlTexts = [for (final value in values) named[value] ?? value];
   final seen = <String, String>{};
-  for (final (index, text) in xmlTexts.indexed) {
+  for (var index = 0; index < xmlTexts.length; index++) {
+    final text = xmlTexts[index];
     if (seen[text] case final other?) {
       throw InvalidGenerationSourceError(
         '$label writes `$enumName.$other` and `$enumName.${values[index]}` '
@@ -152,16 +155,17 @@ EnumNames enumNamesOf(EnumElement element) {
     }
   }
   final storedTexts = [
-    for (final (index, value) in values.indexed)
-      earlier.entries.where((entry) => entry.value == value).map((entry) => entry.key).lastOrNull ?? xmlTexts[index],
+    for (var index = 0; index < values.length; index++)
+      earlier.entries.where((entry) => entry.value == values[index]).map((entry) => entry.key).lastOrNull ??
+          xmlTexts[index],
   ];
-  return EnumNames(constant.name, xmlTexts, storedTexts);
+  return EnumNames(constant.name, xmlTexts: xmlTexts, storedTexts: storedTexts);
 }
 
 /// Refuses [name], which [subject] gives [element], unless it is an XML
 /// name opaldb writes: a letter or `_`, then letters, digits, `_`, `-` or
 /// `.`, without a namespace, and not starting with `xml`, which XML keeps.
-void checkXmlName(String name, String subject, Element element) {
+void checkXmlName(String name, {required String subject, required Element element}) {
   if (_xmlName.hasMatch(name) && !name.toLowerCase().startsWith('xml')) {
     return;
   }
@@ -176,14 +180,14 @@ void checkXmlName(String name, String subject, Element element) {
 /// names, written now as [name]: each an XML name, none given twice, and
 /// none equal to [name], a rename that would go round in a circle.
 void checkEarlierNames(
-  String name,
-  List<String> earlier,
-  String label,
-  Element element,
-) {
+  String name, {
+  required List<String> earlier,
+  required String label,
+  required Element element,
+}) {
   final seen = <String>[];
   for (final each in earlier) {
-    checkXmlName(each, '$label is renamed from', element);
+    checkXmlName(each, subject: '$label is renamed from', element: element);
     if (each == name) {
       throw InvalidGenerationSourceError(
         '$label is renamed from "$each", the name it has now, which would '
@@ -207,16 +211,10 @@ final _xmlName = RegExp(r'^[A-Za-z_][A-Za-z0-9_.-]*$');
 
 /// The static constant of [element] whose type is the class [type] of
 /// opaldb, or `null`; throws for two of them.
-FieldElement? _namesConstant(InterfaceElement element, String type) {
+FieldElement? _namesConstant(InterfaceElement element, {required String type}) {
   final found = [
     for (final field in element.fields)
-      if (field.isStatic &&
-          field.type.element?.name == type &&
-          (field.type.element?.library?.uri.toString().startsWith(
-                'package:opaldb/',
-              ) ??
-              false))
-        field,
+      if (field.isStatic && field.type.element?.name == type && isOpaldbLibrary(field.type.element?.library)) field,
   ];
   if (found.length > 1) {
     throw InvalidGenerationSourceError(

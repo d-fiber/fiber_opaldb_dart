@@ -47,7 +47,7 @@ import 'package:build/build.dart';
 import 'package:dart_style/dart_style.dart';
 import 'package:source_gen/source_gen.dart';
 
-import 'src/builder/opaldb_generator.dart';
+import 'src/builder/generator/opaldb_generator.dart';
 
 /// The builder `build.yaml` creates, which writes [OpaldbGenerator]'s
 /// library under the header the option `header` gives.

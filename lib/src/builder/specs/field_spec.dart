@@ -27,6 +27,7 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
+import 'field_entry.dart';
 import 'value_codec.dart';
 
 /// Where a field is written in its model's element.
@@ -53,35 +54,6 @@ enum Holder {
   map,
 }
 
-/// A class a field holds, and how its descriptor reaches it: by the
-/// descriptor this part writes, or by the methods of a class written by
-/// hand.
-final class ModelRef {
-  /// The class [className], read and written by its own methods when
-  /// [hasOwnMethods], or by the descriptor this part writes for it.
-  const ModelRef(
-    this.className, {
-    required this.xmlName,
-    required this.hasOwnMethods,
-    this.holdsSealed = false,
-  });
-
-  /// The name of the class.
-  final String className;
-
-  /// The element the class is written as, an entry of a list: its name
-  /// lowered, or the name its `OdbNames` gives.
-  final String xmlName;
-
-  /// Whether the class reads and writes itself, by its own `fromXml` and
-  /// `toXml()`: a class written by hand.
-  final bool hasOwnMethods;
-
-  /// Whether the class holds a field marked `.sealed()`, itself or in a
-  /// class it holds.
-  final bool holdsSealed;
-}
-
 /// A field of a model as the generator writes it.
 final class FieldSpec {
   /// A field read from its declaration by the model reader.
@@ -91,11 +63,10 @@ final class FieldSpec {
     required this.role,
     required this.holder,
     required this.typeName,
+    required this.entry,
     this.earlierNames = const [],
     this.entryName = '',
     this.isSealed = false,
-    this.codec,
-    this.model,
     this.isObject = false,
     this.keyTypeName = '',
     this.keyCodec,
@@ -139,13 +110,9 @@ final class FieldSpec {
   /// function takes.
   final String typeName;
 
-  /// The codec of the value, or of each entry of a list, or `null` when it is
-  /// a model.
-  final ValueCodec? codec;
-
-  /// The class the field holds, or each entry of its list holds; `null` for
-  /// a value.
-  final ModelRef? model;
+  /// What the field holds, or each entry of its list or map holds: a value
+  /// and its codec, or a class.
+  final FieldEntry entry;
 
   /// Whether the field is an `ObjectOdb` or its optional field, whose `set`
   /// takes the description of its model, so that a read and `toModel()`

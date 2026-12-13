@@ -27,9 +27,11 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'field_spec.dart';
-import 'model_reader.dart';
-import 'value_codec.dart';
+import '../specs/codec_kind.dart';
+import '../specs/field_entry.dart';
+import '../specs/field_spec.dart';
+import '../specs/model_spec.dart';
+import '../specs/value_codec.dart';
 
 /// The source of the queries of [model]: `$<Model>Fields`, its fields as a
 /// query names them, and `$<Model>Queries`, the extension that gives
@@ -66,7 +68,7 @@ String writeQueries(ModelSpec model) {
   final name = model.className;
   final fields = '\$${name}Fields';
   final query = 'OdbQuery<$name, $fields<$name>>';
-  final columns = [for (final field in model.fields) ?_column(name, field)];
+  final columns = [for (final field in model.fields) ?_column(field, owner: name)];
   return [
     'final class $fields<R extends Object> {',
     if (columns.isEmpty)
@@ -87,38 +89,45 @@ String writeQueries(ModelSpec model) {
 
 /// The getter of the column of [field] of the class [owner], or `null` for a
 /// field a query does not reach.
-String? _column(String owner, FieldSpec field) {
+String? _column(FieldSpec field, {required String owner}) {
   final name = field.name;
   final holder = 'holderOf: ($owner model) => model.$name';
   final type = field.typeName;
-  final codec = field.codec;
   switch (field.holder) {
     case Holder.map:
       return null;
     case Holder.list:
-      if (codec == null || codec.kind == CodecKind.asset) return null;
-      return "OdbListColumn<R, $type> get $name => OdbListColumn(_path.list('$name', $holder));";
+      return switch (field.entry) {
+        ValueEntry(:final codec) when codec.kind != CodecKind.asset =>
+          "OdbListColumn<R, $type> get $name => OdbListColumn(_path.list('$name', $holder));",
+        ValueEntry() || ModelEntry() => null,
+      };
     case Holder.value || Holder.optional:
       final path = "_path.field('$name', $holder)";
-      final model = field.model;
-      if (model != null) {
-        if (model.hasOwnMethods) return null;
-        return '\$${type}Fields<R> get $name => \$${type}Fields($path);';
+      switch (field.entry) {
+        case ModelEntry(:final model):
+          if (model.hasOwnMethods) return null;
+          return '\$${type}Fields<R> get $name => \$${type}Fields($path);';
+        case ValueEntry(:final codec):
+          final column = _columnType(codec, type: type);
+          if (column == null) return null;
+          final compare = column.startsWith('OdbSortedColumn') ? ', compare: Comparable.compare' : '';
+          return '$column get $name => $column($path$compare);';
       }
-      final column = switch (codec?.kind) {
-        CodecKind.string => 'OdbStringColumn<R>',
-        CodecKind.flag => 'OdbBoolColumn<R>',
-        CodecKind.enumeration => 'OdbEnumColumn<R, $type>',
-        CodecKind.integer ||
-        CodecKind.fraction ||
-        CodecKind.number ||
-        CodecKind.bigInt ||
-        CodecKind.dateTime => 'OdbSortedColumn<R, $type>',
-        CodecKind.uri => 'OdbColumn<R, $type>',
-        CodecKind.asset || null => null,
-      };
-      if (column == null) return null;
-      final compare = column.startsWith('OdbSortedColumn') ? ', compare: Comparable.compare' : '';
-      return '$column get $name => $column($path$compare);';
   }
 }
+
+/// The class of the column of a value of [type] written by [codec], or
+/// `null` for a file, which a query does not reach.
+String? _columnType(ValueCodec codec, {required String type}) => switch (codec.kind) {
+  CodecKind.string => 'OdbStringColumn<R>',
+  CodecKind.flag => 'OdbBoolColumn<R>',
+  CodecKind.enumeration => 'OdbEnumColumn<R, $type>',
+  CodecKind.integer ||
+  CodecKind.fraction ||
+  CodecKind.number ||
+  CodecKind.bigInt ||
+  CodecKind.dateTime => 'OdbSortedColumn<R, $type>',
+  CodecKind.uri => 'OdbColumn<R, $type>',
+  CodecKind.asset => null,
+};
