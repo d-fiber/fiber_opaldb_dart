@@ -34,91 +34,91 @@ import 'edges.dart';
 
 final OdbModelType<Words> _$WordsType = OdbModelType(
   'Words',
-  Words.new,
-  () => [
+  create: Words.new,
+  fields: () => [
     OdbValueField<Words, String>(
       'id',
-      (Words model) => model.id,
-      const OdbStringCodec(),
+      holderOf: (Words model) => model.id,
+      codec: const OdbStringCodec(),
       isAttribute: true,
       isRequired: false,
     ),
     OdbValueField<Words, int>(
       'revision',
-      (Words model) => model.revision,
-      const OdbIntCodec(),
+      holderOf: (Words model) => model.revision,
+      codec: const OdbIntCodec(),
       isAttribute: true,
       isRequired: false,
     ),
     OdbValueField<Words, String>(
       'required',
-      (Words model) => model.required,
-      const OdbStringCodec(),
+      holderOf: (Words model) => model.required,
+      codec: const OdbStringCodec(),
       isRequired: false,
     ),
     OdbValueField<Words, String>(
       'get',
-      (Words model) => model.get,
-      const OdbStringCodec(),
+      holderOf: (Words model) => model.get,
+      codec: const OdbStringCodec(),
       isRequired: false,
     ),
     OdbValueField<Words, int>(
       'set',
-      (Words model) => model.set,
-      const OdbIntCodec(),
+      holderOf: (Words model) => model.set,
+      codec: const OdbIntCodec(),
       isAttribute: true,
       isRequired: false,
     ),
     OdbValueListField<Words, String>(
       'late',
-      (Words model) => model.late,
-      'late',
-      const OdbStringCodec(),
+      holderOf: (Words model) => model.late,
+      entryName: 'late',
+      codec: const OdbStringCodec(),
     ),
     OdbValueMapField<Words, String, int>(
       'factory',
-      (Words model) => model.factory,
-      const OdbStringCodec(),
-      const OdbIntCodec(),
+      holderOf: (Words model) => model.factory,
+      keyCodec: const OdbStringCodec(),
+      codec: const OdbIntCodec(),
     ),
     OdbValueField<Words, String>(
       'model',
-      (Words model) => model.model,
-      const OdbStringCodec(),
+      holderOf: (Words model) => model.model,
+      codec: const OdbStringCodec(),
       isRequired: false,
     ),
     OdbValueField<Words, String>(
       'element',
-      (Words model) => model.element,
-      const OdbStringCodec(),
+      holderOf: (Words model) => model.element,
+      codec: const OdbStringCodec(),
       isRequired: false,
     ),
     OdbModelListField<Words, Leaf>(
       'entry',
-      (Words model) => model.entry,
-      'leaf',
-      $LeafOdb.odbType,
+      holderOf: (Words model) => model.entry,
+      entryName: 'leaf',
+      kind: $LeafOdb.odbType,
     ),
     OdbModelMapField<Words, String, Leaf>(
       'entries',
-      (Words model) => model.entries,
-      const OdbStringCodec(),
-      $LeafOdb.odbType,
+      holderOf: (Words model) => model.entries,
+      keyCodec: const OdbStringCodec(),
+      kind: $LeafOdb.odbType,
     ),
     OdbValueListField<Words, int>(
       's',
-      (Words model) => model.s,
-      's',
-      const OdbIntCodec(),
+      holderOf: (Words model) => model.s,
+      entryName: 's',
+      codec: const OdbIntCodec(),
     ),
   ],
   rootName: 'words',
 );
-Words readWords(XmlElement element) => readXmlModel(_$WordsType, element);
+Words readWords(XmlElement element) => readXmlModel(_$WordsType, element: element);
 
 extension $WordsOdb on Words {
   static OdbModelType<Words> get odbType => _$WordsType;
-  XmlElement toXml() => writeXmlModel(_$WordsType, this);
+  XmlElement toXml() => writeXmlModel(_$WordsType, model: this);
 }
 
 final class WordsOf {
@@ -176,7 +176,7 @@ extension $WordsOfOptional on OptionalObjectOdb<Words> {
 extension $WordsOfList on ListOdb<Words> {
   void add(WordsOf entry) => addModel(entry.toModel());
   void addAll(Iterable<WordsOf> entries) => addAllModels([for (final entry in entries) entry.toModel()]);
-  void insert(int index, WordsOf entry) => insertModel(index, entry.toModel());
+  void insert(int index, {required WordsOf entry}) => insertModel(index, model: entry.toModel());
   void set(Iterable<WordsOf> entries) => setModels([for (final entry in entries) entry.toModel()]);
 }
 
@@ -232,22 +232,22 @@ extension $WordsQueries on FilesOdb<Words> {
 
 final OdbModelType<Leaf> _$LeafType = OdbModelType(
   'Leaf',
-  Leaf.new,
-  () => [
+  create: Leaf.new,
+  fields: () => [
     OdbValueField<Leaf, String>(
       'text',
-      (Leaf model) => model.text,
-      const OdbStringCodec(),
+      holderOf: (Leaf model) => model.text,
+      codec: const OdbStringCodec(),
       isRequired: false,
     ),
   ],
   rootName: 'leaf',
 );
-Leaf readLeaf(XmlElement element) => readXmlModel(_$LeafType, element);
+Leaf readLeaf(XmlElement element) => readXmlModel(_$LeafType, element: element);
 
 extension $LeafOdb on Leaf {
   static OdbModelType<Leaf> get odbType => _$LeafType;
-  XmlElement toXml() => writeXmlModel(_$LeafType, this);
+  XmlElement toXml() => writeXmlModel(_$LeafType, model: this);
 }
 
 final class LeafOf {
@@ -267,7 +267,7 @@ extension $LeafOfOptional on OptionalObjectOdb<Leaf> {
 extension $LeafOfList on ListOdb<Leaf> {
   void add(LeafOf entry) => addModel(entry.toModel());
   void addAll(Iterable<LeafOf> entries) => addAllModels([for (final entry in entries) entry.toModel()]);
-  void insert(int index, LeafOf entry) => insertModel(index, entry.toModel());
+  void insert(int index, {required LeafOf entry}) => insertModel(index, model: entry.toModel());
   void set(Iterable<LeafOf> entries) => setModels([for (final entry in entries) entry.toModel()]);
 }
 
@@ -301,35 +301,35 @@ extension $LeafQueries on FilesOdb<Leaf> {
 
 final OdbModelType<Node> _$NodeType = OdbModelType(
   'Node',
-  Node.new,
-  () => [
+  create: Node.new,
+  fields: () => [
     OdbValueField<Node, String>(
       'name',
-      (Node model) => model.name,
-      const OdbStringCodec(),
+      holderOf: (Node model) => model.name,
+      codec: const OdbStringCodec(),
       isAttribute: true,
       isRequired: false,
     ),
     OdbModelListField<Node, Node>(
       'nodes',
-      (Node model) => model.nodes,
-      'node',
-      $NodeOdb.odbType,
+      holderOf: (Node model) => model.nodes,
+      entryName: 'node',
+      kind: $NodeOdb.odbType,
     ),
     OdbModelMapField<Node, String, Node>(
       'named',
-      (Node model) => model.named,
-      const OdbStringCodec(),
-      $NodeOdb.odbType,
+      holderOf: (Node model) => model.named,
+      keyCodec: const OdbStringCodec(),
+      kind: $NodeOdb.odbType,
     ),
   ],
   rootName: 'node',
 );
-Node readNode(XmlElement element) => readXmlModel(_$NodeType, element);
+Node readNode(XmlElement element) => readXmlModel(_$NodeType, element: element);
 
 extension $NodeOdb on Node {
   static OdbModelType<Node> get odbType => _$NodeType;
-  XmlElement toXml() => writeXmlModel(_$NodeType, this);
+  XmlElement toXml() => writeXmlModel(_$NodeType, model: this);
 }
 
 final class NodeOf {
@@ -356,7 +356,7 @@ extension $NodeOfOptional on OptionalObjectOdb<Node> {
 extension $NodeOfList on ListOdb<Node> {
   void add(NodeOf entry) => addModel(entry.toModel());
   void addAll(Iterable<NodeOf> entries) => addAllModels([for (final entry in entries) entry.toModel()]);
-  void insert(int index, NodeOf entry) => insertModel(index, entry.toModel());
+  void insert(int index, {required NodeOf entry}) => insertModel(index, model: entry.toModel());
   void set(Iterable<NodeOf> entries) => setModels([for (final entry in entries) entry.toModel()]);
 }
 
@@ -390,132 +390,132 @@ extension $NodeQueries on FilesOdb<Node> {
 
 final OdbModelType<Extremes> _$ExtremesType = OdbModelType(
   'Extremes',
-  Extremes.new,
-  () => [
+  create: Extremes.new,
+  fields: () => [
     OdbValueField<Extremes, String>(
       'text',
-      (Extremes model) => model.text,
-      const OdbStringCodec(),
+      holderOf: (Extremes model) => model.text,
+      codec: const OdbStringCodec(),
       isRequired: false,
     ),
     OdbValueField<Extremes, String>(
       'label',
-      (Extremes model) => model.label,
-      const OdbStringCodec(),
+      holderOf: (Extremes model) => model.label,
+      codec: const OdbStringCodec(),
       isAttribute: true,
       isRequired: false,
     ),
     OdbValueField<Extremes, int>(
       'whole',
-      (Extremes model) => model.whole,
-      const OdbIntCodec(),
+      holderOf: (Extremes model) => model.whole,
+      codec: const OdbIntCodec(),
       isRequired: false,
     ),
     OdbValueField<Extremes, int>(
       'count',
-      (Extremes model) => model.count,
-      const OdbIntCodec(),
+      holderOf: (Extremes model) => model.count,
+      codec: const OdbIntCodec(),
       isAttribute: true,
       isRequired: false,
     ),
     OdbValueField<Extremes, double>(
       'real',
-      (Extremes model) => model.real,
-      const OdbDoubleCodec(),
+      holderOf: (Extremes model) => model.real,
+      codec: const OdbDoubleCodec(),
       isRequired: false,
     ),
     OdbValueField<Extremes, double>(
       'ratio',
-      (Extremes model) => model.ratio,
-      const OdbDoubleCodec(),
+      holderOf: (Extremes model) => model.ratio,
+      codec: const OdbDoubleCodec(),
       isAttribute: true,
       isRequired: false,
     ),
     OdbValueField<Extremes, num>(
       'number',
-      (Extremes model) => model.number,
-      const OdbNumCodec(),
+      holderOf: (Extremes model) => model.number,
+      codec: const OdbNumCodec(),
       isRequired: false,
     ),
     OdbValueField<Extremes, BigInt>(
       'big',
-      (Extremes model) => model.big,
-      const OdbBigIntCodec(),
+      holderOf: (Extremes model) => model.big,
+      codec: const OdbBigIntCodec(),
       isRequired: false,
     ),
     OdbValueField<Extremes, DateTime>(
       'moment',
-      (Extremes model) => model.moment,
-      const OdbDateTimeCodec(),
+      holderOf: (Extremes model) => model.moment,
+      codec: const OdbDateTimeCodec(),
       isRequired: false,
     ),
     OdbValueField<Extremes, DateTime>(
       'since',
-      (Extremes model) => model.since,
-      const OdbDateTimeCodec(),
+      holderOf: (Extremes model) => model.since,
+      codec: const OdbDateTimeCodec(),
       isAttribute: true,
       isRequired: false,
     ),
     OdbValueField<Extremes, Uri>(
       'link',
-      (Extremes model) => model.link,
-      const OdbUriCodec(),
+      holderOf: (Extremes model) => model.link,
+      codec: const OdbUriCodec(),
       isAttribute: true,
       isRequired: false,
     ),
     OdbValueField<Extremes, Phase>(
       'phase',
-      (Extremes model) => model.phase,
-      const OdbEnumCodec<Phase>(Phase.values),
+      holderOf: (Extremes model) => model.phase,
+      codec: const OdbEnumCodec<Phase>(Phase.values),
       isAttribute: true,
       isRequired: false,
     ),
     OdbValueListField<Extremes, String>(
       'texts',
-      (Extremes model) => model.texts,
-      'text',
-      const OdbStringCodec(),
+      holderOf: (Extremes model) => model.texts,
+      entryName: 'text',
+      codec: const OdbStringCodec(),
     ),
     OdbValueListField<Extremes, double>(
       'reals',
-      (Extremes model) => model.reals,
-      'real',
-      const OdbDoubleCodec(),
+      holderOf: (Extremes model) => model.reals,
+      entryName: 'real',
+      codec: const OdbDoubleCodec(),
     ),
     OdbValueMapField<Extremes, String, String>(
       'byText',
-      (Extremes model) => model.byText,
-      const OdbStringCodec(),
-      const OdbStringCodec(),
+      holderOf: (Extremes model) => model.byText,
+      keyCodec: const OdbStringCodec(),
+      codec: const OdbStringCodec(),
     ),
     OdbValueMapField<Extremes, double, String>(
       'byReal',
-      (Extremes model) => model.byReal,
-      const OdbDoubleCodec(),
-      const OdbStringCodec(),
+      holderOf: (Extremes model) => model.byReal,
+      keyCodec: const OdbDoubleCodec(),
+      codec: const OdbStringCodec(),
     ),
     OdbValueMapField<Extremes, int, String>(
       'byWhole',
-      (Extremes model) => model.byWhole,
-      const OdbIntCodec(),
-      const OdbStringCodec(),
+      holderOf: (Extremes model) => model.byWhole,
+      keyCodec: const OdbIntCodec(),
+      codec: const OdbStringCodec(),
     ),
     OdbValueMapField<Extremes, DateTime, String>(
       'byMoment',
-      (Extremes model) => model.byMoment,
-      const OdbDateTimeCodec(),
-      const OdbStringCodec(),
+      holderOf: (Extremes model) => model.byMoment,
+      keyCodec: const OdbDateTimeCodec(),
+      codec: const OdbStringCodec(),
     ),
     OdbValueMapField<Extremes, Phase, Phase>(
       'byPhase',
-      (Extremes model) => model.byPhase,
-      const OdbEnumCodec<Phase>(Phase.values),
-      const OdbEnumCodec<Phase>(Phase.values),
+      holderOf: (Extremes model) => model.byPhase,
+      keyCodec: const OdbEnumCodec<Phase>(Phase.values),
+      codec: const OdbEnumCodec<Phase>(Phase.values),
     ),
     OdbValueField<Extremes, String>(
       'secret',
-      (Extremes model) => model.secret,
-      const OdbStringCodec(),
+      holderOf: (Extremes model) => model.secret,
+      codec: const OdbStringCodec(),
       isSealed: true,
       isRequired: false,
     ),
@@ -523,12 +523,13 @@ final OdbModelType<Extremes> _$ExtremesType = OdbModelType(
   rootName: 'extremes',
   holdsSealed: true,
 );
-Extremes readExtremes(XmlElement element) => readXmlModel(_$ExtremesType, element);
+Extremes readExtremes(XmlElement element) => readXmlModel(_$ExtremesType, element: element);
 
 extension $ExtremesOdb on Extremes {
   static OdbModelType<Extremes> get odbType => _$ExtremesType;
-  XmlElement toXml() => writeXmlModel(_$ExtremesType, this);
-  List<OdbSealedPlace> sealedPlaces([String path = 'extremes']) => xmlSealedPlaces(_$ExtremesType, this, path);
+  XmlElement toXml() => writeXmlModel(_$ExtremesType, model: this);
+  List<OdbSealedPlace> sealedPlaces([String path = 'extremes']) =>
+      xmlSealedPlaces(_$ExtremesType, model: this, path: path);
 }
 
 final class ExtremesOf {
@@ -608,7 +609,7 @@ extension $ExtremesOfOptional on OptionalObjectOdb<Extremes> {
 extension $ExtremesOfList on ListOdb<Extremes> {
   void add(ExtremesOf entry) => addModel(entry.toModel());
   void addAll(Iterable<ExtremesOf> entries) => addAllModels([for (final entry in entries) entry.toModel()]);
-  void insert(int index, ExtremesOf entry) => insertModel(index, entry.toModel());
+  void insert(int index, {required ExtremesOf entry}) => insertModel(index, model: entry.toModel());
   void set(Iterable<ExtremesOf> entries) => setModels([for (final entry in entries) entry.toModel()]);
 }
 
@@ -699,7 +700,7 @@ final class $Edges implements Edges {
   @override
   late final FileOdb<Words> words = FileOdb(
     _folder,
-    'words.xml',
+    path: 'words.xml',
     read: readWords,
     write: (model) => model.toXml(),
     empty: Words.new,
@@ -709,7 +710,7 @@ final class $Edges implements Edges {
   @override
   late final FileOdb<Node?> node = FileOdb(
     _folder,
-    'node.xml',
+    path: 'node.xml',
     read: readNode,
     write: (model) => model!.toXml(),
     empty: () => null,
@@ -719,7 +720,7 @@ final class $Edges implements Edges {
   @override
   late final FileOdb<Extremes> extremes = FileOdb(
     _folder,
-    'extremes.xml',
+    path: 'extremes.xml',
     read: readExtremes,
     write: (model) => model.toXml(),
     empty: Extremes.new,
@@ -730,7 +731,7 @@ final class $Edges implements Edges {
   @override
   late final FilesOdb<Extremes> keyed = FilesOdb(
     _folder,
-    'keyed/{key}.xml',
+    pattern: 'keyed/{key}.xml',
     read: readExtremes,
     write: (model) => model.toXml(),
     root: _root,
@@ -755,12 +756,15 @@ final class $Edges implements Edges {
 
   late final _watch = _root.watchOf<EdgesContent>(
     () => _root.stampOf(_folder),
-    _read,
+    build: _read,
   );
   EdgesContent _read() {
     final snapshot = OdbSnapshot();
-    final content = EdgesContent.readFrom(this, snapshot);
-    snapshot.saveWith(_root.autosave, (write) => content._writeTo(this, write));
+    final content = EdgesContent.readFrom(this, snapshot: snapshot);
+    snapshot.saveWith(
+      _root.autosave,
+      collect: (write) => content._writeTo(this, write: write),
+    );
     content._live(snapshot.edited);
     return content;
   }
@@ -792,42 +796,50 @@ extension $EdgesTree on Edges {
     migrations: migrations,
     readContent: (snapshot) {
       final tree = this as $Edges;
-      final content = EdgesContent.readFrom(tree, snapshot);
-      snapshot.collectWith((write) => content._writeTo(tree, write));
+      final content = EdgesContent.readFrom(tree, snapshot: snapshot);
+      snapshot.collectWith((write) => content._writeTo(tree, write: write));
       return content;
     },
-    sealing: (keys) => OdbTreeCrypto(keys, (this as $Edges).treeSealedFiles),
+    sealing: (keys) => OdbTreeCrypto(keys, files: (this as $Edges).treeSealedFiles),
   );
   OdbLayout get layout => const OdbLayout([
-    OdbLayoutFile('crypto.xml', 'OdbCrypto', isOptional: true),
-    OdbLayoutFile('words.xml', 'Words'),
-    OdbLayoutFile('node.xml', 'Node', isOptional: true),
-    OdbLayoutFile('extremes.xml', 'Extremes'),
-    OdbLayoutFile('keyed/{key}.xml', 'Extremes', isOptional: true),
+    OdbLayoutFile('crypto.xml', model: 'OdbCrypto', isOptional: true),
+    OdbLayoutFile('words.xml', model: 'Words'),
+    OdbLayoutFile('node.xml', model: 'Node', isOptional: true),
+    OdbLayoutFile('extremes.xml', model: 'Extremes'),
+    OdbLayoutFile('keyed/{key}.xml', model: 'Extremes', isOptional: true),
   ]);
   Future<void> rotateKey({required String privateKey}) => OdbTreeCrypto(
     (this as $Edges)._root.crypto,
-    (this as $Edges).treeSealedFiles,
+    files: (this as $Edges).treeSealedFiles,
   ).rotate(privateKey: privateKey);
   Future<int> resetKeys() => OdbTreeCrypto(
     (this as $Edges)._root.crypto,
-    (this as $Edges).treeSealedFiles,
+    files: (this as $Edges).treeSealedFiles,
   ).reset();
   Future<void> create({
     required WordsOf words,
     required ExtremesOf extremes,
     NodeOf? node,
     List<KeyedOf> keyed = const [],
-  }) => createFiles((this as $Edges)._root, (this as $Edges)._folder, [
-    OdbNewFile(this.words, words.toModel()),
-    if (node case final node?) OdbNewFile(this.node, node.toModel()),
-    OdbNewFile(this.extremes, extremes.toModel()),
-    for (final keyedEntry in keyed) OdbNewFile(this.keyed[keyedEntry.key], keyedEntry.value.toModel()),
-  ]);
+  }) => createFiles(
+    (this as $Edges)._root,
+    folder: (this as $Edges)._folder,
+    files: [
+      OdbNewFile(this.words, model: words.toModel()),
+      if (node case final node?) OdbNewFile(this.node, model: node.toModel()),
+      OdbNewFile(this.extremes, model: extremes.toModel()),
+      for (final keyedEntry in keyed)
+        OdbNewFile(
+          this.keyed[keyedEntry.key],
+          model: keyedEntry.value.toModel(),
+        ),
+    ],
+  );
   List<String> check() => [
     for (final path in (this as $Edges)._root.unknownFiles(
       layout,
-      (this as $Edges)._folder,
+      path: (this as $Edges)._folder,
     ))
       '$path is read by no part of the tree.',
   ];
@@ -842,46 +854,46 @@ final class EdgesContent {
   EdgesContent() {
     registerContent(
       this,
-      write: (tree, write) => _writeTo(tree as Edges, write),
+      write: (tree, write) => _writeTo(tree as Edges, write: write),
       live: _live,
     );
   }
-  factory EdgesContent.readFrom(Edges tree, OdbSnapshot snapshot) {
+  factory EdgesContent.readFrom(Edges tree, {required OdbSnapshot snapshot}) {
     final content = EdgesContent()
       ..words.setModel(snapshot.read(tree.words))
       ..node.setModel(snapshot.read(tree.node))
       ..extremes.setModel(snapshot.read(tree.extremes));
-    for (final key in snapshot.keysOf(tree.keyed, tree.keyed.keys)) {
+    for (final key in snapshot.keysOf(tree.keyed, keys: tree.keyed.keys)) {
       if (snapshot.read(tree.keyed[key]) case final model?) {
-        content._keyed.put(key, model);
+        content._keyed.put(key, model: model);
       }
     }
     return content;
   }
   final words = OdbFileContent<Words, WordsOf>(
     Words(),
-    (description) => description.toModel(),
+    build: (description) => description.toModel(),
   );
   final node = OdbFileContent<Node?, NodeOf?>(
     null,
-    (description) => description?.toModel(),
+    build: (description) => description?.toModel(),
   );
   final extremes = OdbFileContent<Extremes, ExtremesOf>(
     Extremes(),
-    (description) => description.toModel(),
+    build: (description) => description.toModel(),
   );
   final _keyed = OdbEntries<Extremes, ExtremesOf>(
     (description) => description.toModel(),
   );
   OdbEntry<Extremes, ExtremesOf> keyed(String key) => _keyed(key);
   void remove() => OdbFolders.remove(this);
-  void _writeTo(Edges tree, OdbTreeWrite write) {
+  void _writeTo(Edges tree, {required OdbTreeWrite write}) {
     write
-      ..file(tree.words, words.value)
-      ..file(tree.node, node.value)
-      ..file(tree.extremes, extremes.value);
-    for (final key in write.keys(tree.keyed, _keyed.keys)) {
-      write.file(tree.keyed[key], _keyed.modelOf(key));
+      ..file(tree.words, model: words.value)
+      ..file(tree.node, model: node.value)
+      ..file(tree.extremes, model: extremes.value);
+    for (final key in write.keys(tree.keyed, now: _keyed.keys)) {
+      write.file(tree.keyed[key], model: _keyed.modelOf(key));
     }
   }
 

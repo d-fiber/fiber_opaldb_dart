@@ -89,9 +89,9 @@ part 'doc_writes.dart';
 ///
 /// ```dart
 /// final doc = NodeDoc()
-///   ..apply(NodeCreateOp(root, null, {'name': 'Downtown'}))
-///   ..apply(NodeRootOp(root, root));
-/// doc.valueOf(root, 'name'); // 'Downtown'
+///   ..apply(NodeCreateOp(root, place: null, values: {'name': 'Downtown'}))
+///   ..apply(NodeRootOp(root, root: root));
+/// doc.valueOf(root, field: 'name'); // 'Downtown'
 /// ```
 final class NodeDoc implements NodeSource {
   /// The nodes, by id, each met by an operation, created or not yet.
@@ -249,7 +249,7 @@ final class NodeDoc implements NodeSource {
 
   /// The value of the field [field] of [node], or `null`.
   @override
-  NodeValue valueOf(NodeId node, String field) {
+  NodeValue valueOf(NodeId node, {required String field}) {
     if (_pages.isNotEmpty) _readForNode(node);
     return _nodes[node]?.valueOf(field);
   }
@@ -260,11 +260,11 @@ final class NodeDoc implements NodeSource {
   /// The list handed out never changes: the next change of the list makes
   /// a new one, so a view keeps the order it took.
   @override
-  List<NodeEntry> orderOf(NodeId node, String field) {
-    final pages = _pages.inField(node, field);
-    final decoded = decodedOrderOf(node, field);
+  List<NodeEntry> orderOf(NodeId node, {required String field}) {
+    final pages = _pages.inField(node, field: field);
+    final decoded = decodedOrderOf(node, field: field);
     if (pages.isEmpty) return decoded;
-    return PagedOrder(decoded, pages, _read);
+    return PagedOrder(decoded, pages: pages, decode: _read);
   }
 
   /// The entries of the list [field] of [node] that are decoded, in order,
@@ -274,44 +274,45 @@ final class NodeDoc implements NodeSource {
   /// A compaction walks the model by it, and keeps the pages it leaves out
   /// as they are.
   @override
-  List<NodeEntry> decodedOrderOf(NodeId node, String field) => _fields.orderOf(node, field);
+  List<NodeEntry> decodedOrderOf(NodeId node, {required String field}) => _fields.orderOf(node, field: field);
 
   /// The node the object field [field] of [node] holds, or the key [key] of
   /// the map [field]: the one placed there last, `null` when it was
   /// removed or none was.
   @override
-  NodeId? slotOf(NodeId node, String field, [String key = '']) {
-    _readField(node, field);
-    return decodedSlotOf(node, field, key);
+  NodeId? slotOf(NodeId node, {required String field, String key = ''}) {
+    _readField(node, field: field);
+    return decodedSlotOf(node, field: field, key: key);
   }
 
   /// The nodes decoded that [node] holds, not removed, under each field but
   /// those named in [known], whatever field they lie in, which reads no
   /// page.
-  List<NodeId> decodedHeldOutside(NodeId node, Set<String> known) => _fields.heldOutside(node, known);
+  List<NodeId> decodedHeldOutside(NodeId node, {required Set<String> known}) => _fields.heldOutside(node, known: known);
 
   /// The node [slotOf] gives among the nodes decoded, which reads no page.
   @override
-  NodeId? decodedSlotOf(NodeId node, String field, [String key = '']) => _fields.slotOf(node, field, key);
+  NodeId? decodedSlotOf(NodeId node, {required String field, String key = ''}) =>
+      _fields.slotOf(node, field: field, key: key);
 
   /// The keys of the map [field] of [node] that hold a value, each with
   /// its node, in the order of the writes that placed them.
   @override
-  List<NodeEntry> keysOf(NodeId node, String field) {
-    _readField(node, field);
-    return decodedKeysOf(node, field);
+  List<NodeEntry> keysOf(NodeId node, {required String field}) {
+    _readField(node, field: field);
+    return decodedKeysOf(node, field: field);
   }
 
   /// The keys [keysOf] gives among the nodes decoded, which reads no page.
   @override
-  List<NodeEntry> decodedKeysOf(NodeId node, String field) => _fields.keysOf(node, field);
+  List<NodeEntry> decodedKeysOf(NodeId node, {required String field}) => _fields.keysOf(node, field: field);
 
   /// What [node] holds for [shape], each field answered when it is asked,
   /// through [valueOf] and [slotOf]: in Dart a read costs no crossing, and
   /// copying every value first made a view read about fifteen per cent
   /// slower.
   @override
-  NodeRead readNode(NodeId node, NodeShape shape) => DocRead(this, node, shape);
+  NodeRead readNode(NodeId node, {required NodeShape shape}) => DocRead(this, id: node, shape: shape);
 
   /// One: a read of a node costs no crossing, and a list read entry by
   /// entry decodes only the pages of the entries a caller reaches.
@@ -320,16 +321,16 @@ final class NodeDoc implements NodeSource {
 
   @override
   List<NodeRead> readEntries(
-    NodeId node,
-    String field,
-    int from,
-    int count,
-    NodeShape shape,
-  ) {
-    final order = orderOf(node, field);
+    NodeId node, {
+    required String field,
+    required int from,
+    required int count,
+    required NodeShape shape,
+  }) {
+    final order = orderOf(node, field: field);
     final to = from + count < order.length ? from + count : order.length;
     return [
-      for (var rank = from; rank < to; rank++) readNode(order[rank].id, shape),
+      for (var rank = from; rank < to; rank++) readNode(order[rank].id, shape: shape),
     ];
   }
 
@@ -344,7 +345,7 @@ final class NodeDoc implements NodeSource {
     _length++;
     if (page.latest.isAfter(latest)) latest = page.latest;
     final met = _pages.meeting(page);
-    if (!_mustDecode(page, met)) {
+    if (!_mustDecode(page, met: met)) {
       _pages.insert(page);
       return;
     }
@@ -400,7 +401,7 @@ final class NodeDoc implements NodeSource {
     bool Function(NodeRemoveOp removal)? forget,
   }) {
     readPagesWhere((page) => !skips(page));
-    final kept = _compactedSettled(null, forget).kept;
+    final kept = _compactedSettled(null, forget: forget).kept;
     return [?rootOp, ...KeptOps.opsOf(kept.nodes)];
   }
 
@@ -430,7 +431,7 @@ final class NodeDoc implements NodeSource {
   /// ```dart
   /// final compaction = doc.compactedInPages(
   ///   pageSize: 1000,
-  ///   reach: () => reachedNodes(type, doc),
+  ///   reach: () => reachedNodes(type, doc: doc),
   /// );
   /// compaction.pages.length; // about a page per thousand books
   /// ```
@@ -438,7 +439,7 @@ final class NodeDoc implements NodeSource {
     required int pageSize,
     Set<NodeId>? Function()? reach,
     bool Function(NodeRemoveOp removal)? forget,
-  }) => _compactInPages(pageSize, reach, forget);
+  }) => _compactInPages(pageSize, reach: reach, forget: forget);
 
   /// Applies [received], and says whether it changed this document: a write
   /// later than the one a field or a place holds replaces it, the earliest
@@ -457,14 +458,14 @@ final class NodeDoc implements NodeSource {
       NodeCreateOp() => _create(op),
       NodeSetOp(:final node, :final field, :final value) => _metByWrite(
         node,
-      ).write(field, value, op.stamp),
+      ).write(field, value: value, stamp: op.stamp),
       NodePlaceOp(:final node, :final place) => _place(
         _met(node),
-        place,
-        op.stamp,
+        place: place,
+        stamp: op.stamp,
       ),
-      NodeRemoveOp(:final node) => _remove(_met(node), op.stamp),
-      NodeRootOp(:final root) => _writeRoot(root, op.stamp),
+      NodeRemoveOp(:final node) => _remove(_met(node), stamp: op.stamp),
+      NodeRootOp(:final root) => _writeRoot(root, stamp: op.stamp),
     };
     if (changed) {
       if (!_decoding) _length++;

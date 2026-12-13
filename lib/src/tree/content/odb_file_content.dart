@@ -44,7 +44,7 @@
 final class OdbFileContent<M, D> {
   /// A file holding the model it starts with, whose descriptions `build`
   /// turns into models.
-  OdbFileContent(this._value, this._build);
+  OdbFileContent(this._value, {required M Function(D) build}) : _build = build;
 
   /// Builds the model of a description.
   final M Function(D description) _build;

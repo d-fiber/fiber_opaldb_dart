@@ -40,13 +40,13 @@ import 'node_value.dart';
 ///
 /// ```dart
 /// final orders = <NodeField, List<NodeEntry>>{};
-/// orders[NodeField(store, 'books')] = doc.orderOf(store, 'books');
-/// orders[NodeField(place.parent, place.field)]; // the same list
+/// orders[NodeField(store, name: 'books')] = doc.orderOf(store, field: 'books');
+/// orders[NodeField(place.parent, name: place.field)]; // the same list
 /// ```
 @immutable
 final class NodeField {
   /// The field [name] of [node].
-  const NodeField(this.node, this.name);
+  const NodeField(this.node, {required this.name});
 
   /// The node that holds the field.
   final NodeId node;

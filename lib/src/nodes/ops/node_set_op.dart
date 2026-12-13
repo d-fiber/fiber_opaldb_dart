@@ -32,11 +32,11 @@ part of 'node_op.dart';
 /// Writes the field [field] of [node] as [value].
 final class NodeSetOp extends NodeOp {
   /// The write of [field] of [node].
-  const NodeSetOp(super.stamp, this.node, this.field, this.value);
+  const NodeSetOp(super.stamp, {required this.node, required this.field, required this.value});
 
   /// The write [_writeBody] wrote, made at [stamp].
-  factory NodeSetOp._readBody(OdbStamp stamp, NodeReader input, NodeWriters writers) =>
-      NodeSetOp(stamp, writers.readStamp(input), writers.readName(input), readNodeValue(input));
+  factory NodeSetOp._readBody(OdbStamp stamp, {required NodeReader input, required NodeWriters writers}) =>
+      NodeSetOp(stamp, node: writers.readStamp(input), field: writers.readName(input), value: readNodeValue(input));
 
   /// The kind of a write.
   static const _code = 2;
@@ -54,10 +54,10 @@ final class NodeSetOp extends NodeOp {
   int get _kind => _code;
 
   @override
-  void _writeBody(NodeWriter out, NodeWriters writers) {
+  void _writeBody(NodeWriter out, {required NodeWriters writers}) {
     writers
-      ..writeStamp(out, node)
-      ..writeName(out, field);
-    writeNodeValue(out, value);
+      ..writeStamp(out, stamp: node)
+      ..writeName(out, name: field);
+    writeNodeValue(out, value: value);
   }
 }

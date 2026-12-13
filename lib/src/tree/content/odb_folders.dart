@@ -60,7 +60,7 @@ final class OdbFolders<C extends Object> {
   /// Makes this part and each content it holds tell the tree that read it
   /// of each change from now on, [own] making one content live; the
   /// generated `readFrom` calls it once the content is read.
-  void live(void Function() onEdited, void Function(C content) own) {
+  void live(void Function() onEdited, {required void Function(C content) own}) {
     _onEdited = onEdited;
     _own = own;
     _contents.values.forEach(own);
@@ -73,17 +73,17 @@ final class OdbFolders<C extends Object> {
     checkTreeKey(key);
     final held = _contents[key];
     if (held != null) return held;
-    checkNewTreeKey(key, _contents.keys);
+    checkNewTreeKey(key, existing: _contents.keys);
     final content = _empty();
     _own?.call(content);
-    return _contents[key] = _held(key, content);
+    return _contents[key] = _held(key, content: content);
   }
 
   /// The keys that hold a content, read or asked for, sorted.
   List<String> get keys => _contents.keys.toList()..sort();
 
   /// Gives [key] [content], which the generated `readFrom` calls.
-  void put(String key, C content) => _contents[key] = _held(key, content);
+  void put(String key, {required C content}) => _contents[key] = _held(key, content: content);
 
   /// The content of [key], or `null`, which the generated write reads.
   C? contentOf(String key) => _contents[key];
@@ -104,7 +104,7 @@ final class OdbFolders<C extends Object> {
   static final _removals = Expando<void Function()>();
 
   /// [content], made removable from [key].
-  C _held(String key, C content) {
+  C _held(String key, {required C content}) {
     _removals[content] = () {
       if (!identical(_contents[key], content)) return;
       _contents.remove(key);

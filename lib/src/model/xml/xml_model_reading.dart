@@ -55,13 +55,13 @@ import 'xml_sealed_reader.dart';
 /// that does not read.
 ///
 /// ```dart
-/// readXmlModel(bookType, XmlDocument.parse(source).rootElement); // a Book
+/// readXmlModel(bookType, element: XmlDocument.parse(source).rootElement); // a Book
 /// ```
-M readXmlModel<M extends Object>(OdbModelType<M> type, XmlElement element) {
+M readXmlModel<M extends Object>(OdbModelType<M> type, {required XmlElement element}) {
   final model = type.create();
-  type.visitFields(_FieldReader(model, element));
+  type.visitFields(_FieldReader(model, element: element));
   if (type.sealedFields.isNotEmpty) {
-    final sealed = XmlSealedReader(model, element);
+    final sealed = XmlSealedReader(model, element: element);
     for (final field in type.sealedFields) {
       field.accept(sealed);
     }
@@ -70,15 +70,15 @@ M readXmlModel<M extends Object>(OdbModelType<M> type, XmlElement element) {
 }
 
 /// The model of [kind] that [element] holds.
-C readKind<C extends Object>(OdbModelKind<C> kind, XmlElement element) => switch (kind) {
-  final OdbModelType<C> type => readXmlModel(type, element),
+C readKind<C extends Object>(OdbModelKind<C> kind, {required XmlElement element}) => switch (kind) {
+  final OdbModelType<C> type => readXmlModel(type, element: element),
   final OdbHandModel<C> hand => hand.fromXml(element),
 };
 
 /// Gives [model] each field that is not sealed, read from [element].
 final class _FieldReader<M extends Object> implements OdbFieldVisitor<M, void> {
   /// The reader of the fields of [model] from [element].
-  _FieldReader(this.model, this.element);
+  _FieldReader(this.model, {required this.element});
 
   /// The model being filled.
   final M model;
@@ -107,7 +107,7 @@ final class _FieldReader<M extends Object> implements OdbFieldVisitor<M, void> {
         if (!field.isRequired || byDefault != null) return byDefault;
         throw OdbReadError('<$_name> has no attribute $name.');
       }
-      return field.codec.read(text, 'the attribute $name of <$_name>');
+      return field.codec.read(text, place: 'the attribute $name of <$_name>');
     }
     final child = fieldChildOf(element, field: field, isRequired: field.isRequired && byDefault == null);
     if (child == null) return byDefault;
@@ -121,7 +121,7 @@ final class _FieldReader<M extends Object> implements OdbFieldVisitor<M, void> {
     final byDefault = field.isRequired ? holder.clearValue : null;
     final child = fieldChildOf(element, field: field, isRequired: field.isRequired && byDefault == null);
     holder.replaceWith(
-      child == null ? byDefault : readKind(field.kind, child),
+      child == null ? byDefault : readKind(field.kind, element: child),
     );
   }
 
@@ -145,7 +145,7 @@ final class _FieldReader<M extends Object> implements OdbFieldVisitor<M, void> {
     forEachEntry(
       fieldChildOf(element, field: field, isRequired: false),
       each: (entry) {
-        entries.add(readKind(field.kind, entry));
+        entries.add(readKind(field.kind, element: entry));
       },
     );
     field.holderOf(model).adopt(entries);
@@ -159,8 +159,8 @@ final class _FieldReader<M extends Object> implements OdbFieldVisitor<M, void> {
       .setModels(
         _map<K, V>(
           field,
-          field.keyCodec,
-          (value) => valueIn(field.codec, element: value, place: '<$xmlMapValueName> in <${field.xmlName}>'),
+          keyCodec: field.keyCodec,
+          value: (value) => valueIn(field.codec, element: value, place: '<$xmlMapValueName> in <${field.xmlName}>'),
         ),
       );
 
@@ -172,18 +172,18 @@ final class _FieldReader<M extends Object> implements OdbFieldVisitor<M, void> {
       .setModels(
         _map<K, V>(
           field,
-          field.keyCodec,
-          (value) => readKind(field.kind, value),
+          keyCodec: field.keyCodec,
+          value: (value) => readKind(field.kind, element: value),
         ),
       );
 
   /// The entries of the map [field]: each key by
   /// [keyCodec], each value by [value], in the order of the file.
   Map<K, V> _map<K extends Object, V extends Object>(
-    OdbField<M> field,
-    OdbValueCodec<K> keyCodec,
-    V Function(XmlElement value) value,
-  ) {
+    OdbField<M> field, {
+    required OdbValueCodec<K> keyCodec,
+    required V Function(XmlElement value) value,
+  }) {
     final name = field.xmlName;
     final entries = <K, V>{};
     forEachNamed(
@@ -191,7 +191,7 @@ final class _FieldReader<M extends Object> implements OdbFieldVisitor<M, void> {
       name: xmlMapEntryName,
       each: (entry) {
         final text = innerText(requiredChild(entry, name: xmlMapKeyName));
-        final key = keyCodec.read(text, '<$xmlMapKeyName> in <$name>');
+        final key = keyCodec.read(text, place: '<$xmlMapKeyName> in <$name>');
         if (entries.containsKey(key)) {
           throw OdbReadError('<$name> holds the key "$text" twice.');
         }

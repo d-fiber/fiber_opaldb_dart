@@ -44,11 +44,11 @@ part of 'odb_schema.dart';
 ///
 /// ```dart
 /// final bookType = OdbModelType<Book>('Book', Book.new, () => [
-///   OdbObjectField<Book, Title>('title', (book) => book.title, titleType),
+///   OdbObjectField<Book, Title>('title', holderOf: (book) => book.title, kind: titleType),
 ///   OdbValueField<Book, String>('author', (book) => book.author,
 ///       const OdbStringCodec()),
 /// ]);
-/// readXmlModel(bookType, element); // a Book
+/// readXmlModel(bookType, element: element); // a Book
 /// ```
 final class OdbModelType<M extends Object> extends OdbModelKind<M> {
   /// The type of the class [className], built by [create], whose fields
@@ -57,9 +57,9 @@ final class OdbModelType<M extends Object> extends OdbModelKind<M> {
   /// [holdsSealed] says whether a field of it, or of a class it holds, is
   /// marked `.sealed()`.
   OdbModelType(
-    this.className,
-    this.create,
-    List<OdbField<M>> Function() fields, {
+    this.className, {
+    required this.create,
+    required List<OdbField<M>> Function() fields,
     this.rootName,
     String? storedName,
     this.holdsSealed = false,
@@ -140,7 +140,7 @@ final class OdbModelType<M extends Object> extends OdbModelKind<M> {
   /// file, which every walk of the engine over a model does.
   ///
   /// ```dart
-  /// bookType.visitFields(_FieldReader(book, element));
+  /// bookType.visitFields(_FieldReader(book, element: element));
   /// ```
   @internal
   void visitFields(OdbFieldVisitor<M, void> visitor) {
@@ -183,11 +183,11 @@ sealed class OdbModelKind<M extends Object> {
 /// `toXml()`, which the engine renames to the element of its field.
 ///
 /// ```dart
-/// OdbHandModel<Code>(Code.fromXml, (code) => code.toXml());
+/// OdbHandModel<Code>(Code.fromXml, toXml: (code) => code.toXml());
 /// ```
 final class OdbHandModel<M extends Object> extends OdbModelKind<M> {
   /// The class read by [fromXml] and written by [toXml].
-  const OdbHandModel(this.fromXml, this.toXml);
+  const OdbHandModel(this.fromXml, {required this.toXml});
 
   /// Reads a model from its element.
   final M Function(XmlElement element) fromXml;

@@ -40,14 +40,14 @@ import 'package:meta/meta.dart';
 /// read from others, since `OdbClock.observe` moves it past them.
 ///
 /// ```dart
-/// final first = OdbStamp(1000, 0, 'a');
-/// final second = OdbStamp(1000, 1, 'a');
+/// final first = OdbStamp(1000, counter: 0, replica: 'a');
+/// final second = OdbStamp(1000, counter: 1, replica: 'a');
 /// first.compareTo(second); // -1
 /// ```
 @immutable
 final class OdbStamp implements Comparable<OdbStamp> {
   /// The stamp of [replica] at [wall] milliseconds, [counter] within it.
-  const OdbStamp(this.wall, this.counter, this.replica);
+  const OdbStamp(this.wall, {required this.counter, required this.replica});
 
   /// The stamp written by [toString].
   ///
@@ -58,13 +58,13 @@ final class OdbStamp implements Comparable<OdbStamp> {
     if (second < 0) throw FormatException('No stamp', text);
     return OdbStamp(
       int.parse(text.substring(0, first)),
-      int.parse(text.substring(first + 1, second)),
-      text.substring(second + 1),
+      counter: int.parse(text.substring(first + 1, second)),
+      replica: text.substring(second + 1),
     );
   }
 
   /// The stamp before every other, which a field holds before any write.
-  static const zero = OdbStamp(0, 0, '');
+  static const zero = OdbStamp(0, counter: 0, replica: '');
 
   /// The milliseconds since the epoch of the writer's clock, or later.
   final int wall;

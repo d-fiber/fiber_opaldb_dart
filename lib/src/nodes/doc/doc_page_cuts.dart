@@ -41,7 +41,7 @@ import 'kept_ops.dart';
 /// holding the operations of its entries and of what they hold.
 ///
 /// ```dart
-/// final pages = DocPageCuts(nodes).pagesOf(held, 1000);
+/// final pages = DocPageCuts(nodes).pagesOf(held, pageSize: 1000);
 /// pages.length; // about a page per thousand entries
 /// ```
 final class DocPageCuts {
@@ -53,12 +53,12 @@ final class DocPageCuts {
 
   /// The pages of the entries [held] holds by entry, the nodes kept under
   /// each, about [pageSize] consecutive entries of one list a page.
-  List<NodePage> pagesOf(Map<NodeId, List<DocNode>> held, int pageSize) => [
+  List<NodePage> pagesOf(Map<NodeId, List<DocNode>> held, {required int pageSize}) => [
     for (final entries in _entriesByField(held.keys))
-      for (final chunk in _chunks(entries, pageSize))
+      for (final chunk in _chunks(entries, pageSize: pageSize))
         _pageOf(
           chunk,
-          KeptOps.opsOf([for (final owner in chunk) ...held[owner]!]),
+          ops: KeptOps.opsOf([for (final owner in chunk) ...held[owner]!]),
         ),
   ];
 
@@ -70,13 +70,13 @@ final class DocPageCuts {
     final byField = <NodeField, List<NodeId>>{};
     for (final owner in owners) {
       final node = _nodes[owner]!;
-      (byField[NodeField(node.parent!, node.fieldName!)] ??= []).add(owner);
+      (byField[NodeField(node.parent!, name: node.fieldName!)] ??= []).add(owner);
     }
     return [
       for (final entries in byField.values)
         [
           for (final keyed in [
-            for (final id in entries) _KeyedEntry(_keyOf(id), id),
+            for (final id in entries) _KeyedEntry(_keyOf(id), id: id),
           ]..sort())
             keyed.id,
         ],
@@ -85,12 +85,13 @@ final class DocPageCuts {
 
   /// [entries], sorted entries of one list, cut where [_cutsAfter] says,
   /// never between two entries of one key.
-  List<List<NodeId>> _chunks(List<NodeId> entries, int pageSize) {
+  List<List<NodeId>> _chunks(List<NodeId> entries, {required int pageSize}) {
     final chunks = <List<NodeId>>[];
     var start = 0;
     for (var end = 1; end <= entries.length; end++) {
       if (end < entries.length &&
-          (!_cutsAfter(entries[end - 1], end - start, pageSize) || _keyOf(entries[end]) == _keyOf(entries[end - 1]))) {
+          (!_cutsAfter(entries[end - 1], length: end - start, pageSize: pageSize) ||
+              _keyOf(entries[end]) == _keyOf(entries[end - 1]))) {
         continue;
       }
       chunks.add(entries.sublist(start, end));
@@ -102,7 +103,7 @@ final class DocPageCuts {
   /// The page of the entries [entries], consecutive entries of one list,
   /// whose operations are [ops], counting those that are created and not
   /// removed.
-  NodePage _pageOf(List<NodeId> entries, List<NodeOp> ops) {
+  NodePage _pageOf(List<NodeId> entries, {required List<NodeOp> ops}) {
     final place = _nodes[entries.first]!.place!;
     return NodePage.of(
       parent: place.parent,
@@ -134,7 +135,7 @@ final class DocPageCuts {
 /// keep a page close to [pageSize]: cut only by the hash, a page that a
 /// read reaches would hold twice as many entries on average, which
 /// doubled what decoding one book costs (relevé du 2026-11-17).
-bool _cutsAfter(NodeId last, int length, int pageSize) {
+bool _cutsAfter(NodeId last, {required int length, required int pageSize}) {
   final half = pageSize ~/ 2;
   if (length >= 2 * pageSize) return true;
   return length >= half && NodeIdFilter.hashOf(last) % (half < 1 ? 1 : half) == 0;
@@ -143,7 +144,7 @@ bool _cutsAfter(NodeId last, int length, int pageSize) {
 /// An entry of a list and its key, looked up once before a sort.
 final class _KeyedEntry implements Comparable<_KeyedEntry> {
   /// The entry [id] at [key].
-  _KeyedEntry(this.key, this.id);
+  _KeyedEntry(this.key, {required this.id});
 
   /// The key of the entry in its list.
   final String key;

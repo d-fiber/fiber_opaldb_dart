@@ -42,11 +42,11 @@ Uint8List journalOf(List<OpRecord> records) {
   final out = NodeWriter();
   final tables = JournalTables();
   for (final record in records) {
-    record.writeTo(out, tables);
+    record.writeTo(out, tables: tables);
   }
   final bytes = out.toBytes();
   final head = NodeWriter();
-  BatchRecord(bytes.length, crc32(bytes)).writeTo(head, JournalTables());
+  BatchRecord(bytes.length, crc: crc32(bytes)).writeTo(head, tables: JournalTables());
   return (BytesBuilder(copy: false)
         ..add(head.toBytes())
         ..add(bytes))

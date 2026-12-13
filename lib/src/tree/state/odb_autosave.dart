@@ -91,7 +91,7 @@ final class OdbAutosave {
   /// A change made by the body of a transaction, in its zone, is saved into
   /// the transaction instead ([beginTransaction]): at the end of the turn
   /// too, but its operations wait for the end of the body to be written.
-  void edited(Object model, Future<void> Function() save) {
+  void edited(Object model, {required Future<void> Function() save}) {
     if (_refusal case final refusal?) throw refusal();
     final transaction = _transaction;
     if (transaction != null && identical(Zone.current[transactionKey], transaction)) {
@@ -174,7 +174,7 @@ final class OdbAutosave {
         try {
           await save();
         } on Object catch (error, stackTrace) {
-          _transactionFailure ??= OdbSaveFailed(error, stackTrace);
+          _transactionFailure ??= OdbSaveFailed(error, stackTrace: stackTrace);
         }
       }
     }
@@ -194,7 +194,7 @@ final class OdbAutosave {
         try {
           await save();
         } on Object catch (error, stackTrace) {
-          failure = OdbSaveFailed(error, stackTrace);
+          failure = OdbSaveFailed(error, stackTrace: stackTrace);
         }
       }
     }

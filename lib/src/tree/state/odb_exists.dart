@@ -44,7 +44,7 @@ final class OdbExists {
 
   /// Whether [folder] exists, as [check] says, for a folder of a tree file,
   /// which exists while a document lies in it.
-  OdbExists.of(this.folder, bool Function() check) : _check = check;
+  OdbExists.of(this.folder, {required bool Function() check}) : _check = check;
 
   /// The folder followed.
   final String folder;
@@ -55,7 +55,7 @@ final class OdbExists {
   /// The watch behind [stream].
   late final _watch = FileWatch<bool>(
     () => FileStamp.ofNames([if (_exists) folder]),
-    () => _exists,
+    build: () => _exists,
   );
 
   /// What [value] throws once [close] ran, `null` before.

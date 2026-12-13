@@ -81,7 +81,7 @@ final class $Office implements Office {
   @override
   late final FileOdb<Desk> desk = FileOdb(
     _folder,
-    'desk.xml',
+    path: 'desk.xml',
     read: readDesk,
     write: (model) => model.toXml(),
     empty: Desk.new,
@@ -91,8 +91,8 @@ final class $Office implements Office {
   );
   late final FoldersOdb<Wing> _wings = FoldersOdb(
     _folder,
-    'wings',
-    (path) => $Wing(_root, path),
+    path: 'wings',
+    at: (path) => $Wing(_root, folder: path),
     root: _root,
   );
   @override
@@ -113,12 +113,15 @@ final class $Office implements Office {
 
   late final _watch = _root.watchOf<OfficeContent>(
     () => _root.stampOf(_folder),
-    _read,
+    build: _read,
   );
   OfficeContent _read() {
     final snapshot = OdbSnapshot();
-    final content = OfficeContent.readFrom(this, snapshot);
-    snapshot.saveWith(_root.autosave, (write) => content._writeTo(this, write));
+    final content = OfficeContent.readFrom(this, snapshot: snapshot);
+    snapshot.saveWith(
+      _root.autosave,
+      collect: (write) => content._writeTo(this, write: write),
+    );
     content._live(snapshot.edited);
     return content;
   }
@@ -151,36 +154,42 @@ extension $OfficeTree on Office {
     migrations: migrations,
     readContent: (snapshot) {
       final tree = this as $Office;
-      final content = OfficeContent.readFrom(tree, snapshot);
-      snapshot.collectWith((write) => content._writeTo(tree, write));
+      final content = OfficeContent.readFrom(tree, snapshot: snapshot);
+      snapshot.collectWith((write) => content._writeTo(tree, write: write));
       return content;
     },
-    sealing: (keys) => OdbTreeCrypto(keys, (this as $Office).treeSealedFiles),
+    sealing: (keys) => OdbTreeCrypto(keys, files: (this as $Office).treeSealedFiles),
   );
   OdbLayout get layout => const OdbLayout([
-    OdbLayoutFile('crypto.xml', 'OdbCrypto', isOptional: true),
-    OdbLayoutFile('desk.xml', 'Desk'),
-    OdbLayoutFile('wings/{wing}/desk.xml', 'Desk', isOptional: true),
+    OdbLayoutFile('crypto.xml', model: 'OdbCrypto', isOptional: true),
+    OdbLayoutFile('desk.xml', model: 'Desk'),
+    OdbLayoutFile('wings/{wing}/desk.xml', model: 'Desk', isOptional: true),
   ]);
   Future<void> rotateKey({required String privateKey}) => OdbTreeCrypto(
     (this as $Office)._root.crypto,
-    (this as $Office).treeSealedFiles,
+    files: (this as $Office).treeSealedFiles,
   ).rotate(privateKey: privateKey);
   Future<int> resetKeys() => OdbTreeCrypto(
     (this as $Office)._root.crypto,
-    (this as $Office).treeSealedFiles,
+    files: (this as $Office).treeSealedFiles,
   ).reset();
-  Future<void> create({required DeskOf desk, List<WingOf> wings = const []}) =>
-      createFiles((this as $Office)._root, (this as $Office)._folder, [
-        OdbNewFile(this.desk, desk.toModel()),
-        for (final wingsEntry in wings) ...[
-          OdbNewFile(wing(wingsEntry.key).desk, wingsEntry.desk.toModel()),
-        ],
-      ]);
+  Future<void> create({required DeskOf desk, List<WingOf> wings = const []}) => createFiles(
+    (this as $Office)._root,
+    folder: (this as $Office)._folder,
+    files: [
+      OdbNewFile(this.desk, model: desk.toModel()),
+      for (final wingsEntry in wings) ...[
+        OdbNewFile(
+          wing(wingsEntry.key).desk,
+          model: wingsEntry.desk.toModel(),
+        ),
+      ],
+    ],
+  );
   List<String> check() => [
     for (final path in (this as $Office)._root.unknownFiles(
       layout,
-      (this as $Office)._folder,
+      path: (this as $Office)._folder,
     ))
       '$path is read by no part of the tree.',
   ];
@@ -195,38 +204,44 @@ final class OfficeContent {
   OfficeContent() {
     registerContent(
       this,
-      write: (tree, write) => _writeTo(tree as Office, write),
+      write: (tree, write) => _writeTo(tree as Office, write: write),
       live: _live,
     );
   }
-  factory OfficeContent.readFrom(Office tree, OdbSnapshot snapshot) {
+  factory OfficeContent.readFrom(Office tree, {required OdbSnapshot snapshot}) {
     final content = OfficeContent()..desk.setModel(snapshot.read(tree.desk));
-    for (final key in snapshot.keysOf(tree.wings, tree.wings.keys)) {
-      content._wing.put(key, WingContent.readFrom(tree.wing(key), snapshot));
+    for (final key in snapshot.keysOf(tree.wings, keys: tree.wings.keys)) {
+      content._wing.put(
+        key,
+        content: WingContent.readFrom(tree.wing(key), snapshot: snapshot),
+      );
     }
     return content;
   }
   final desk = OdbFileContent<Desk, DeskOf>(
     Desk(),
-    (description) => description.toModel(),
+    build: (description) => description.toModel(),
   );
   final _wing = OdbFolders(WingContent.new);
   WingContent wing(String key) => _wing(key);
   void remove() => OdbFolders.remove(this);
-  void _writeTo(Office tree, OdbTreeWrite write) {
-    write.file(tree.desk, desk.value);
-    for (final key in write.keys(tree.wings, _wing.keys)) {
+  void _writeTo(Office tree, {required OdbTreeWrite write}) {
+    write.file(tree.desk, model: desk.value);
+    for (final key in write.keys(tree.wings, now: _wing.keys)) {
       if (_wing.contentOf(key) case final folder?) {
-        writeContent(folder, tree.wing(key), write);
+        writeContent(folder, tree: tree.wing(key), write: write);
       } else {
-        write.removed(tree.wings, key);
+        write.removed(tree.wings, key: key);
       }
     }
   }
 
   void _live(void Function() onEdited) {
     desk.onEdited = onEdited;
-    _wing.live(onEdited, (folder) => liveContent(folder, onEdited));
+    _wing.live(
+      onEdited,
+      own: (folder) => liveContent(folder, onEdited: onEdited),
+    );
   }
 }
 

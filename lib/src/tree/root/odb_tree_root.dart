@@ -125,7 +125,7 @@ final class OdbTreeRoot {
   /// The paths of the files of the tree under its folder [path] that no
   /// file of [layout] matches, as `check()` lists them: the files of the
   /// folder on the disk, or the documents of a tree file.
-  List<String> unknownFiles(OdbLayout layout, String path) {
+  List<String> unknownFiles(OdbLayout layout, {required String path}) {
     if (!isFile) return layout.unknownFiles(path);
     store.refresh();
     final relative = p.posix.joinAll(p.split(p.relative(path, from: folder)));
@@ -171,9 +171,9 @@ final class OdbTreeRoot {
   /// when they moved, and [build] builds each value of its stream.
   ///
   /// Throws an [OdbClosedError] once [close] ran.
-  FileWatch<T> watchOf<T>(FileStamp Function() stamp, T Function() build) {
+  FileWatch<T> watchOf<T>(FileStamp Function() stamp, {required T Function() build}) {
     requireOpen();
-    final watch = FileWatch<T>(stamp, build, isPaused: () => _transaction != null);
+    final watch = FileWatch<T>(stamp, build: build, isPaused: () => _transaction != null);
     _watches.add(watch);
     return watch;
   }
@@ -184,10 +184,13 @@ final class OdbTreeRoot {
     if (p.equals(path, folder)) return isExists;
     final relative = p.posix.joinAll(p.split(p.relative(path, from: folder)));
     final exists = isFile
-        ? OdbExists.of(path, () {
-            store.refresh();
-            return store.paths.any((document) => document.startsWith('$relative/'));
-          })
+        ? OdbExists.of(
+            path,
+            check: () {
+              store.refresh();
+              return store.paths.any((document) => document.startsWith('$relative/'));
+            },
+          )
         : OdbExists(path);
     _existences.add(exists);
     return exists;
@@ -200,7 +203,7 @@ final class OdbTreeRoot {
   /// Throws an [OdbClosedError] once [close] ran, which every use of the
   /// tree calls first.
   void requireOpen() {
-    if (_isClosed) throw OdbClosedError(name, folder);
+    if (_isClosed) throw OdbClosedError(name, folder: folder);
   }
 
   /// Saves what waits and forces it to the disk, then lets go of everything
@@ -220,7 +223,7 @@ final class OdbTreeRoot {
   /// Closes the tree, once: the saves that wait run first, on a tree still
   /// open.
   Future<void> _close() async {
-    OdbClosedError refusal() => OdbClosedError(name, folder);
+    OdbClosedError refusal() => OdbClosedError(name, folder: folder);
     for (var running = _transactionDone; running != null; running = _transactionDone) {
       await running;
     }
@@ -292,12 +295,16 @@ final class OdbTreeRoot {
     if (version == 0) return;
     final path = '$versionsFolder/$version';
     if (store.doc(path).exists) return;
-    final created = NodeCreateOp(store.clock.next(), null, {
-      'version': version,
-    });
+    final created = NodeCreateOp(
+      store.clock.next(),
+      place: null,
+      values: {
+        'version': version,
+      },
+    );
     store.append(
       path,
-      anchoredCreation(
+      ops: anchoredCreation(
         created,
         last: store.doc(path).rootOp,
         clock: store.clock,
@@ -314,9 +321,9 @@ final class OdbTreeRoot {
   /// last version; nor does a folder that holds no file yet, whose data a
   /// pull may bring later, written in any version.
   Future<void> migrate<C>(
-    List<OdbMigration<C>> migrations,
-    C Function(OdbSnapshot snapshot) readContent,
-  ) async {
+    List<OdbMigration<C>> migrations, {
+    required C Function(OdbSnapshot snapshot) readContent,
+  }) async {
     if (!isExists.value) return;
     if (storedVersion >= migrations.last.version) return;
     if (!store.paths.any((path) => !path.startsWith('.opaldb/'))) return;
@@ -361,9 +368,9 @@ final class OdbTreeRoot {
   /// once it handed out a live model, and the first file of the tree starts
   /// the watch of its journals, so that a tree without live models watches
   /// nothing.
-  void onReceived(String docPath, void Function() refresh) {
+  void onReceived(String docPath, {required void Function() refresh}) {
     requireOpen();
-    _liveRefreshes.onReceived(docPath, refresh);
+    _liveRefreshes.onReceived(docPath, refresh: refresh);
   }
 
   /// Makes [reread] run after a transaction that failed: a file asks it

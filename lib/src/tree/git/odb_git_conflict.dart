@@ -57,7 +57,7 @@ import 'odb_repair.dart';
 /// ```
 final class OdbGitConflict implements Exception {
   /// The conflict of the tree in [folder] on [paths].
-  const OdbGitConflict(this.folder, this.paths);
+  const OdbGitConflict(this.folder, {required this.paths});
 
   /// The folder of the tree.
   final String folder;
@@ -92,8 +92,11 @@ final class OdbGitConflict implements Exception {
       return;
     }
     if (unmerged.isEmpty) return;
-    throw OdbGitConflict(folder, [
-      for (final entry in unmerged) entry.path,
-    ]);
+    throw OdbGitConflict(
+      folder,
+      paths: [
+        for (final entry in unmerged) entry.path,
+      ],
+    );
   }
 }

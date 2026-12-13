@@ -45,11 +45,11 @@ import 'xml_opened_models.dart';
 /// The code generated for a root calls it from its `sealedPlaces`, which its
 /// tree walks to open, seal, rotate and reset.
 List<OdbSealedPlace> xmlSealedPlaces<M extends Object>(
-  OdbModelType<M> type,
-  M model,
-  String path,
-) {
-  final places = _SealedPlaces(type, model, path);
+  OdbModelType<M> type, {
+  required M model,
+  required String path,
+}) {
+  final places = _SealedPlaces(type, model: model, path: path);
   type.visitFields(places);
   return places.places;
 }
@@ -65,15 +65,15 @@ List<OdbSealedPlace> xmlSealedPlaces<M extends Object>(
 /// where the caller reaches it.
 ///
 /// ```dart
-/// openSealedPlaces(type, copy, 'library', (places) => places.forEach(open));
+/// openSealedPlaces(type, model: copy, path: 'library', open: (places) => places.forEach(open));
 /// ```
 void openSealedPlaces<M extends Object>(
-  OdbModelType<M> type,
-  M model,
-  String path,
-  void Function(List<OdbSealedPlace> places) open,
-) {
-  final places = _SealedPlaces(type, model, path, open: open);
+  OdbModelType<M> type, {
+  required M model,
+  required String path,
+  required void Function(List<OdbSealedPlace> places) open,
+}) {
+  final places = _SealedPlaces(type, model: model, path: path, open: open);
   type.visitFields(places);
   open(places.places);
 }
@@ -81,11 +81,11 @@ void openSealedPlaces<M extends Object>(
 /// The sealed places of [model], of [kind], at [path]; none for a class
 /// written by hand.
 List<OdbSealedPlace> sealedPlacesOfKind<C extends Object>(
-  OdbModelKind<C> kind,
-  C model,
-  String path,
-) => switch (kind.asType) {
-  final type? when type.holdsSealed => xmlSealedPlaces(type, model, path),
+  OdbModelKind<C> kind, {
+  required C model,
+  required String path,
+}) => switch (kind.asType) {
+  final type? when type.holdsSealed => xmlSealedPlaces(type, model: model, path: path),
   _ => const [],
 };
 
@@ -93,7 +93,7 @@ List<OdbSealedPlace> sealedPlacesOfKind<C extends Object>(
 final class _SealedPlaces<M extends Object> implements OdbFieldVisitor<M, void> {
   /// The places of [model], of [type], at [path]; with [open], those of an
   /// entry of a list not built yet go to [open] once it is reached.
-  _SealedPlaces(this.type, this.model, this.path, {this.open});
+  _SealedPlaces(this.type, {required this.model, required this.path, this.open});
 
   /// The type of [model].
   final OdbModelType<M> type;
@@ -114,13 +114,13 @@ final class _SealedPlaces<M extends Object> implements OdbFieldVisitor<M, void> 
   /// The places of [held], of [kind], at [at], found as this walk finds
   /// them: those of an entry it holds go to [open] too once reached.
   List<OdbSealedPlace> _of<C extends Object>(
-    OdbModelKind<C> kind,
-    C held,
-    String at,
-  ) {
+    OdbModelKind<C> kind, {
+    required C held,
+    required String at,
+  }) {
     final type = kind.asType;
     if (type == null || !type.holdsSealed) return const [];
-    final inner = _SealedPlaces(type, held, at, open: open);
+    final inner = _SealedPlaces(type, model: held, path: at, open: open);
     type.visitFields(inner);
     return inner.places;
   }
@@ -133,9 +133,9 @@ final class _SealedPlaces<M extends Object> implements OdbFieldVisitor<M, void> 
     places.add(
       OdbSealedPlace(
         holder,
-        field.bindingIn(path),
+        binding: field.bindingIn(path),
         clear: () => field.clearTextOf(model),
-        open: (clear) => openSealed(holder, field.codec.read(clear, place)),
+        open: (clear) => openSealed(holder, value: field.codec.read(clear, place: place)),
       ),
     );
   }
@@ -148,12 +148,12 @@ final class _SealedPlaces<M extends Object> implements OdbFieldVisitor<M, void> 
       places.add(
         OdbSealedPlace(
           holder,
-          at,
+          binding: at,
           clear: () => switch (clearValueOf(holder)) {
             final value? => writeKind(
               field.kind,
-              value,
-              field.storedName,
+              model: value,
+              name: field.storedName,
               isStored: true,
             ).toXmlString(entityMapping: odbEntityMapping),
             null => null,
@@ -161,21 +161,21 @@ final class _SealedPlaces<M extends Object> implements OdbFieldVisitor<M, void> 
           open: (clear) {
             final opened = reuseOpened(
               field.kind,
-              holder,
-              readKind(
+              holder: holder,
+              fresh: readKind(
                 field.kind,
-                XmlDocument.parse(xmlLineEnds(clear)).rootElement,
+                element: XmlDocument.parse(xmlLineEnds(clear)).rootElement,
               ),
             );
-            openSealed(holder, opened);
-            followOpened(field.kind, holder, opened);
+            openSealed(holder, value: opened);
+            followOpened(field.kind, holder: holder, model: opened);
           },
         ),
       );
       return;
     }
     if (holder.clearValue case final held?) {
-      places.addAll(_of(field.kind, held, at));
+      places.addAll(_of(field.kind, held: held, at: at));
     }
   }
 
@@ -190,13 +190,13 @@ final class _SealedPlaces<M extends Object> implements OdbFieldVisitor<M, void> 
     final open = this.open;
     if (open != null && list.source != null) {
       for (final entry in list.builtEntries) {
-        places.addAll(_of(field.kind, entry, at));
+        places.addAll(_of(field.kind, held: entry, at: at));
       }
-      list.onTake = (entry) => open(_of(field.kind, entry, at));
+      list.onTake = (entry) => open(_of(field.kind, held: entry, at: at));
       return;
     }
     for (final entry in list) {
-      places.addAll(_of(field.kind, entry, at));
+      places.addAll(_of(field.kind, held: entry, at: at));
     }
   }
 
@@ -212,7 +212,7 @@ final class _SealedPlaces<M extends Object> implements OdbFieldVisitor<M, void> 
     if (!field.kind.holdsSealed) return;
     final at = field.valueBindingIn(path);
     for (final value in field.holderOf(model).values) {
-      places.addAll(_of(field.kind, value, at));
+      places.addAll(_of(field.kind, held: value, at: at));
     }
   }
 }

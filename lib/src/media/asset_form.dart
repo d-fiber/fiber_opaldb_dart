@@ -51,28 +51,28 @@ import 'native.dart';
 /// reader finds whichever form is there.
 ///
 /// ```dart
-/// StoredAsset.find('my.design/.assets', sha256)?.form; // AssetForm.lepton
+/// StoredAsset.find('my.design/.assets', sha256: sha256)?.form; // AssetForm.lepton
 /// ```
 @internal
 enum AssetForm {
   /// The plain bytes, `<sha256>`.
-  raw(0, ''),
+  raw(0, suffix: ''),
 
   /// Compressed by zstd, the very bytes given back, `<sha256>.zst`: a PDF,
   /// a page of HTML, an SVG, any file that compresses.
-  zstd(1, '.zst'),
+  zstd(1, suffix: '.zst'),
 
   /// A JPEG compressed by Lepton, about 22 per cent lighter, the very bytes
   /// given back, `<sha256>.lep`.
-  lepton(2, '.lep'),
+  lepton(2, suffix: '.lep'),
 
   /// A canonical PNG held as lossless WebP, about a quarter lighter, the
   /// very canonical bytes, and so the very pixels, given back,
   /// `<sha256>.wpng`.
-  webpPng(3, '.wpng');
+  webpPng(3, suffix: '.wpng');
 
   /// The form of [code] and [suffix].
-  const AssetForm(this.code, this.suffix);
+  const AssetForm(this.code, {required this.suffix});
 
   /// The code of the form in the native library.
   final int code;
@@ -93,7 +93,7 @@ enum AssetForm {
 @internal
 final class StoredAsset {
   /// The file [file], which keeps the bytes it stands for as [form].
-  const StoredAsset(this.file, this.form);
+  const StoredAsset(this.file, {required this.form});
 
   /// The file of `.assets` whatever its form, the plain one first, or
   /// `null` when [folder] holds none for [sha256].
@@ -102,25 +102,26 @@ final class StoredAsset {
   /// of because another put it aside (`.state/<writer>/trash` and
   /// `.state/<writer>/pins`), is found too when the folder holds it nowhere
   /// else: its bytes are still here, and a reader reads them.
-  static StoredAsset? find(String folder, String sha256) => findIn(folder, sha256) ?? _kept(folder, sha256);
+  static StoredAsset? find(String folder, {required String sha256}) =>
+      findIn(folder, sha256: sha256) ?? _kept(folder, sha256: sha256);
 
   /// The file of [sha256] in [folder] itself, whatever its form, or `null`.
-  static StoredAsset? findIn(String folder, String sha256) {
+  static StoredAsset? findIn(String folder, {required String sha256}) {
     for (final form in AssetForm.values) {
       final file = File(p.join(folder, '$sha256${form.suffix}'));
-      if (file.existsSync()) return StoredAsset(file, form);
+      if (file.existsSync()) return StoredAsset(file, form: form);
     }
     return null;
   }
 
   /// The file of [sha256] in the trash or the copies of any writer of
   /// [folder], or `null`.
-  static StoredAsset? _kept(String folder, String sha256) {
+  static StoredAsset? _kept(String folder, {required String sha256}) {
     final state = Directory(p.join(folder, '.state'));
     if (!state.existsSync()) return null;
     for (final writer in state.listSync().whereType<Directory>()) {
       for (final kept in ['trash', 'pins']) {
-        if (findIn(p.join(writer.path, kept), sha256) case final found?) {
+        if (findIn(p.join(writer.path, kept), sha256: sha256) case final found?) {
           return found;
         }
       }
@@ -144,13 +145,13 @@ final class StoredAsset {
       final sha256 = arena<Uint8>(32);
       final size = arena<Uint64>();
       final code = opaldbUnpackedDigest(
-        nativePath(file.path, arena),
+        nativePath(file.path, arena: arena),
         form.code,
         sha256,
         size,
       );
-      if (code != 0) failMedia('unpack', code);
-      return FileDigest(hexOf(sha256.asTypedList(32)), size.value);
+      if (code != 0) failMedia('unpack', code: code);
+      return FileDigest(hexOf(sha256.asTypedList(32)), size: size.value);
     });
   }
 
@@ -162,17 +163,17 @@ final class StoredAsset {
   /// [FileSystemException] for a file that does not unpack.
   void unpackTo(File target, {int? size}) {
     if (form == AssetForm.raw) {
-      FileDigest.copy(file, target);
+      FileDigest.copy(file, to: target);
       return;
     }
     using((arena) {
       final code = opaldbUnpack(
-        nativePath(file.path, arena),
+        nativePath(file.path, arena: arena),
         form.code,
-        nativePath(target.path, arena),
+        nativePath(target.path, arena: arena),
         size ?? -1,
       );
-      if (code != 0) failMedia('unpack', code);
+      if (code != 0) failMedia('unpack', code: code);
     });
   }
 }

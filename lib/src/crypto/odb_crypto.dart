@@ -79,10 +79,10 @@ export 'odb_tree_key.dart';
 /// ```
 final class OdbCrypto {
   /// The keys of a tree, holding [privateKey] when given.
-  OdbCrypto({String? privateKey}) : this._(_KeyState(privateKey), null);
+  OdbCrypto({String? privateKey}) : this._(_KeyState(privateKey), ring: null);
 
   /// The keys of [_state] whose public keys [_ring] keeps.
-  OdbCrypto._(this._state, this._ring);
+  OdbCrypto._(this._state, {required OdbKeyRing? ring}) : _ring = ring;
 
   /// The name of the file that held the public key of a tree made before
   /// the ring, at the root of its folder.
@@ -139,7 +139,7 @@ final class OdbCrypto {
   /// These keys for a tree whose public keys [ring] keeps, unless a tree
   /// took them already.
   @internal
-  OdbCrypto boundToRing(OdbKeyRing ring) => _ring == null ? OdbCrypto._(_state, ring) : this;
+  OdbCrypto boundToRing(OdbKeyRing ring) => _ring == null ? OdbCrypto._(_state, ring: ring) : this;
 
   /// The lock of the keys.
   String get _lockPath => _ring!.lockPath;
@@ -223,7 +223,7 @@ final class OdbCrypto {
   Future<void> ensurePublicKey() => WriteLock(_lockPath).hold(() {
     requireSealing();
     if (publicKey != null) return;
-    _write(OdbTreeKey(OdbKeyPair.of(privateKey!).publicKey, OdbStamp.zero));
+    _write(OdbTreeKey(OdbKeyPair.of(privateKey!).publicKey, stamp: OdbStamp.zero));
   });
 
   /// Adds the public key of [pair] to the ring, stamped after every key it
@@ -231,7 +231,7 @@ final class OdbCrypto {
   /// file is sealed with it.
   @internal
   Future<void> replace(OdbKeyPair pair) => WriteLock(_lockPath).hold(() {
-    _write(OdbTreeKey(pair.publicKey, OdbTreeKey.after(keys, now: DateTime.now().millisecondsSinceEpoch)));
+    _write(OdbTreeKey(pair.publicKey, stamp: OdbTreeKey.after(keys, now: DateTime.now().millisecondsSinceEpoch)));
     _state.privateKey = pair.privateKey;
   });
 
@@ -249,7 +249,7 @@ final class OdbCrypto {
   @internal
   Future<void> restore(String publicKey) => WriteLock(_lockPath).hold(() {
     if (keys.any((key) => key.publicKey == publicKey)) return;
-    _write(OdbTreeKey(publicKey, OdbStamp.zero));
+    _write(OdbTreeKey(publicKey, stamp: OdbStamp.zero));
   });
 
   /// Forgets the private key held, which a tree does once it sealed again,

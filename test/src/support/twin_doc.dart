@@ -60,7 +60,7 @@ import 'package:test/test.dart';
 /// ```dart
 /// final doc = TwinDoc();
 /// ops.forEach(doc.apply);
-/// NodeView.of(bookstoreType, doc)!.model; // read from both, compared
+/// NodeView.of(bookstoreType, doc: doc)!.model; // read from both, compared
 /// doc.dart.compactedInPages(pageSize: 1000);
 /// ```
 final class TwinDoc implements NodeSource {
@@ -75,16 +75,16 @@ final class TwinDoc implements NodeSource {
   var _paged = false;
 
   @override
-  NodeId? get root => _same('root', dart.root, native.root);
+  NodeId? get root => _same('root', dart: dart.root, native: native.root);
 
   @override
-  bool get exists => _same('exists', dart.exists, native.exists);
+  bool get exists => _same('exists', dart: dart.exists, native: native.exists);
 
   @override
-  int get length => _paged ? dart.length : _same('length', dart.length, native.length);
+  int get length => _paged ? dart.length : _same('length', dart: dart.length, native: native.length);
 
   @override
-  OdbStamp get latest => _same('latest', dart.latest, native.latest);
+  OdbStamp get latest => _same('latest', dart: dart.latest, native: native.latest);
 
   @override
   String? get assets => dart.assets;
@@ -108,65 +108,65 @@ final class TwinDoc implements NodeSource {
   bool apply(NodeOp op) {
     final changed = dart.apply(op);
     final again = native.apply(op);
-    return _paged ? changed : _same('apply $op', changed, again);
+    return _paged ? changed : _same('apply $op', dart: changed, native: again);
   }
 
   @override
-  bool hasApplied(NodeOp op) => _same('hasApplied $op', dart.hasApplied(op), native.hasApplied(op));
+  bool hasApplied(NodeOp op) => _same('hasApplied $op', dart: dart.hasApplied(op), native: native.hasApplied(op));
 
   @override
-  NodeValue valueOf(NodeId node, String field) => _same(
+  NodeValue valueOf(NodeId node, {required String field}) => _same(
     'valueOf $node $field',
-    dart.valueOf(node, field),
-    native.valueOf(node, field),
+    dart: dart.valueOf(node, field: field),
+    native: native.valueOf(node, field: field),
   );
 
   @override
-  List<NodeEntry> orderOf(NodeId node, String field) => _TwinEntries(
+  List<NodeEntry> orderOf(NodeId node, {required String field}) => _TwinEntries(
     'orderOf $node $field',
-    dart.orderOf(node, field),
-    native.orderOf(node, field),
+    dart: dart.orderOf(node, field: field),
+    native: native.orderOf(node, field: field),
   );
 
   @override
-  List<NodeEntry> decodedOrderOf(NodeId node, String field) => _paged
-      ? dart.decodedOrderOf(node, field)
+  List<NodeEntry> decodedOrderOf(NodeId node, {required String field}) => _paged
+      ? dart.decodedOrderOf(node, field: field)
       : _TwinEntries(
           'decodedOrderOf $node $field',
-          dart.decodedOrderOf(node, field),
-          native.decodedOrderOf(node, field),
+          dart: dart.decodedOrderOf(node, field: field),
+          native: native.decodedOrderOf(node, field: field),
         );
 
   @override
-  NodeId? slotOf(NodeId node, String field, [String key = '']) => _same(
+  NodeId? slotOf(NodeId node, {required String field, String key = ''}) => _same(
     'slotOf $node $field $key',
-    dart.slotOf(node, field, key),
-    native.slotOf(node, field, key),
+    dart: dart.slotOf(node, field: field, key: key),
+    native: native.slotOf(node, field: field, key: key),
   );
 
   @override
-  NodeId? decodedSlotOf(NodeId node, String field, [String key = '']) => _paged
-      ? dart.decodedSlotOf(node, field, key)
+  NodeId? decodedSlotOf(NodeId node, {required String field, String key = ''}) => _paged
+      ? dart.decodedSlotOf(node, field: field, key: key)
       : _same(
           'decodedSlotOf $node $field $key',
-          dart.decodedSlotOf(node, field, key),
-          native.decodedSlotOf(node, field, key),
+          dart: dart.decodedSlotOf(node, field: field, key: key),
+          native: native.decodedSlotOf(node, field: field, key: key),
         );
 
   @override
-  List<NodeEntry> keysOf(NodeId node, String field) => _TwinEntries(
+  List<NodeEntry> keysOf(NodeId node, {required String field}) => _TwinEntries(
     'keysOf $node $field',
-    dart.keysOf(node, field),
-    native.keysOf(node, field),
+    dart: dart.keysOf(node, field: field),
+    native: native.keysOf(node, field: field),
   );
 
   @override
-  List<NodeEntry> decodedKeysOf(NodeId node, String field) => _paged
-      ? dart.decodedKeysOf(node, field)
+  List<NodeEntry> decodedKeysOf(NodeId node, {required String field}) => _paged
+      ? dart.decodedKeysOf(node, field: field)
       : _TwinEntries(
           'decodedKeysOf $node $field',
-          dart.decodedKeysOf(node, field),
-          native.decodedKeysOf(node, field),
+          dart: dart.decodedKeysOf(node, field: field),
+          native: native.decodedKeysOf(node, field: field),
         );
 
   /// The number [dart] reads at once, so that a test counts the pages it
@@ -175,26 +175,30 @@ final class TwinDoc implements NodeSource {
   int get entriesPerRead => dart.entriesPerRead;
 
   @override
-  NodeRead readNode(NodeId node, NodeShape shape) {
-    final read = dart.readNode(node, shape);
-    _sameRead('readNode $node', read, native.readNode(node, shape));
+  NodeRead readNode(NodeId node, {required NodeShape shape}) {
+    final read = dart.readNode(node, shape: shape);
+    _sameRead(
+      'readNode $node',
+      dart: read,
+      native: native.readNode(node, shape: shape),
+    );
     return read;
   }
 
   @override
   List<NodeRead> readEntries(
-    NodeId node,
-    String field,
-    int from,
-    int count,
-    NodeShape shape,
-  ) {
-    final reads = dart.readEntries(node, field, from, count, shape);
-    final others = native.readEntries(node, field, from, count, shape);
+    NodeId node, {
+    required String field,
+    required int from,
+    required int count,
+    required NodeShape shape,
+  }) {
+    final reads = dart.readEntries(node, field: field, from: from, count: count, shape: shape);
+    final others = native.readEntries(node, field: field, from: from, count: count, shape: shape);
     final what = 'readEntries $node $field $from $count';
-    _same('$what, its length', reads.length, others.length);
+    _same('$what, its length', dart: reads.length, native: others.length);
     for (var index = 0; index < reads.length; index++) {
-      _sameRead('$what, entry $index', reads[index], others[index]);
+      _sameRead('$what, entry $index', dart: reads[index], native: others[index]);
     }
     return reads;
   }
@@ -215,8 +219,8 @@ final class TwinDoc implements NodeSource {
 final class _TwinEntries extends ListBase<NodeEntry> {
   /// The entries [dart] gives for the read [what], checked against
   /// [native], whose length is compared at once.
-  _TwinEntries(this.what, this.dart, this.native) {
-    _same('$what, its length', dart.length, native.length);
+  _TwinEntries(this.what, {required this.dart, required this.native}) {
+    _same('$what, its length', dart: dart.length, native: native.length);
   }
 
   /// The read that gave the entries, which a failure names.
@@ -238,8 +242,8 @@ final class _TwinEntries extends ListBase<NodeEntry> {
   NodeEntry operator [](int index) {
     final entry = dart[index];
     final other = native[index];
-    _same('$what, the id of entry $index', entry.id, other.id);
-    _same('$what, the key of entry $index', entry.key, other.key);
+    _same('$what, the id of entry $index', dart: entry.id, native: other.id);
+    _same('$what, the key of entry $index', dart: entry.key, native: other.key);
     return entry;
   }
 
@@ -249,22 +253,22 @@ final class _TwinEntries extends ListBase<NodeEntry> {
 
 /// Checks that [native] reads the node [dart] reads, field by field and
 /// model by model, for the read [what].
-void _sameRead(String what, NodeRead dart, NodeRead native) {
-  _same('$what, its id', dart.id, native.id);
+void _sameRead(String what, {required NodeRead dart, required NodeRead native}) {
+  _same('$what, its id', dart: dart.id, native: native.id);
   for (final field in dart.shape.fields) {
     switch (field) {
       case ShapeValue(:final name):
-        _same('$what, $name', dart.valueOf(name), native.valueOf(name));
+        _same('$what, $name', dart: dart.valueOf(name), native: native.valueOf(name));
       case ShapeObject(:final name):
         final held = dart.childOf(name);
         final other = native.childOf(name);
         _same(
           '$what, whether $name holds a model',
-          held == null,
-          other == null,
+          dart: held == null,
+          native: other == null,
         );
         if (held != null && other != null) {
-          _sameRead('$what, $name', held, other);
+          _sameRead('$what, $name', dart: held, native: other);
         }
     }
   }
@@ -272,7 +276,7 @@ void _sameRead(String what, NodeRead dart, NodeRead native) {
 
 /// [dart], once the test checked that [native] is the same answer to the
 /// read [what]; a number that is no number counts as the same as another.
-T _same<T>(String what, T dart, T native) {
+T _same<T>(String what, {required T dart, required T native}) {
   if (dart is double && native is double && dart.isNaN && native.isNaN) {
     return dart;
   }

@@ -56,7 +56,7 @@ List<String> titles(Bookstore store) => [
   for (final book in store.books) book.title.value.text.value,
 ];
 
-Future<Library> opened(String path, [String? privateKey]) async {
+Future<Library> opened(String path, {String? privateKey}) async {
   final library = Library();
   addTearDown(library.close);
   expect(
@@ -73,7 +73,7 @@ void main() {
 
   setUp(() async {
     folder = Directory.systemTemp.createTempSync('opaldb_tree');
-    library = await opened(folder.path, key);
+    library = await opened(folder.path, privateKey: key);
   });
 
   tearDown(() => folder.deleteSync(recursive: true));
@@ -148,7 +148,7 @@ void main() {
           ..name.set('Down  town')
           ..books.addAllModels([book('  two  spaces  '), book('line\nbreak')]);
         await library.bookstore.save(store);
-        final fresh = await opened(folder.path, key);
+        final fresh = await opened(folder.path, privateKey: key);
         expect(
           library.bookstore.getSync().toXml().toXmlString(),
           fresh.bookstore.getSync().toXml().toXmlString(),
@@ -177,7 +177,7 @@ void main() {
       () async {
         await library.bookstore.save(Bookstore()..books.addModel(book('a')));
         final stale = library.bookstore.getSync();
-        final other = await opened(folder.path, key);
+        final other = await opened(folder.path, privateKey: key);
         await other.bookstore.save(
           other.bookstore.getSync()..books.addModel(book('b')),
         );
@@ -231,7 +231,7 @@ void main() {
         );
         final held = library.bookstore.getSync();
         final second = held.books[1];
-        final other = await opened(folder.path, key);
+        final other = await opened(folder.path, privateKey: key);
         await other.bookstore.update(
           (store) => store
             ..name.set('Uptown')
@@ -252,12 +252,12 @@ void main() {
       () async {
         final kept = Directory.systemTemp.createTempSync('opaldb_kept');
         addTearDown(() => kept.deleteSync(recursive: true));
-        final reader = await opened(kept.path, key);
+        final reader = await opened(kept.path, privateKey: key);
         await reader.bookstore.save(Bookstore()..name.set('Downtown'));
         final held = reader.bookstore.getSync();
         for (var round = 0; round < 20; round++) {
           final gone = Directory.systemTemp.createTempSync('opaldb_gone');
-          final vanishing = await opened(gone.path, key);
+          final vanishing = await opened(gone.path, privateKey: key);
           await vanishing.bookstore.save(Bookstore()..name.set('Gone'));
           for (var index = 0; index < 3000; index++) {
             File(p.join(gone.path, '.nodes', 'f$index')).writeAsBytesSync([0]);
@@ -266,7 +266,7 @@ void main() {
           await Future<void>.delayed(Duration(milliseconds: round % 4));
           gone.deleteSync(recursive: true);
         }
-        final writer = await opened(kept.path, key);
+        final writer = await opened(kept.path, privateKey: key);
         await writer.bookstore.update((store) => store.name.set('Uptown'));
         await eventually(() => held.name.value == 'Uptown');
       },
@@ -281,10 +281,10 @@ void main() {
         addTearDown(() => JournalWatch.dropsEvents = false);
         final dropped = Directory.systemTemp.createTempSync('opaldb_dropped');
         addTearDown(() => dropped.deleteSync(recursive: true));
-        final reader = await opened(dropped.path, key);
+        final reader = await opened(dropped.path, privateKey: key);
         await reader.bookstore.save(Bookstore()..name.set('Downtown'));
         final held = reader.bookstore.getSync();
-        final writer = await opened(dropped.path, key);
+        final writer = await opened(dropped.path, privateKey: key);
         final watch = Stopwatch()..start();
         await writer.bookstore.update((store) => store.name.set('Uptown'));
         await eventually(() => held.name.value == 'Uptown');
@@ -303,10 +303,10 @@ void main() {
         addTearDown(() => JournalWatch.bySystem = true);
         final compared = Directory.systemTemp.createTempSync('opaldb_compared');
         addTearDown(() => compared.deleteSync(recursive: true));
-        final reader = await opened(compared.path, key);
+        final reader = await opened(compared.path, privateKey: key);
         await reader.bookstore.save(Bookstore()..name.set('Downtown'));
         final held = reader.bookstore.getSync();
-        final writer = await opened(compared.path, key);
+        final writer = await opened(compared.path, privateKey: key);
         await writer.bookstore.update((store) => store.name.set('Uptown'));
         await eventually(() => held.name.value == 'Uptown');
       },
@@ -335,7 +335,7 @@ void main() {
     test('sees a change written by another program', () async {
       await library.bookstore.save(Bookstore()..books.addModel(book('a')));
       final stale = library.bookstore.getUnopened();
-      final other = await opened(folder.path, key);
+      final other = await opened(folder.path, privateKey: key);
       await other.bookstore.update((store) => store.name.set('outside'));
       expect(library.bookstore.getSync().name.value, 'outside');
       await expectLater(
@@ -380,7 +380,7 @@ void main() {
       expect(await library.settings.get(), isNull);
       await library.settings.save(Settings()..lends.set(true));
       expect(library.settings.getSync()?.lends.value, isTrue);
-      final fresh = await opened(folder.path, key);
+      final fresh = await opened(folder.path, privateKey: key);
       expect(fresh.settings.getSync()?.lends.value, isTrue);
     });
 
@@ -389,7 +389,7 @@ void main() {
       await library.settings.save(null);
       await library.loans['a'].save(loan('first'));
       await library.loans.remove('a');
-      final fresh = await opened(folder.path, key);
+      final fresh = await opened(folder.path, privateKey: key);
       expect(fresh.settings.getSync(), isNull);
       expect(fresh.loans.keys, isEmpty);
       expect(folder.existsSync(), isTrue);
@@ -420,7 +420,7 @@ void main() {
           case 2:
             store.books.insertModel(
               random.nextInt(store.books.length),
-              book('Inserted $round'),
+              model: book('Inserted $round'),
             );
           case 3:
             store.books.removeAt(random.nextInt(store.books.length));
@@ -436,7 +436,7 @@ void main() {
             );
         }
         await library.bookstore.save(store);
-        final fresh = await opened(folder.path, key);
+        final fresh = await opened(folder.path, privateKey: key);
         expect(
           expected(fresh.bookstore.getSync()),
           expected(store),
@@ -491,7 +491,7 @@ void main() {
       await told.moveNext();
       await library.bookstore.save(Bookstore()..books.addModel(book('a')));
       await told.moveNext();
-      final other = await opened(folder.path, key);
+      final other = await opened(folder.path, privateKey: key);
       await other.bookstore.update(
         (store) => store.books.first.title.value.text.set('b'),
       );
@@ -526,7 +526,7 @@ void main() {
       () async {
         await library.bookstore.save(Bookstore()..books.addModel(book('a')));
         expect(titles(await library.bookstore.stream.first), ['a']);
-        final other = await opened(folder.path, key);
+        final other = await opened(folder.path, privateKey: key);
         await other.bookstore.update(
           (store) => store.books.first.title.value.text.set('b'),
         );
@@ -580,14 +580,14 @@ void main() {
       await library.loans['b'].save(loan('second'));
       await library.loans['a'].save(loan('first'));
       expect(library.loans.keys, ['a', 'b']);
-      expect((await opened(folder.path, key)).loans.keys, ['a', 'b']);
+      expect((await opened(folder.path, privateKey: key)).loans.keys, ['a', 'b']);
       final all = await library.loans.get();
       expect(all.keys, ['a', 'b']);
       expect(all['a']!.book.value.title.value.text.value, 'first');
       await library.loans.remove('a');
       await library.loans.remove('b');
       expect(library.loans.keys, isEmpty);
-      expect((await opened(folder.path, key)).loans.keys, isEmpty);
+      expect((await opened(folder.path, privateKey: key)).loans.keys, isEmpty);
     });
 
     test('lists no file outside its pattern', () async {
@@ -667,7 +667,7 @@ void main() {
       expect(await root.crypto.initialize(privateKey: key), isTrue);
       final entries = FilesOdb<Loan>(
         folder.path,
-        'books/{key}/{key}.xml',
+        pattern: 'books/{key}/{key}.xml',
         read: readLoan,
         write: (loan) => loan.toXml(),
         root: root,
@@ -676,7 +676,7 @@ void main() {
       await entries['xml'].save(loan('first'));
       final other = FilesOdb<Loan>(
         folder.path,
-        'books/a/{key}.xml',
+        pattern: 'books/a/{key}.xml',
         read: readLoan,
         write: (loan) => loan.toXml(),
         root: root,
@@ -716,7 +716,7 @@ void main() {
       await library.members.remove('ray');
       await library.members.remove('zoe');
       expect(library.members.keys, isEmpty);
-      expect((await opened(folder.path, key)).members.keys, isEmpty);
+      expect((await opened(folder.path, privateKey: key)).members.keys, isEmpty);
     });
 
     test('refuses a key that is no file name', () {
@@ -809,7 +809,7 @@ members/{member}/borrowed/{key}.xml (optional)''');
         title: TitleOf(text: 'Learning XML'),
         author: 'x',
       );
-      final created = await opened(p.join(folder.path, 'new'), key);
+      final created = await opened(p.join(folder.path, 'new'), privateKey: key);
       await created.create(
         bookstore: const BookstoreOf(),
         shelves: const ShelvesOf(main: ShelfOf(label: 'A')),
@@ -936,7 +936,7 @@ members/{member}/borrowed/{key}.xml (optional)''');
     await library.shelves.main.save(Shelf()..label.set('New'));
     expect(library.shelves.main.getSync().label.value, 'New');
     expect(
-      (await opened(folder.path, key)).shelves.main.getSync().label.value,
+      (await opened(folder.path, privateKey: key)).shelves.main.getSync().label.value,
       'New',
     );
   });

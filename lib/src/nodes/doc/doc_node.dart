@@ -40,9 +40,9 @@ import '../ops/node_value.dart';
 /// later.
 ///
 /// ```dart
-/// final node = DocNode(id)..write('title', 'Dune', id);
+/// final node = DocNode(id)..write('title', value: 'Dune', stamp: id);
 /// node.valueOf('title'); // 'Dune'
-/// node.write('title', 'Emma', earlier); // false, an older write loses
+/// node.write('title', value: 'Emma', stamp: earlier); // false, an older write loses
 /// ```
 final class DocNode {
   /// The node [id], met before any write.
@@ -72,7 +72,7 @@ final class DocNode {
   /// The latest place given, built from [parent], [fieldName] and [key],
   /// or `null` for a root, or a node no creation or move reached yet.
   NodePlace? get place => switch (parent) {
-    final parent? => NodePlace(parent, fieldName!, key!),
+    final parent? => NodePlace(parent, field: fieldName!, key: key!),
     null => null,
   };
 
@@ -151,7 +151,7 @@ final class DocNode {
 
   /// Writes [value] to [field] at [stamp] when it is later than the write
   /// the field holds; whether it did.
-  bool write(String field, NodeValue value, OdbStamp stamp) {
+  bool write(String field, {required NodeValue value, required OdbStamp stamp}) {
     if (_field == null) {
       _field = field;
       _value = value;

@@ -36,7 +36,7 @@ import '../records/read_tail.dart';
 ///
 /// ```dart
 /// final read = JournalRead(isOrdered: true);
-/// OpRecord(path, op).writeTo(out, read.tables);
+/// OpRecord(path, op: op).writeTo(out, tables: read.tables);
 /// ```
 final class JournalRead with ReadTail {
   /// The reading of a journal from its start; [isOrdered] for one whose

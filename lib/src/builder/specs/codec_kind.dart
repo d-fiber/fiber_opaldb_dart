@@ -36,37 +36,37 @@
 /// ```
 enum CodecKind {
   /// `OdbStringCodec`, a text.
-  string(0, 'OdbStringCodec'),
+  string(0, className: 'OdbStringCodec'),
 
   /// `OdbIntCodec`, a whole number.
-  integer(1, 'OdbIntCodec'),
+  integer(1, className: 'OdbIntCodec'),
 
   /// `OdbDoubleCodec`, a floating point number.
-  fraction(2, 'OdbDoubleCodec'),
+  fraction(2, className: 'OdbDoubleCodec'),
 
   /// `OdbNumCodec`, a number kept as its text.
-  number(3, 'OdbNumCodec'),
+  number(3, className: 'OdbNumCodec'),
 
   /// `OdbBoolCodec`, a flag.
-  flag(4, 'OdbBoolCodec'),
+  flag(4, className: 'OdbBoolCodec'),
 
   /// `OdbBigIntCodec`, a whole number of any size.
-  bigInt(5, 'OdbBigIntCodec'),
+  bigInt(5, className: 'OdbBigIntCodec'),
 
   /// `OdbDateTimeCodec`, a moment.
-  dateTime(6, 'OdbDateTimeCodec'),
+  dateTime(6, className: 'OdbDateTimeCodec'),
 
   /// `OdbUriCodec`, an address.
-  uri(7, 'OdbUriCodec'),
+  uri(7, className: 'OdbUriCodec'),
 
   /// `OdbEnumCodec`, a value of an enum by its name.
-  enumeration(8, 'OdbEnumCodec'),
+  enumeration(8, className: 'OdbEnumCodec'),
 
   /// `OdbAssetCodec`, a file.
-  asset(9, 'OdbAssetCodec');
+  asset(9, className: 'OdbAssetCodec');
 
   /// The kind of the byte [code], the class [className].
-  const CodecKind(this.code, this.className);
+  const CodecKind(this.code, {required this.className});
 
   /// The byte that names this codec in a schema, from 0 to 9.
   final int code;

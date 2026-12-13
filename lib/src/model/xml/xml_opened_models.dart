@@ -47,14 +47,14 @@ import 'xml_model_follower.dart';
 /// engine sees, and is left as it is.
 ///
 /// ```dart
-/// followOpened(field.kind, loan.book, book);
+/// followOpened(field.kind, holder: loan.book, model: book);
 /// book.author.set('Ray'); // loan.book is sealed again by the next save
 /// ```
 void followOpened<C extends Object>(
-  OdbModelKind<C> kind,
-  SealedValue<C> holder,
-  C model,
-) {
+  OdbModelKind<C> kind, {
+  required SealedValue<C> holder,
+  required C model,
+}) {
   final type = kind.asType;
   if (type == null) return;
   late final XmlModelFollower<C> follower;
@@ -93,14 +93,14 @@ void keepOpened(SealedValue<Object> holder) {
 /// changed is filled in place. A model held in a field or under a key of a
 /// map stays and is filled in turn.
 C reuseOpened<C extends Object>(
-  OdbModelKind<C> kind,
-  SealedValue<C> holder,
-  C fresh,
-) {
+  OdbModelKind<C> kind, {
+  required SealedValue<C> holder,
+  required C fresh,
+}) {
   final kept = _opened[holder];
   _opened[holder] = null;
   final type = kind.asType;
   if (kept is! C || type == null) return fresh;
-  type.visitFields(XmlModelFiller(kept, fresh));
+  type.visitFields(XmlModelFiller(kept, fresh: fresh));
   return kept;
 }

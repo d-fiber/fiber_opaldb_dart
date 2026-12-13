@@ -49,7 +49,7 @@ abstract final class JournalFrames {
   /// rather than one copy of both.
   static List<Uint8List> batched(Uint8List records) {
     final head = NodeWriter();
-    BatchRecord(records.length, crc32(records)).writeTo(head, JournalTables());
+    BatchRecord(records.length, crc: crc32(records)).writeTo(head, tables: JournalTables());
     return [head.written, records];
   }
 
@@ -71,15 +71,15 @@ abstract final class JournalFrames {
   /// their first byte, which must open a frame of a batch head.
   static bool hasBatchAfter(Uint8List bytes, {required int from}) {
     for (var at = from; at < bytes.length; at++) {
-      final input = NodeReader(bytes, at);
+      final input = NodeReader(bytes, at: at);
       final body = frameOf(input);
       if (body == null || !isBatchHead(body)) continue;
       try {
-        final head = NodeReader(body, 1);
+        final head = NodeReader(body, at: 1);
         final length = head.uint();
         final crc = head.u32();
         if (length < 0 || length > bytes.length - input.at) continue;
-        if (crc32(bytes, input.at, input.at + length) == crc) return true;
+        if (crc32(bytes, start: input.at, end: input.at + length) == crc) return true;
       } on FormatException {
         continue;
       }
@@ -108,7 +108,7 @@ abstract final class JournalFrames {
   /// a journal written before batches: a frame cut short, or zeros from
   /// there to the end.
   static bool isTail(Uint8List bytes, {required int start}) {
-    final input = NodeReader(bytes, start);
+    final input = NodeReader(bytes, at: start);
     try {
       final size = input.uint();
       if (size < 0 || size > bytes.length - input.at) return true;
@@ -138,7 +138,7 @@ abstract final class JournalFrames {
   /// native engine walks creations on the heap and reads any depth.
   static JournalRecord recordOf(Uint8List body, {required JournalTables tables, required String source}) {
     try {
-      return JournalRecord.read(NodeReader(body), tables, source: source);
+      return JournalRecord.read(NodeReader(body), tables: tables, source: source);
     } on FormatException {
       throw notRecord(source);
       // ignore: avoid_catching_errors

@@ -53,9 +53,9 @@ void main() {
     final sha256 = crypto.sha256.convert(bytes).toString();
     File(p.join(folder.path, sha256)).writeAsBytesSync(bytes);
     OdbMediaLimits.apply(const OdbMediaLimits(mostRatio: 1 << 40));
-    expect(packAsset(folder.path, sha256), AssetForm.zstd);
+    expect(packAsset(folder.path, sha256: sha256), AssetForm.zstd);
     OdbMediaLimits.apply(OdbMediaLimits.defaults);
-    return StoredAsset.find(folder.path, sha256)!;
+    return StoredAsset.find(folder.path, sha256: sha256)!;
   }
 
   test('refuses a zstd bomb past its ratio before unpacking it whole', () {
@@ -95,7 +95,7 @@ void main() {
     File(p.join(folder.path, sha256)).writeAsBytesSync(bytes);
 
     // Act
-    final form = packAsset(folder.path, sha256);
+    final form = packAsset(folder.path, sha256: sha256);
 
     // Assert
     expect(form, AssetForm.raw, reason: 'zeros compress past 1024 times');

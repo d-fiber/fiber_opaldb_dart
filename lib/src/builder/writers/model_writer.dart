@@ -43,11 +43,11 @@ import '../specs/model_spec.dart';
 /// its own for them.
 ///
 /// ```dart
-/// final _$BookType = OdbModelType<Book>('Book', Book.new, () => [
-///   OdbObjectField<Book, Title>('title', (Book model) => model.title,
-///       $TitleOdb.odbType),
-///   OdbValueField<Book, String>('author', (Book model) => model.author,
-///       const OdbStringCodec()),
+/// final _$BookType = OdbModelType<Book>('Book', create: Book.new, fields: () => [
+///   OdbObjectField<Book, Title>('title', holderOf: (Book model) => model.title,
+///       kind: $TitleOdb.odbType),
+///   OdbValueField<Book, String>('author', holderOf: (Book model) => model.author,
+///       codec: const OdbStringCodec()),
 /// ]);
 /// ```
 ///
@@ -66,25 +66,25 @@ String writeModel(ModelSpec model) {
   final source = StringBuffer()
     ..writeln(
       "final OdbModelType<$name> _\$${name}Type = OdbModelType('$name', "
-      '$name.new, '
-      '() => [${model.fields.map((field) => _descriptor(field, owner: name)).join(',')}]'
+      'create: $name.new, '
+      'fields: () => [${model.fields.map((field) => _descriptor(field, owner: name)).join(',')}]'
       '${options.isEmpty ? '' : ', ${options.join(', ')}'});',
     )
     ..writeln(
       '$name read$name(XmlElement element) => '
-      'readXmlModel(_\$${name}Type, element);',
+      'readXmlModel(_\$${name}Type, element: element);',
     )
     ..writeln('extension \$${name}Odb on $name {')
     ..writeln(
       'static OdbModelType<$name> get odbType => _\$${name}Type;',
     )
     ..writeln(
-      'XmlElement toXml() => writeXmlModel(_\$${name}Type, this);',
+      'XmlElement toXml() => writeXmlModel(_\$${name}Type, model: this);',
     );
   if (model.hasSealedFields) {
     source.writeln(
       "List<OdbSealedPlace> sealedPlaces([String path = '$stored']) => "
-      'xmlSealedPlaces(_\$${name}Type, this, path);',
+      'xmlSealedPlaces(_\$${name}Type, model: this, path: path);',
     );
   }
   source.writeln('}');
@@ -105,28 +105,28 @@ String _descriptor(FieldSpec field, {required String owner}) {
   return switch (field.holder) {
     Holder.list => switch (entry) {
       ValueEntry(:final codec) =>
-        "OdbValueListField<$owner, $type>('$name', $holder, "
-            "'${field.entryName}', ${codec.runtime}$names)",
+        "OdbValueListField<$owner, $type>('$name', holderOf: $holder, "
+            "entryName: '${field.entryName}', codec: ${codec.runtime}$names)",
       ModelEntry(:final model) =>
-        "OdbModelListField<$owner, $type>('$name', $holder, "
-            "'${field.entryName}', ${_kind(model)}$names)",
+        "OdbModelListField<$owner, $type>('$name', holderOf: $holder, "
+            "entryName: '${field.entryName}', kind: ${_kind(model)}$names)",
     },
     Holder.map => switch (entry) {
       ValueEntry(:final codec) =>
         "OdbValueMapField<$owner, ${field.keyTypeName}, $type>('$name', "
-            '$holder, ${field.keyCodec!.runtime}, ${codec.runtime}$names)',
+            'holderOf: $holder, keyCodec: ${field.keyCodec!.runtime}, codec: ${codec.runtime}$names)',
       ModelEntry(:final model) =>
         "OdbModelMapField<$owner, ${field.keyTypeName}, $type>('$name', "
-            '$holder, ${field.keyCodec!.runtime}, ${_kind(model)}$names)',
+            'holderOf: $holder, keyCodec: ${field.keyCodec!.runtime}, kind: ${_kind(model)}$names)',
     },
     Holder.value || Holder.optional => switch (entry) {
       ValueEntry(:final codec) =>
-        "OdbValueField<$owner, $type>('$name', $holder, "
-            '${codec.runtime}'
+        "OdbValueField<$owner, $type>('$name', holderOf: $holder, "
+            'codec: ${codec.runtime}'
             '${_flags({'isAttribute': field.role == Role.attribute, 'isSealed': field.isSealed})}'
             '$requiredArgument$names)',
       ModelEntry(:final model) =>
-        "OdbObjectField<$owner, $type>('$name', $holder, ${_kind(model)}"
+        "OdbObjectField<$owner, $type>('$name', holderOf: $holder, kind: ${_kind(model)}"
             '${_flags({'isSealed': field.isSealed})}'
             '$requiredArgument$names)',
     },
@@ -147,5 +147,5 @@ String _flags(Map<String, bool> flags) => [
 String _kind(ModelRef model) {
   final name = model.className;
   if (!model.hasOwnMethods) return '\$${name}Odb.odbType';
-  return 'OdbHandModel<$name>($name.fromXml, ($name model) => model.toXml())';
+  return 'OdbHandModel<$name>($name.fromXml, toXml: ($name model) => model.toXml())';
 }

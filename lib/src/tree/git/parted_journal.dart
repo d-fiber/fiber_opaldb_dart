@@ -76,7 +76,7 @@ final class PartedJournal {
     final tables = JournalTables();
     var latest = OdbStamp.zero;
     final after = <OpRecord>[];
-    for (final _Read(:at, :record) in _records(ours, tables)) {
+    for (final _Read(:at, :record) in _records(ours, tables: tables)) {
       final isShared = at < shared;
       final stamps = switch (record) {
         OpRecord(:final op) => _stampsOf(op),
@@ -97,10 +97,10 @@ final class PartedJournal {
     OdbStamp moved(OdbStamp stamp) =>
         stamp.replica == writer &&
             (stamp.wall > latest.wall || stamp.wall == latest.wall && stamp.counter > latest.counter)
-        ? OdbStamp(stamp.wall, stamp.counter, epoch)
+        ? OdbStamp(stamp.wall, counter: stamp.counter, replica: epoch)
         : stamp;
     final journal = journalOf([
-      for (final OpRecord(:path, :op) in after) OpRecord(path, _remapped(op, moved)),
+      for (final OpRecord(:path, :op) in after) OpRecord(path, op: _remapped(op, moved: moved)),
     ]);
     return MovedJournal(theirs: theirs, epoch: epoch, journal: journal);
   }
@@ -113,14 +113,14 @@ final class PartedJournal {
     while (!first.isDone && !second.isDone) {
       final a = _frame(first);
       final b = _frame(second);
-      if (a == null || b == null || !sameBytes(a, b)) break;
+      if (a == null || b == null || !sameBytes(a, second: b)) break;
       if (a.first == BatchRecord.tag || a.first == BatchRecord.wholeTag) {
-        final length = NodeReader(a, 1).uint();
+        final length = NodeReader(a, at: 1).uint();
         if (first.at + length > ours.length ||
             second.at + length > theirs.length ||
             !sameBytes(
               Uint8List.sublistView(ours, first.at, first.at + length),
-              Uint8List.sublistView(theirs, second.at, second.at + length),
+              second: Uint8List.sublistView(theirs, second.at, second.at + length),
             )) {
           break;
         }
@@ -174,9 +174,9 @@ Uint8List? _frame(NodeReader input) {
 /// each with where its frame starts, read with [tables]; stops at a tail
 /// cut short.
 Iterable<_Read> _records(
-  Uint8List bytes,
-  JournalTables tables,
-) sync* {
+  Uint8List bytes, {
+  required JournalTables tables,
+}) sync* {
   final input = NodeReader(bytes);
   while (!input.isDone) {
     final at = input.at;
@@ -184,11 +184,11 @@ Iterable<_Read> _records(
     if (body == null) return;
     final record = JournalRecord.read(
       NodeReader(body),
-      tables,
+      tables: tables,
       source: 'repair',
     );
     if (record is! BatchRecord) {
-      yield _Read(at, record);
+      yield _Read(at, record: record);
       continue;
     }
     final end = input.at + record.length;
@@ -197,7 +197,10 @@ Iterable<_Read> _records(
     while (!batch.isDone) {
       final held = _frame(batch);
       if (held == null) break;
-      yield _Read(at, JournalRecord.read(NodeReader(held), tables, source: 'repair'));
+      yield _Read(
+        at,
+        record: JournalRecord.read(NodeReader(held), tables: tables, source: 'repair'),
+      );
     }
     input.at = end;
   }
@@ -206,7 +209,7 @@ Iterable<_Read> _records(
 /// A record of a journal and where its frame starts.
 final class _Read {
   /// The record [record], whose frame starts at [at].
-  const _Read(this.at, this.record);
+  const _Read(this.at, {required this.record});
 
   /// Where the frame starts.
   final int at;
@@ -237,34 +240,34 @@ Iterable<OdbStamp> _stampsOf(NodeOp op) sync* {
 }
 
 /// [op] with each of its stamps given by [moved].
-NodeOp _remapped(NodeOp op, OdbStamp Function(OdbStamp stamp) moved) {
-  NodePlace placeOf(NodePlace place) => NodePlace(moved(place.parent), place.field, place.key);
+NodeOp _remapped(NodeOp op, {required OdbStamp Function(OdbStamp stamp) moved}) {
+  NodePlace placeOf(NodePlace place) => NodePlace(moved(place.parent), field: place.field, key: place.key);
   NodeCreateOp created(NodeCreateOp op) => NodeCreateOp(
     moved(op.stamp),
-    switch (op.place) {
+    place: switch (op.place) {
       final place? => placeOf(place),
       null => null,
     },
-    op.values,
-    [for (final held in op.inner) created(held)],
+    values: op.values,
+    inner: [for (final held in op.inner) created(held)],
   );
   return switch (op) {
     NodeCreateOp() => created(op),
     NodeSetOp(:final node, :final field, :final value) => NodeSetOp(
       moved(op.stamp),
-      moved(node),
-      field,
-      value,
+      node: moved(node),
+      field: field,
+      value: value,
     ),
     NodePlaceOp(:final node, :final place) => NodePlaceOp(
       moved(op.stamp),
-      moved(node),
-      placeOf(place),
+      node: moved(node),
+      place: placeOf(place),
     ),
-    NodeRemoveOp(:final node) => NodeRemoveOp(moved(op.stamp), moved(node)),
+    NodeRemoveOp(:final node) => NodeRemoveOp(moved(op.stamp), node: moved(node)),
     NodeRootOp(:final root) => NodeRootOp(
       moved(op.stamp),
-      root == null ? null : moved(root),
+      root: root == null ? null : moved(root),
     ),
   };
 }

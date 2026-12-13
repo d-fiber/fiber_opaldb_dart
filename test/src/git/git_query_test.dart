@@ -59,7 +59,7 @@ void main() {
     sandbox.delete();
   });
 
-  Future<Catalog> open(GitClone clone, OdbWriter writer) async {
+  Future<Catalog> open(GitClone clone, {required OdbWriter writer}) async {
     Directory(clone.tree).createSync(recursive: true);
     final catalog = Catalog();
     addTearDown(catalog.close);
@@ -67,7 +67,7 @@ void main() {
     return catalog;
   }
 
-  Future<void> sync(Catalog catalog, GitClone clone) async {
+  Future<void> sync(Catalog catalog, {required GitClone clone}) async {
     await catalog.flush();
     clone.sync('save');
   }
@@ -79,18 +79,18 @@ void main() {
     // Arrange
     final a = sandbox.clone('a');
     final b = sandbox.clone('b');
-    final first = await open(a, ana);
+    final first = await open(a, writer: ana);
     await first.novels['dune'].save(novel('Dune', year: 1965));
     await first.novels['drift'].save(novel('Drift', year: 2012));
-    await sync(first, a);
+    await sync(first, clone: a);
     b.pull();
-    final second = await open(b, ray);
+    final second = await open(b, writer: ray);
     await second.novels['essays'].save(novel('Essays', year: 2001));
     expect(recentIn(second), ['essays', 'drift']);
     final index = second.novels.queryIndex;
     final builds = index.builds;
     await first.novels['tide'].save(novel('Tide', year: 2020));
-    await sync(first, a);
+    await sync(first, clone: a);
 
     // Act
     await second.flush();
@@ -105,15 +105,15 @@ void main() {
     // Arrange
     final a = sandbox.clone('a');
     final b = sandbox.clone('b');
-    final first = await open(a, ana);
+    final first = await open(a, writer: ana);
     await first.novels['drift'].save(novel('Drift', year: 2012));
-    await sync(first, a);
+    await sync(first, clone: a);
     b.pull();
-    final second = await open(b, ray);
+    final second = await open(b, writer: ray);
     expect(recentIn(second), ['drift']);
     await first.novels['tide'].save(novel('Tide', year: 2020));
     await first.novels['drift'].update((novel) => novel!.year.set(1999));
-    await sync(first, a);
+    await sync(first, clone: a);
     b.pull();
     expect(recentIn(second), ['tide']);
     final index = second.novels.queryIndex;
@@ -131,11 +131,11 @@ void main() {
     // Arrange
     final a = sandbox.clone('a');
     final b = sandbox.clone('b');
-    final first = await open(a, ana);
+    final first = await open(a, writer: ana);
     await first.novels['drift'].save(novel('Drift', year: 2012));
-    await sync(first, a);
+    await sync(first, clone: a);
     b.pull();
-    final second = await open(b, ray);
+    final second = await open(b, writer: ray);
     expect(recentIn(second), ['drift']);
     final index = second.novels.queryIndex;
     final builds = index.builds;
@@ -144,7 +144,7 @@ void main() {
       await first.novels['year$year'].save(novel('Year $year', year: year));
     }
     await first.novels['drift'].update((novel) => novel!.year.set(1999));
-    await sync(first, a);
+    await sync(first, clone: a);
 
     // Act
     b.pull();
@@ -160,8 +160,8 @@ void main() {
       // Arrange
       final a = sandbox.clone('a');
       final b = sandbox.clone('b');
-      final first = await open(a, ana);
-      final second = await open(b, ray);
+      final first = await open(a, writer: ana);
+      final second = await open(b, writer: ray);
       await second.novels['dune'].save(
         novel('Dune', year: 1965)
           ..author.setModel(
@@ -173,9 +173,9 @@ void main() {
       await first.novels['dune'].save(novel('Dune', year: 1966)..author.setModel(Writer()..name.set('Frank')));
 
       // Act
-      await sync(second, b);
-      await sync(first, a);
-      await sync(second, b);
+      await sync(second, clone: b);
+      await sync(first, clone: a);
+      await sync(second, clone: b);
       final merged = first.novels['dune'].getSync()!;
       final there = second.novels['dune'].getSync()!;
 

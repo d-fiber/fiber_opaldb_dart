@@ -88,7 +88,7 @@ final class OdbLayout {
 /// One file of an [OdbLayout].
 final class OdbLayoutFile {
   /// The file at [path], holding the model [model].
-  const OdbLayoutFile(this.path, this.model, {this.isOptional = false});
+  const OdbLayoutFile(this.path, {required this.model, this.isOptional = false});
 
   /// The path in the tree's folder, with `/` and its placeholders.
   final String path;

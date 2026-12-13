@@ -35,10 +35,10 @@ import '../ops/node_value.dart';
 /// or a flag as it is, anything else as the text [codec] writes.
 ///
 /// ```dart
-/// nodeValueOf(const OdbIntCodec(), 3); // 3
-/// nodeValueOf(OdbEnumCodec(Shade.values), Shade.dark); // 'dark'
+/// nodeValueOf(const OdbIntCodec(), value: 3); // 3
+/// nodeValueOf(OdbEnumCodec(Shade.values), value: Shade.dark); // 'dark'
 /// ```
-NodeValue nodeValueOf<T extends Object>(OdbValueCodec<T> codec, T value) => switch (codec) {
+NodeValue nodeValueOf<T extends Object>(OdbValueCodec<T> codec, {required T value}) => switch (codec) {
   OdbIntCodec() || OdbDoubleCodec() || OdbBoolCodec() => value,
   OdbAssetCodec() => NodeAsset(codec.format(value)),
   _ => codec.format(value),
@@ -49,25 +49,25 @@ NodeValue nodeValueOf<T extends Object>(OdbValueCodec<T> codec, T value) => swit
 ///
 /// Throws a `OdbReadError` naming the field when the value does not read.
 T nodeValueRead<T extends Object>(
-  OdbValueCodec<T> codec,
-  Object value,
-  String name,
-) => switch (value) {
+  OdbValueCodec<T> codec, {
+  required Object value,
+  required String name,
+}) => switch (value) {
   final int number when codec is OdbIntCodec => number as T,
   final double number when codec is OdbDoubleCodec => number as T,
   final int number when codec is OdbDoubleCodec => number.toDouble() as T,
   final bool flag when codec is OdbBoolCodec => flag as T,
-  final String text => codec.read(text, 'the field $name'),
-  NodeAsset(:final text) => codec.read(text, 'the field $name'),
-  _ => codec.read('$value', 'the field $name'),
+  final String text => codec.read(text, place: 'the field $name'),
+  NodeAsset(:final text) => codec.read(text, place: 'the field $name'),
+  _ => codec.read('$value', place: 'the field $name'),
 };
 
 /// The refusal of the required field [name] of [model] left without a
 /// value, which a save gives before it writes anything.
 ///
 /// ```dart
-/// unsetNodeValue(Book(), 'title'); // Book.title holds no value: ...
+/// unsetNodeValue(Book(), name: 'title'); // Book.title holds no value: ...
 /// ```
-StateError unsetNodeValue(Object model, String name) => StateError(
+StateError unsetNodeValue(Object model, {required String name}) => StateError(
   '${model.runtimeType}.$name holds no value: set it before writing.',
 );

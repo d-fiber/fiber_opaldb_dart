@@ -40,7 +40,7 @@ import '../schema/odb_schema.dart';
 /// Only what the caller built or reached is walked, as for the sealed
 /// fields: an entry of a list of a million books no read reached holds no
 /// file made here.
-List<OdbAsset> newAssets<M extends Object>(OdbModelType<M> type, M model) {
+List<OdbAsset> newAssets<M extends Object>(OdbModelType<M> type, {required M model}) {
   final walk = _NewAssets(model);
   type.visitFields(walk);
   return walk.found;
@@ -48,10 +48,10 @@ List<OdbAsset> newAssets<M extends Object>(OdbModelType<M> type, M model) {
 
 /// The new files of [model], of [kind]; none for a class written by hand.
 List<OdbAsset> _newAssetsOfKind<C extends Object>(
-  OdbModelKind<C> kind,
-  C model,
-) => switch (kind.asType) {
-  final type? => newAssets(type, model),
+  OdbModelKind<C> kind, {
+  required C model,
+}) => switch (kind.asType) {
+  final type? => newAssets(type, model: model),
   null => const [],
 };
 
@@ -82,7 +82,7 @@ final class _NewAssets<M extends Object> implements OdbFieldVisitor<M, void> {
   @override
   void object<C extends Object>(OdbObjectField<M, C> field) {
     if (field.holderOf(model).clearValue case final held?) {
-      found.addAll(_newAssetsOfKind(field.kind, held));
+      found.addAll(_newAssetsOfKind(field.kind, model: held));
     }
   }
 
@@ -96,7 +96,7 @@ final class _NewAssets<M extends Object> implements OdbFieldVisitor<M, void> {
   void modelList<C extends Object>(OdbModelListField<M, C> field) {
     if (field.kind.asType == null) return;
     for (final entry in _built(field.holderOf(model))) {
-      found.addAll(_newAssetsOfKind(field.kind, entry));
+      found.addAll(_newAssetsOfKind(field.kind, model: entry));
     }
   }
 
@@ -114,7 +114,7 @@ final class _NewAssets<M extends Object> implements OdbFieldVisitor<M, void> {
     OdbModelMapField<M, K, V> field,
   ) {
     for (final value in field.holderOf(model).values) {
-      found.addAll(_newAssetsOfKind(field.kind, value));
+      found.addAll(_newAssetsOfKind(field.kind, model: value));
     }
   }
 }

@@ -41,7 +41,7 @@ import '../xml/reading.dart';
 ///
 /// ```dart
 /// const OdbIntCodec().format(12); // '12'
-/// const OdbIntCodec().read('x', 'the attribute count of <book>');
+/// const OdbIntCodec().read('x', place: 'the attribute count of <book>');
 /// // OdbReadError: the attribute count of <book> holds "x", which is no int.
 /// ```
 abstract base class OdbValueCodec<T extends Object> {
@@ -65,7 +65,7 @@ abstract base class OdbValueCodec<T extends Object> {
 
   /// The value of [text], whose [place] starts the sentence of the
   /// [OdbReadError] thrown when the text holds no value of the type.
-  T read(String text, String place) => readValue(text, parse, place);
+  T read(String text, {required String place}) => readValue(text, parse: parse, place: place);
 
   /// The attributes of the element that holds [value], for a codec whose
   /// values an element writes by its attributes rather than its text, or
@@ -82,10 +82,10 @@ abstract base class OdbValueCodec<T extends Object> {
   /// [place] starts the sentence of the [OdbReadError] thrown when it holds
   /// no value of the type.
   T readElement(
-    String? Function(String name) attribute,
-    String text,
-    String place,
-  ) => read(text, place);
+    String? Function(String name) attribute, {
+    required String text,
+    required String place,
+  }) => read(text, place: place);
 }
 
 /// A text, which is its own value.

@@ -53,7 +53,7 @@ extension _TreeFileJournal on NodeStore {
     }
     if (read.at > 0 && (length < read.at || !read.isOn(tree))) _restartFile();
     if (length > read.at) {
-      final bytes = tree.range(read.at, length);
+      final bytes = tree.range(read.at, end: length);
       final scan = TreeFile.scan(bytes, first: read.line);
       for (final line in scan.lines) {
         _applyLine(line, file: file);
@@ -141,7 +141,7 @@ extension _TreeFileJournal on NodeStore {
     final out = NodeWriter();
     final tables = JournalTables();
     for (final record in records) {
-      record.writeTo(out, tables);
+      record.writeTo(out, tables: tables);
     }
     final shared = file.assets.toShare;
     final start = _appendLines([
@@ -169,7 +169,7 @@ extension _TreeFileJournal on NodeStore {
       read
         ..at = written.end
         ..line += written.lines
-        ..ended(tree.range(from, written.end));
+        ..ended(tree.range(from, end: written.end));
       for (final line in lines) {
         file.sectionBytes += line.length + 1;
       }

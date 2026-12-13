@@ -56,7 +56,7 @@ LoanOf loanOf(String title) => LoanOf(
 
 String titleOf(Loan loan) => loan.book.value.title.value.text.value;
 
-Future<Library> opened(String path, [String? privateKey]) async {
+Future<Library> opened(String path, {String? privateKey}) async {
   final library = Library();
   addTearDown(library.close);
   expect(
@@ -73,7 +73,7 @@ void main() {
 
   setUp(() async {
     folder = Directory.systemTemp.createTempSync('opaldb_content');
-    library = await opened(folder.path, key);
+    library = await opened(folder.path, privateKey: key);
   });
 
   tearDown(() => folder.deleteSync(recursive: true));
@@ -89,7 +89,7 @@ void main() {
     final watched = folder;
     addTearDown(() => watched.deleteSync(recursive: true));
     folder = Directory.systemTemp.createTempSync('opaldb_unwatched');
-    library = await opened(folder.path, key);
+    library = await opened(folder.path, privateKey: key);
   }
 
   int journalBytes() => [
@@ -199,18 +199,18 @@ void main() {
         shelves: const ShelvesOf(main: ShelfOf(label: 'A')),
       );
       String titleOfBook(Book book) => book.title.value.text.value;
-      BookOf bookOf(String title, String author) => BookOf(
+      BookOf bookOf(String title, {required String author}) => BookOf(
         title: TitleOf(text: title),
         author: author,
       );
       final content = await library.get();
       content.bookstore.value.books
-        ..add(bookOf('Learning XML', 'Erik T. Ray'))
+        ..add(bookOf('Learning XML', author: 'Erik T. Ray'))
         ..addAll([
-          bookOf('XML in a Nutshell', 'Elliotte Rusty Harold'),
-          bookOf('Effective XML', 'Elliotte Rusty Harold'),
+          bookOf('XML in a Nutshell', author: 'Elliotte Rusty Harold'),
+          bookOf('Effective XML', author: 'Elliotte Rusty Harold'),
         ])
-        ..insert(0, bookOf('XML Schema', 'Eric van der Vlist'))
+        ..insert(0, entry: bookOf('XML Schema', author: 'Eric van der Vlist'))
         ..removeAt(1)
         ..removeWhere((book) => book.author.value == 'Eric van der Vlist');
       expect(await saved(), isA<OdbSaved>());
@@ -219,7 +219,7 @@ void main() {
         ['XML in a Nutshell', 'Effective XML'],
       );
       final again = await library.get();
-      again.bookstore.value.books.set([bookOf('XML Pocket', 'Simon')]);
+      again.bookstore.value.books.set([bookOf('XML Pocket', author: 'Simon')]);
       expect(await saved(), isA<OdbSaved>());
       expect(
         library.bookstore.getSync().books.map(titleOfBook),
@@ -280,7 +280,7 @@ void main() {
       await openedWithoutEvents();
       await fill();
       final content = await library.get();
-      final other = await opened(folder.path, key);
+      final other = await opened(folder.path, privateKey: key);
       await other
           .member('ray')
           .card

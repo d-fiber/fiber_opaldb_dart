@@ -43,7 +43,7 @@
 /// ```
 final class OdbClosedError extends StateError {
   /// The error of the tree class [tree], whose folder was [folder].
-  OdbClosedError(this.tree, this.folder)
+  OdbClosedError(this.tree, {required this.folder})
     : super(
         '$tree at $folder is closed: build a new $tree and initialize it to '
         'use the folder again.',

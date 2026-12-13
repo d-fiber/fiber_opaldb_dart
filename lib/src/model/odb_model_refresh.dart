@@ -60,36 +60,36 @@ import 'xml/xml_opened_models.dart';
 ///
 /// ```dart
 /// final book = store.books[0];
-/// refreshModel(type, store, view, onEdited: save);
+/// refreshModel(type, model: store, view: view, onEdited: save);
 /// identical(store.books[0], book); // true while the book is first
 /// ```
 void refreshModel<M extends Object>(
-  OdbModelType<M> type,
-  M model,
-  NodeView<Object> view, {
+  OdbModelType<M> type, {
+  required M model,
+  required NodeView<Object> view,
   void Function()? onEdited,
-}) => _refresh(type, model, view, view.rootId, onEdited);
+}) => _refresh(type, model: model, view: view, id: view.rootId, onEdited: onEdited);
 
 /// The body of [refreshModel], for [model] read from the node [id].
 void _refresh<M extends Object>(
-  OdbModelType<M> type,
-  M model,
-  NodeView<Object> view,
-  NodeId id,
-  void Function()? onEdited,
-) => type.visitFields(_Refresher(type, model, view, id, onEdited));
+  OdbModelType<M> type, {
+  required M model,
+  required NodeView<Object> view,
+  required NodeId id,
+  required void Function()? onEdited,
+}) => type.visitFields(_Refresher(type, model: model, view: view, id: id, onEdited: onEdited));
 
 /// Makes the fields of a model what its node holds in a view, keeping the
 /// models they hold.
 final class _Refresher<M extends Object> implements OdbFieldVisitor<M, void> {
   /// The refresher of [model], of [type], from the node [id] of [view].
   _Refresher(
-    OdbModelType<M> type,
-    this.model,
-    this.view,
-    this.id,
-    this.onEdited,
-  ) : _reader = view.readerOf(type, model, id, onEdited);
+    OdbModelType<M> type, {
+    required this.model,
+    required this.view,
+    required this.id,
+    required this.onEdited,
+  }) : _reader = view.readerOf(type, model: model, id: id, onEdited: onEdited);
 
   /// The model refreshed.
   final M model;
@@ -111,13 +111,13 @@ final class _Refresher<M extends Object> implements OdbFieldVisitor<M, void> {
   /// [node] now is: a model of a generated class always does, refreshed in
   /// place; a class written by hand does while the XML of its node is the
   /// one it was read from, since the engine sees no field of it to fill.
-  bool _reuses<C extends Object>(OdbModelKind<C> kind, C held, NodeId node) {
+  bool _reuses<C extends Object>(OdbModelKind<C> kind, {required C held, required NodeId node}) {
     final type = kind.asType;
     if (type == null) {
       final text = nodeTextOf(held);
-      return text != null && text == view.doc.valueOf(node, '');
+      return text != null && text == view.doc.valueOf(node, field: '');
     }
-    _refresh(type, held, view, node, onEdited);
+    _refresh(type, model: held, view: view, id: node, onEdited: onEdited);
     return true;
   }
 
@@ -128,30 +128,30 @@ final class _Refresher<M extends Object> implements OdbFieldVisitor<M, void> {
   void object<C extends Object>(OdbObjectField<M, C> field) {
     final to = field.holderOf(model);
     if (field.isSealed) {
-      final stored = view.doc.valueOf(id, field.storedName);
+      final stored = view.doc.valueOf(id, field: field.storedName);
       final text = stored is NodeSealed && stored.text.isNotEmpty ? stored.text : null;
       if (to.sealedText == null || to.sealedText != text) {
         keepOpened(to);
-        to.readSealed(text ?? '', onEdited);
+        to.readSealed(text ?? '', onEdited: onEdited);
       } else {
         to
           ..markSaved()
           ..onEdited = onEdited;
       }
-      if (to.clearValue case final held?) followOpened(field.kind, to, held);
+      if (to.clearValue case final held?) followOpened(field.kind, holder: to, model: held);
       return;
     }
-    final child = view.childOf(id, field.storedName);
+    final child = view.childOf(id, field: field.storedName);
     final held = to.clearValue;
     final C? kept;
     if (child == null) {
       kept = null;
-    } else if (held != null && _reuses(field.kind, held, child)) {
+    } else if (held != null && _reuses(field.kind, held: held, node: child)) {
       kept = held;
     } else {
-      kept = view.buildKind(field.kind, child, onEdited);
+      kept = view.buildKind(field.kind, id: child, onEdited: onEdited);
     }
-    to.readAs(kept, onEdited);
+    to.readAs(kept, onEdited: onEdited);
   }
 
   @override
@@ -166,12 +166,12 @@ final class _Refresher<M extends Object> implements OdbFieldVisitor<M, void> {
     };
     _reader.modelList(field);
     if (held.isEmpty) return;
-    final entries = view.listOf(id, field.storedName);
+    final entries = view.listOf(id, field: field.storedName);
     for (var origin = 0; origin < entries.length; origin++) {
       final node = entries.idAt(origin);
       final entry = held[node];
-      if (entry != null && _reuses(field.kind, entry, node)) {
-        to.keepReached(origin, entry);
+      if (entry != null && _reuses(field.kind, held: entry, node: node)) {
+        to.keepReached(origin, entry: entry);
       }
     }
   }
@@ -189,9 +189,9 @@ final class _Refresher<M extends Object> implements OdbFieldVisitor<M, void> {
     final kind = field.kind;
     final held = {for (final MapEntry(:key, :value) in to.entries) key: value};
     final read = <K, V>{};
-    for (final MapEntry(key: text, value: node) in view.keysOf(id, field.storedName).entries) {
-      final key = field.keyCodec.read(text, 'a key of ${field.name}');
-      read[key] = _kept(kind, held[key], node);
+    for (final MapEntry(key: text, value: node) in view.keysOf(id, field: field.storedName).entries) {
+      final key = field.keyCodec.read(text, place: 'a key of ${field.name}');
+      read[key] = _kept(kind, held: held[key], node: node);
     }
     to
       ..readFrom(read, movesReplaced: true)
@@ -201,6 +201,6 @@ final class _Refresher<M extends Object> implements OdbFieldVisitor<M, void> {
   /// The model [held], of [kind], the caller held under a key, refreshed
   /// from [node], the node that key now holds, or a model built from
   /// [node] when there was none or it does not stay ([_reuses]).
-  C _kept<C extends Object>(OdbModelKind<C> kind, C? held, NodeId node) =>
-      held != null && _reuses(kind, held, node) ? held : view.buildKind(kind, node, onEdited);
+  C _kept<C extends Object>(OdbModelKind<C> kind, {required C? held, required NodeId node}) =>
+      held != null && _reuses(kind, held: held, node: node) ? held : view.buildKind(kind, id: node, onEdited: onEdited);
 }

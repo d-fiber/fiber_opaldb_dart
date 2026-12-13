@@ -36,7 +36,7 @@ import 'xml_element_lookup.dart';
 /// Gives each sealed field of [model] the sealed text [element] holds.
 final class XmlSealedReader<M extends Object> implements OdbFieldVisitor<M, void> {
   /// The reader of the sealed fields of [model] from [element].
-  XmlSealedReader(this.model, this.element);
+  XmlSealedReader(this.model, {required this.element});
 
   /// The model being filled.
   final M model;
@@ -49,7 +49,7 @@ final class XmlSealedReader<M extends Object> implements OdbFieldVisitor<M, void
     if (!field.isSealed) return;
     readSealed(
       field.holderOf(model),
-      _text(field.isAttribute, field.isRequired, field),
+      text: _text(field.isAttribute, isRequired: field.isRequired, field: field),
     );
   }
 
@@ -58,7 +58,7 @@ final class XmlSealedReader<M extends Object> implements OdbFieldVisitor<M, void
     if (!field.isSealed) return;
     readSealed(
       field.holderOf(model),
-      _text(false, field.isRequired, field),
+      text: _text(false, isRequired: field.isRequired, field: field),
     );
   }
 
@@ -80,7 +80,7 @@ final class XmlSealedReader<M extends Object> implements OdbFieldVisitor<M, void
 
   /// The sealed text of the attribute or element of [field], empty when
   /// an optional one is absent.
-  String _text(bool isAttribute, bool isRequired, OdbField<M> field) {
+  String _text(bool isAttribute, {required bool isRequired, required OdbField<M> field}) {
     if (isAttribute) {
       final text = attributeUnder(element, names: field.readNames);
       if (text != null) return text;

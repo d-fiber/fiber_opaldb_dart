@@ -82,7 +82,8 @@ void main() {
 
     // Act
     await Future.wait([
-      for (var index = 0; index < sizes.length; index++) Isolate.run(() => _writeWhole(target, index, sizes[index])),
+      for (var index = 0; index < sizes.length; index++)
+        Isolate.run(() => _writeWhole(target, value: index, size: sizes[index])),
     ]);
 
     // Assert
@@ -105,7 +106,7 @@ void main() {
 
     // Act
     await Future.wait([
-      for (final source in sources) Isolate.run(() => _linkOrCopy(source.path, target)),
+      for (final source in sources) Isolate.run(() => _linkOrCopy(source.path, target: target)),
     ]);
 
     // Assert
@@ -137,7 +138,7 @@ void main() {
 
 /// Writes [size] bytes of [value] into [target] through a temporary of its
 /// own, renamed once whole.
-void _writeWhole(String target, int value, int size) {
+void _writeWhole(String target, {required int value, required int size}) {
   final partial = DurableTemporary.beside(target);
   final sink = partial.openSync(mode: FileMode.write);
   for (var at = 0; at < size; at += 1 << 16) {
@@ -149,4 +150,4 @@ void _writeWhole(String target, int value, int size) {
 }
 
 /// Links or copies [source] into [target].
-void _linkOrCopy(String source, String target) => linkOrCopy(File(source), File(target));
+void _linkOrCopy(String source, {required String target}) => linkOrCopy(File(source), target: File(target));

@@ -51,28 +51,28 @@ import 'native.dart';
 /// Throws a [FileSystemException] for a file that does not read or a form
 /// that does not write.
 @internal
-AssetForm packAsset(String folder, String sha256) {
+AssetForm packAsset(String folder, {required String sha256}) {
   final raw = File(p.join(folder, sha256));
   if (!raw.existsSync()) return AssetForm.raw;
   return using((arena) {
-    final rawPath = nativePath(raw.path, arena);
+    final rawPath = nativePath(raw.path, arena: arena);
     var code = 0;
     if (isPngFile(raw)) {
       code = opaldbPackPng(
         rawPath,
-        nativePath('${raw.path}${AssetForm.webpPng.suffix}', arena),
+        nativePath('${raw.path}${AssetForm.webpPng.suffix}', arena: arena),
       );
     }
     if (code == 0) {
       final packed = DurableTemporary.beside('${raw.path}.packed');
-      code = opaldbPack(rawPath, nativePath(packed.path, arena));
+      code = opaldbPack(rawPath, nativePath(packed.path, arena: arena));
       if (code > 0) {
         packed.renameSync('${raw.path}${AssetForm.ofCode(code)!.suffix}');
       } else if (packed.existsSync()) {
         packed.deleteSync();
       }
     }
-    if (code < 0) failMedia('pack', code);
+    if (code < 0) failMedia('pack', code: code);
     final form = AssetForm.ofCode(code) ?? AssetForm.raw;
     if (form != AssetForm.raw) raw.deleteSync();
     return form;

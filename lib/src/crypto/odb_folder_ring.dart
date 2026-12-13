@@ -74,7 +74,7 @@ final class OdbFolderRing implements OdbKeyRing {
   ];
 
   @override
-  void write(OdbTreeKey key) => writeFileAtomically(File(p.join(_keys.path, key.fileName)), key.text);
+  void write(OdbTreeKey key) => writeFileAtomically(File(p.join(_keys.path, key.fileName)), text: key.text);
 
   @override
   void clear() {

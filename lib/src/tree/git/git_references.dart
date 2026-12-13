@@ -45,17 +45,17 @@ import 'tree_file_snapshot.dart';
 /// still names.
 ///
 /// ```dart
-/// final named = await GitReferences.referencedInFolder('my.library', '.git');
+/// final named = await GitReferences.referencedInFolder('my.library', gitFolder: '.git');
 /// ```
 @internal
 abstract final class GitReferences {
   /// The SHA-256 a document of any section names in anything git holds for
   /// the tree file at [path], [gitFolder] holding the state of git.
-  static Future<Set<String>> referencedInTreeFile(String path, String gitFolder) async {
+  static Future<Set<String>> referencedInTreeFile(String path, {required String gitFolder}) async {
     final folder = p.dirname(path);
     final name = p.basename(path);
     final prefix = await _gitPrefix(folder);
-    _refuseUnderWay(folder, gitFolder);
+    _refuseUnderWay(folder, gitFolder: gitFolder);
     final roots = await _rootsOf(folder);
     final referenced = <String>{};
     for (final worktree in await _worktrees(folder)) {
@@ -63,19 +63,22 @@ abstract final class GitReferences {
       final file = p.join(worktree.path, prefix, name);
       if (!File(file).existsSync()) continue;
       referenced.addAll(TreeFileSnapshot.onDisk(file).referencedAssets());
-      for (final blob in (await _staged(p.dirname(file), name)).values) {
-        referenced.addAll(TreeFileSnapshot(await gitBlob(folder, blob)).referencedAssets());
+      for (final blob in (await _staged(p.dirname(file), pathspec: name)).values) {
+        referenced.addAll(TreeFileSnapshot(await gitBlob(folder, blob: blob)).referencedAssets());
       }
     }
-    final found = await gitObjects(folder, [
-      for (final root in {...roots}) '$root:$prefix$name',
-    ]);
+    final found = await gitObjects(
+      folder,
+      lines: [
+        for (final root in {...roots}) '$root:$prefix$name',
+      ],
+    );
     final blobs = <String>{
       for (final line in found)
         if (line.split(' ') case [final id, 'blob', _]) id,
     };
     for (final blob in blobs) {
-      referenced.addAll(TreeFileSnapshot(await gitBlob(folder, blob)).referencedAssets());
+      referenced.addAll(TreeFileSnapshot(await gitBlob(folder, blob: blob)).referencedAssets());
     }
     return referenced;
   }
@@ -84,9 +87,9 @@ abstract final class GitReferences {
   /// at [path], none before the first commit.
   static Future<List<String>> committedInTreeFile(String path) async {
     try {
-      final [found] = await gitObjects(p.dirname(path), ['HEAD:./${p.basename(path)}']);
+      final [found] = await gitObjects(p.dirname(path), lines: ['HEAD:./${p.basename(path)}']);
       if (found.split(' ') case [final blob, 'blob', _]) {
-        return treeFileAssets(await gitBlob(p.dirname(path), blob));
+        return treeFileAssets(await gitBlob(p.dirname(path), blob: blob));
       }
       return const [];
     } on ProcessException {
@@ -100,7 +103,7 @@ abstract final class GitReferences {
   /// Throws an [OdbSweepRefused] when git cannot read the repository.
   static Future<String> _gitPrefix(String folder) async {
     try {
-      return (await runGit(folder, ['rev-parse', '--show-prefix'])).trim();
+      return (await runGit(folder, arguments: ['rev-parse', '--show-prefix'])).trim();
     } on ProcessException catch (error) {
       throw OdbSweepRefused(
         folder,
@@ -113,7 +116,7 @@ abstract final class GitReferences {
 
   /// Throws an [OdbSweepRefused] while git has a merge, a rebase, a
   /// cherry-pick, a revert or a bisect under way in [gitFolder].
-  static void _refuseUnderWay(String folder, String gitFolder) {
+  static void _refuseUnderWay(String folder, {required String gitFolder}) {
     final name = gitOperationUnderWay(gitFolder, isBisectIncluded: true);
     if (name == null) return;
     throw OdbSweepRefused(
@@ -126,15 +129,15 @@ abstract final class GitReferences {
   /// with the index and the files a stash keeps.
   static Future<List<String>> _rootsOf(String folder) async => [
     'HEAD',
-    ...const LineSplitter().convert(await runGit(folder, ['for-each-ref', '--format=%(objectname)'])),
+    ...const LineSplitter().convert(await runGit(folder, arguments: ['for-each-ref', '--format=%(objectname)'])),
     for (final stash in await _stashes(folder)) ...[stash, '$stash^2', '$stash^3'],
   ];
 
   /// The SHA-256 a document names in anything git holds for the tree in
   /// [folder], [gitFolder] holding the state of git.
-  static Future<Set<String>> referencedInFolder(String folder, String gitFolder) async {
+  static Future<Set<String>> referencedInFolder(String folder, {required String gitFolder}) async {
     final prefix = await _gitPrefix(folder);
-    _refuseUnderWay(folder, gitFolder);
+    _refuseUnderWay(folder, gitFolder: gitFolder);
     final roots = await _rootsOf(folder);
     final referenced = <String>{};
     final worktrees = await _worktrees(folder);
@@ -146,9 +149,12 @@ abstract final class GitReferences {
         ..addAll(JournalSnapshot.onDisk(tree).referencedAssets())
         ..addAll((await _indexed(tree)).referencedAssets());
     }
-    final found = await gitObjects(folder, [
-      for (final root in {...roots}) '$root:$prefix.nodes',
-    ]);
+    final found = await gitObjects(
+      folder,
+      lines: [
+        for (final root in {...roots}) '$root:$prefix.nodes',
+      ],
+    );
     final trees = <String>{
       for (final line in found)
         if (line.split(' ') case [final id, 'tree', _]) id,
@@ -156,8 +162,8 @@ abstract final class GitReferences {
     final blobs = <String, Uint8List>{};
     for (final tree in trees) {
       final journals = <String, Uint8List>{};
-      for (final MapEntry(key: name, value: blob) in (await _blobsOf(folder, tree)).entries) {
-        journals[name] = blobs[blob] ??= await gitBlob(folder, blob);
+      for (final MapEntry(key: name, value: blob) in (await _blobsOf(folder, tree: tree)).entries) {
+        journals[name] = blobs[blob] ??= await gitBlob(folder, blob: blob);
       }
       referenced.addAll(JournalSnapshot(journals).referencedAssets());
     }
@@ -168,7 +174,9 @@ abstract final class GitReferences {
   /// when it holds none.
   static Future<List<String>> _stashes(String folder) async {
     try {
-      return const LineSplitter().convert(await runGit(folder, ['reflog', 'show', '--format=%H', 'refs/stash', '--']));
+      return const LineSplitter().convert(
+        await runGit(folder, arguments: ['reflog', 'show', '--format=%H', 'refs/stash', '--']),
+      );
     } on ProcessException {
       return const [];
     }
@@ -178,7 +186,9 @@ abstract final class GitReferences {
   static Future<List<_Worktree>> _worktrees(String folder) async {
     final worktrees = <_Worktree>[];
     String? path;
-    for (final line in const LineSplitter().convert(await runGit(folder, ['worktree', 'list', '--porcelain']))) {
+    for (final line in const LineSplitter().convert(
+      await runGit(folder, arguments: ['worktree', 'list', '--porcelain']),
+    )) {
       if (line.startsWith('worktree ')) {
         path = line.substring('worktree '.length);
       } else if (line.startsWith('HEAD ') && path != null) {
@@ -191,8 +201,8 @@ abstract final class GitReferences {
   /// The journals the index of git holds for the tree in [folder].
   static Future<JournalSnapshot> _indexed(String folder) async {
     final journals = <String, Uint8List>{};
-    for (final MapEntry(key: path, value: blob) in (await _staged(folder, '.nodes/')).entries) {
-      journals[p.posix.basename(path)] = await gitBlob(folder, blob);
+    for (final MapEntry(key: path, value: blob) in (await _staged(folder, pathspec: '.nodes/')).entries) {
+      journals[p.posix.basename(path)] = await gitBlob(folder, blob: blob);
     }
     return JournalSnapshot(journals);
   }
@@ -200,8 +210,8 @@ abstract final class GitReferences {
   /// The blob the index of git holds for each path under [pathspec], in
   /// [folder], by its path: the entries merged, at stage 0, in the order
   /// git lists them.
-  static Future<Map<String, String>> _staged(String folder, String pathspec) async {
-    final listed = await runGit(folder, ['ls-files', '-s', '-z', '--', pathspec]);
+  static Future<Map<String, String>> _staged(String folder, {required String pathspec}) async {
+    final listed = await runGit(folder, arguments: ['ls-files', '-s', '-z', '--', pathspec]);
     return {
       for (final line in listed.split('\u0000'))
         if (line.split('\t') case [final head, final path])
@@ -211,8 +221,8 @@ abstract final class GitReferences {
 
   /// The blob of each journal the tree [tree], a `.nodes` folder of a
   /// commit, holds, by its name.
-  static Future<Map<String, String>> _blobsOf(String folder, String tree) async {
-    final listed = await runGit(folder, ['ls-tree', '--full-tree', '-z', tree]);
+  static Future<Map<String, String>> _blobsOf(String folder, {required String tree}) async {
+    final listed = await runGit(folder, arguments: ['ls-tree', '--full-tree', '-z', tree]);
     return {
       for (final line in listed.split('\u0000'))
         if (line.split('\t') case [final head, final name])
@@ -224,7 +234,7 @@ abstract final class GitReferences {
   /// before the first commit.
   static Future<Set<String>> committedIn(String folder) async {
     try {
-      return {for (final path in (await gitBlobsAt(folder, 'HEAD', '.assets')).keys) p.basename(path)};
+      return {for (final path in (await gitBlobsAt(folder, commit: 'HEAD', path: '.assets')).keys) p.basename(path)};
     } on ProcessException {
       return const {};
     }

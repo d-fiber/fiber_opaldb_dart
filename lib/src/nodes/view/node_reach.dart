@@ -47,50 +47,50 @@ import '../ops/node_value.dart';
 /// writer that compacts must keep it for the newer one to read.
 ///
 /// ```dart
-/// doc.compactedInPages(pageSize: 1000, reach: () => reachedNodes(type, doc));
+/// doc.compactedInPages(pageSize: 1000, reach: () => reachedNodes(type, doc: doc));
 /// ```
 Set<NodeId> reachedNodes<M extends Object>(
-  OdbModelType<M> type,
-  NodeSource doc,
-) {
+  OdbModelType<M> type, {
+  required NodeSource doc,
+}) {
   final reached = <NodeId>{};
   final root = doc.root;
-  if (root != null) _reach(type, root, doc, reached);
+  if (root != null) _reach(type, id: root, doc: doc, reached: reached);
   return reached;
 }
 
 /// Adds [id], of [type], and what it reaches in [doc], to [reached].
 void _reach<M extends Object>(
-  OdbModelType<M> type,
-  NodeId id,
-  NodeSource doc,
-  Set<NodeId> reached,
-) {
+  OdbModelType<M> type, {
+  required NodeId id,
+  required NodeSource doc,
+  required Set<NodeId> reached,
+}) {
   if (!reached.add(id)) return;
-  final reach = _Reaching<M>(id, doc, reached);
+  final reach = _Reaching<M>(id, doc: doc, reached: reached);
   for (final field in type.fields) {
     field.accept(reach);
   }
   if (doc is NodeDoc) {
-    for (final held in doc.decodedHeldOutside(id, type.storedNames)) {
-      _reachAll(held, doc, reached);
+    for (final held in doc.decodedHeldOutside(id, known: type.storedNames)) {
+      _reachAll(held, doc: doc, reached: reached);
     }
   }
 }
 
 /// Adds [id] and every node it holds in [doc], whatever their fields, to
 /// [reached]: what a model does not know, kept whole.
-void _reachAll(NodeId id, NodeDoc doc, Set<NodeId> reached) {
+void _reachAll(NodeId id, {required NodeDoc doc, required Set<NodeId> reached}) {
   if (!reached.add(id)) return;
-  for (final held in doc.decodedHeldOutside(id, const {})) {
-    _reachAll(held, doc, reached);
+  for (final held in doc.decodedHeldOutside(id, known: const {})) {
+    _reachAll(held, doc: doc, reached: reached);
   }
 }
 
 /// Adds the nodes the fields of one node reach.
 final class _Reaching<M extends Object> implements OdbFieldVisitor<M, void> {
   /// The visitor of the node [id] of [doc], adding to [reached].
-  _Reaching(this.id, this.doc, this.reached);
+  _Reaching(this.id, {required this.doc, required this.reached});
 
   /// The node whose fields this visits.
   final NodeId id;
@@ -102,12 +102,12 @@ final class _Reaching<M extends Object> implements OdbFieldVisitor<M, void> {
   final Set<NodeId> reached;
 
   /// Adds [node], of [kind], and what it reaches.
-  void _add<C extends Object>(OdbModelKind<C> kind, NodeId node) {
+  void _add<C extends Object>(OdbModelKind<C> kind, {required NodeId node}) {
     final type = kind.asType;
     if (type == null) {
       reached.add(node);
     } else {
-      _reach(type, node, doc, reached);
+      _reach(type, id: node, doc: doc, reached: reached);
     }
   }
 
@@ -117,21 +117,21 @@ final class _Reaching<M extends Object> implements OdbFieldVisitor<M, void> {
   @override
   void object<C extends Object>(OdbObjectField<M, C> field) {
     if (field.isSealed) return;
-    final child = doc.decodedSlotOf(id, field.storedName);
-    if (child != null) _add(field.kind, child);
+    final child = doc.decodedSlotOf(id, field: field.storedName);
+    if (child != null) _add(field.kind, node: child);
   }
 
   @override
   void valueList<V extends Object>(OdbValueListField<M, V> field) {
-    for (final entry in doc.decodedOrderOf(id, field.storedName)) {
+    for (final entry in doc.decodedOrderOf(id, field: field.storedName)) {
       reached.add(entry.id);
     }
   }
 
   @override
   void modelList<C extends Object>(OdbModelListField<M, C> field) {
-    for (final entry in doc.decodedOrderOf(id, field.storedName)) {
-      _add(field.kind, entry.id);
+    for (final entry in doc.decodedOrderOf(id, field: field.storedName)) {
+      _add(field.kind, node: entry.id);
     }
   }
 
@@ -139,7 +139,7 @@ final class _Reaching<M extends Object> implements OdbFieldVisitor<M, void> {
   void valueMap<K extends Object, V extends Object>(
     OdbValueMapField<M, K, V> field,
   ) {
-    for (final entry in doc.decodedKeysOf(id, field.storedName)) {
+    for (final entry in doc.decodedKeysOf(id, field: field.storedName)) {
       reached.add(entry.id);
     }
   }
@@ -148,8 +148,8 @@ final class _Reaching<M extends Object> implements OdbFieldVisitor<M, void> {
   void modelMap<K extends Object, V extends Object>(
     OdbModelMapField<M, K, V> field,
   ) {
-    for (final entry in doc.decodedKeysOf(id, field.storedName)) {
-      _add(field.kind, entry.id);
+    for (final entry in doc.decodedKeysOf(id, field: field.storedName)) {
+      _add(field.kind, node: entry.id);
     }
   }
 }

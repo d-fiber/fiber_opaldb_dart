@@ -40,7 +40,7 @@ T valueIn<T extends Object>(
   OdbValueCodec<T> codec, {
   required XmlElement element,
   required String place,
-}) => codec.readElement(element.getAttribute, innerText(element), place);
+}) => codec.readElement(element.getAttribute, text: innerText(element), place: place);
 
 /// The attribute of [element] under the first of [names] it holds, or
 /// `null` when it holds none.
@@ -95,14 +95,14 @@ void forEachEntry(XmlElement? parent, {required void Function(XmlElement child) 
 /// It walks the siblings one by one rather than through [childrenNamed],
 /// so that a map of 100 000 entries builds no list of its elements.
 void forEachNamed(XmlElement? parent, {required String name, required void Function(XmlElement child) each}) {
-  for (var child = parent?.getElement(name); child != null; child = _nextOf(child, name)) {
+  for (var child = parent?.getElement(name); child != null; child = _nextOf(child, name: name)) {
     each(child);
   }
 }
 
 /// The next sibling of [element] named [name], or `null`, which walks the
 /// children of an element without building a list of them.
-XmlElement? _nextOf(XmlElement element, String name) {
+XmlElement? _nextOf(XmlElement element, {required String name}) {
   for (var next = element.nextElementSibling; next != null; next = next.nextElementSibling) {
     if (next.name.qualified == name) return next;
   }

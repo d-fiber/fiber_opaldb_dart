@@ -50,7 +50,7 @@ part of 'odb_tree_root.dart';
 /// final store = snapshot.read(library.bookstore);
 /// snapshot.saveWith(
 ///   autosave,
-///   (write) => write.file(library.bookstore, store),
+///   collect: (write) => write.file(library.bookstore, model: store),
 /// );
 /// store.name.set('Downtown'); // saved once this turn ends
 /// ```
@@ -75,12 +75,12 @@ final class OdbSnapshot {
   /// Throws an `OdbReadError` naming the file when it does not read.
   T read<T>(FileOdb<T> node) {
     final model = node.readLive(edited);
-    _seen[node] = _SeenFile(node.readStampOf(model), model);
+    _seen[node] = _SeenFile(node.readStampOf(model), model: model);
     return model;
   }
 
   /// [keys], the keys of [part] now, which this snapshot keeps.
-  List<String> keysOf(Object part, List<String> keys) {
+  List<String> keysOf(Object part, {required List<String> keys}) {
     _keys[part] = keys.toSet();
     return keys;
   }
@@ -97,9 +97,9 @@ final class OdbSnapshot {
   /// of its models or parts asks [autosave] to write what [collect] gives;
   /// the generated `get` of a tree calls it.
   void saveWith(
-    OdbAutosave autosave,
-    void Function(OdbTreeWrite write) collect,
-  ) {
+    OdbAutosave autosave, {
+    required void Function(OdbTreeWrite write) collect,
+  }) {
     _autosave = autosave;
     _collect = collect;
   }
@@ -130,7 +130,7 @@ final class OdbSnapshot {
     for (final file in files) {
       if (file.needsSeal) await file.node.ensurePublicKey();
     }
-    write(() => _write(files, tree._folders));
+    write(() => _write(files, folders: tree._folders));
     _keys.addAll(tree._keys);
   }
 
@@ -138,7 +138,7 @@ final class OdbSnapshot {
   /// and part of the content calls at a change; nothing before [saveWith].
   void edited() {
     final collect = _collect;
-    _autosave?.edited(this, () => _apply(collect!));
+    _autosave?.edited(this, save: () => _apply(collect!));
   }
 
   /// Writes the files and folders [collect] gives, under one lock of the
@@ -163,7 +163,7 @@ final class OdbSnapshot {
         for (final file in files) file.node.lockPath,
         for (final folder in folders) folder.part.lockPath,
       }.toList()..sort();
-      await _holdAll(locks, () async => _write(files, folders));
+      await _holdAll(locks, action: () async => _write(files, folders: folders));
     }
     _keys.addAll(write._keys);
   }
@@ -175,9 +175,9 @@ final class OdbSnapshot {
   /// The operations of every file are made before any is written, so that
   /// a model that misses a required value leaves every file as it was.
   void _write(
-    List<_FileWrite<Object?>> files,
-    List<_RemovedFolder> folders,
-  ) {
+    List<_FileWrite<Object?>> files, {
+    required List<_RemovedFolder> folders,
+  }) {
     for (final file in files) {
       if (!file.node.merges && file.node.stampNow != _stampOf(file.node)) {
         throw _conflict(file.node.path);
@@ -200,7 +200,7 @@ final class OdbSnapshot {
       file.apply();
     }
     for (final file in files) {
-      _seen[file.node] = _SeenFile(file.node.stampNow, file.model);
+      _seen[file.node] = _SeenFile(file.node.stampNow, model: file.model);
     }
     for (final removed in folders) {
       final folder = removed.path;
@@ -227,9 +227,11 @@ final class OdbSnapshot {
   /// Runs [action] while holding the lock of each of [paths], taken in
   /// order so that two writes of one tree never wait on each other.
   static Future<void> _holdAll(
-    List<String> paths,
-    Future<void> Function() action,
-  ) => paths.isEmpty ? Future.sync(action) : WriteLock(paths.first).hold(() => _holdAll(paths.sublist(1), action));
+    List<String> paths, {
+    required Future<void> Function() action,
+  }) => paths.isEmpty
+      ? Future.sync(action)
+      : WriteLock(paths.first).hold(() => _holdAll(paths.sublist(1), action: action));
 
   /// The conflict of the file at [path].
   static OdbConflict _conflict(String path) => OdbConflict(
@@ -242,7 +244,7 @@ final class OdbSnapshot {
 /// handed out, which a write compares with the file and the model it gets.
 final class _SeenFile {
   /// The file stamped [stamp] that gave [model].
-  const _SeenFile(this.stamp, this.model);
+  const _SeenFile(this.stamp, {required this.model});
 
   /// The stamp of the file at the read, or after the last write.
   final FileStamp stamp;

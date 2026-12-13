@@ -43,14 +43,14 @@ import 'native.dart';
 ///
 /// Throws a [FileSystemException] for a file that does not read.
 @internal
-void linkOrCopy(File source, File target) {
+void linkOrCopy(File source, {required File target}) {
   final linked = using(
-    (arena) => opaldbLink(nativePath(source.path, arena), nativePath(target.path, arena)) == 1,
+    (arena) => opaldbLink(nativePath(source.path, arena: arena), nativePath(target.path, arena: arena)) == 1,
   );
   if (linked) return;
   final partial = DurableTemporary.beside(target.path);
   try {
-    FileDigest.copy(source, partial);
+    FileDigest.copy(source, to: partial);
     partial.renameSync(target.path);
   } on FileSystemException {
     if (partial.existsSync()) partial.deleteSync();

@@ -56,15 +56,15 @@ import 'view_list.dart';
 ///
 /// ```dart
 /// final store = view.read()..name.set('Uptown');
-/// diffNodes(type, view, store, clock); // [NodeSetOp(..., root, 'name', 'Uptown')]
+/// diffNodes(type, view: view, model: store, clock: clock); // [NodeSetOp(..., node: root, field: 'name', value: 'Uptown')]
 /// ```
 List<NodeOp> diffNodes<M extends Object>(
-  OdbModelType<M> type,
-  NodeView<M> view,
-  M model,
-  OdbClock clock,
-) {
-  final save = _Save(view, clock)..diff(type, model, view.rootId);
+  OdbModelType<M> type, {
+  required NodeView<M> view,
+  required M model,
+  required OdbClock clock,
+}) {
+  final save = _Save(view, clock: clock)..diff(type, model: model, id: view.rootId);
   return save.ops;
 }
 
@@ -72,7 +72,7 @@ List<NodeOp> diffNodes<M extends Object>(
 /// the view, the clock and the operations found so far.
 final class _Save {
   /// The save of a model read from [view], stamped by [clock].
-  _Save(this.view, this.clock);
+  _Save(this.view, {required this.clock});
 
   /// The view the model reads.
   final NodeView<Object> view;
@@ -84,13 +84,14 @@ final class _Save {
   final ops = <NodeOp>[];
 
   /// Adds the operations that turn the node [id], of [type], into [model].
-  void diff<M extends Object>(OdbModelType<M> type, M model, NodeId id) => type.visitFields(_Differ(this, model, id));
+  void diff<M extends Object>(OdbModelType<M> type, {required M model, required NodeId id}) =>
+      type.visitFields(_Differ(this, after: model, id: id));
 }
 
 /// Turns the changes of the fields of one node into operations.
 final class _Differ<M extends Object> implements OdbFieldVisitor<M, void> {
   /// The differ of [after], the node [id], for [save].
-  _Differ(this.save, this.after, this.id);
+  _Differ(this.save, {required this.after, required this.id});
 
   /// The save this node belongs to.
   final _Save save;
@@ -111,11 +112,11 @@ final class _Differ<M extends Object> implements OdbFieldVisitor<M, void> {
   NodeId _stamp() => save.clock.next();
 
   /// The place [key] of the field named [name] of this node.
-  NodePlace _placeIn(String name, String key) => NodePlace(id, name, key);
+  NodePlace _placeIn(String name, {required String key}) => NodePlace(id, field: name, key: key);
 
   /// The sealed text the field [name] of this node holds in the document,
   /// as the value a node keeps, `null` for none.
-  NodeValue _storedSealed(String name) => switch (_view.doc.valueOf(id, name)) {
+  NodeValue _storedSealed(String name) => switch (_view.doc.valueOf(id, field: name)) {
     NodeSealed(:final text) when text.isNotEmpty => NodeSealed(text),
     _ => null,
   };
@@ -132,13 +133,13 @@ final class _Differ<M extends Object> implements OdbFieldVisitor<M, void> {
     } else {
       final clear = holder.clearValue;
       if (clear == null && field.isRequired) {
-        throw unsetNodeValue(after, field.name);
+        throw unsetNodeValue(after, name: field.name);
       }
-      written = _clearValue(field.codec, clear);
+      written = _clearValue(field.codec, value: clear);
       was = _storedClear(field);
     }
     if (written == was) return;
-    _add(NodeSetOp(_stamp(), id, field.storedName, written));
+    _add(NodeSetOp(_stamp(), node: id, field: field.storedName, value: written));
   }
 
   /// The value the field [field] of this node holds in the document, read
@@ -146,12 +147,12 @@ final class _Differ<M extends Object> implements OdbFieldVisitor<M, void> {
   /// would write it, `null` for none: what the document holds as it is for
   /// a value of another type, which a migration replaces ([isMigrating]).
   NodeValue _storedClear<T extends Object>(OdbValueField<M, T> field) {
-    final stored = _view.doc.valueOf(id, field.storedName);
+    final stored = _view.doc.valueOf(id, field: field.storedName);
     if (stored == null || stored is NodeSealed) return null;
     try {
       return nodeValueOf(
         field.codec,
-        _view.readValue(field.codec, stored, field.name),
+        value: _view.readValue(field.codec, value: stored, name: field.name),
       );
     } on OdbReadError {
       if (!isMigrating) rethrow;
@@ -167,23 +168,23 @@ final class _Differ<M extends Object> implements OdbFieldVisitor<M, void> {
       if (!holder.isChanged || _sealedValue(text) == _storedSealed(field.storedName)) {
         return;
       }
-      _add(NodeSetOp(_stamp(), id, field.storedName, _sealedValue(text)));
+      _add(NodeSetOp(_stamp(), node: id, field: field.storedName, value: _sealedValue(text)));
       return;
     }
     final held = holder.clearValue;
-    final child = _view.childOf(id, field.storedName);
+    final child = _view.childOf(id, field: field.storedName);
     if (holder.isChanged) {
       if (held == null) {
-        if (field.isRequired) throw unsetNodeValue(after, field.name);
-        if (child != null) _add(NodeRemoveOp(_stamp(), child));
+        if (field.isRequired) throw unsetNodeValue(after, name: field.name);
+        if (child != null) _add(NodeRemoveOp(_stamp(), node: child));
         return;
       }
       _add(
         nodeCreation(
           field.kind,
-          held,
-          _placeIn(field.storedName, ''),
-          save.clock,
+          model: held,
+          place: _placeIn(field.storedName, key: ''),
+          clock: save.clock,
         ),
       );
       return;
@@ -196,22 +197,22 @@ final class _Differ<M extends Object> implements OdbFieldVisitor<M, void> {
       _add(
         nodeCreation(
           field.kind,
-          held,
-          _placeIn(field.storedName, ''),
-          save.clock,
+          model: held,
+          place: _placeIn(field.storedName, key: ''),
+          clock: save.clock,
         ),
       );
       return;
     }
     if (type == null) return;
-    save.diff(type, held, child);
+    save.diff(type, model: held, id: child);
   }
 
   @override
   void valueList<V extends Object>(OdbValueListField<M, V> field) {
     final list = field.holderOf(after);
     if (!list.isChanged) return;
-    final source = _view.listOf(id, field.storedName);
+    final source = _view.listOf(id, field: field.storedName);
     ListPlaces(
       parent: id,
       name: field.storedName,
@@ -221,7 +222,11 @@ final class _Differ<M extends Object> implements OdbFieldVisitor<M, void> {
       entries: source.entries,
       isCopy: identical(viewListOf(list.source), source),
       create: (entry, place) => _add(
-        NodeCreateOp(_stamp(), place, {'': nodeValueOf(field.codec, entry)}),
+        NodeCreateOp(
+          _stamp(),
+          place: place,
+          values: {'': nodeValueOf(field.codec, value: entry)},
+        ),
       ),
     ).write();
   }
@@ -229,7 +234,7 @@ final class _Differ<M extends Object> implements OdbFieldVisitor<M, void> {
   @override
   void modelList<C extends Object>(OdbModelListField<M, C> field) {
     final list = field.holderOf(after);
-    final source = _view.listOf(id, field.storedName);
+    final source = _view.listOf(id, field: field.storedName);
     final isCopy = identical(viewListOf(list.source), source);
     if (list.isChanged) {
       ListPlaces(
@@ -240,14 +245,14 @@ final class _Differ<M extends Object> implements OdbFieldVisitor<M, void> {
         list: list,
         entries: source.entries,
         isCopy: isCopy,
-        create: (entry, place) => _add(nodeCreation(field.kind, entry, place, save.clock)),
+        create: (entry, place) => _add(nodeCreation(field.kind, model: entry, place: place, clock: save.clock)),
       ).write();
     }
     final type = field.kind.asType;
     if (type == null || !isCopy) return;
     for (final MapEntry(key: origin, value: entry) in list.reached.entries) {
-      if (isCleanModel(type, entry) || origin >= source.length) continue;
-      save.diff(type, entry, source.idAt(origin));
+      if (isCleanModel(type, model: entry) || origin >= source.length) continue;
+      save.diff(type, model: entry, id: source.idAt(origin));
     }
   }
 
@@ -257,22 +262,26 @@ final class _Differ<M extends Object> implements OdbFieldVisitor<M, void> {
   ) {
     final map = field.holderOf(after);
     if (!map.isChanged) return;
-    final ids = _view.keysOf(id, field.storedName);
-    final texts = _keyTexts(map, field.keyCodec);
-    final moved = _movedKeys(ids.keys, texts);
-    _removeKeys(ids, texts);
+    final ids = _view.keysOf(id, field: field.storedName);
+    final texts = _keyTexts(map, codec: field.keyCodec);
+    final moved = _movedKeys(ids.keys, after: texts);
+    _removeKeys(ids, kept: texts);
     for (final MapEntry(:key, :value) in map.entries) {
       final text = field.keyCodec.format(key);
       final node = ids[text];
-      final written = nodeValueOf(field.codec, value);
+      final written = nodeValueOf(field.codec, value: value);
       if (node != null && !moved.contains(text)) {
-        final was = _view.readEntry(field.codec, node, field.name);
-        if (nodeValueOf(field.codec, was) == written) continue;
-        _add(NodeSetOp(_stamp(), node, '', written));
+        final was = _view.readEntry(field.codec, entry: node, name: field.name);
+        if (nodeValueOf(field.codec, value: was) == written) continue;
+        _add(NodeSetOp(_stamp(), node: node, field: '', value: written));
         continue;
       }
       _add(
-        NodeCreateOp(_stamp(), _placeIn(field.storedName, text), {'': written}),
+        NodeCreateOp(
+          _stamp(),
+          place: _placeIn(field.storedName, key: text),
+          values: {'': written},
+        ),
       );
     }
   }
@@ -282,24 +291,24 @@ final class _Differ<M extends Object> implements OdbFieldVisitor<M, void> {
     OdbModelMapField<M, K, V> field,
   ) {
     final map = field.holderOf(after);
-    final ids = _view.keysOf(id, field.storedName);
+    final ids = _view.keysOf(id, field: field.storedName);
     final type = field.kind.asType;
-    final texts = _keyTexts(map, field.keyCodec);
-    final moved = _movedKeys(ids.keys, texts);
-    _removeKeys(ids, texts);
+    final texts = _keyTexts(map, codec: field.keyCodec);
+    final moved = _movedKeys(ids.keys, after: texts);
+    _removeKeys(ids, kept: texts);
     for (final MapEntry(:key, :value) in map.entries) {
       final text = field.keyCodec.format(key);
       final node = ids[text];
       if (!moved.contains(text) && map.originOf(key) >= 0 && node != null) {
-        if (type != null) save.diff(type, value, node);
+        if (type != null) save.diff(type, model: value, id: node);
         continue;
       }
       _add(
         nodeCreation(
           field.kind,
-          value,
-          _placeIn(field.storedName, text),
-          save.clock,
+          model: value,
+          place: _placeIn(field.storedName, key: text),
+          clock: save.clock,
         ),
       );
     }
@@ -308,15 +317,15 @@ final class _Differ<M extends Object> implements OdbFieldVisitor<M, void> {
   /// The text of each key of [map] through [codec], in the order of the
   /// map, which the keys of its node are compared with.
   static Set<String> _keyTexts<K extends Object, V>(
-    MapOdb<K, V> map,
-    OdbValueCodec<K> codec,
-  ) => {for (final key in map.keys) codec.format(key)};
+    MapOdb<K, V> map, {
+    required OdbValueCodec<K> codec,
+  }) => {for (final key in map.keys) codec.format(key)};
 
   /// Adds the removal of the node of each key of [ids], the keys the
   /// document holds by their text, that [kept] no longer holds.
-  void _removeKeys(Map<String, NodeId> ids, Set<String> kept) {
+  void _removeKeys(Map<String, NodeId> ids, {required Set<String> kept}) {
     for (final MapEntry(key: text, value: node) in ids.entries) {
-      if (!kept.contains(text)) _add(NodeRemoveOp(_stamp(), node));
+      if (!kept.contains(text)) _add(NodeRemoveOp(_stamp(), node: node));
     }
   }
 
@@ -326,15 +335,15 @@ final class _Differ<M extends Object> implements OdbFieldVisitor<M, void> {
   /// The value a node keeps for [value], written through [codec], or `null`
   /// for none.
   static NodeValue _clearValue<T extends Object>(
-    OdbValueCodec<T> codec,
-    T? value,
-  ) => value == null ? null : nodeValueOf(codec, value);
+    OdbValueCodec<T> codec, {
+    required T? value,
+  }) => value == null ? null : nodeValueOf(codec, value: value);
 }
 
 /// The keys of [after], a map read where the keys were [before], that a
 /// caller removed and set again, which a read map moves to its end: those that
 /// come after a key that came after them in [before].
-Set<K> _movedKeys<K>(Iterable<K> before, Iterable<K> after) {
+Set<K> _movedKeys<K>(Iterable<K> before, {required Iterable<K> after}) {
   final places = <K, int>{};
   var index = 0;
   for (final key in before) {

@@ -149,7 +149,7 @@ final class ListOdb<E> extends Iterable<E> {
 
   /// The index of the first [entry] from [start], or -1 when it is not
   /// there; a model is found by identity, since it has no equality.
-  int indexOf(E entry, [int start = 0]) {
+  int indexOf(E entry, {int start = 0}) {
     var offset = 0;
     for (var piece = 0; piece < _pieces.count; piece++) {
       final length = _pieces.lengthOf(piece);
@@ -181,7 +181,7 @@ final class ListOdb<E> extends Iterable<E> {
   /// Inserts [model] at [index], moving the entries from there one place on.
   ///
   /// Throws a [RangeError] when [index] is outside `0..length`.
-  void insertModel(int index, E model) {
+  void insertModel(int index, {required E model}) {
     RangeError.checkValueInInterval(index, 0, length, 'index');
     if (index == length) {
       addModel(model);
@@ -285,13 +285,13 @@ final class ListOdb<E> extends Iterable<E> {
   /// entries builds only those a caller reads.
   ///
   /// ```dart
-  /// final entries = view.listOf(store, 'books');
-  /// books.readFrom(entries, entries.length, take: (origin) => build(origin));
+  /// final entries = view.listOf(store, field: 'books');
+  /// books.readFrom(entries, length: entries.length, take: (origin) => build(origin));
   /// ```
   @internal
   void readFrom(
-    Object source,
-    int length, {
+    Object source, {
+    required int length,
     required E Function(int origin) take,
   }) {
     _reached.clear();
@@ -417,7 +417,7 @@ final class ListOdb<E> extends Iterable<E> {
   /// refresh of a live model gives back to its list an entry the caller may
   /// hold, at the place the tree now keeps it.
   @internal
-  void keepReached(int origin, E entry) => _reached[origin] = entry;
+  void keepReached(int origin, {required E entry}) => _reached[origin] = entry;
 
   /// The entries of [source] reached so far, by origin.
   @internal
@@ -513,7 +513,7 @@ final class ListOdb<E> extends Iterable<E> {
 /// ```dart
 /// store.tags
 ///   ..add('xml')
-///   ..insert(0, 'books');
+///   ..insert(0, entry: 'books');
 /// ```
 extension ListOdbEdit<E> on ListOdb<E> {
   /// Adds [entry] at the end.
@@ -525,7 +525,7 @@ extension ListOdbEdit<E> on ListOdb<E> {
   /// Inserts [entry] at [index].
   ///
   /// Throws a [RangeError] when [index] is outside `0..length`.
-  void insert(int index, E entry) => insertModel(index, entry);
+  void insert(int index, {required E entry}) => insertModel(index, model: entry);
 
   /// Replaces every entry of this list by [entries].
   void set(Iterable<E> entries) => setModels(entries);

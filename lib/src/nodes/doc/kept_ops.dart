@@ -43,7 +43,7 @@ import 'doc_node.dart';
 final class KeptOps {
   /// The nodes [nodes] kept, in the order of the document, and the ids of
   /// those [left] out.
-  KeptOps(this.nodes, this.left);
+  KeptOps(this.nodes, {required this.left});
 
   /// The nodes kept, in the order of the document.
   final List<DocNode> nodes;
@@ -56,12 +56,12 @@ final class KeptOps {
   /// `null` when its creation has not arrived.
   static NodeCreateOp? createOf(DocNode node) {
     if (!node.isCreated) return null;
-    if (node.isRemoved) return NodeCreateOp(node.id, node.place, const {});
+    if (node.isRemoved) return NodeCreateOp(node.id, place: node.place, values: const {});
     final values = NodeValues();
     node.forEachWrite((field, value, stamp) {
       if (stamp == node.id) values[field] = value;
     });
-    return NodeCreateOp(node.id, node.place, values);
+    return NodeCreateOp(node.id, place: node.place, values: values);
   }
 
   /// The operations of [node], kept, other than its creation: its removal
@@ -70,12 +70,12 @@ final class KeptOps {
   static List<NodeOp> othersOf(DocNode node) {
     final moved = latestMove(node);
     if (node.removed case final removed?) {
-      return [NodeRemoveOp(removed, node.id), ?moved];
+      return [NodeRemoveOp(removed, node: node.id), ?moved];
     }
     final ops = <NodeOp>[];
     node.forEachWrite((field, value, stamp) {
       if (!node.isCreated || stamp != node.id) {
-        ops.add(NodeSetOp(stamp, node.id, field, value));
+        ops.add(NodeSetOp(stamp, node: node.id, field: field, value: value));
       }
     });
     if (moved != null) ops.add(moved);
@@ -86,7 +86,7 @@ final class KeptOps {
   /// creation gave, or none.
   static NodePlaceOp? latestMove(DocNode node) {
     final at = node.placedAt;
-    return at != null && at != node.id ? NodePlaceOp(at, node.id, node.place!) : null;
+    return at != null && at != node.id ? NodePlaceOp(at, node: node.id, place: node.place!) : null;
   }
 
   /// The operations of the nodes [nodes], kept: their creations, each
@@ -119,9 +119,14 @@ List<NodeCreateOp> _nested(Map<NodeId, NodeCreateOp> creates) {
     final create = creates[id]!;
     final held = inner[id];
     if (held == null) return create;
-    return NodeCreateOp(create.stamp, create.place, create.values, [
-      for (final child in held) build(child),
-    ]);
+    return NodeCreateOp(
+      create.stamp,
+      place: create.place,
+      values: create.values,
+      inner: [
+        for (final child in held) build(child),
+      ],
+    );
   }
 
   return [for (final id in tops) build(id)];

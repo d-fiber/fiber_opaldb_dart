@@ -57,7 +57,7 @@ void writeContent(StringBuffer source, {required TreeSpec tree}) {
     ..writeln('final class $content {')
     ..writeln(
       '$content() { registerContent(this, write: (tree, write) => '
-      '_writeTo(tree as $name, write), live: _live); }',
+      '_writeTo(tree as $name, write: write), live: _live); }',
     );
   _writeReadFrom(source, tree: tree);
   for (final part in tree.parts) {
@@ -66,10 +66,10 @@ void writeContent(StringBuffer source, {required TreeSpec tree}) {
       FilePart(isOptional: true) =>
         'final ${part.name} = '
             'OdbFileContent<$model?, ${describedType(part)}?>(null, '
-            '${modelBuilder(part, isNullable: true)});',
+            'build: ${modelBuilder(part, isNullable: true)});',
       FilePart() =>
         'final ${part.name} = OdbFileContent<$model, ${describedType(part)}>('
-            '$model(), ${modelBuilder(part, isNullable: false)});',
+            '$model(), build: ${modelBuilder(part, isNullable: false)});',
       FolderPart() => '${model}Content ${part.name} = ${model}Content();',
       FilesPart() =>
         'final _${part.name} = OdbEntries<$model, ${describedType(part)}>('
@@ -94,7 +94,7 @@ void _writeReadFrom(StringBuffer source, {required TreeSpec tree}) {
   final content = '${name}Content';
   source
     ..writeln(
-      'factory $content.readFrom($name tree, OdbSnapshot snapshot) {',
+      'factory $content.readFrom($name tree, {required OdbSnapshot snapshot}) {',
     )
     ..write(
       'final content = $content()',
@@ -106,7 +106,7 @@ void _writeReadFrom(StringBuffer source, {required TreeSpec tree}) {
         source.write('..$field.setModel(snapshot.read(tree.$field))');
       case FolderPart():
         source.write(
-          '..$field = ${part.typeName}Content.readFrom(tree.$field, snapshot)',
+          '..$field = ${part.typeName}Content.readFrom(tree.$field, snapshot: snapshot)',
         );
       case FilesPart() || FoldersPart():
     }
@@ -117,15 +117,15 @@ void _writeReadFrom(StringBuffer source, {required TreeSpec tree}) {
     switch (part) {
       case FilesPart():
         source.writeln(
-          'for (final key in snapshot.keysOf(tree.$field, tree.$field.keys)) '
+          'for (final key in snapshot.keysOf(tree.$field, keys: tree.$field.keys)) '
           '{ if (snapshot.read(tree.$field[key]) case final model?) '
-          '{ content._$field.put(key, model); } }',
+          '{ content._$field.put(key, model: model); } }',
         );
       case FoldersPart(:final keysGetter):
         source.writeln(
-          'for (final key in snapshot.keysOf(tree.$keysGetter, tree.$keysGetter.keys)) '
+          'for (final key in snapshot.keysOf(tree.$keysGetter, keys: tree.$keysGetter.keys)) '
           '{ content._$field.put(key, '
-          '${part.typeName}Content.readFrom(tree.$field(key), snapshot)); }',
+          'content: ${part.typeName}Content.readFrom(tree.$field(key), snapshot: snapshot)); }',
         );
       case FilePart() || FolderPart():
     }
@@ -139,10 +139,10 @@ void _writeReadFrom(StringBuffer source, {required TreeSpec tree}) {
 /// [tree], which gives a write each file the content holds now; only the
 /// tree that read the content calls it, at each save.
 void _writeWriteTo(StringBuffer source, {required TreeSpec tree}) {
-  source.writeln('void _writeTo(${tree.className} tree, OdbTreeWrite write) {');
+  source.writeln('void _writeTo(${tree.className} tree, {required OdbTreeWrite write}) {');
   final files = [
     for (final part in tree.parts)
-      if (part case FilePart(:final name)) 'file(tree.$name, $name.value)',
+      if (part case FilePart(:final name)) 'file(tree.$name, model: $name.value)',
   ];
   if (files.length == 1) source.writeln('write.${files.single};');
   if (files.length > 1) source.writeln('write..${files.join('..')};');
@@ -152,18 +152,18 @@ void _writeWriteTo(StringBuffer source, {required TreeSpec tree}) {
       case FilePart():
         break;
       case FolderPart():
-        source.writeln('writeContent($field, tree.$field, write);');
+        source.writeln('writeContent($field, tree: tree.$field, write: write);');
       case FilesPart():
         source.writeln(
-          'for (final key in write.keys(tree.$field, _$field.keys)) '
-          '{ write.file(tree.$field[key], _$field.modelOf(key)); }',
+          'for (final key in write.keys(tree.$field, now: _$field.keys)) '
+          '{ write.file(tree.$field[key], model: _$field.modelOf(key)); }',
         );
       case FoldersPart(:final keysGetter):
         source.writeln(
-          'for (final key in write.keys(tree.$keysGetter, _$field.keys)) { '
+          'for (final key in write.keys(tree.$keysGetter, now: _$field.keys)) { '
           'if (_$field.contentOf(key) case final folder?) '
-          '{ writeContent(folder, tree.$field(key), write); } else '
-          '{ write.removed(tree.$keysGetter, key); } }',
+          '{ writeContent(folder, tree: tree.$field(key), write: write); } else '
+          '{ write.removed(tree.$keysGetter, key: key); } }',
         );
     }
   }
@@ -182,9 +182,9 @@ void _writeLive(StringBuffer source, {required TreeSpec tree}) {
     final field = part.name;
     source.writeln(switch (part) {
       FilePart() => '$field.onEdited = onEdited;',
-      FolderPart() => 'liveContent($field, onEdited);',
+      FolderPart() => 'liveContent($field, onEdited: onEdited);',
       FilesPart() => '_$field.onEdited = onEdited;',
-      FoldersPart() => '_$field.live(onEdited, (folder) => liveContent(folder, onEdited));',
+      FoldersPart() => '_$field.live(onEdited, own: (folder) => liveContent(folder, onEdited: onEdited));',
     });
   }
   source.writeln('}');

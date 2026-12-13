@@ -36,7 +36,7 @@ import 'node_source.dart';
 /// crossing, so nothing is copied first.
 final class DocRead implements NodeRead {
   /// The read of the node [id] of [_doc] by [shape].
-  DocRead(this._doc, this.id, this.shape);
+  DocRead(this._doc, {required this.id, required this.shape});
 
   /// The document read.
   final NodeSource _doc;
@@ -51,17 +51,17 @@ final class DocRead implements NodeRead {
   bool isOf(NodeId node) => id == node;
 
   @override
-  NodeValue valueOf(String field) => _doc.valueOf(id, field);
+  NodeValue valueOf(String field) => _doc.valueOf(id, field: field);
 
   @override
   NodeRead? childOf(String field) {
-    final child = _doc.slotOf(id, field);
+    final child = _doc.slotOf(id, field: field);
     if (child == null) return null;
     final held = shape.fields[shape.indexOf(field)];
     return DocRead(
       _doc,
-      child,
-      held is ShapeObject ? held.shape : NodeShape.empty,
+      id: child,
+      shape: held is ShapeObject ? held.shape : NodeShape.empty,
     );
   }
 }

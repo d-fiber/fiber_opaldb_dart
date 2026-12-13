@@ -94,7 +94,7 @@ void main() {
         await office.desk.update(
           (desk) => desk.drawer.value!.items
             ..removeAt(0)
-            ..insertModel(1, item('tape'))
+            ..insertModel(1, model: item('tape'))
             ..sort((a, b) => b.name.value.compareTo(a.name.value)),
         );
         expect(namesIn(held), ['tape', 'ink', 'clip']);

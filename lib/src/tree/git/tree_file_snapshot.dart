@@ -44,7 +44,7 @@ import 'snapshot_docs.dart';
 /// before and after a commit, or as the disk holds it.
 ///
 /// ```dart
-/// final before = TreeFileSnapshot(await gitBlob(folder, blob));
+/// final before = TreeFileSnapshot(await gitBlob(folder, blob: blob));
 /// before.read('theme').doc('theme.xml').exists;
 /// ```
 @internal
@@ -73,25 +73,28 @@ final class TreeFileSnapshot {
 
   /// The documents [section] makes, every page of each read, and the latest
   /// stamp it holds.
-  SnapshotDocs read(String section) => _reading(section, (store) {
-    store.refresh();
-    final docs = <String, NodeDoc>{};
-    for (final path in store.documentPaths) {
-      docs[path] = store.doc(path)..nodes;
-    }
-    return SnapshotDocs(docs, store.clock.latest);
-  });
+  SnapshotDocs read(String section) => _reading(
+    section,
+    reading: (store) {
+      store.refresh();
+      final docs = <String, NodeDoc>{};
+      for (final path in store.documentPaths) {
+        docs[path] = store.doc(path)..nodes;
+      }
+      return SnapshotDocs(docs, latest: store.clock.latest);
+    },
+  );
 
   /// The SHA-256 of each asset a document of any section names now, and
   /// those the operations still waiting for the clock name too.
   Set<String> referencedAssets() => {
-    for (final section in sections()) ..._reading(section, (store) => store.sweepFacts().referenced),
+    for (final section in sections()) ..._reading(section, reading: (store) => store.sweepFacts().referenced),
   };
 
   /// What [reading] gives of a store of [section] that writes nothing, over
   /// the lines of the file but those of its assets, written to a folder of
   /// their own, which is removed after.
-  T _reading<T>(String section, T Function(NodeStore store) reading) {
+  T _reading<T>(String section, {required T Function(NodeStore store) reading}) {
     final folder = Directory.systemTemp.createTempSync('opaldb_snapshot');
     try {
       final path = p.join(folder.path, 'snapshot.tree');

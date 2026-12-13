@@ -52,7 +52,7 @@ import 'package:cryptography/dart.dart';
 final class OdbWriter {
   /// The writer whose id is [id], the public key of the pair whose seed
   /// [privateKey] is.
-  OdbWriter._(this.id, this.privateKey);
+  OdbWriter._(this.id, {required this.privateKey});
 
   /// A new writer, from 32 random bytes.
   static Future<OdbWriter> generate() {
@@ -81,7 +81,7 @@ final class OdbWriter {
   static Future<OdbWriter> _of(List<int> seed) async {
     final pair = await _algorithm.newKeyPairFromSeed(seed);
     final public = await pair.extractPublicKey();
-    return OdbWriter._(_text(public.bytes), _text(seed));
+    return OdbWriter._(_text(public.bytes), privateKey: _text(seed));
   }
 
   /// The signature scheme of every writer.

@@ -33,11 +33,11 @@ part of 'node_op.dart';
 /// the same time.
 final class NodeRemoveOp extends NodeOp {
   /// The removal of [node].
-  const NodeRemoveOp(super.stamp, this.node);
+  const NodeRemoveOp(super.stamp, {required this.node});
 
   /// The removal [_writeBody] wrote, made at [stamp].
-  factory NodeRemoveOp._readBody(OdbStamp stamp, NodeReader input, NodeWriters writers) =>
-      NodeRemoveOp(stamp, writers.readStamp(input));
+  factory NodeRemoveOp._readBody(OdbStamp stamp, {required NodeReader input, required NodeWriters writers}) =>
+      NodeRemoveOp(stamp, node: writers.readStamp(input));
 
   /// The kind of a removal.
   static const _code = 4;
@@ -49,5 +49,5 @@ final class NodeRemoveOp extends NodeOp {
   int get _kind => _code;
 
   @override
-  void _writeBody(NodeWriter out, NodeWriters writers) => writers.writeStamp(out, node);
+  void _writeBody(NodeWriter out, {required NodeWriters writers}) => writers.writeStamp(out, stamp: node);
 }

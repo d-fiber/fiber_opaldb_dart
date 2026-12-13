@@ -53,8 +53,8 @@ part 'node_set_op.dart';
 /// every kind.
 ///
 /// ```dart
-/// final op = NodeSetOp(stamp, bookId, 'author', 'Ray');
-/// NodeOp.read(NodeReader(op.toBytes(writers)), writers); // the same op
+/// final op = NodeSetOp(stamp, node: bookId, field: 'author', value: 'Ray');
+/// NodeOp.read(NodeReader(op.toBytes(writers)), writers: writers); // the same op
 /// ```
 sealed class NodeOp {
   /// An operation made at [stamp].
@@ -72,28 +72,28 @@ sealed class NodeOp {
   int get _kind;
 
   /// Writes the fields of the operation after its kind and stamp.
-  void _writeBody(NodeWriter out, NodeWriters writers);
+  void _writeBody(NodeWriter out, {required NodeWriters writers});
 
   /// Writes this operation to [out], naming writers by their index in
   /// [writers], which grows by the writers it meets.
-  void write(NodeWriter out, NodeWriters writers) {
+  void write(NodeWriter out, {required NodeWriters writers}) {
     out.byte(_kind);
-    writers.writeStamp(out, stamp);
-    _writeBody(out, writers);
+    writers.writeStamp(out, stamp: stamp);
+    _writeBody(out, writers: writers);
   }
 
   /// The operation [input] is at, naming writers by [writers].
   ///
   /// Throws a [FormatException] for bytes that are no operation.
-  static NodeOp read(NodeReader input, NodeWriters writers) {
+  static NodeOp read(NodeReader input, {required NodeWriters writers}) {
     final kind = input.byte();
     final stamp = writers.readStamp(input);
     return switch (kind) {
-      NodeCreateOp._code => NodeCreateOp._readBody(stamp, input, writers),
-      NodeSetOp._code => NodeSetOp._readBody(stamp, input, writers),
-      NodePlaceOp._code => NodePlaceOp._readBody(stamp, input, writers),
-      NodeRemoveOp._code => NodeRemoveOp._readBody(stamp, input, writers),
-      NodeRootOp._code => NodeRootOp._readBody(stamp, input, writers),
+      NodeCreateOp._code => NodeCreateOp._readBody(stamp, input: input, writers: writers),
+      NodeSetOp._code => NodeSetOp._readBody(stamp, input: input, writers: writers),
+      NodePlaceOp._code => NodePlaceOp._readBody(stamp, input: input, writers: writers),
+      NodeRemoveOp._code => NodeRemoveOp._readBody(stamp, input: input, writers: writers),
+      NodeRootOp._code => NodeRootOp._readBody(stamp, input: input, writers: writers),
       _ => throw const FormatException('No operation'),
     };
   }
@@ -101,22 +101,22 @@ sealed class NodeOp {
   /// Writes [values], by field name, to [out], each name through
   /// [writers].
   static void writeValues(
-    NodeWriter out,
-    Map<String, NodeValue> values,
-    NodeWriters writers,
-  ) {
+    NodeWriter out, {
+    required Map<String, NodeValue> values,
+    required NodeWriters writers,
+  }) {
     out.uint(values.length);
     for (final MapEntry(:key, :value) in values.entries) {
-      writers.writeName(out, key);
-      writeNodeValue(out, value);
+      writers.writeName(out, name: key);
+      writeNodeValue(out, value: value);
     }
   }
 
   /// The values [writeValues] wrote.
   static Map<String, NodeValue> readValues(
-    NodeReader input,
-    NodeWriters writers,
-  ) {
+    NodeReader input, {
+    required NodeWriters writers,
+  }) {
     final values = NodeValues();
     for (var index = input.uint(); index > 0; index--) {
       values[writers.readName(input)] = readNodeValue(input);

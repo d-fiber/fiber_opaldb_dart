@@ -78,7 +78,7 @@ Loan loan(String title) => Loan()
 
 /// Adds the book [title] to [library], creating its bookstore when a revert
 /// took it away.
-Future<void> addBook(Library library, String title) => library.bookstore.exists
+Future<void> addBook(Library library, {required String title}) => library.bookstore.exists
     ? library.bookstore.update((store) => store.books.addModel(book(title)))
     : library.bookstore.save(Bookstore()..books.addModel(book(title)));
 
@@ -119,7 +119,7 @@ String novelOf(Novel novel) {
 /// One clone of a run, both sections of its tree file open the whole run,
 /// and what the run knows of the books it added.
 final class Player {
-  Player(this.clone, this.writer);
+  Player(this.clone, {required this.writer});
 
   final GitClone clone;
 
@@ -153,7 +153,7 @@ final class Player {
 
 /// Whether git stopped in [clone] in the operation whose state it keeps
 /// under [name] in `.git`.
-bool isUnderWay(GitClone clone, String name) =>
+bool isUnderWay(GitClone clone, {required String name}) =>
     FileSystemEntity.typeSync(p.join(clone.path, '.git', name)) != FileSystemEntityType.notFound;
 
 /// Repairs the tree file of [clone], which git stopped on.
@@ -166,13 +166,13 @@ Future<void> repair(GitClone clone) async {
 
 /// Runs git with [arguments] in [clone], and while git stops, repairs the
 /// tree file and lets git go on; the file itself never stops git.
-Future<void> resolving(GitClone clone, List<String> arguments) async {
+Future<void> resolving(GitClone clone, {required List<String> arguments}) async {
   clone.git(arguments, isChecked: false);
   for (var round = 0; round < 100; round++) {
-    final isRebasing = isUnderWay(clone, 'rebase-merge') || isUnderWay(clone, 'rebase-apply');
-    final isReverting = isUnderWay(clone, 'REVERT_HEAD');
-    final isMerging = isUnderWay(clone, 'MERGE_HEAD');
-    final isPicking = isUnderWay(clone, 'CHERRY_PICK_HEAD');
+    final isRebasing = isUnderWay(clone, name: 'rebase-merge') || isUnderWay(clone, name: 'rebase-apply');
+    final isReverting = isUnderWay(clone, name: 'REVERT_HEAD');
+    final isMerging = isUnderWay(clone, name: 'MERGE_HEAD');
+    final isPicking = isUnderWay(clone, name: 'CHERRY_PICK_HEAD');
     if (!isRebasing && !isReverting && !isMerging && !isPicking) break;
     expect(clone.git(['diff', '--name-only', '--diff-filter=U']).trim(), isNot(contains(fileName)));
     await repair(clone);
@@ -180,7 +180,7 @@ Future<void> resolving(GitClone clone, List<String> arguments) async {
       clone
         ..git(['add', '--all'])
         ..git(['-c', 'core.editor=true', 'rebase', '--continue'], isChecked: false);
-      if (clone.git(['ls-files', '-u']).trim().isEmpty && isUnderWay(clone, 'rebase-merge')) {
+      if (clone.git(['ls-files', '-u']).trim().isEmpty && isUnderWay(clone, name: 'rebase-merge')) {
         clone.git(['rebase', '--skip'], isChecked: false);
       }
     } else {
@@ -192,7 +192,7 @@ Future<void> resolving(GitClone clone, List<String> arguments) async {
 
 /// Whether the ring of keys of the library section of [file] holds the
 /// public key of [privateKey].
-bool isInRing(String file, String privateKey) {
+bool isInRing(String file, {required String privateKey}) {
   final publicKey = 'publicKey="${OdbKeyPair.of(privateKey).publicKey}"';
   if (!File(file).existsSync()) return false;
   return TreeFile.scan(File(file).readAsBytesSync(), first: 1).lines.any(
@@ -205,7 +205,7 @@ bool isInRing(String file, String privateKey) {
 
 /// Opens the library of [player] again with the first key of [keys], the
 /// latest first, the tree takes.
-Future<void> openKeyed(Player player, List<String> keys) async {
+Future<void> openKeyed(Player player, {required List<String> keys}) async {
   await player.library.close();
   for (final key in keys.reversed) {
     final library = Library();
@@ -228,7 +228,7 @@ Future<void> flush(Player player) async {
   await player.museum.flush();
 }
 
-Future<Museum> openMuseum(String file, OdbWriter writer) async {
+Future<Museum> openMuseum(String file, {required OdbWriter writer}) async {
   if (!File(file).existsSync()) File(file).createSync(recursive: true);
   final museum = Museum();
   addTearDown(museum.close);
@@ -236,7 +236,7 @@ Future<Museum> openMuseum(String file, OdbWriter writer) async {
   return museum;
 }
 
-Future<Library> openLibrary(String file, OdbWriter writer) async {
+Future<Library> openLibrary(String file, {required OdbWriter writer}) async {
   if (!File(file).existsSync()) File(file).createSync(recursive: true);
   final library = Library();
   addTearDown(library.close);
@@ -244,7 +244,7 @@ Future<Library> openLibrary(String file, OdbWriter writer) async {
   return library;
 }
 
-Future<Catalog> openCatalog(String file, OdbWriter writer) async {
+Future<Catalog> openCatalog(String file, {required OdbWriter writer}) async {
   if (!File(file).existsSync()) File(file).createSync(recursive: true);
   final catalog = Catalog();
   addTearDown(catalog.close);
@@ -276,7 +276,7 @@ void main() {
         for (var index = 0; index < 3; index++)
           Player(
             sandbox.clone('p$index', settings: {if (index == 2) 'core.autocrlf': 'true'}),
-            writers[index],
+            writer: writers[index],
           ),
       ];
       final pushed = <String>{};
@@ -292,25 +292,28 @@ void main() {
       }
 
       Future<void> pull(Player player, {required bool isRebase}) async {
-        await resolving(player.clone, [
-          'pull',
-          '--quiet',
-          if (isRebase) '--rebase' else '--no-rebase',
-          'origin',
-          'main',
-        ]);
+        await resolving(
+          player.clone,
+          arguments: [
+            'pull',
+            '--quiet',
+            if (isRebase) '--rebase' else '--no-rebase',
+            'origin',
+            'main',
+          ],
+        );
       }
 
-      Future<void> merge(Player player, String branch) async {
+      Future<void> merge(Player player, {required String branch}) async {
         player.clone.git(['checkout', '--quiet', 'main']);
-        await resolving(player.clone, ['merge', '--quiet', '--no-edit', branch]);
+        await resolving(player.clone, arguments: ['merge', '--quiet', '--no-edit', branch]);
         player.clone.git(['branch', '--quiet', '-D', branch]);
         player.branch = null;
       }
 
       Future<void> push(Player player, {required bool isRebase}) async {
         await commit(player);
-        if (player.branch case final branch?) await merge(player, branch);
+        if (player.branch case final branch?) await merge(player, branch: branch);
         await pull(player, isRebase: isRebase);
         player.clone.git(['push', '--quiet', 'origin', 'HEAD:main']);
         pushed.addAll(player.committed);
@@ -318,11 +321,11 @@ void main() {
       }
 
       for (final player in players) {
-        player.library = await openLibrary(player.file, player.writer);
-        player.catalog = await openCatalog(player.file, player.writer);
-        player.museum = await openMuseum(player.file, player.writer);
+        player.library = await openLibrary(player.file, writer: player.writer);
+        player.catalog = await openCatalog(player.file, writer: player.writer);
+        player.museum = await openMuseum(player.file, writer: player.writer);
         await player.library.bookstore.save(Bookstore()..name.set('Start ${player.clone.path}'));
-        await openKeyed(player, keys);
+        await openKeyed(player, keys: keys);
         await flush(player);
       }
       for (var round = 0; round < 2; round++) {
@@ -341,7 +344,7 @@ void main() {
         final title = 's$seed-$step';
         if (roll < 16) {
           log.add('$index add $title');
-          await addBook(library, title);
+          await addBook(library, title: title);
           player.pending.add(title);
           added.add(title);
         } else if (roll < 20) {
@@ -387,7 +390,7 @@ void main() {
           log.add('$index branch');
           await commit(player);
           if (player.branch case final branch?) {
-            await merge(player, branch);
+            await merge(player, branch: branch);
           } else {
             player.branch = 'b$step';
             clone.git(['checkout', '--quiet', '-b', 'b$step']);
@@ -426,12 +429,12 @@ void main() {
           final before = titlesOf(library).toSet();
           if (isNoCommit) {
             clone.git(['revert', '--no-commit', reverted], isChecked: false);
-            if (isUnderWay(clone, 'REVERT_HEAD')) await repair(clone);
+            if (isUnderWay(clone, name: 'REVERT_HEAD')) await repair(clone);
             clone.git(['commit', '--quiet', '--allow-empty', '-m', 'revert']);
           } else {
             clone.git(['revert', '--no-edit', reverted], isChecked: false);
             expect(clone.git(['ls-files', '-u']).trim(), isEmpty, reason: log.join(', '));
-            if (isUnderWay(clone, 'REVERT_HEAD')) clone.git(['revert', '--quit']);
+            if (isUnderWay(clone, name: 'REVERT_HEAD')) clone.git(['revert', '--quit']);
           }
           removed.addAll(before.difference(titlesOf(library).toSet()));
         } else if (roll < 80) {
@@ -446,7 +449,7 @@ void main() {
               .where((line) => line.isNotEmpty)
               .toList();
           if (commits.isEmpty) continue;
-          await resolving(clone, ['cherry-pick', '--allow-empty', commits[random.nextInt(commits.length)]]);
+          await resolving(clone, arguments: ['cherry-pick', '--allow-empty', commits[random.nextInt(commits.length)]]);
         } else if (roll < 83) {
           log.add('$index worktree $title');
           if (player.branch != null) continue;
@@ -454,12 +457,12 @@ void main() {
           final folder = p.join(sandbox.root.path, 'w$seed-$step');
           clone.git(['worktree', 'add', '--quiet', '-b', 'w$step', folder]);
           final file = p.join(folder, fileName);
-          final other = await openLibrary(file, player.writer);
-          await addBook(other, title);
+          final other = await openLibrary(file, writer: player.writer);
+          await addBook(other, title: title);
           await other.close();
           GitClone(folder).commitAll('worktree');
           clone.git(['worktree', 'remove', '--force', folder]);
-          await resolving(clone, ['merge', '--quiet', '--no-edit', 'w$step']);
+          await resolving(clone, arguments: ['merge', '--quiet', '--no-edit', 'w$step']);
           clone.git(['branch', '--quiet', '-D', 'w$step']);
           player.committed.add(title);
           added.add(title);
@@ -468,11 +471,15 @@ void main() {
           if (player.branch != null) continue;
           await commit(player);
           clone.git(['checkout', '--quiet', 'HEAD~1']);
-          expect(stateOf(library), stateOf(await openLibrary(player.file, player.writer)), reason: log.join(', '));
+          expect(
+            stateOf(library),
+            stateOf(await openLibrary(player.file, writer: player.writer)),
+            reason: log.join(', '),
+          );
           clone.git(['checkout', '--quiet', 'main']);
         } else if (roll < 90) {
           log.add('$index rotate');
-          if (!isInRing(player.file, player.key)) await openKeyed(player, keys);
+          if (!isInRing(player.file, privateKey: player.key)) await openKeyed(player, keys: keys);
           final next = OdbKeyPair.generate().privateKey;
           try {
             await player.library.rotateKey(privateKey: next);
@@ -484,18 +491,18 @@ void main() {
           }
         } else if (roll < 94) {
           log.add('$index loan $title');
-          if (!isInRing(player.file, player.key)) await openKeyed(player, keys);
+          if (!isInRing(player.file, privateKey: player.key)) await openKeyed(player, keys: keys);
           await player.library.loans[title].save(loan(title));
         } else if (roll < 97) {
           log.add('$index reopen');
-          await openKeyed(player, keys);
+          await openKeyed(player, keys: keys);
           await player.catalog.close();
-          player.catalog = await openCatalog(player.file, player.writer);
+          player.catalog = await openCatalog(player.file, writer: player.writer);
         } else if (roll < 100) {
           log.add('$index clean $title');
           await commit(player);
           added.add(title);
-          final saving = addBook(library, title);
+          final saving = addBook(library, title: title);
           final cleaning = Process.run('git', ['clean', '-fdx', '--quiet'], workingDirectory: clone.path);
           await saving;
           await cleaning;
@@ -506,13 +513,13 @@ void main() {
           log.add('$index cover $size');
           await player.museum.gallery.save(Gallery()..cover.set(assetOf(random, size: size, name: title)));
         }
-        final freshMuseum = await openMuseum(player.file, player.writer);
+        final freshMuseum = await openMuseum(player.file, writer: player.writer);
         expect(coverOf(player.museum), coverOf(freshMuseum), reason: 'step $step of seed $seed: ${log.join(', ')}');
         await freshMuseum.close();
-        final fresh = await openLibrary(player.file, player.writer);
+        final fresh = await openLibrary(player.file, writer: player.writer);
         expect(stateOf(player.library), stateOf(fresh), reason: 'step $step of seed $seed: ${log.join(', ')}');
         await fresh.close();
-        final freshCatalog = await openCatalog(player.file, player.writer);
+        final freshCatalog = await openCatalog(player.file, writer: player.writer);
         expect(
           novelsOf(player.catalog),
           novelsOf(freshCatalog),
@@ -535,15 +542,15 @@ void main() {
       }
       final states = {for (final player in players) stateOf(player.library)};
       expect(states, hasLength(1), reason: log.join(', '));
-      final late = Player(sandbox.clone('late'), await OdbWriter.generate());
-      final reader = await openLibrary(late.file, late.writer);
+      final late = Player(sandbox.clone('late'), writer: await OdbWriter.generate());
+      final reader = await openLibrary(late.file, writer: late.writer);
       expect(stateOf(reader), states.single, reason: log.join(', '));
       final titles = titlesOf(reader).toSet();
       expect(pushed.difference(removed).difference(titles), isEmpty, reason: log.join(', '));
       expect(titles.difference(added), isEmpty, reason: log.join(', '));
       final covers = {for (final player in players) coverOf(player.museum)};
       expect(covers, hasLength(1), reason: log.join(', '));
-      final lateMuseum = await openMuseum(late.file, late.writer);
+      final lateMuseum = await openMuseum(late.file, writer: late.writer);
       expect(coverOf(lateMuseum), covers.single, reason: log.join(', '));
       if (lateMuseum.gallery.exists) {
         final cover = lateMuseum.gallery.getSync().cover.value;
@@ -554,7 +561,7 @@ void main() {
       }
       final novels = {for (final player in players) novelsOf(player.catalog)};
       expect(novels, hasLength(1), reason: log.join(', '));
-      expect(novelsOf(await openCatalog(late.file, late.writer)), novels.single, reason: log.join(', '));
+      expect(novelsOf(await openCatalog(late.file, writer: late.writer)), novels.single, reason: log.join(', '));
       for (final player in players) {
         final report = await OdbTreeFile.inspect(player.file);
         expect(report.damaged, isEmpty, reason: log.join(', '));
@@ -567,7 +574,7 @@ void main() {
         await library.close();
       }
       late.library = reader;
-      await openKeyed(late, keys);
+      await openKeyed(late, keys: keys);
       for (final id in late.library.loans.keys) {
         final read = late.library.loans[id].getSync()!;
         expect(read.book.isOpen, isTrue, reason: 'loan $id: ${log.join(', ')}');

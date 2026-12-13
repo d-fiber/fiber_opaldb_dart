@@ -105,9 +105,9 @@ final class NodePage {
     var removals = 0;
     for (final op in ops) {
       if (op is NodeRemoveOp) removals++;
-      op.write(out, writers);
-      _latestsOf(op, latests);
-      _idsOf(op, ids);
+      op.write(out, writers: writers);
+      _latestsOf(op, latests: latests);
+      _idsOf(op, ids: ids);
     }
     final body = deflated(out.toBytes());
     return NodePage(
@@ -129,8 +129,8 @@ final class NodePage {
   ///
   /// Throws a [FormatException] for bytes that are no page.
   factory NodePage.readFrom(
-    NodeReader input,
-    NodeWriters writers, {
+    NodeReader input, {
+    required NodeWriters writers,
     required bool isDeflated,
   }) {
     final parent = writers.readStamp(input);
@@ -238,7 +238,7 @@ final class NodePage {
     final writers = NodeWriters();
     final count = input.uint();
     final ops = [
-      for (var index = 0; index < count; index++) NodeOp.read(input, writers),
+      for (var index = 0; index < count; index++) NodeOp.read(input, writers: writers),
     ];
     if (!input.isDone) throw const FormatException('Page longer than its ops');
     return ops;
@@ -264,10 +264,10 @@ final class NodePage {
 
   /// Writes the head and the body of this page, the parent through
   /// [writers] of the journal.
-  void write(NodeWriter out, NodeWriters writers) {
+  void write(NodeWriter out, {required NodeWriters writers}) {
     writers
-      ..writeStamp(out, parent)
-      ..writeName(out, field);
+      ..writeStamp(out, stamp: parent)
+      ..writeName(out, name: field);
     out
       ..text(first)
       ..text(last)
@@ -275,7 +275,7 @@ final class NodePage {
       ..uint(removals)
       ..uint(latests.length);
     for (final stamp in latests) {
-      writers.writeStamp(out, stamp);
+      writers.writeStamp(out, stamp: stamp);
     }
     filter.write(out);
     out
@@ -335,25 +335,25 @@ final class NodePage {
 
   /// Keeps in [latests], by writer, the latest stamp of [op] and of the
   /// creations it holds.
-  static void _latestsOf(NodeOp op, Map<String, OdbStamp> latests) {
+  static void _latestsOf(NodeOp op, {required Map<String, OdbStamp> latests}) {
     final held = latests[op.stamp.replica];
     if (held == null || op.stamp.isAfter(held)) {
       latests[op.stamp.replica] = op.stamp;
     }
     if (op is NodeCreateOp) {
       for (final inner in op.inner) {
-        _latestsOf(inner, latests);
+        _latestsOf(inner, latests: latests);
       }
     }
   }
 
   /// Adds to [ids] every node [op] touches.
-  static void _idsOf(NodeOp op, List<NodeId> ids) {
+  static void _idsOf(NodeOp op, {required List<NodeId> ids}) {
     switch (op) {
       case NodeCreateOp(:final id, :final inner):
         ids.add(id);
         for (final held in inner) {
-          _idsOf(held, ids);
+          _idsOf(held, ids: ids);
         }
       case NodeSetOp(:final node) || NodePlaceOp(:final node) || NodeRemoveOp(:final node):
         ids.add(node);

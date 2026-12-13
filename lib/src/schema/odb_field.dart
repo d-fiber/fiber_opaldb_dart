@@ -151,9 +151,9 @@ final class OdbValueField<M extends Object, T extends Object> extends OdbField<M
   /// [codec], as an element unless [isAttribute], required unless
   /// [isRequired] is false, sealed when [isSealed].
   OdbValueField(
-    super.name,
-    this.holderOf,
-    this.codec, {
+    super.name, {
+    required this.holderOf,
+    required this.codec,
     super.xmlName,
     super.earlierNames,
     this.isAttribute = false,
@@ -204,9 +204,9 @@ final class OdbObjectField<M extends Object, C extends Object> extends OdbField<
   /// of [kind], required unless [isRequired] is false, sealed whole when
   /// [isSealed].
   OdbObjectField(
-    super.name,
-    this.holderOf,
-    this.kind, {
+    super.name, {
+    required this.holderOf,
+    required this.kind,
     super.xmlName,
     super.earlierNames,
     this.isRequired = true,
@@ -236,10 +236,10 @@ final class OdbValueListField<M extends Object, E extends Object> extends OdbFie
   /// The field [name] of a model, reached by [holderOf], each entry an
   /// element [entryName] written by [codec].
   OdbValueListField(
-    super.name,
-    this.holderOf,
-    this.entryName,
-    this.codec, {
+    super.name, {
+    required this.holderOf,
+    required this.entryName,
+    required this.codec,
     super.xmlName,
     super.earlierNames,
   });
@@ -265,10 +265,10 @@ final class OdbModelListField<M extends Object, E extends Object> extends OdbFie
   /// The field [name] of a model, reached by [holderOf], each entry an
   /// element [entryName] holding a model of [kind].
   OdbModelListField(
-    super.name,
-    this.holderOf,
-    this.entryName,
-    this.kind, {
+    super.name, {
+    required this.holderOf,
+    required this.entryName,
+    required this.kind,
     super.xmlName,
     super.earlierNames,
   });
@@ -308,10 +308,10 @@ final class OdbValueMapField<M extends Object, K extends Object, V extends Objec
   /// The field [name] of a model, reached by [holderOf], its keys written by
   /// [keyCodec] and its values by [codec].
   OdbValueMapField(
-    super.name,
-    this.holderOf,
-    this.keyCodec,
-    this.codec, {
+    super.name, {
+    required this.holderOf,
+    required this.keyCodec,
+    required this.codec,
     super.xmlName,
     super.earlierNames,
   });
@@ -335,10 +335,10 @@ final class OdbModelMapField<M extends Object, K extends Object, V extends Objec
   /// The field [name] of a model, reached by [holderOf], its keys written by
   /// [keyCodec] and its values models of [kind].
   OdbModelMapField(
-    super.name,
-    this.holderOf,
-    this.keyCodec,
-    this.kind, {
+    super.name, {
+    required this.holderOf,
+    required this.keyCodec,
+    required this.kind,
     super.xmlName,
     super.earlierNames,
   });

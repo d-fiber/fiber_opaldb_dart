@@ -111,7 +111,7 @@ final class TreeFileAssets {
   /// Throws an [ArgumentError] for an asset over [TreeFile.assetLimit].
   void share(String sha256, {required AssetStore assets}) {
     if (_whole.contains(sha256) || _pending.contains(sha256)) return;
-    final stored = StoredAsset.find(assets.folder, sha256);
+    final stored = StoredAsset.find(assets.folder, sha256: sha256);
     if (stored == null) return;
     final size = stored.form == AssetForm.raw ? stored.file.lengthSync() : stored.plainDigest.size;
     if (size > TreeFile.assetLimit) {
@@ -134,7 +134,7 @@ final class TreeFileAssets {
   /// The lines of the asset [sha256], or none when [assets] lost it.
   List<String> linesOf(String sha256, {required AssetStore assets}) {
     final bytes = _plainBytesOf(sha256, assets: assets);
-    return bytes == null ? const [] : TreeFile.assetLinesOf(sha256, bytes);
+    return bytes == null ? const [] : TreeFile.assetLinesOf(sha256, bytes: bytes);
   }
 
   /// Forgets what was read of the tree file, the assets noted for the
@@ -147,7 +147,7 @@ final class TreeFileAssets {
   /// The plain bytes of the asset [sha256] that [assets] holds, whatever
   /// its form, or `null` when it holds none.
   static Uint8List? _plainBytesOf(String sha256, {required AssetStore assets}) {
-    final stored = StoredAsset.find(assets.folder, sha256);
+    final stored = StoredAsset.find(assets.folder, sha256: sha256);
     if (stored == null) return null;
     if (stored.form == AssetForm.raw) return stored.file.readAsBytesSync();
     final plain = DurableTemporary.beside(p.join(assets.folder, sha256));

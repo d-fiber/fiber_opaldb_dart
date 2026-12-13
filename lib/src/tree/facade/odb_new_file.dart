@@ -50,10 +50,10 @@ import '../state/odb_conflict.dart';
 /// [StateError] when a file seals a value in a tree given no key, in each
 /// case before anything is written.
 Future<void> createFiles(
-  OdbTreeRoot root,
-  String folder,
-  List<OdbNewFile<Object?>> files,
-) async {
+  OdbTreeRoot root, {
+  required String folder,
+  required List<OdbNewFile<Object?>> files,
+}) async {
   String named(FileOdb<Object?> node) => p.posix.joinAll(p.split(p.relative(node.file.path, from: folder)));
   final given = <String>{};
   for (final OdbNewFile(:node) in files) {
@@ -91,11 +91,11 @@ Future<void> createFiles(
 /// can only be given to the node of its own class.
 ///
 /// ```dart
-/// OdbNewFile(library.bookstore, Bookstore()..name.set('Downtown'));
+/// OdbNewFile(library.bookstore, model: Bookstore()..name.set('Downtown'));
 /// ```
 final class OdbNewFile<T> {
   /// The file of [node], to hold [model].
-  const OdbNewFile(this.node, this.model);
+  const OdbNewFile(this.node, {required this.model});
 
   /// The node of the file written.
   final FileOdb<T> node;

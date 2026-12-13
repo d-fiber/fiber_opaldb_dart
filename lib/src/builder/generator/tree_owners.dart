@@ -106,7 +106,7 @@ Future<List<TreeModels>> otherTrees(BuildStep buildStep) async {
       continue;
     }
   }
-  return found..sort((a, b) => _order(a.asset, b.asset));
+  return found..sort((a, b) => _order(a.asset, b: b.asset));
 }
 
 /// The generated library that writes [element], a model or a folder
@@ -127,7 +127,7 @@ Owner? ownerOf(
 }) {
   final key = classKey(element);
   for (final other in others) {
-    if (_order(other.asset, input) > 0) break;
+    if (_order(other.asset, b: input) > 0) break;
     if (other.reached.contains(key)) {
       return Owner(
         _uriOf(other.asset, input: input),
@@ -168,7 +168,7 @@ final _sources = Glob(
 /// The order of two libraries that declare trees, for the owner of a
 /// model: one in `lib/` first, since any other library may import it, then
 /// by path.
-int _order(AssetId a, AssetId b) {
+int _order(AssetId a, {required AssetId b}) {
   final isALib = a.path.startsWith('lib/');
   final isBLib = b.path.startsWith('lib/');
   if (isALib != isBLib) return isALib ? -1 : 1;

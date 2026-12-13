@@ -46,7 +46,7 @@ void main() {
   setUp(() => folder = Directory.systemTemp.createTempSync('opaldb_request'));
   tearDown(() => removeFolder(folder));
 
-  NodeStore writer() => NodeStore(folder.path, 'a', packs: false)..join();
+  NodeStore writer() => NodeStore(folder.path, replica: 'a', packs: false)..join();
 
   test('completes a request once the same file is saved here', () async {
     final store = writer();

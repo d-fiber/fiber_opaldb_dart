@@ -47,20 +47,20 @@ import 'png_signature.dart';
 ///
 /// Throws a [FileSystemException] for a file that does not read.
 @internal
-FileDigest? writeCanonicalPng(File source, File target) {
+FileDigest? writeCanonicalPng(File source, {required File target}) {
   if (!isPngFile(source)) return null;
   return using((arena) {
     final sha256 = arena<Uint8>(32);
     final size = arena<Uint64>();
     final code = opaldbCanonicalPng(
-      nativePath(source.path, arena),
-      nativePath(target.path, arena),
+      nativePath(source.path, arena: arena),
+      nativePath(target.path, arena: arena),
       sha256,
       size,
     );
-    if (code < 0) failMedia('make a canonical PNG of', code, source.path);
+    if (code < 0) failMedia('make a canonical PNG of', code: code, path: source.path);
     if (code == 0) return null;
-    return FileDigest(hexOf(sha256.asTypedList(32)), size.value);
+    return FileDigest(hexOf(sha256.asTypedList(32)), size: size.value);
   });
 }
 

@@ -159,7 +159,7 @@ final class TreeFileScan {
 /// ```dart
 /// final tree = TreeFile('design.forge');
 /// tree.append([TreeFile.lineOf(['k1', '-', key])]);
-/// TreeFile.scan(tree.range(0, tree.length), first: 1).lines;
+/// TreeFile.scan(tree.range(0, end: tree.length), first: 1).lines;
 /// ```
 final class TreeFile {
   /// The tree file at [path].
@@ -189,7 +189,7 @@ final class TreeFile {
 
   /// The lines that hold [bytes], the asset [sha256], cut in parts of
   /// [assetPartSize].
-  static List<String> assetLinesOf(String sha256, Uint8List bytes) {
+  static List<String> assetLinesOf(String sha256, {required Uint8List bytes}) {
     final parts = bytes.isEmpty ? 1 : (bytes.length + assetPartSize - 1) ~/ assetPartSize;
     return [
       for (var index = 0; index < parts; index++)
@@ -273,7 +273,7 @@ final class TreeFile {
         end++;
       }
       final isEnded = end < bytes.length;
-      final line = _lineAt(bytes, start, end, number);
+      final line = _lineAt(bytes, start: start, end: end, number: number);
       if (!isEnded && line.damage != null) break;
       lines.add(line);
       number++;
@@ -283,7 +283,7 @@ final class TreeFile {
   }
 
   /// The line of [bytes] from [start] to [end], numbered [number].
-  static TreeFileLine _lineAt(Uint8List bytes, int start, int end, int number) {
+  static TreeFileLine _lineAt(Uint8List bytes, {required int start, required int end, required int number}) {
     var last = end;
     if (last > start && bytes[last - 1] == 0x0d) last--;
     final text = latin1.decode(Uint8List.sublistView(bytes, start, last));
@@ -295,7 +295,7 @@ final class TreeFile {
     final space = text.lastIndexOf(' ');
     if (space < 0 || text.length - space - 1 != 8) return damaged(OdbLineDamage.checksum);
     final crc = int.tryParse(text.substring(space + 1), radix: 16);
-    if (crc == null || crc != crc32(bytes, start, start + space)) {
+    if (crc == null || crc != crc32(bytes, start: start, end: start + space)) {
       return damaged(OdbLineDamage.checksum);
     }
     for (var at = start; at < start + space; at++) {
@@ -306,7 +306,7 @@ final class TreeFile {
     if (kind == null) {
       return TreeFileLine(number: number, text: text, words: words, kind: null, damage: OdbLineDamage.unknown);
     }
-    if (words.length != kind.fields || words.any((word) => word.isEmpty) || !_isShaped(kind, words)) {
+    if (words.length != kind.fields || words.any((word) => word.isEmpty) || !_isShaped(kind, words: words)) {
       return damaged(OdbLineDamage.shape);
     }
     return TreeFileLine(number: number, text: text, words: words, kind: kind, damage: null);
@@ -314,7 +314,7 @@ final class TreeFile {
 
   /// Whether [words], a line of [kind], hold what that kind holds where it
   /// holds it, its binary parts left for their reading.
-  static bool _isShaped(TreeLineKind kind, List<String> words) => switch (kind) {
+  static bool _isShaped(TreeLineKind kind, {required List<String> words}) => switch (kind) {
     TreeLineKind.records => isSection(sectionOf(words[1])) && _base64Url.hasMatch(words[3]),
     TreeLineKind.key => isSection(sectionOf(words[1])) && _base64Url.hasMatch(words[2]),
     TreeLineKind.asset => _isSha256(words[1]) && AssetPart.parse(words[2]) != null && _base64Url.hasMatch(words[3]),
@@ -337,7 +337,7 @@ final class TreeFile {
   }
 
   /// The bytes of the file from [start] to [end].
-  Uint8List range(int start, int end) {
+  Uint8List range(int start, {required int end}) {
     final opened = file.openSync();
     try {
       opened.setPositionSync(start);
@@ -364,7 +364,7 @@ final class TreeFile {
     final opened = file.openSync(mode: FileMode.append);
     try {
       final length = opened.lengthSync();
-      final kept = _keptLength(opened, length);
+      final kept = _keptLength(opened, length: length);
       if (kept < length) opened.truncateSync(kept);
       final builder = BytesBuilder(copy: false);
       var added = lines.length;
@@ -393,7 +393,7 @@ final class TreeFile {
 
   /// How many bytes of [opened], [length] long, to keep: up to its last
   /// line end, and the line after it when it reads whole.
-  static int _keptLength(RandomAccessFile opened, int length) {
+  static int _keptLength(RandomAccessFile opened, {required int length}) {
     var end = length;
     const chunk = 64 * 1024;
     while (end > 0) {
@@ -406,13 +406,13 @@ final class TreeFile {
         if (lineEnd == length) return length;
         opened.setPositionSync(lineEnd);
         final tail = opened.readSync(length - lineEnd);
-        return _lineAt(tail, 0, tail.length, 0).damage == null ? length : lineEnd;
+        return _lineAt(tail, start: 0, end: tail.length, number: 0).damage == null ? length : lineEnd;
       }
       end = from;
     }
     opened.setPositionSync(0);
     final all = opened.readSync(length);
-    return length > 0 && _lineAt(all, 0, all.length, 0).damage == null ? length : 0;
+    return length > 0 && _lineAt(all, start: 0, end: all.length, number: 0).damage == null ? length : 0;
   }
 
   /// Replaces the file with [lines] at once, the [header] first: a reader
@@ -454,7 +454,7 @@ final class TreeFile {
     final isNamed = _isNamed;
     _isUnsynced = false;
     _isNamed = false;
-    _force(file.path, isNamed ? file.parent.path : null);
+    _force(file.path, folder: isNamed ? file.parent.path : null);
   }
 
   /// Forces to the disk what [sync] forces, from an isolate of its own, so
@@ -468,7 +468,7 @@ final class TreeFile {
     final folder = _isNamed ? file.parent.path : null;
     _isUnsynced = false;
     _isNamed = false;
-    final running = _forceAway(path, folder);
+    final running = _forceAway(path, folder: folder);
     _syncing = running;
     try {
       await running;
@@ -480,15 +480,15 @@ final class TreeFile {
   /// The sync running in the background, or `null`.
   Future<void>? _syncing;
 
-  static Future<void> _forceAway(String path, String? folder) async {
+  static Future<void> _forceAway(String path, {required String? folder}) async {
     try {
-      await Isolate.run(() => _force(path, folder));
+      await Isolate.run(() => _force(path, folder: folder));
     } on Object {
-      _force(path, folder);
+      _force(path, folder: folder);
     }
   }
 
-  static void _force(String path, String? folder) {
+  static void _force(String path, {required String? folder}) {
     final file = File(path);
     if (file.existsSync()) DiskSync.file(file);
     if (folder != null) DiskSync.folder(Directory(folder));

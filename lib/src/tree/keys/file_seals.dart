@@ -119,7 +119,7 @@ final class FileSeals<T> {
         if (place.field.isOpen) continue;
         final String clear;
         try {
-          clear = _openWith(place, key, rotating);
+          clear = _openWith(place, key: key, rotating: rotating);
         } on OdbSealError catch (error) {
           if (isLenient) continue;
           throw OdbReadError('$path: ${error.message} $lostKeyHint');
@@ -132,7 +132,7 @@ final class FileSeals<T> {
     if (codec == null) {
       openEach(placesOf(model));
     } else {
-      codec.openSealed(model as Object, openEach);
+      codec.openSealed(model as Object, open: openEach);
     }
   }
 
@@ -140,7 +140,7 @@ final class FileSeals<T> {
   /// key of a rotation under way, which sealed it already.
   ///
   /// Throws an [OdbSealError] when neither opens it.
-  String _openWith(OdbSealedPlace place, String key, String? rotating) {
+  String _openWith(OdbSealedPlace place, {required String key, required String? rotating}) {
     final sealed = place.field.sealedText!;
     try {
       return openText(sealed, privateKey: key, binding: place.binding);

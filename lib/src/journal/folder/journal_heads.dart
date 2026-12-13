@@ -82,8 +82,8 @@ final class JournalHeads {
           found.add(_Absorption(writer, absorber: absorber, known: head.known));
         }
       }
-      _keepLatest(forgotten, head.forgotten);
-      _keepEarliest(recent, head.recent);
+      _keepLatest(forgotten, removals: head.forgotten);
+      _keepEarliest(recent, nodes: head.recent);
     }
     final absorbedOnes = {for (final absorption in found) absorption.writer};
     final absorbed = <String, List<Map<String, OdbStamp>>>{};
@@ -116,7 +116,7 @@ final class JournalHeads {
     final length = log.lengthSync();
     if (length == 0) return null;
     final frame = NodeReader(
-      JournalFolder.range(log, 0, length < 16 ? length : 16),
+      JournalFolder.range(log, start: 0, end: length < 16 ? length : 16),
     );
     final int size;
     try {
@@ -126,7 +126,7 @@ final class JournalHeads {
     }
     final start = frame.at;
     if (size == 0 || start + size > length) return null;
-    final body = NodeReader(JournalFolder.range(log, start, start + size));
+    final body = NodeReader(JournalFolder.range(log, start: start, end: start + size));
     if (body.byte() != HeadRecord.tag) return null;
     try {
       return HeadRecord.readBody(body);
@@ -138,9 +138,9 @@ final class JournalHeads {
   /// Adds [removals] to [held], keeping the latest stamp of each writer of
   /// each file.
   static void _keepLatest(
-    Map<String, Map<String, OdbStamp>> held,
-    Map<String, Map<String, OdbStamp>> removals,
-  ) {
+    Map<String, Map<String, OdbStamp>> held, {
+    required Map<String, Map<String, OdbStamp>> removals,
+  }) {
     for (final MapEntry(key: path, value: latest) in removals.entries) {
       final file = held[path] ??= {};
       for (final MapEntry(key: writer, value: stamp) in latest.entries) {
@@ -152,9 +152,9 @@ final class JournalHeads {
   /// Adds [nodes] to [held], keeping the earliest time each node of each
   /// file was forgotten at.
   static void _keepEarliest(
-    Map<String, Map<NodeId, RecentRemoval>> held,
-    Map<String, Map<NodeId, RecentRemoval>> nodes,
-  ) {
+    Map<String, Map<NodeId, RecentRemoval>> held, {
+    required Map<String, Map<NodeId, RecentRemoval>> nodes,
+  }) {
     for (final MapEntry(key: path, value: listed) in nodes.entries) {
       final file = held[path] ??= {};
       for (final MapEntry(key: id, value: entry) in listed.entries) {

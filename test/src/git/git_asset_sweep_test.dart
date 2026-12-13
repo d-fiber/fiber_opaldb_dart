@@ -47,7 +47,7 @@ OdbAsset fileOf(String name) => OdbAsset.bytes(
 );
 
 /// Whether the tree in [folder] holds the file [asset] in `.assets`.
-bool holds(String folder, OdbAsset asset) => File(p.join(folder, '.assets', asset.sha256)).existsSync();
+bool holds(String folder, {required OdbAsset asset}) => File(p.join(folder, '.assets', asset.sha256)).existsSync();
 
 void main() {
   late GitSandbox sandbox;
@@ -62,7 +62,7 @@ void main() {
   setUp(() => sandbox = GitSandbox());
   tearDown(() => sandbox.delete());
 
-  Future<Museum> open(GitClone clone, OdbWriter writer) async {
+  Future<Museum> open(GitClone clone, {required OdbWriter writer}) async {
     Directory(clone.tree).createSync(recursive: true);
     final museum = Museum();
     addTearDown(museum.close);
@@ -70,7 +70,7 @@ void main() {
     return museum;
   }
 
-  Future<void> cover(Museum museum, OdbAsset asset) async {
+  Future<void> cover(Museum museum, {required OdbAsset asset}) async {
     await museum.gallery.save(Gallery()..cover.set(asset));
     await museum.flush();
   }
@@ -78,21 +78,21 @@ void main() {
   test('removes a file once no branch names it, and leaves the removal to commit', () async {
     // Arrange
     final a = sandbox.clone('a');
-    final museum = await open(a, ana);
+    final museum = await open(a, writer: ana);
     final first = fileOf('first');
     final second = fileOf('second');
-    await cover(museum, first);
+    await cover(museum, asset: first);
     a
       ..commitAll('first')
       ..git(['branch', 'kept']);
-    await cover(museum, second);
+    await cover(museum, asset: second);
     a.commitAll('second');
 
     // Act
     final named = await OdbAssets.sweep(a.tree);
     a.git(['branch', '-D', 'kept']);
     final dry = await OdbAssets.sweep(a.tree, isDryRun: true);
-    final heldAfterDry = holds(a.tree, first);
+    final heldAfterDry = holds(a.tree, asset: first);
     final swept = await OdbAssets.sweep(a.tree);
 
     // Assert
@@ -100,36 +100,36 @@ void main() {
     expect(dry.removed, [first.sha256]);
     expect(heldAfterDry, isTrue);
     expect(swept.removed, [first.sha256]);
-    expect(holds(a.tree, first), isFalse);
-    expect(holds(a.tree, second), isTrue);
+    expect(holds(a.tree, asset: first), isFalse);
+    expect(holds(a.tree, asset: second), isTrue);
     expect(a.git(['status', '--porcelain']), ' D library/.assets/${first.sha256}\n');
   });
 
   test('keeps a file a remote ref, a tag, a stash or another worktree still names', () async {
     // Arrange
     final a = sandbox.clone('a');
-    final museum = await open(a, ana);
+    final museum = await open(a, writer: ana);
     final pushed = fileOf('pushed');
     final tagged = fileOf('tagged');
     final stashed = fileOf('stashed');
     final detached = fileOf('detached');
     final current = fileOf('current');
-    await cover(museum, pushed);
+    await cover(museum, asset: pushed);
     a.sync('pushed');
-    await cover(museum, tagged);
+    await cover(museum, asset: tagged);
     a
       ..commitAll('tagged')
       ..git(['tag', 'v1']);
-    await cover(museum, detached);
+    await cover(museum, asset: detached);
     a
       ..commitAll('detached')
       ..git(['worktree', 'add', '--quiet', '--detach', p.join(sandbox.root.path, 'side'), 'HEAD']);
-    await cover(museum, stashed);
+    await cover(museum, asset: stashed);
     a
       ..git(['add', 'library/.assets'])
       ..git(['commit', '--quiet', '-m', 'the file alone'])
       ..git(['stash', '--quiet']);
-    await cover(museum, current);
+    await cover(museum, asset: current);
     a.commitAll('current');
 
     // Act
@@ -144,15 +144,15 @@ void main() {
     // Assert
     expect(kept.removed, isEmpty);
     expect(swept.removed, unorderedEquals([pushed.sha256, tagged.sha256, stashed.sha256, detached.sha256]));
-    expect(holds(a.tree, current), isTrue);
+    expect(holds(a.tree, asset: current), isTrue);
   });
 
   test('keeps a file the last commit does not hold yet, as a save under way writes it', () async {
     // Arrange
     final a = sandbox.clone('a');
-    final museum = await open(a, ana);
+    final museum = await open(a, writer: ana);
     final first = fileOf('first');
-    await cover(museum, fileOf('committed'));
+    await cover(museum, asset: fileOf('committed'));
     a.commitAll('committed');
     first.writeTo(p.join(a.tree, '.assets'));
 
@@ -162,16 +162,16 @@ void main() {
     // Assert
     expect(sweep.removed, isEmpty);
     expect(sweep.kept, [first.sha256]);
-    expect(holds(a.tree, first), isTrue);
+    expect(holds(a.tree, asset: first), isTrue);
   });
 
   test('refuses to sweep while git has a revert under way', () async {
     // Arrange
     final a = sandbox.clone('a');
-    final museum = await open(a, ana);
-    await cover(museum, fileOf('first'));
+    final museum = await open(a, writer: ana);
+    await cover(museum, asset: fileOf('first'));
     a.commitAll('first');
-    await cover(museum, fileOf('second'));
+    await cover(museum, asset: fileOf('second'));
     a
       ..commitAll('second')
       ..git(['revert', '--no-commit', 'HEAD']);
@@ -191,24 +191,24 @@ void main() {
     final a = sandbox.clone('a');
     final b = sandbox.clone('b');
     final first = fileOf('first');
-    final ours = await open(a, ana);
-    await cover(ours, first);
+    final ours = await open(a, writer: ana);
+    await cover(ours, asset: first);
     a.sync('first');
     b.pull();
-    final theirs = await open(b, ray);
-    await cover(ours, fileOf('second'));
+    final theirs = await open(b, writer: ray);
+    await cover(ours, asset: fileOf('second'));
     a.sync('second');
     await OdbAssets.sweep(a.tree);
     a.sync('sweep');
-    await cover(theirs, first);
+    await cover(theirs, asset: first);
     await theirs.close();
     b
       ..commitAll('first again')
       ..pull()
       ..git(['push', '--quiet', 'origin', 'HEAD:main']);
     final c = sandbox.clone('c');
-    final missing = !holds(c.tree, first);
-    final late = await open(c, ana);
+    final missing = !holds(c.tree, asset: first);
+    final late = await open(c, writer: ana);
 
     // Act
     final bytes = await late.gallery.getSync().cover.value!.read().timeout(const Duration(seconds: 30));
@@ -219,7 +219,7 @@ void main() {
     expect(missing, isTrue);
     expect(bytes, first.readBytes());
     expect(restored, [first.sha256]);
-    expect(holds(c.tree, first), isTrue);
+    expect(holds(c.tree, asset: first), isTrue);
   });
 
   test('outside of git, removes a file no document names once it is old enough', () async {

@@ -71,7 +71,7 @@ extension type const FileStamp._(String _text) implements Object {
 /// again, and the stream goes on.
 ///
 /// ```dart
-/// final watch = FileWatch(() => FileStamp.of([file]), file.readAsStringSync);
+/// final watch = FileWatch(() => FileStamp.of([file]), build: file.readAsStringSync);
 /// watch.stream.listen(print); // the text now, then at each change
 /// watch.value; // the text now
 /// ```
@@ -80,7 +80,7 @@ final class FileWatch<T> {
   /// compares nothing while [isPaused] says so: the tree pauses its watches
   /// while the body of a transaction runs, so that no listener sees the
   /// transaction before it is written.
-  FileWatch(this.stamp, this.build, {bool Function()? isPaused}) : _isPaused = isPaused;
+  FileWatch(this.stamp, {required this.build, bool Function()? isPaused}) : _isPaused = isPaused;
 
   /// Whether the watch compares nothing now, or `null` for one never
   /// paused.

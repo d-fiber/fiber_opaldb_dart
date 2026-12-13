@@ -47,9 +47,9 @@ final class FoldersOdb<T> {
   /// The folders at [path] in [folder], each one's tree built by [at] from
   /// its path, in the tree of [root], whose folder must exist.
   FoldersOdb(
-    this.folder,
-    this.path,
-    T Function(String path) at, {
+    this.folder, {
+    required this.path,
+    required T Function(String path) at,
     OdbTreeRoot? root,
   }) : _at = at,
        _root = root;
@@ -72,7 +72,7 @@ final class FoldersOdb<T> {
   /// The watch behind [stream].
   late final _watch = _tree.watchOf<List<String>>(
     () => _tree.store.stamp,
-    () => keys,
+    build: () => keys,
   );
 
   /// The root of the tree, or of a node read outside one, over its folder.
@@ -110,7 +110,7 @@ final class FoldersOdb<T> {
   T operator [](String key) {
     checkTreeKey(key);
     if (!_trees.containsKey(key) && (_root?.isExists.value ?? true)) {
-      checkNewTreeKey(key, keys);
+      checkNewTreeKey(key, existing: keys);
     }
     return _trees.putIfAbsent(key, () => _at(p.join(_keysFolder.path, key)));
   }

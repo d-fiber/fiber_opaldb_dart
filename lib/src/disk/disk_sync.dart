@@ -110,13 +110,14 @@ abstract final class DiskSync {
 final class _CLibrary {
   /// The library of the program, whose functions are given.
   _CLibrary(
-    this._open,
-    this.fsync,
-    this.fcntl,
-    this.close,
-    this._malloc,
-    this._free,
-  );
+    this._open, {
+    required this.fsync,
+    required this.fcntl,
+    required this.close,
+    required Pointer<Uint8> Function(int) malloc,
+    required void Function(Pointer<Uint8>) free,
+  }) : _malloc = malloc,
+       _free = free;
 
   /// The functions of the C library of this program, or `null` on Windows
   /// and where one is missing.
@@ -126,17 +127,17 @@ final class _CLibrary {
       final library = DynamicLibrary.process();
       return _CLibrary(
         library.lookupFunction<Int32 Function(Pointer<Uint8>, Int32), int Function(Pointer<Uint8>, int)>('open'),
-        library.lookupFunction<Int32 Function(Int32), int Function(int)>(
+        fsync: library.lookupFunction<Int32 Function(Int32), int Function(int)>(
           'fsync',
         ),
-        library.lookupFunction<Int32 Function(Int32, Int32), int Function(int, int)>(
+        fcntl: library.lookupFunction<Int32 Function(Int32, Int32), int Function(int, int)>(
           'fcntl',
         ),
-        library.lookupFunction<Int32 Function(Int32), int Function(int)>(
+        close: library.lookupFunction<Int32 Function(Int32), int Function(int)>(
           'close',
         ),
-        library.lookupFunction<Pointer<Uint8> Function(IntPtr), Pointer<Uint8> Function(int)>('malloc'),
-        library.lookupFunction<Void Function(Pointer<Uint8>), void Function(Pointer<Uint8>)>('free'),
+        malloc: library.lookupFunction<Pointer<Uint8> Function(IntPtr), Pointer<Uint8> Function(int)>('malloc'),
+        free: library.lookupFunction<Void Function(Pointer<Uint8>), void Function(Pointer<Uint8>)>('free'),
       );
     } on Object {
       return null;

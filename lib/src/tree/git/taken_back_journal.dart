@@ -50,10 +50,10 @@ final class TakenBackJournal {
   /// [ours] and [theirs] is a part of [base] cut short and [base] a part of
   /// the other; `null` for any other conflict.
   static TakenBackJournal? of({required Uint8List ours, required Uint8List theirs, required Uint8List base}) {
-    if (ours.length < base.length && _startsWith(base, ours) && _startsWith(theirs, base)) {
+    if (ours.length < base.length && _startsWith(base, prefix: ours) && _startsWith(theirs, prefix: base)) {
       return TakenBackJournal(kept: theirs, short: ours, base: base);
     }
-    if (theirs.length < base.length && _startsWith(base, theirs) && _startsWith(ours, base)) {
+    if (theirs.length < base.length && _startsWith(base, prefix: theirs) && _startsWith(ours, prefix: base)) {
       return TakenBackJournal(kept: ours, short: theirs, base: base);
     }
     return null;
@@ -69,6 +69,6 @@ final class TakenBackJournal {
   final Uint8List base;
 
   /// Whether [bytes] starts with [prefix].
-  static bool _startsWith(Uint8List bytes, Uint8List prefix) =>
-      bytes.length >= prefix.length && sameBytes(Uint8List.sublistView(bytes, 0, prefix.length), prefix);
+  static bool _startsWith(Uint8List bytes, {required Uint8List prefix}) =>
+      bytes.length >= prefix.length && sameBytes(Uint8List.sublistView(bytes, 0, prefix.length), second: prefix);
 }

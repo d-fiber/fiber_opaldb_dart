@@ -104,7 +104,7 @@ final class Amount {
 }
 
 /// The amount of [value] in [currency].
-Amount amount(String value, String currency) => Amount()
+Amount amount(String value, {required String currency}) => Amount()
   ..value.set(value)
   ..currency.set(currency);
 
@@ -129,7 +129,7 @@ final class Code {
   Code(this.value);
 
   /// Reads a code from its element.
-  factory Code.fromXml(XmlElement element) => Code(requireAttribute(element, 'value'));
+  factory Code.fromXml(XmlElement element) => Code(requireAttribute(element, name: 'value'));
 
   /// The code.
   final String value;

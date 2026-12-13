@@ -125,7 +125,7 @@ abstract final class OdbTreeFile {
       throw ArgumentError.value(section, 'section', 'names no section');
     }
     if (!Directory(p.join(folder, '.nodes')).existsSync()) throw FileSystemException('No tree folder', folder);
-    final source = NodeStore(folder, WriterEpoch.newId(), packs: false)..refresh();
+    final source = NodeStore(folder, replica: WriterEpoch.newId(), packs: false)..refresh();
     final records = source.stateRecords();
     final keys = [for (final key in OdbFolderRing(folder).read()) key.text];
     final assets = <String, Uint8List>{};
@@ -136,7 +136,7 @@ abstract final class OdbTreeFile {
         final sha256 = name.length >= 64 ? name.substring(0, 64) : '';
         if (entity is! File || assets.containsKey(sha256) || !_sha256.hasMatch(sha256)) continue;
         if (name.length > 64 && AssetForm.values.every((form) => '$sha256${form.suffix}' != name)) continue;
-        final stored = StoredAsset.findIn(assetFolder, sha256);
+        final stored = StoredAsset.findIn(assetFolder, sha256: sha256);
         if (stored == null) continue;
         final size = stored.form == AssetForm.raw ? stored.file.lengthSync() : stored.plainDigest.size;
         if (size > assetLimit) {
@@ -146,15 +146,15 @@ abstract final class OdbTreeFile {
             'holds an asset of $size bytes, more than the $assetLimit a tree file keeps',
           );
         }
-        assets[sha256] = _plainBytesOf(stored, assetFolder);
+        assets[sha256] = _plainBytesOf(stored, folder: assetFolder);
       }
     }
     final place = TreeFilePlace.of(file);
     return WriteLock(place.lockPath).hold(() {
       final tree = TreeFile(file);
       final length = tree.length;
-      final held = length <= 0 ? const <TreeFileLine>[] : TreeFile.scan(tree.range(0, length), first: 1).lines;
-      final heldAssets = treeFileAssets(length <= 0 ? Uint8List(0) : tree.range(0, length));
+      final held = length <= 0 ? const <TreeFileLine>[] : TreeFile.scan(tree.range(0, end: length), first: 1).lines;
+      final heldAssets = treeFileAssets(length <= 0 ? Uint8List(0) : tree.range(0, end: length));
       final keyLines = [
         for (final text in keys)
           TreeFile.lineOf([
@@ -166,7 +166,7 @@ abstract final class OdbTreeFile {
       final heldTexts = {for (final line in held) line.text};
       final lines = [
         for (final MapEntry(key: sha256, value: bytes) in assets.entries)
-          if (!heldAssets.contains(sha256)) ...TreeFile.assetLinesOf(sha256, bytes),
+          if (!heldAssets.contains(sha256)) ...TreeFile.assetLinesOf(sha256, bytes: bytes),
         for (final line in keyLines)
           if (!heldTexts.contains(line)) line,
         ...NodeStore.recordLines(records, section: section, origin: WriterEpoch.newId()),
@@ -192,7 +192,7 @@ abstract final class OdbTreeFile {
 
   /// The plain bytes of [stored], an asset of the folder [folder], whatever
   /// its form.
-  static Uint8List _plainBytesOf(StoredAsset stored, String folder) {
+  static Uint8List _plainBytesOf(StoredAsset stored, {required String folder}) {
     if (stored.form == AssetForm.raw) return stored.file.readAsBytesSync();
     final plain = DurableTemporary.beside(p.join(folder, '${p.basenameWithoutExtension(stored.file.path)}.plain'));
     try {
@@ -207,7 +207,7 @@ abstract final class OdbTreeFile {
     final tree = TreeFile(path);
     final length = tree.length;
     if (length < 0) return null;
-    final scan = TreeFile.scan(tree.range(0, length), first: 1);
+    final scan = TreeFile.scan(tree.range(0, end: length), first: 1);
     final sections = <String>{};
     final assets = <String>{};
     final damaged = <OdbDamagedLine>[];

@@ -380,10 +380,10 @@ void main() {
 
     int removals() => (NodeStore(
       folder.path,
-      'reader',
+      replica: 'reader',
     )..refresh()).doc('bookstore.xml').nodes.values.where((node) => node.isRemoved).length;
 
-    Future<void> churn(Library library, int rounds) async {
+    Future<void> churn(Library library, {required int rounds}) async {
       for (var round = 0; round < rounds; round++) {
         await library.bookstore.update(
           (store) => store.books.addModel(book('gone $round')),
@@ -394,7 +394,7 @@ void main() {
       }
     }
 
-    Future<void> rename(Library library, int rounds) async {
+    Future<void> rename(Library library, {required int rounds}) async {
       for (var round = 0; round < rounds; round++) {
         await library.bookstore.update(
           (store) => store.name.set('Name $round ${'x' * 40}'),
@@ -408,10 +408,10 @@ void main() {
         final a = await writer(ray);
         final b = await writer(ana);
         await a.bookstore.save(stocked(['one', 'two']));
-        await churn(a, 40);
+        await churn(a, rounds: 40);
         for (var turn = 0; turn < 4; turn++) {
-          await rename(b, 60);
-          await rename(a, 60);
+          await rename(b, rounds: 60);
+          await rename(a, rounds: 60);
         }
         expect(removals(), 0);
         final later = await writer(await OdbWriter.generate());
@@ -426,11 +426,11 @@ void main() {
       final b = await writer(ana);
       final c = await writer(await OdbWriter.generate());
       await a.bookstore.save(stocked(['one', 'two']));
-      await rename(c, 1);
-      await churn(a, 40);
+      await rename(c, rounds: 1);
+      await churn(a, rounds: 40);
       for (var turn = 0; turn < 4; turn++) {
-        await rename(b, 60);
-        await rename(a, 60);
+        await rename(b, rounds: 60);
+        await rename(a, rounds: 60);
       }
       expect(removals(), greaterThan(0));
       expect(titlesOf(b.bookstore.getSync()), ['one', 'two']);
@@ -442,15 +442,15 @@ void main() {
       final b = await writer(ana);
       final silent = await writer(await OdbWriter.generate());
       await a.bookstore.save(stocked(['one', 'two', 'doomed']));
-      await rename(silent, 60);
+      await rename(silent, rounds: 60);
       expect(titlesOf(silent.bookstore.getSync()), ['one', 'two', 'doomed']);
       NodeStore.retireAfter = const Duration(seconds: 2);
       await Future<void>.delayed(const Duration(milliseconds: 2500));
       await a.bookstore.update((store) => store.books.removeAt(2));
-      await churn(a, 40);
+      await churn(a, rounds: 40);
       for (var turn = 0; turn < 4; turn++) {
-        await rename(b, 60);
-        await rename(a, 60);
+        await rename(b, rounds: 60);
+        await rename(a, rounds: 60);
       }
       expect(removals(), 0);
       final later = await writer(await OdbWriter.generate());
@@ -460,8 +460,8 @@ void main() {
       NodeStore.retireAfter = const Duration(days: 30);
       await silent.bookstore.update((store) => store.name.set('Back'));
       for (var turn = 0; turn < 2; turn++) {
-        await rename(b, 60);
-        await rename(a, 60);
+        await rename(b, rounds: 60);
+        await rename(a, rounds: 60);
       }
       final again = await writer(await OdbWriter.generate());
       expect(titlesOf(again.bookstore.getSync()), ['one', 'two']);

@@ -36,7 +36,7 @@ import 'package:opaldb/src/nodes/ops/node_value.dart';
 import 'package:test/test.dart';
 
 /// The stamp [counter] of the writer `a`.
-OdbStamp at(int counter) => OdbStamp(1000, counter, 'a');
+OdbStamp at(int counter) => OdbStamp(1000, counter: counter, replica: 'a');
 
 /// A document of [ops].
 NodeDoc docOf(List<NodeOp> ops) {
@@ -51,13 +51,17 @@ final one = at(2);
 final start = <NodeOp>[
   NodeCreateOp(
     root,
-    null,
-    const {'name': 'Start'},
-    [
-      NodeCreateOp(one, NodePlace(root, 'books', 'a0'), const {'author': 'x'}),
+    place: null,
+    values: const {'name': 'Start'},
+    inner: [
+      NodeCreateOp(
+        one,
+        place: NodePlace(root, field: 'books', key: 'a0'),
+        values: const {'author': 'x'},
+      ),
     ],
   ),
-  NodeRootOp(at(3), root),
+  NodeRootOp(at(3), root: root),
 ];
 
 /// [current] after the operations that revert the change from [before] to
@@ -72,56 +76,77 @@ NodeDoc reverted({required List<NodeOp> before, required List<NodeOp> after, req
 void main() {
   test('a field the change wrote goes back, unless written again since', () {
     // Arrange
-    final change = [NodeSetOp(at(10), root, 'name', 'Changed'), NodeSetOp(at(11), one, 'author', 'y')];
-    final later = [NodeSetOp(at(20), one, 'author', 'z')];
+    final change = [
+      NodeSetOp(at(10), node: root, field: 'name', value: 'Changed'),
+      NodeSetOp(at(11), node: one, field: 'author', value: 'y'),
+    ];
+    final later = [NodeSetOp(at(20), node: one, field: 'author', value: 'z')];
 
     // Act
     final doc = reverted(before: start, after: [...start, ...change], current: [...start, ...change, ...later]);
 
     // Assert
-    expect(doc.valueOf(root, 'name'), 'Start');
-    expect(doc.valueOf(one, 'author'), 'z');
+    expect(doc.valueOf(root, field: 'name'), 'Start');
+    expect(doc.valueOf(one, field: 'author'), 'z');
   });
 
   test('a node the change created goes, and one it removed comes back as a copy', () {
     // Arrange
     final two = at(10);
     final change = [
-      NodeCreateOp(two, NodePlace(root, 'books', 'a1'), const {'author': 'two'}),
-      NodeRemoveOp(at(11), one),
+      NodeCreateOp(
+        two,
+        place: NodePlace(root, field: 'books', key: 'a1'),
+        values: const {'author': 'two'},
+      ),
+      NodeRemoveOp(at(11), node: one),
     ];
 
     // Act
     final doc = reverted(before: start, after: [...start, ...change], current: [...start, ...change]);
 
     // Assert
-    final books = doc.orderOf(root, 'books');
+    final books = doc.orderOf(root, field: 'books');
     expect(books, hasLength(1));
     expect(books.single.id, isNot(one));
     expect(books.single.key, 'a0');
-    expect(doc.valueOf(books.single.id, 'author'), 'x');
+    expect(doc.valueOf(books.single.id, field: 'author'), 'x');
   });
 
   test('a node the change moved goes back, unless moved again since', () {
     // Arrange
-    final change = [NodePlaceOp(at(10), one, NodePlace(root, 'books', 'a5'))];
+    final change = [
+      NodePlaceOp(
+        at(10),
+        node: one,
+        place: NodePlace(root, field: 'books', key: 'a5'),
+      ),
+    ];
 
     // Act
     final back = reverted(before: start, after: [...start, ...change], current: [...start, ...change]);
     final kept = reverted(
       before: start,
       after: [...start, ...change],
-      current: [...start, ...change, NodePlaceOp(at(20), one, NodePlace(root, 'books', 'a7'))],
+      current: [
+        ...start,
+        ...change,
+        NodePlaceOp(
+          at(20),
+          node: one,
+          place: NodePlace(root, field: 'books', key: 'a7'),
+        ),
+      ],
     );
 
     // Assert
-    expect(back.orderOf(root, 'books').single.key, 'a0');
-    expect(kept.orderOf(root, 'books').single.key, 'a7');
+    expect(back.orderOf(root, field: 'books').single.key, 'a0');
+    expect(kept.orderOf(root, field: 'books').single.key, 'a7');
   });
 
   test('a file the change created goes, and a file it removed comes back', () {
     // Arrange
-    final removal = [NodeRootOp(at(10), null)];
+    final removal = [NodeRootOp(at(10), root: null)];
 
     // Act
     final uncreated = reverted(before: const [], after: start, current: start);
@@ -130,14 +155,18 @@ void main() {
     // Assert
     expect(uncreated.exists, isFalse);
     expect(restored.root, root);
-    expect(restored.valueOf(root, 'name'), 'Start');
+    expect(restored.valueOf(root, field: 'name'), 'Start');
   });
 
   test('a file the change created and that was written since keeps its '
       'root, without what the change wrote in it', () {
     // Arrange
     final later = [
-      NodeCreateOp(at(20), NodePlace(root, 'books', 'a5'), const {'author': 'later'}),
+      NodeCreateOp(
+        at(20),
+        place: NodePlace(root, field: 'books', key: 'a5'),
+        values: const {'author': 'later'},
+      ),
     ];
 
     // Act
@@ -145,8 +174,8 @@ void main() {
 
     // Assert
     expect(doc.root, root);
-    expect(doc.valueOf(root, 'name'), isNull);
-    expect([for (final entry in doc.orderOf(root, 'books')) doc.valueOf(entry.id, 'author')], ['later']);
+    expect(doc.valueOf(root, field: 'name'), isNull);
+    expect([for (final entry in doc.orderOf(root, field: 'books')) doc.valueOf(entry.id, field: 'author')], ['later']);
   });
 
   test('a model the change removed from an object field comes back only '
@@ -155,11 +184,19 @@ void main() {
     final title = at(5);
     final titled = [
       ...start,
-      NodeCreateOp(title, NodePlace(one, 'title', ''), const {'text': 'T'}),
+      NodeCreateOp(
+        title,
+        place: NodePlace(one, field: 'title', key: ''),
+        values: const {'text': 'T'},
+      ),
     ];
-    final change = [NodeRemoveOp(at(10), title)];
+    final change = [NodeRemoveOp(at(10), node: title)];
     final other = [
-      NodeCreateOp(at(20), NodePlace(one, 'title', ''), const {'text': 'Other'}),
+      NodeCreateOp(
+        at(20),
+        place: NodePlace(one, field: 'title', key: ''),
+        values: const {'text': 'Other'},
+      ),
     ];
 
     // Act
@@ -167,30 +204,45 @@ void main() {
     final kept = reverted(before: titled, after: [...titled, ...change], current: [...titled, ...change, ...other]);
 
     // Assert
-    expect(back.valueOf(back.slotOf(one, 'title')!, 'text'), 'T');
-    expect(kept.valueOf(kept.slotOf(one, 'title')!, 'text'), 'Other');
+    expect(back.valueOf(back.slotOf(one, field: 'title')!, field: 'text'), 'T');
+    expect(kept.valueOf(kept.slotOf(one, field: 'title')!, field: 'text'), 'Other');
   });
 
   test('a revert of the creation of a file another writer created at once keeps the model of an object field both '
       'created, and takes back only what the change wrote in it', () {
     // Arrange
-    NodeCreateOp addressed(OdbClock clock, Map<String, String> fields) {
+    NodeCreateOp addressed(OdbClock clock, {required Map<String, String> fields}) {
       final id = clock.next();
-      return NodeCreateOp(id, null, const {}, [NodeCreateOp(clock.next(), NodePlace(id, 'address', ''), fields)]);
+      return NodeCreateOp(
+        id,
+        place: null,
+        values: const {},
+        inner: [
+          NodeCreateOp(
+            clock.next(),
+            place: NodePlace(id, field: 'address', key: ''),
+            values: fields,
+          ),
+        ],
+      );
     }
 
     final ana = OdbClock('ana', now: () => 1000);
     final ray = OdbClock('ray', now: () => 1001);
-    final change = anchoredCreation(addressed(ana, const {'street': 'Main', 'city': 'Paris'}), last: null, clock: ana);
-    final other = anchoredCreation(addressed(ray, const {'street': 'High'}), last: null, clock: ray);
-    final address = OdbStampAnchor.within(OdbStampAnchor.after(null), 'address');
+    final change = anchoredCreation(
+      addressed(ana, fields: const {'street': 'Main', 'city': 'Paris'}),
+      last: null,
+      clock: ana,
+    );
+    final other = anchoredCreation(addressed(ray, fields: const {'street': 'High'}), last: null, clock: ray);
+    final address = OdbStampAnchor.within(OdbStampAnchor.after(null), field: 'address');
 
     // Act
     final doc = reverted(before: const [], after: change, current: [...change, ...other]);
 
     // Assert
-    expect(doc.slotOf(doc.root!, 'address'), address);
-    expect(doc.valueOf(address, 'street'), 'High');
-    expect(doc.valueOf(address, 'city'), isNull);
+    expect(doc.slotOf(doc.root!, field: 'address'), address);
+    expect(doc.valueOf(address, field: 'street'), 'High');
+    expect(doc.valueOf(address, field: 'city'), isNull);
   });
 }

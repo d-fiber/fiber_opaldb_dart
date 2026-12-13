@@ -38,7 +38,7 @@ import 'package:path/path.dart' as p;
 @internal
 final class GitUnmerged {
   /// The [stage] of [path], whose bytes are the blob [blob].
-  const GitUnmerged(this.path, this.stage, this.blob);
+  const GitUnmerged(this.path, {required this.stage, required this.blob});
 
   /// The path, relative to the folder asked about.
   final String path;
@@ -76,7 +76,7 @@ String? gitFolderOf(String folder) {
 /// The paths git holds in conflict inside [folder], relative to it.
 @internal
 Future<List<GitUnmerged>> unmergedIn(String folder) async {
-  final listed = await runGit(folder, ['ls-files', '-u', '-z', '--', '.']);
+  final listed = await runGit(folder, arguments: ['ls-files', '-u', '-z', '--', '.']);
   return [
     for (final line in listed.split('\u0000'))
       if (line.split('\t') case [
@@ -85,15 +85,15 @@ Future<List<GitUnmerged>> unmergedIn(String folder) async {
       ] when head.split(' ').length == 3)
         GitUnmerged(
           p.joinAll(p.posix.split(path)),
-          int.parse(head.split(' ')[2]),
-          head.split(' ')[1],
+          stage: int.parse(head.split(' ')[2]),
+          blob: head.split(' ')[1],
         ),
   ];
 }
 
 /// The bytes of the blob [blob] of the repository holding [folder].
 @internal
-Future<Uint8List> gitBlob(String folder, String blob) async {
+Future<Uint8List> gitBlob(String folder, {required String blob}) async {
   final result = await Process.run(
     'git',
     ['cat-file', 'blob', blob],
@@ -110,8 +110,8 @@ Future<Uint8List> gitBlob(String folder, String blob) async {
 /// the commit [commit], by its path relative to [folder]: none when the
 /// commit holds no such folder.
 @internal
-Future<Map<String, String>> gitBlobsAt(String folder, String commit, String path) async {
-  final listed = await runGit(folder, ['ls-tree', '-r', '-z', commit, '--', '$path/']);
+Future<Map<String, String>> gitBlobsAt(String folder, {required String commit, required String path}) async {
+  final listed = await runGit(folder, arguments: ['ls-tree', '-r', '-z', commit, '--', '$path/']);
   return {
     for (final line in listed.split('\u0000'))
       if (line.split('\t') case [final head, final name] when head.split(' ').length == 3)
@@ -125,7 +125,7 @@ Future<Map<String, String>> gitBlobsAt(String folder, String commit, String path
 ///
 /// Throws a [ProcessException] when git cannot be run or fails.
 @internal
-Future<List<String>> gitObjects(String folder, List<String> lines) async {
+Future<List<String>> gitObjects(String folder, {required List<String> lines}) async {
   if (lines.isEmpty) return const [];
   final process = await Process.start('git', ['cat-file', '--batch-check'], workingDirectory: folder);
   final printed = process.stdout.transform(utf8.decoder).join();
@@ -141,7 +141,7 @@ Future<List<String>> gitObjects(String folder, List<String> lines) async {
 ///
 /// Throws a [ProcessException] when git cannot be run or fails.
 @internal
-Future<String> runGit(String folder, List<String> arguments) async {
+Future<String> runGit(String folder, {required List<String> arguments}) async {
   final result = await Process.run('git', arguments, workingDirectory: folder);
   if (result.exitCode != 0) {
     throw ProcessException('git', arguments, '${result.stderr}', result.exitCode);

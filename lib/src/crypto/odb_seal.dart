@@ -63,7 +63,7 @@ final class OdbKeyPair {
   /// Throws a [FormatException] when [privateKey] is not 32 bytes of
   /// base64url.
   factory OdbKeyPair.of(String privateKey) => OdbKeyPair(
-    publicKey: _encoded(_publicOf(_key(privateKey, 'private key'))),
+    publicKey: _encoded(_publicOf(_key(privateKey, what: 'private key'))),
     privateKey: privateKey,
   );
 
@@ -110,10 +110,10 @@ String sealText(
   required String publicKey,
   required String binding,
 }) {
-  final recipient = _key(publicKey, 'public key');
+  final recipient = _key(publicKey, what: 'public key');
   final ephemeral = _randomBytes(_keyLength);
   final ephemeralPublic = _publicOf(ephemeral);
-  final key = _sharedKey(ephemeral, recipient, ephemeralPublic, recipient);
+  final key = _sharedKey(ephemeral, peer: recipient, ephemeralPublic: ephemeralPublic, recipientPublic: recipient);
   if (key == null) {
     throw const FormatException('The public key gives no shared secret.');
   }
@@ -144,7 +144,7 @@ String openText(
   final List<int> private;
   try {
     bytes = _decoded(sealed.substring(sealedPrefix.length));
-    private = _key(privateKey, 'private key');
+    private = _key(privateKey, what: 'private key');
   } on FormatException {
     throw refusal;
   }
@@ -154,9 +154,9 @@ String openText(
   final body = bytes.sublist(_keyLength + _nonceLength);
   final key = _sharedKey(
     private,
-    ephemeralPublic,
-    ephemeralPublic,
-    _publicOf(private),
+    peer: ephemeralPublic,
+    ephemeralPublic: ephemeralPublic,
+    recipientPublic: _publicOf(private),
   );
   if (key == null) throw refusal;
   try {
@@ -201,10 +201,10 @@ List<int> _randomBytes(int length) => [
 
 /// The public key of the X25519 [private] key: its product with the base
 /// point 9.
-List<int> _publicOf(List<int> private) => _x25519(private, [9, ...List<int>.filled(31, 0)]);
+List<int> _publicOf(List<int> private) => _x25519(private, public: [9, ...List<int>.filled(31, 0)]);
 
 /// The X25519 product of [private] and [public].
-List<int> _x25519(List<int> private, List<int> public) {
+List<int> _x25519(List<int> private, {required List<int> public}) {
   final secret = const DartX25519().sharedSecretSync(
     keyPairData: SimpleKeyPairData(
       private,
@@ -220,12 +220,12 @@ List<int> _x25519(List<int> private, List<int> public) {
 /// [ephemeralPublic] then [recipientPublic], or `null` when the X25519 secret
 /// is all zeros, which a bad public key gives.
 List<int>? _sharedKey(
-  List<int> private,
-  List<int> peer,
-  List<int> ephemeralPublic,
-  List<int> recipientPublic,
-) {
-  final secret = _x25519(private, peer);
+  List<int> private, {
+  required List<int> peer,
+  required List<int> ephemeralPublic,
+  required List<int> recipientPublic,
+}) {
+  final secret = _x25519(private, public: peer);
   if (secret.every((byte) => byte == 0)) return null;
   final extracted = hashes.Hmac(
     hashes.sha256,
@@ -246,10 +246,10 @@ List<int>? _sharedKey(
 /// hexOfKey(OdbKeyPair.generate().publicKey); // 64 digits of 0-9 and a-f
 /// ```
 @internal
-String hexOfKey(String publicKey) => hexOf(_key(publicKey, 'public key'));
+String hexOfKey(String publicKey) => hexOf(_key(publicKey, what: 'public key'));
 
 /// The 32 bytes of the key [text], named [what] in the error.
-List<int> _key(String text, String what) {
+List<int> _key(String text, {required String what}) {
   final Uint8List bytes;
   try {
     bytes = _decoded(text);

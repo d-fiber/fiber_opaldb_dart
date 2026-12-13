@@ -64,26 +64,36 @@ List<NodeOp> anchoredCreation(
 }) {
   final anchor = OdbStampAnchor.after(last?.stamp);
   final sets = <NodeOp>[];
-  NodeCreateOp anchored(NodeCreateOp node, OdbStamp id, NodePlace? place) {
+  NodeCreateOp anchored(NodeCreateOp node, {required OdbStamp id, required NodePlace? place}) {
     for (final MapEntry(:key, :value) in node.values.entries) {
-      sets.add(NodeSetOp(clock.next(), id, key, value));
+      sets.add(NodeSetOp(clock.next(), node: id, field: key, value: value));
     }
-    return NodeCreateOp(id, place, const {}, [
-      for (final inner in node.inner)
-        switch (inner.place) {
-          final held? when held.key.isEmpty => anchored(
-            inner,
-            OdbStampAnchor.within(id, held.field),
-            NodePlace(id, held.field, ''),
-          ),
-          final held? => NodeCreateOp(inner.stamp, NodePlace(id, held.field, held.key), inner.values, inner.inner),
-          null => inner,
-        },
-    ]);
+    return NodeCreateOp(
+      id,
+      place: place,
+      values: const {},
+      inner: [
+        for (final inner in node.inner)
+          switch (inner.place) {
+            final held? when held.key.isEmpty => anchored(
+              inner,
+              id: OdbStampAnchor.within(id, field: held.field),
+              place: NodePlace(id, field: held.field, key: ''),
+            ),
+            final held? => NodeCreateOp(
+              inner.stamp,
+              place: NodePlace(id, field: held.field, key: held.key),
+              values: inner.values,
+              inner: inner.inner,
+            ),
+            null => inner,
+          },
+      ],
+    );
   }
 
-  final root = anchored(created, anchor, null);
-  return [root, ...sets, NodeRootOp(clock.next(), anchor)];
+  final root = anchored(created, id: anchor, place: null);
+  return [root, ...sets, NodeRootOp(clock.next(), root: anchor)];
 }
 
 /// The anchors: the ids of the roots that [anchoredCreation] makes.
@@ -95,8 +105,8 @@ extension OdbStampAnchor on OdbStamp {
   /// The anchor of the root created after the root write [last], or as the
   /// first root when it is `null`.
   static OdbStamp after(OdbStamp? last) => switch (last) {
-    null => const OdbStamp(0, 0, '~'),
-    final last => OdbStamp(last.wall, last.counter, '~${last.replica}'),
+    null => const OdbStamp(0, counter: 0, replica: '~'),
+    final last => OdbStamp(last.wall, counter: last.counter, replica: '~${last.replica}'),
   };
 
   /// The anchor of the model the field [field] of the anchored node
@@ -104,8 +114,8 @@ extension OdbStampAnchor on OdbStamp {
   /// two fields, or two depths, never share one.
   ///
   /// ```dart
-  /// OdbStampAnchor.within(const OdbStamp(0, 0, '~'), 'address'); // 0:0:~/address
+  /// OdbStampAnchor.within(const OdbStamp(0, counter: 0, replica: '~'), field: 'address'); // 0:0:~/address
   /// ```
-  static OdbStamp within(OdbStamp parent, String field) =>
-      OdbStamp(parent.wall, parent.counter, '${parent.replica}/$field');
+  static OdbStamp within(OdbStamp parent, {required String field}) =>
+      OdbStamp(parent.wall, counter: parent.counter, replica: '${parent.replica}/$field');
 }

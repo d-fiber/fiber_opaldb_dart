@@ -137,10 +137,12 @@ final class ListPieces<E> {
 
   /// Adds a piece of the [length] entries of the document from [start] at
   /// the end.
-  void addTaken({required int start, required int length}) => _insert(_starts.length, start, null, length);
+  void addTaken({required int start, required int length}) =>
+      _insert(_starts.length, start: start, entries: null, count: length);
 
   /// Inserts a piece of [entries], added here, at the piece [at].
-  void insertAdded(List<E> entries, {required int at}) => _insert(at, addedHere, entries, entries.length);
+  void insertAdded(List<E> entries, {required int at}) =>
+      _insert(at, start: addedHere, entries: entries, count: entries.length);
 
   /// Inserts [entry] at [offset] of the piece [piece] of entries added here.
   void insertInto(int piece, {required int offset, required E entry}) {
@@ -191,7 +193,7 @@ final class ListPieces<E> {
 
   /// Inserts at [piece] a piece of [count] entries from [start], [entries]
   /// for a piece added here.
-  void _insert(int piece, int start, List<E>? entries, int count) {
+  void _insert(int piece, {required int start, required List<E>? entries, required int count}) {
     _starts.insert(piece, start);
     _lengths.insert(piece, count);
     _entries.insert(piece, entries);

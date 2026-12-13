@@ -81,8 +81,8 @@ final class FileOdb<T> {
   /// throwing: a part of keys refuses there a key that another one spells
   /// otherwise.
   FileOdb(
-    this.folder,
-    this.path, {
+    this.folder, {
+    required this.path,
     required T Function(XmlElement element) read,
     required XmlElement Function(T model) write,
     required T Function() empty,
@@ -177,7 +177,7 @@ final class FileOdb<T> {
   var _isFollowed = false;
 
   /// The watch behind [stream].
-  late final _watch = _root.watchOf<T>(() => stampNow, getSync);
+  late final _watch = _root.watchOf<T>(() => stampNow, build: getSync);
 
   /// Lets go of the view read last and of the live models handed out,
   /// which the tree calls once it is closed.
@@ -216,7 +216,7 @@ final class FileOdb<T> {
     late final T model;
     return model = _copy(
       open: true,
-      onEdited: () => _root.autosave.edited(model as Object, () => save(model)),
+      onEdited: () => _root.autosave.edited(model as Object, save: () => save(model)),
     );
   }
 
@@ -235,7 +235,7 @@ final class FileOdb<T> {
   /// [onEdited] at each next change, a model the caller built and set
   /// included.
   @internal
-  void own(T model, void Function() onEdited) {
+  void own(T model, {required void Function() onEdited}) {
     if (model != null) _onEditedOf[model as Object] = onEdited;
   }
 
@@ -323,7 +323,7 @@ final class FileOdb<T> {
     final version = _root.storedVersion;
     final text = version == 0 ? written : written.replaceFirst('?>\n', '?>\n<?opaldb schema="$version"?>\n');
     target.parent.createSync(recursive: true);
-    writeFileAtomically(target, text);
+    writeFileAtomically(target, text: text);
     await exportAssets(_store, docPath: docPath, folder: assets ?? p.join(target.parent.path, 'assets'));
   }
 
@@ -438,7 +438,7 @@ final class FileOdb<T> {
     _store.refresh();
     final doc = _store.doc(docPath);
     if (_codec case final codec?) {
-      _store.know(docPath, codec.reached);
+      _store.know(docPath, reached: codec.reached);
     }
     if (!doc.exists) {
       _view = null;
@@ -454,7 +454,7 @@ final class FileOdb<T> {
     } on OdbReadError catch (error) {
       throw OdbReadError('$path: ${error.message}');
     }
-    _view = _HeldView(view, doc, doc.length);
+    _view = _HeldView(view, doc: doc, length: doc.length);
     return view;
   }
 
@@ -466,7 +466,7 @@ final class FileOdb<T> {
     _store.refresh();
     final doc = _store.doc(docPath);
     final root = doc.root;
-    final text = root == null ? null : doc.valueOf(root, '');
+    final text = root == null ? null : doc.valueOf(root, field: '');
     if (text is! String) return _empty();
     try {
       return _read(XmlDocument.parse(xmlLineEnds(text)).rootElement);
@@ -548,7 +548,7 @@ final class FileOdb<T> {
     var isForeign = false;
     if (model == null) {
       if (!doc.exists) return null;
-      ops = [NodeRootOp(store.clock.next(), null)];
+      ops = [NodeRootOp(store.clock.next(), root: null)];
     } else {
       _seals.seal(model);
       final view = _viewOf[model as Object];
@@ -557,23 +557,27 @@ final class FileOdb<T> {
       if (view == null || !doc.exists || codec == null) {
         final created = codec == null
             ? [
-                NodeCreateOp(store.clock.next(), null, {
-                  '': _write(
-                    model,
-                  ).toXmlString(entityMapping: odbEntityMapping),
-                }),
+                NodeCreateOp(
+                  store.clock.next(),
+                  place: null,
+                  values: {
+                    '': _write(
+                      model,
+                    ).toXmlString(entityMapping: odbEntityMapping),
+                  },
+                ),
               ]
-            : codec.flatten(model, store.clock);
+            : codec.flatten(model, clock: store.clock);
         ops = anchoredCreation(
           created.single as NodeCreateOp,
           last: doc.rootOp,
           clock: store.clock,
         );
       } else {
-        ops = codec.diff(view, model, store.clock);
+        ops = codec.diff(view, model: model, clock: store.clock);
       }
     }
-    return FileChange._(model, ops, isForeign: isForeign);
+    return FileChange._(model, ops: ops, isForeign: isForeign);
   }
 
   /// Writes the operations of [change] to the journal of this writer, and
@@ -591,13 +595,13 @@ final class FileOdb<T> {
         _store.shareAsset(asset.sha256);
       }
     }
-    _store.append(docPath, change._takeOps());
+    _store.append(docPath, ops: change._takeOps());
     final after = _viewNow();
     if (model != null && after != null && codec != null) {
       if (change._isForeign) {
-        _refresh(model as Object, after);
+        _refresh(model as Object, view: after);
       } else {
-        codec.rebase(model as Object, after, onEdited: _onEditedOf[model]);
+        codec.rebase(model as Object, view: after, onEdited: _onEditedOf[model]);
         _viewOf[model] = after;
         _readAt[model] = stampNow;
       }
@@ -631,7 +635,7 @@ final class FileOdb<T> {
       if (view == null || identical(view, now) || !codec.isClean(model)) {
         continue;
       }
-      _refresh(model, now);
+      _refresh(model, view: now);
     }
   }
 
@@ -646,15 +650,15 @@ final class FileOdb<T> {
     if (now == null) return;
     for (final model in _live.alive) {
       if (_viewOf[model] == null) continue;
-      _refresh(model, now);
+      _refresh(model, view: now);
     }
   }
 
   /// Makes [model], which holds no change unsaved, a model read from
   /// [view] in place, its sealed fields opened again and its stamp the one of the
   /// file now.
-  void _refresh(Object model, NodeView<Object> view) {
-    _codec!.refresh(model, view, onEdited: _onEditedOf[model]);
+  void _refresh(Object model, {required NodeView<Object> view}) {
+    _codec!.refresh(model, view: view, onEdited: _onEditedOf[model]);
     _seals.open(model as T);
     _viewOf[model] = view;
     _readAt[model] = stampNow;
@@ -667,7 +671,7 @@ final class FileOdb<T> {
     if (!_isFollowed) {
       _isFollowed = true;
       _root
-        ..onReceived(docPath, _refreshLive)
+        ..onReceived(docPath, refresh: _refreshLive)
         ..onRolledBack(_rereadLive);
     }
     _live.add(model);
@@ -684,7 +688,7 @@ final class FileOdb<T> {
     final written = _rendered(model);
     final missing = _rendered(empty);
     if (written == null || missing == null) return written == missing;
-    return sameBytes(written, missing);
+    return sameBytes(written, second: missing);
   }
 
   /// The XML [model] writes, or `null` for a model that misses a required
@@ -708,7 +712,7 @@ final class FileOdb<T> {
 /// exactly when the file changed.
 final class _HeldView {
   /// The view [view] built from [doc] when it held [length] operations.
-  const _HeldView(this.view, this.doc, this.length);
+  const _HeldView(this.view, {required this.doc, required this.length});
 
   /// The view built.
   final NodeView<Object> view;

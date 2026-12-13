@@ -41,12 +41,12 @@ import '../doc/doc_shape.dart';
 /// nests deeper than the kinds a model holds.
 ///
 /// ```dart
-/// shapeOf(bookType).fields; // [ShapeValue('author'), ShapeObject('title', ...)]
+/// shapeOf(bookType).fields; // [ShapeValue('author'), ShapeObject('title', shape: ...)]
 /// ```
 NodeShape shapeOf(OdbModelKind<Object> kind) {
   final type = kind.asType;
   if (type == null) return entryValueShape;
-  return _shapes[type] ??= _shapeOf(type, {});
+  return _shapes[type] ??= _shapeOf(type, path: {});
 }
 
 /// The shape that reads the one value a node holds under the empty name:
@@ -59,11 +59,11 @@ final _shapes = Expando<NodeShape>('shapes');
 
 /// The shape of [type], [path] holding the types it lies in, a type met
 /// again on the path being read by [NodeShape.empty].
-NodeShape _shapeOf(OdbModelType<Object> type, Set<OdbModelType<Object>> path) {
+NodeShape _shapeOf(OdbModelType<Object> type, {required Set<OdbModelType<Object>> path}) {
   if (!path.add(type)) return NodeShape.empty;
   final fields = <ShapeField>[
     for (final field in type.fields)
-      if (_fieldOf(field, path) case final shaped?) shaped,
+      if (_fieldOf(field, path: path) case final shaped?) shaped,
   ];
   path.remove(type);
   return NodeShape(fields);
@@ -71,16 +71,16 @@ NodeShape _shapeOf(OdbModelType<Object> type, Set<OdbModelType<Object>> path) {
 
 /// The field of a shape that reads [field], or `null` for a list or a map,
 /// which a view reads by windows or by keys.
-ShapeField? _fieldOf(OdbField<Object> field, Set<OdbModelType<Object>> path) => switch (field) {
+ShapeField? _fieldOf(OdbField<Object> field, {required Set<OdbModelType<Object>> path}) => switch (field) {
   OdbValueField(:final storedName) => ShapeValue(storedName),
   OdbObjectField(:final storedName, isSealed: true) => ShapeValue(
     storedName,
   ),
   OdbObjectField(:final storedName, :final kind) => ShapeObject(
     storedName,
-    switch (kind.asType) {
+    shape: switch (kind.asType) {
       null => entryValueShape,
-      final held => _shapeOf(held, path),
+      final held => _shapeOf(held, path: path),
     },
   ),
   _ => null,

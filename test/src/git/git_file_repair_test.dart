@@ -47,7 +47,7 @@ List<String> titlesOf(Library library) => [
     for (final entry in library.bookstore.getSync().books) entry.title.value.text.value,
 ]..sort();
 
-Future<void> add(Library library, String title) async {
+Future<void> add(Library library, {required String title}) async {
   await (library.bookstore.exists
       ? library.bookstore.update((store) => store.books.addModel(book(title)))
       : library.bookstore.save(Bookstore()..books.addModel(book(title))));
@@ -69,7 +69,7 @@ void main() {
 
   String fileOf(GitClone clone) => p.join(clone.path, 'shop.library');
 
-  Future<Library> open(GitClone clone, OdbWriter writer) async {
+  Future<Library> open(GitClone clone, {required OdbWriter writer}) async {
     final path = fileOf(clone);
     if (!File(path).existsSync()) File(path).createSync(recursive: true);
     final library = Library();
@@ -83,17 +83,17 @@ void main() {
   test('resolves the conflict of a clone that merged the file without merge=union, keeping both sides', () async {
     // Arrange
     final a = sandbox.clone('a');
-    final first = await open(a, ana);
-    await add(first, 'one');
+    final first = await open(a, writer: ana);
+    await add(first, title: 'one');
     a.sync('one');
     final b = sandbox.clone('b');
     File(p.join(b.path, '.git', 'info', 'attributes'))
       ..parent.createSync(recursive: true)
       ..writeAsStringSync('/shop.library merge -text\n');
-    final second = await open(b, ray);
-    await add(first, 'ana');
+    final second = await open(b, writer: ray);
+    await add(first, title: 'ana');
     a.sync('ana');
-    await add(second, 'ray');
+    await add(second, title: 'ray');
     b
       ..commitAll('ray')
       ..git(['pull', '--quiet', '--no-rebase', '--no-edit'], isChecked: false);
@@ -119,13 +119,13 @@ void main() {
   test('changes nothing on a plain revert of an older commit, which git merges by union', () async {
     // Arrange
     final a = sandbox.clone('a');
-    final library = await open(a, ana);
-    await add(library, 'one');
+    final library = await open(a, writer: ana);
+    await add(library, title: 'one');
     a.commitAll('one');
-    await add(library, 'two');
+    await add(library, title: 'two');
     a.commitAll('two');
     final two = commitOf(a);
-    await add(library, 'three');
+    await add(library, title: 'three');
     a.commitAll('three');
     final before = File(fileOf(a)).readAsStringSync();
 
@@ -141,22 +141,22 @@ void main() {
   test('finishes git revert --no-commit of an older commit, the tree open, and another clone follows', () async {
     // Arrange
     final a = sandbox.clone('a');
-    final library = await open(a, ana);
-    await add(library, 'one');
+    final library = await open(a, writer: ana);
+    await add(library, title: 'one');
     a.commitAll('one');
-    await add(library, 'two');
+    await add(library, title: 'two');
     await library.bookstore.update((store) => store.books.first.author.set('changed'));
     await library.flush();
     a.commitAll('two');
     final two = commitOf(a);
-    await add(library, 'three');
+    await add(library, title: 'three');
     a.sync('three');
     final b = sandbox.clone('b');
-    final other = await open(b, ray);
+    final other = await open(b, writer: ray);
 
     // Act
     a.git(['revert', '--no-commit', two]);
-    await add(library, 'four');
+    await add(library, title: 'four');
     final repair = await OdbRepair.run(fileOf(a));
     a
       ..git(['commit', '--quiet', '--no-edit'])
@@ -175,10 +175,10 @@ void main() {
   test('finishes git revert --no-commit of the last commit, whose lines git took out', () async {
     // Arrange
     final a = sandbox.clone('a');
-    final library = await open(a, ana);
-    await add(library, 'one');
+    final library = await open(a, writer: ana);
+    await add(library, title: 'one');
     a.commitAll('one');
-    await add(library, 'two');
+    await add(library, title: 'two');
     a.commitAll('two');
     final two = commitOf(a);
 
@@ -196,8 +196,8 @@ void main() {
   test('takes out torn lines and committed marks of a conflict, keeping a line of a later version', () async {
     // Arrange
     final a = sandbox.clone('a');
-    final library = await open(a, ana);
-    await add(library, 'one');
+    final library = await open(a, writer: ana);
+    await add(library, title: 'one');
     final later = TreeFile.lineOf(['z9', 'later']);
     File(
       fileOf(a),

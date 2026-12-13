@@ -50,10 +50,10 @@ import 'position_numbers.dart';
 /// whose numbers follow each other.
 ///
 /// ```dart
-/// OdbPositions.between(null, null); // 'a0'
-/// OdbPositions.between('a0', null); // 'a1'
-/// OdbPositions.between(null, 'a0'); // 'Zz'
-/// OdbPositions.between('a0', 'a1'); // 'a0V'
+/// OdbPositions.between(null, after: null); // 'a0'
+/// OdbPositions.between('a0', after: null); // 'a1'
+/// OdbPositions.between(null, after: 'a0'); // 'Zz'
+/// OdbPositions.between('a0', after: 'a1'); // 'a0V'
 /// ```
 abstract final class OdbPositions {
   /// The digits, in sorting order.
@@ -67,28 +67,28 @@ abstract final class OdbPositions {
   ///
   /// Throws an [ArgumentError] when [before] is not before [after], or when
   /// one is no key.
-  static String between(String? before, String? after) {
-    _checkNeighbours(before, after);
+  static String between(String? before, {required String? after}) {
+    _checkNeighbours(before, after: after);
     if (before == null) {
       if (after == null) return 'a0';
       final whole = PositionNumbers.wholeOf(after);
       final fraction = after.substring(whole.length);
-      if (whole == PositionNumbers.smallest) return whole + PositionNumbers.middle('', fraction);
+      if (whole == PositionNumbers.smallest) return whole + PositionNumbers.middle('', high: fraction);
       if (fraction.isNotEmpty) return whole;
       return PositionNumbers.previous(whole)!;
     }
     final whole = PositionNumbers.wholeOf(before);
     final fraction = before.substring(whole.length);
     if (after == null) {
-      return PositionNumbers.next(whole) ?? whole + PositionNumbers.middle(fraction, null);
+      return PositionNumbers.next(whole) ?? whole + PositionNumbers.middle(fraction, high: null);
     }
     final afterWhole = PositionNumbers.wholeOf(after);
     if (whole == afterWhole) {
-      return whole + PositionNumbers.middle(fraction, after.substring(afterWhole.length));
+      return whole + PositionNumbers.middle(fraction, high: after.substring(afterWhole.length));
     }
     final next = PositionNumbers.next(whole);
     if (next != null && next.compareTo(after) < 0) return next;
-    return whole + PositionNumbers.middle(fraction, null);
+    return whole + PositionNumbers.middle(fraction, high: null);
   }
 
   /// [count] keys in order strictly between [before] and [after], for the
@@ -122,18 +122,18 @@ abstract final class OdbPositions {
   /// Gives no key for a [count] of zero.
   ///
   /// ```dart
-  /// OdbPositions.run('a0', 'a1', 2, 'kQ3f9xYv2LmA0pZc7rT1sw');
+  /// OdbPositions.run('a0', after: 'a1', count: 2, writer: 'kQ3f9xYv2LmA0pZc7rT1sw');
   /// // ['a0V4xMba0V', 'a0V4xMba1V'], 4xMb being the tag of the writer
-  /// OdbPositions.run('a0V4xMba1V', 'a1', 1, 'kQ3f9xYv2LmA0pZc7rT1sw');
+  /// OdbPositions.run('a0V4xMba1V', after: 'a1', count: 1, writer: 'kQ3f9xYv2LmA0pZc7rT1sw');
   /// // ['a0V4xMba2V'], the chain carried on
   /// ```
   static List<String> run(
-    String? before,
-    String? after,
-    int count,
-    String writer,
-  ) {
-    _checkNeighbours(before, after);
+    String? before, {
+    required String? after,
+    required int count,
+    required String writer,
+  }) {
+    _checkNeighbours(before, after: after);
     if (count == 0) return [];
     final tag = PositionChain.tagOf(writer);
     if (before != null) {
@@ -165,9 +165,9 @@ abstract final class OdbPositions {
         }
       }
     }
-    var prefix = between(before, after);
+    var prefix = between(before, after: after);
     while (after != null && after.startsWith(prefix)) {
-      prefix = between(prefix, after);
+      prefix = between(prefix, after: after);
     }
     return [
       for (var index = 0; index < count; index++) '$prefix$tag${nth(index)}V',
@@ -176,7 +176,7 @@ abstract final class OdbPositions {
 
   /// Throws an [ArgumentError] when [before] or [after] is no key, or when
   /// [before] is not before [after].
-  static void _checkNeighbours(String? before, String? after) {
+  static void _checkNeighbours(String? before, {required String? after}) {
     for (final key in [?before, ?after]) {
       if (!isValid(key)) throw ArgumentError.value(key, 'key', 'is no key');
     }

@@ -53,8 +53,8 @@ part 'knowledge_records.dart';
 /// here is a case every reader must take.
 ///
 /// ```dart
-/// OpRecord('bookstore.xml', op).writeTo(out, tables);
-/// switch (JournalRecord.read(input, tables, source: 'a.1.log')) {
+/// OpRecord('bookstore.xml', op: op).writeTo(out, tables: tables);
+/// switch (JournalRecord.read(input, tables: tables, source: 'a.1.log')) {
 ///   case OpRecord(:final path, :final op): ...
 ///   case KnownRecord(:final known): ...
 ///   ...
@@ -70,21 +70,21 @@ sealed class JournalRecord {
   ///
   /// Throws a [FormatException] for bytes that are no record.
   static JournalRecord read(
-    NodeReader input,
-    JournalTables tables, {
+    NodeReader input, {
+    required JournalTables tables,
     required String source,
   }) {
     final kind = input.byte();
     return switch (kind) {
       OpRecord.tag => OpRecord(
-        _readPath(input, tables),
-        NodeOp.read(input, tables.writers),
+        _readPath(input, tables: tables),
+        op: NodeOp.read(input, writers: tables.writers),
       ),
       PageRecord.tag || PageRecord.deflatedTag => PageRecord(
-        _readPath(input, tables),
-        NodePage.readFrom(
+        _readPath(input, tables: tables),
+        page: NodePage.readFrom(
           input,
-          tables.writers,
+          writers: tables.writers,
           isDeflated: kind == PageRecord.deflatedTag,
         )..source = source,
       ),
@@ -92,10 +92,10 @@ sealed class JournalRecord {
       TrashRecord.tag => TrashRecord(readKnown(input)),
       WritersRecord.tag => WritersRecord(_readWriters(input)),
       HeadRecord.tag => HeadRecord.readBody(input),
-      BatchRecord.tag => BatchRecord(input.uint(), input.u32()),
+      BatchRecord.tag => BatchRecord(input.uint(), crc: input.u32()),
       BatchRecord.wholeTag => BatchRecord(
         input.uint(),
-        input.u32(),
+        crc: input.u32(),
         isWhole: true,
       ),
       _ => throw const FormatException('No record'),
@@ -107,16 +107,16 @@ sealed class JournalRecord {
 
   /// Writes this record, framed, to [out], whose writers and paths [tables]
   /// names.
-  void writeTo(NodeWriter out, JournalTables tables) => out.framed((out) {
+  void writeTo(NodeWriter out, {required JournalTables tables}) => out.framed((out) {
     out.byte(kind);
-    _writeBody(out, tables);
+    _writeBody(out, tables: tables);
   });
 
   /// Writes what this record holds after its kind.
-  void _writeBody(NodeWriter out, JournalTables tables);
+  void _writeBody(NodeWriter out, {required JournalTables tables});
 
   /// Writes [known], a stamp by writer, as texts.
-  static void writeKnown(NodeWriter out, Map<String, OdbStamp> known) {
+  static void writeKnown(NodeWriter out, {required Map<String, OdbStamp> known}) {
     out.uint(known.length);
     for (final MapEntry(key: writer, value: stamp) in known.entries) {
       out
@@ -135,13 +135,13 @@ sealed class JournalRecord {
 
   /// Writes [writers], what each knew when it last compacted.
   static void _writeWriters(
-    NodeWriter out,
-    Map<String, Map<String, OdbStamp>> writers,
-  ) {
+    NodeWriter out, {
+    required Map<String, Map<String, OdbStamp>> writers,
+  }) {
     out.uint(writers.length);
     for (final MapEntry(key: writer, value: known) in writers.entries) {
       out.text(writer);
-      writeKnown(out, known);
+      writeKnown(out, known: known);
     }
   }
 
@@ -156,7 +156,7 @@ sealed class JournalRecord {
   /// The path of a file of the tree [input] holds next.
   ///
   /// Throws a [FormatException] for a path outside the tree.
-  static String _readPath(NodeReader input, JournalTables tables) {
+  static String _readPath(NodeReader input, {required JournalTables tables}) {
     final path = tables.paths.read(input);
     if (!isStoredTreePath(path)) throw const FormatException('No path');
     return path;

@@ -68,10 +68,10 @@ void checkTreeKey(String key) {
 /// Throws an [ArgumentError] naming [key] and the key it meets.
 ///
 /// ```dart
-/// checkNewTreeKey('ray', ['ann']); // nothing
-/// checkNewTreeKey('Ray', ['ray']); // ArgumentError
+/// checkNewTreeKey('ray', existing: ['ann']); // nothing
+/// checkNewTreeKey('Ray', existing: ['ray']); // ArgumentError
 /// ```
-void checkNewTreeKey(String key, Iterable<String> existing) {
+void checkNewTreeKey(String key, {required Iterable<String> existing}) {
   final folded = foldTreeKey(key);
   for (final held in existing) {
     if (held != key && foldTreeKey(held) == folded) {

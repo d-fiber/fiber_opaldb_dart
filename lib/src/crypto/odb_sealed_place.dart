@@ -38,8 +38,8 @@ import '../fields/values/sealed_value.dart';
 final class OdbSealedPlace {
   /// The field [field] at [binding].
   const OdbSealedPlace(
-    this.field,
-    this.binding, {
+    this.field, {
+    required this.binding,
     required this.clear,
     required this.open,
   });

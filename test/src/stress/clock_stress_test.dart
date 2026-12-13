@@ -49,52 +49,58 @@ void main() {
   });
   tearDown(() => folder.deleteSync(recursive: true));
 
-  NodeStore storeOf(String replica) => NodeStore(folder.path, replica, now: () => now)..join();
+  NodeStore storeOf(String replica) => NodeStore(folder.path, replica: replica, now: () => now)..join();
 
   /// Creates a bookstore named [name] by [store], at the time [now] gives.
-  void create(NodeStore store, String name) {
+  void create(NodeStore store, {required String name}) {
     final ops = flattenNodes(
       $BookstoreOdb.odbType,
-      Bookstore()..name.set(name),
-      null,
-      store.clock,
+      model: Bookstore()..name.set(name),
+      place: null,
+      clock: store.clock,
     );
-    store.append('bookstore.xml', [
-      ...ops,
-      NodeRootOp(store.clock.next(), (ops.first as NodeCreateOp).id),
-    ]);
+    store.append(
+      'bookstore.xml',
+      ops: [
+        ...ops,
+        NodeRootOp(store.clock.next(), root: (ops.first as NodeCreateOp).id),
+      ],
+    );
   }
 
   /// Sets the name of the bookstore of [store] to [name].
-  void rename(NodeStore store, String name) {
+  void rename(NodeStore store, {required String name}) {
     final root = store.doc('bookstore.xml').root!;
-    store.append('bookstore.xml', [
-      NodeSetOp(store.clock.next(), root, 'name', name),
-    ]);
+    store.append(
+      'bookstore.xml',
+      ops: [
+        NodeSetOp(store.clock.next(), node: root, field: 'name', value: name),
+      ],
+    );
   }
 
   String? nameIn(NodeStore store) {
     final doc = store.doc('bookstore.xml');
-    return doc.valueOf(doc.root!, 'name') as String?;
+    return doc.valueOf(doc.root!, field: 'name') as String?;
   }
 
   test('a writer whose clock went back after a compaction dropped its latest '
       'write keeps what it writes next', () {
     // Arrange
     final ray = storeOf('ray');
-    create(ray, 'one');
+    create(ray, name: 'one');
     final ana = storeOf('ana')..refresh();
     now = start + 10;
     final root = ana.doc('bookstore.xml').root!;
-    ana.append('bookstore.xml', [NodeRemoveOp(ana.clock.next(), root)]);
+    ana.append('bookstore.xml', ops: [NodeRemoveOp(ana.clock.next(), node: root)]);
     now = start + 100;
-    rename(ray, 'two');
+    rename(ray, name: 'two');
     ray.compact();
 
     // Act
     now = start + 50;
     final again = storeOf('ray')..refresh();
-    create(again, 'four');
+    create(again, name: 'four');
 
     // Assert
     expect(nameIn(storeOf('ray')..refresh()), 'four');

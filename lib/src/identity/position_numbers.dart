@@ -33,7 +33,7 @@
 ///
 /// ```dart
 /// PositionNumbers.next('a0'); // 'a1'
-/// PositionNumbers.middle('', null); // 'V'
+/// PositionNumbers.middle('', high: null); // 'V'
 /// ```
 abstract final class PositionNumbers {
   /// The digits, in sorting order.
@@ -101,7 +101,7 @@ abstract final class PositionNumbers {
 
   /// The fraction between [low], `''` for none, and [high], `null` for
   /// one, neither ending in `0`.
-  static String middle(String low, String? high) {
+  static String middle(String low, {required String? high}) {
     if (high != null) {
       var common = 0;
       while (common < high.length && (common < low.length ? low[common] : '0') == high[common]) {
@@ -111,7 +111,7 @@ abstract final class PositionNumbers {
         return high.substring(0, common) +
             middle(
               common < low.length ? low.substring(common) : '',
-              high.substring(common),
+              high: high.substring(common),
             );
       }
     }
@@ -121,7 +121,7 @@ abstract final class PositionNumbers {
       return digits[(lowDigit + highDigit + 1) >> 1];
     }
     if (high != null && high.length > 1) return high[0];
-    return digits[lowDigit] + middle(low.isEmpty ? '' : low.substring(1), null);
+    return digits[lowDigit] + middle(low.isEmpty ? '' : low.substring(1), high: null);
   }
 
   /// [value] written in [width] of [digits], zeros first.

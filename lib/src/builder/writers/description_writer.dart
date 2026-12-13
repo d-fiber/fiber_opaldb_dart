@@ -115,7 +115,7 @@ void set(${name}Of? entry) => setModel(entry?.toModel());
 extension \$${name}OfList on ListOdb<$name> {
 void add(${name}Of entry) => addModel(entry.toModel());
 void addAll(Iterable<${name}Of> entries) => addAllModels([for (final entry in entries) entry.toModel()]);
-void insert(int index, ${name}Of entry) => insertModel(index, entry.toModel());
+void insert(int index, {required ${name}Of entry}) => insertModel(index, model: entry.toModel());
 void set(Iterable<${name}Of> entries) => setModels([for (final entry in entries) entry.toModel()]);
 }
 extension \$${name}OfMap<K> on MapOdb<K, $name> {

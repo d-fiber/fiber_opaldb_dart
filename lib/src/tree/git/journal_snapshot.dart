@@ -43,7 +43,7 @@ import 'snapshot_docs.dart';
 /// tree before and after a commit, or as the disk holds it.
 ///
 /// ```dart
-/// final before = await JournalSnapshot.atCommit('my.library', parent);
+/// final before = await JournalSnapshot.atCommit('my.library', commit: parent);
 /// before.read().doc('bookstore.xml').exists;
 /// ```
 @internal
@@ -62,11 +62,11 @@ final class JournalSnapshot {
   }
 
   /// The journals the commit [commit] holds for the tree in [folder].
-  static Future<JournalSnapshot> atCommit(String folder, String commit) async {
-    final blobs = await gitBlobsAt(folder, commit, '.nodes');
+  static Future<JournalSnapshot> atCommit(String folder, {required String commit}) async {
+    final blobs = await gitBlobsAt(folder, commit: commit, path: '.nodes');
     return JournalSnapshot({
       for (final MapEntry(key: path, value: blob) in blobs.entries)
-        if (JournalName.of(File(path)) != null) p.basename(path): await gitBlob(folder, blob),
+        if (JournalName.of(File(path)) != null) p.basename(path): await gitBlob(folder, blob: blob),
     });
   }
 
@@ -90,7 +90,7 @@ final class JournalSnapshot {
     for (final path in store.documentPaths) {
       docs[path] = store.doc(path)..nodes;
     }
-    return SnapshotDocs(docs, store.clock.latest);
+    return SnapshotDocs(docs, latest: store.clock.latest);
   });
 
   /// What [reading] gives of a store that writes nothing, over these
@@ -102,7 +102,7 @@ final class JournalSnapshot {
       for (final MapEntry(key: name, value: bytes) in journals.entries) {
         File(p.join(nodes.path, name)).writeAsBytesSync(bytes);
       }
-      return reading(NodeStore(folder.path, 'snapshot', packs: false));
+      return reading(NodeStore(folder.path, replica: 'snapshot', packs: false));
     } finally {
       folder.deleteSync(recursive: true);
     }

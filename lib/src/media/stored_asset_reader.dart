@@ -128,7 +128,7 @@ final class StoredAssetReader {
   /// Throws a [StateError] while the tree does not hold it yet.
   StoredAsset get _stored {
     final folder = this.folder;
-    final stored = folder == null ? null : StoredAsset.find(folder, sha256);
+    final stored = folder == null ? null : StoredAsset.find(folder, sha256: sha256);
     if (stored == null) {
       throw StateError(
         'The bytes of $name ($sha256) are not in this tree yet: fetch them '

@@ -52,7 +52,7 @@ abstract final class Closed {
 ''';
 
 final class BuildResult {
-  const BuildResult(this.errors, this.part);
+  const BuildResult(this.errors, {required this.part});
 
   final List<String> errors;
 
@@ -60,7 +60,7 @@ final class BuildResult {
 }
 
 final class BuildOutputs {
-  const BuildOutputs(this.errors, this.readerWriter);
+  const BuildOutputs(this.errors, {required this.readerWriter});
 
   final List<String> errors;
 
@@ -72,7 +72,7 @@ final class BuildOutputs {
   }
 }
 
-String treeLibrary(String name, String declarations) =>
+String treeLibrary(String name, {required String declarations}) =>
     '''
 import 'package:opaldb/opaldb.dart';
 
@@ -98,14 +98,14 @@ Future<BuildOutputs> buildAll(Map<String, String> sources) async {
       if (log.level >= Level.SEVERE) errors.add(log.message);
     },
   );
-  return BuildOutputs(errors, readerWriter);
+  return BuildOutputs(errors, readerWriter: readerWriter);
 }
 
 Future<BuildResult> build(String declarations) async {
   final outputs = await buildAll({
-    'probe|lib/model.dart': treeLibrary('model', declarations),
+    'probe|lib/model.dart': treeLibrary('model', declarations: declarations),
   });
-  return BuildResult(outputs.errors, outputs.of('probe|lib/model.g.dart'));
+  return BuildResult(outputs.errors, part: outputs.of('probe|lib/model.g.dart'));
 }
 
 const shopLibrary = '''
@@ -121,7 +121,7 @@ class Book {
 }
 ''';
 
-String deskTree(String name, String member) =>
+String deskTree(String name, {required String member}) =>
     '''
 import 'package:opaldb/opaldb.dart';
 
@@ -163,7 +163,7 @@ Matcher holds(String source) => predicate<String>(
 
 Future<List<String>> errorsOf(String declarations) async => (await build(declarations)).errors;
 
-Future<void> expectRefusal(String declarations, String sentence) async {
+Future<void> expectRefusal(String declarations, {required String sentence}) async {
   final errors = await errorsOf(declarations);
   expect(errors, isNotEmpty, reason: 'nothing refused $declarations');
   expect(errors.join('\n'), contains(sentence));
@@ -225,7 +225,7 @@ abstract interface class Probe {
   factory Probe() = $Probe;
   FileOdb<Holder?> get probe;
 }
-''', '`Holder.name` is a `StringOdb?`, which a read can not fill');
+''', sentence: '`Holder.name` is a `StringOdb?`, which a read can not fill');
     });
 
     test('refuses a value of a type it cannot write', () async {
@@ -242,7 +242,7 @@ abstract interface class Probe {
   FileOdb<Holder?> get probe;
 }
 ''',
-        '`Holder.when` holds `Object`, which opaldb writes neither as text nor as a model',
+        sentence: '`Holder.when` holds `Object`, which opaldb writes neither as text nor as a model',
       );
     });
 
@@ -260,7 +260,7 @@ abstract interface class Probe {
   factory Probe() = $Probe;
   FileOdb<Holder?> get probe;
 }
-''', '`Holder.point` is an attribute, written as text');
+''', sentence: '`Holder.point` is an attribute, written as text');
     });
 
     test('refuses a file as an attribute', () async {
@@ -275,7 +275,7 @@ abstract interface class Probe {
   factory Probe() = $Probe;
   FileOdb<Holder?> get probe;
 }
-''', '`Holder.cover` holds a file, which is no attribute');
+''', sentence: '`Holder.cover` holds a file, which is no attribute');
     });
 
     test('refuses a sealed file', () async {
@@ -290,7 +290,7 @@ abstract interface class Probe {
   factory Probe() = $Probe;
   FileOdb<Holder?> get probe;
 }
-''', '`Holder.cover` holds a file, which is not sealed');
+''', sentence: '`Holder.cover` holds a file, which is not sealed');
     });
 
     test('refuses nullable list entries', () async {
@@ -305,7 +305,7 @@ abstract interface class Probe {
   factory Probe() = $Probe;
   FileOdb<Holder?> get probe;
 }
-''', '`Holder.tags` holds `String?` entries');
+''', sentence: '`Holder.tags` holds `String?` entries');
     });
 
     test('refuses nullable map values', () async {
@@ -320,7 +320,7 @@ abstract interface class Probe {
   factory Probe() = $Probe;
   FileOdb<Holder?> get probe;
 }
-''', '`Holder.scores` holds `int?` entries');
+''', sentence: '`Holder.scores` holds `int?` entries');
     });
 
     test('refuses a map key that is not written as text', () async {
@@ -339,7 +339,7 @@ abstract interface class Probe {
   factory Probe() = $Probe;
   FileOdb<Holder?> get probe;
 }
-''', '`Holder.points` is keyed by `Point`: a key is a value written as text');
+''', sentence: '`Holder.points` is keyed by `Point`: a key is a value written as text');
       await expectRefusal(r'''
 class Holder {
   Holder();
@@ -351,7 +351,7 @@ abstract interface class Probe {
   factory Probe() = $Probe;
   FileOdb<Holder?> get probe;
 }
-''', '`Holder.scores` is keyed by `String?`');
+''', sentence: '`Holder.scores` is keyed by `String?`');
     });
 
     test('refuses two fields under one name', () async {
@@ -372,7 +372,7 @@ abstract interface class Probe {
   FileOdb<Holder?> get probe;
 }
 ''',
-        '`Holder.name` and `Holder.name` both write or once wrote the element name',
+        sentence: '`Holder.name` and `Holder.name` both write or once wrote the element name',
       );
     });
 
@@ -388,7 +388,7 @@ abstract interface class Probe {
   factory Probe() = $Probe;
   FileOdb<Holder?> get probe;
 }
-''', '`Holder` is built by its unnamed constructor without arguments');
+''', sentence: '`Holder` is built by its unnamed constructor without arguments');
       await expectRefusal(r'''
 class Inner { Inner(this.x); final int x; }
 
@@ -402,7 +402,7 @@ abstract interface class Probe {
   factory Probe() = $Probe;
   FileOdb<Holder?> get probe;
 }
-''', 'declare `Inner()`, or give it `fromXml` and `toXml()` of its own');
+''', sentence: 'declare `Inner()`, or give it `fromXml` and `toXml()` of its own');
     });
 
     test('refuses a field class nested in a plain class', () async {
@@ -421,7 +421,7 @@ abstract interface class Probe {
   factory Probe() = $Probe;
   FileOdb<Holder?> get probe;
 }
-''', '`Inner.cover` holds a file, which is no attribute');
+''', sentence: '`Inner.cover` holds a file, which is no attribute');
     });
 
     test('refuses type parameters', () async {
@@ -435,7 +435,7 @@ abstract interface class Probe {
   factory Probe() = $Probe;
   FileOdb<Holder?> get probe;
 }
-''', '`Probe.probe` gives a FileOdb of `Holder<dynamic>?`, which is no model');
+''', sentence: '`Probe.probe` gives a FileOdb of `Holder<dynamic>?`, which is no model');
     });
   });
 
@@ -454,7 +454,7 @@ abstract interface class Probe {
   FileOdb<Holder?> get probe;
 }
 ''',
-        '`Holder.title` and `Holder.name` both write or once wrote the element title',
+        sentence: '`Holder.title` and `Holder.name` both write or once wrote the element title',
       );
     });
 
@@ -470,7 +470,7 @@ abstract interface class Probe {
   factory Probe() = $Probe;
   FileOdb<Holder?> get probe;
 }
-''', 'both write or once wrote the element label');
+''', sentence: 'both write or once wrote the element label');
     });
 
     test('refuses a field renamed from its own name', () async {
@@ -484,7 +484,7 @@ abstract interface class Probe {
   factory Probe() = $Probe;
   FileOdb<Holder?> get probe;
 }
-''', '`Holder.title` is renamed from "title", the name it has now');
+''', sentence: '`Holder.title` is renamed from "title", the name it has now');
     });
 
     test('refuses a rename that goes back to an earlier name', () async {
@@ -498,7 +498,7 @@ abstract interface class Probe {
   factory Probe() = $Probe;
   FileOdb<Holder?> get probe;
 }
-''', 'the name it has now, which would go round in a circle');
+''', sentence: 'the name it has now, which would go round in a circle');
     });
 
     test('refuses an earlier name given twice', () async {
@@ -512,7 +512,7 @@ abstract interface class Probe {
   factory Probe() = $Probe;
   FileOdb<Holder?> get probe;
 }
-''', 'is renamed from "name" twice');
+''', sentence: 'is renamed from "name" twice');
     });
 
     test('refuses a name that is no XML name', () async {
@@ -526,7 +526,7 @@ abstract interface class Probe {
   factory Probe() = $Probe;
   FileOdb<Holder?> get probe;
 }
-''', '`Holder.title` is named "my title", which is no XML name');
+''', sentence: '`Holder.title` is named "my title", which is no XML name');
     });
 
     test('refuses a name the generator can not read', () async {
@@ -542,7 +542,7 @@ abstract interface class Probe {
   factory Probe() = $Probe;
   FileOdb<Holder?> get probe;
 }
-''', 'whose name the generator can not read');
+''', sentence: 'whose name the generator can not read');
     });
 
     test('refuses two names for one field', () async {
@@ -556,7 +556,7 @@ abstract interface class Probe {
   factory Probe() = $Probe;
   FileOdb<Holder?> get probe;
 }
-''', 'calls `.named(...)` 2 times');
+''', sentence: 'calls `.named(...)` 2 times');
     });
 
     test('refuses two constants of OdbNames', () async {
@@ -572,7 +572,7 @@ abstract interface class Probe {
   factory Probe() = $Probe;
   FileOdb<Holder?> get probe;
 }
-''', '`Holder` declares 2 constants of `OdbNames`');
+''', sentence: '`Holder` declares 2 constants of `OdbNames`');
     });
 
     test('refuses a class renamed from its own name', () async {
@@ -587,7 +587,7 @@ abstract interface class Probe {
   factory Probe() = $Probe;
   FileOdb<Holder?> get probe;
 }
-''', '`Holder.names` is renamed from "holder", the name it has now');
+''', sentence: '`Holder.names` is renamed from "holder", the name it has now');
     });
 
     test('refuses two values of an enum under one text', () async {
@@ -608,7 +608,7 @@ abstract interface class Probe {
   factory Probe() = $Probe;
   FileOdb<Holder?> get probe;
 }
-''', 'writes `Shade.light` and `Shade.dark` both as "light"');
+''', sentence: 'writes `Shade.light` and `Shade.dark` both as "light"');
     });
 
     test('refuses an earlier text that a value has now', () async {
@@ -631,7 +631,7 @@ abstract interface class Probe {
   FileOdb<Holder?> get probe;
 }
 ''',
-        'renames `Shade.light` from "dark", which `Shade.dark` is written as now',
+        sentence: 'renames `Shade.light` from "dark", which `Shade.dark` is written as now',
       );
     });
 
@@ -652,7 +652,7 @@ abstract interface class Probe {
   factory Probe() = $Probe;
   FileOdb<Holder?> get probe;
 }
-''', '`Shade._names` is private');
+''', sentence: '`Shade._names` is private');
     });
 
     test('writes the names it reads into the description', () async {
@@ -689,8 +689,8 @@ abstract interface class Probe {
       expect(result.errors, isEmpty);
       final part = result.part.replaceAll(RegExp(r'\s+'), ' ');
       expect(part, contains("xmlName: 'class'"));
-      expect(part, contains("(Holder model) => model.status, 'status',"));
-      expect(part, contains("(Holder model) => model.books, 'book',"));
+      expect(part, contains("holderOf: (Holder model) => model.status, entryName: 'status',"));
+      expect(part, contains("holderOf: (Holder model) => model.books, entryName: 'book',"));
       expect(part, contains("rootName: 'book', storedName: 'tome'"));
       expect(part, contains("earlierNames: ['author']"));
       expect(part, contains('names: Shade.names'));
@@ -714,7 +714,7 @@ abstract interface class Probe {
   FileOdb<Holder?> get probe;
 }
 ''',
-        '`Holder.name` is built by `makeName()`, where the generator can not read its marks',
+        sentence: '`Holder.name` is built by `makeName()`, where the generator can not read its marks',
       );
     });
 
@@ -732,7 +732,7 @@ abstract interface class Probe {
   FileOdb<Holder?> get probe;
 }
 ''',
-        '`Holder.name` has no initializer, where the generator can not read its marks',
+        sentence: '`Holder.name` has no initializer, where the generator can not read its marks',
       );
     });
 
@@ -754,7 +754,7 @@ abstract interface class Probe {
 }
 ''');
       expect(errors, isEmpty);
-      expect(part, holds("'pin', (Holder model) => model.pin"));
+      expect(part, holds("'pin', holderOf: (Holder model) => model.pin"));
       expect(part, holds('isAttribute: true, isSealed: true'));
     });
   });
@@ -818,15 +818,15 @@ abstract interface class Desk {
   FilesOdb<Book> get notes;
 }
 ''',
-        'probe|lib/a.dart': deskTree('a', 'Desk desk(String key);'),
-        'probe|lib/b.dart': deskTree('b', 'Desk desk(String key);'),
+        'probe|lib/a.dart': deskTree('a', member: 'Desk desk(String key);'),
+        'probe|lib/b.dart': deskTree('b', member: 'Desk desk(String key);'),
       });
       expect(outputs.errors, isEmpty);
       final first = outputs.of('probe|lib/a.g.dart');
       final second = outputs.of('probe|lib/b.g.dart');
       expect(first, contains(r'final class $Desk implements Desk'));
       expect(second, isNot(contains('implements Desk')));
-      expect(second, holds(r'(path) => $Desk(_root, path), root: _root)'));
+      expect(second, holds(r'at: (path) => $Desk(_root, folder: path), root: _root)'));
       expect(
         second,
         holds(
@@ -851,8 +851,8 @@ abstract interface class Desk {
   FileOdb<Shop> get shop;
 }
 ''',
-        'probe|lib/a.dart': deskTree('a', 'Desk desk(String key);'),
-        'probe|lib/b.dart': deskTree('b', 'Desk get desk;'),
+        'probe|lib/a.dart': deskTree('a', member: 'Desk desk(String key);'),
+        'probe|lib/b.dart': deskTree('b', member: 'Desk get desk;'),
       });
       expect(
         outputs.errors.join('\n'),
@@ -925,16 +925,16 @@ abstract interface class Probe {
         part,
         holds(
           "OdbModelMapField<Holder, String, Secret>('secrets', "
-          '(Holder model) => model.secrets, const OdbStringCodec(), '
-          r'$SecretOdb.odbType)',
+          'holderOf: (Holder model) => model.secrets, keyCodec: const OdbStringCodec(), '
+          r'kind: $SecretOdb.odbType)',
         ),
       );
       expect(part, holds("rootName: 'holder', holdsSealed: true"));
       expect(
         part,
         holds(
-          "OdbValueField<Secret, String>('pin', (Secret model) => model.pin, "
-          'const OdbStringCodec(), isSealed: true)',
+          "OdbValueField<Secret, String>('pin', holderOf: (Secret model) => model.pin, "
+          'codec: const OdbStringCodec(), isSealed: true)',
         ),
       );
     });
@@ -957,7 +957,7 @@ abstract interface class Probe {
   FileOdb<Holder?> get probe;
 }
 ''',
-        '`Holder.secret` is sealed whole, and `Secret` holds a field marked `.sealed()` too',
+        sentence: '`Holder.secret` is sealed whole, and `Secret` holds a field marked `.sealed()` too',
       );
     });
 
@@ -973,7 +973,7 @@ abstract interface class Tree {
   factory Tree(String path) => throw 0;
   FileOdb<Holder> get holder;
 }
-''', '`Tree` is an abstract class built by its unnamed factory');
+''', sentence: '`Tree` is an abstract class built by its unnamed factory');
     });
   });
 
@@ -1019,7 +1019,8 @@ $members
 }
 ''';
 
-    Future<void> expectTreeRefusal(String members, String sentence) => expectRefusal(tree(members), sentence);
+    Future<void> expectTreeRefusal(String members, {required String sentence}) =>
+        expectRefusal(tree(members), sentence: sentence);
 
     test('accepts every kind of part, each named after its member', () async {
       final BuildResult(:errors, :part) = await build(
@@ -1036,14 +1037,14 @@ $members
       for (final path in [
         "'leaf.xml'",
         "'other.xml'",
-        "folderAt(_folder, 'branch')",
+        "folderAt(_folder, path: 'branch')",
         "'leaves/{key}.xml'",
         "'twigs'",
-        "folderAt(_folder, 'open')",
+        "folderAt(_folder, path: 'open')",
       ]) {
         expect(part, contains(path), reason: 'no part at $path');
       }
-      expect(part, contains(r"$Branch(_root, folderAt(_folder, 'branch'))"));
+      expect(part, holds(r"$Branch(_root, folder: folderAt(_folder, path: 'branch'))"));
       expect(part, contains(r'final class $Open implements Open'));
       expect(
         part,
@@ -1055,7 +1056,7 @@ $members
       expect(
         part,
         holds(
-          'if (other case final other?) OdbNewFile(this.other, other.toModel())',
+          'if (other case final other?) OdbNewFile(this.other, model: other.toModel())',
         ),
       );
     });
@@ -1135,7 +1136,7 @@ abstract interface class Tree {
   Rooted get rooted;
 }
 ''',
-        '`Tree.rooted` holds `Rooted`, a folder of the tree, and only the root',
+        sentence: '`Tree.rooted` holds `Rooted`, a folder of the tree, and only the root',
       );
     });
 
@@ -1166,14 +1167,14 @@ abstract interface class Tree {
         part,
         holds(
           'for (final leavesEntry in leaves) '
-          'OdbNewFile(this.leaves[leavesEntry.key], leavesEntry.value.toModel())',
+          'OdbNewFile(this.leaves[leavesEntry.key], model: leavesEntry.value.toModel())',
         ),
       );
       expect(
         part,
         holds(
           'for (final twigsEntry in twigs) ...[OdbNewFile(twig(twigsEntry.key).leaf, '
-          'twigsEntry.leaf.toModel())]',
+          'model: twigsEntry.leaf.toModel())]',
         ),
       );
     });
@@ -1188,7 +1189,7 @@ abstract interface class Tree {
   FilesOdb<Leaf> get leaf;
 }
 ''',
-        '`Tree.leaf` describes its entries by `LeafOf`, which another class already takes',
+        sentence: '`Tree.leaf` describes its entries by `LeafOf`, which another class already takes',
       );
     });
 
@@ -1225,7 +1226,7 @@ abstract interface class Tree {
           part,
           holds(
             'if (drawer case final drawer?) ...[if (drawer.note case final '
-            'drawerNote?) OdbNewFile(this.drawer.note, drawerNote.toModel())]',
+            'drawerNote?) OdbNewFile(this.drawer.note, model: drawerNote.toModel())]',
           ),
         );
       },
@@ -1265,7 +1266,7 @@ abstract interface class Folder {
   factory Folder.at(String path) => throw 0;
 }
 ''',
-        '`Folder` is a folder of the tree, whose class the generator writes: it declares no constructor',
+        sentence: '`Folder` is a folder of the tree, whose class the generator writes: it declares no constructor',
       );
     });
 
@@ -1274,7 +1275,7 @@ abstract interface class Folder {
       () async {
         await expectTreeRefusal(
           'Closed get closed;',
-          'declare it `abstract interface class Closed`',
+          sentence: 'declare it `abstract interface class Closed`',
         );
       },
     );
@@ -1285,47 +1286,47 @@ abstract interface class Folder {
 abstract interface class Tree {
   factory Tree.open() => throw 0;
 }
-''', '`Tree` is an abstract class built by its unnamed factory');
+''', sentence: '`Tree` is an abstract class built by its unnamed factory');
     });
 
     test('refuses a member that is no abstract getter or method', () async {
       await expectTreeRefusal(
         'final int size = 0;',
-        '`Tree.size`: a tree declares abstract getters and methods only',
+        sentence: '`Tree.size`: a tree declares abstract getters and methods only',
       );
       await expectTreeRefusal(
         'FileOdb<Leaf> get leaf => throw 0;',
-        '`Tree.leaf` is written by the generator: leave it abstract',
+        sentence: '`Tree.leaf` is written by the generator: leave it abstract',
       );
       await expectTreeRefusal(
         'Branch twig(int key);',
-        '`Tree.twig` is no folder per key',
+        sentence: '`Tree.twig` is no folder per key',
       );
       await expectTreeRefusal(
         'void open() {}',
-        '`Tree.open` is no folder per key',
+        sentence: '`Tree.open` is no folder per key',
       );
     });
 
     test('refuses a getter of a type no part has', () async {
       await expectTreeRefusal(
         'String get name;',
-        '`Tree.name` gives a `String`: a getter of a tree gives a FileOdb',
+        sentence: '`Tree.name` gives a `String`: a getter of a tree gives a FileOdb',
       );
       await expectTreeRefusal(
         'FileOdb<String> get leaf;',
-        '`Tree.leaf` gives a FileOdb of `String`, which is no model',
+        sentence: '`Tree.leaf` gives a FileOdb of `String`, which is no model',
       );
       await expectTreeRefusal(
         'Stream<Leaf> get leaves;',
-        '`Tree.leaves` gives a `Stream<Leaf>`: a getter of a tree gives a',
+        sentence: '`Tree.leaves` gives a `Stream<Leaf>`: a getter of a tree gives a',
       );
     });
 
     test('refuses a required file of a model it can not build', () async {
       await expectTreeRefusal(
         'FileOdb<Plain> get plain;',
-        'reads a missing file as `Plain()`, which `Plain` can not build',
+        sentence: 'reads a missing file as `Plain()`, which `Plain` can not build',
       );
       expect(await errorsOf(tree('FileOdb<Plain?> get plain;')), isEmpty);
     });
@@ -1334,21 +1335,21 @@ abstract interface class Tree {
       await expectTreeRefusal('''
   Branch get twigs;
   Branch twig(String key);
-''', '`Tree.twigs` and `Tree.twig` both write under twigs');
+''', sentence: '`Tree.twigs` and `Tree.twig` both write under twigs');
       await expectTreeRefusal('''
   FilesOdb<Leaf> get twigs;
   Branch twig(String key);
-''', '`Tree.twigs` and `Tree.twig` both write under twigs');
+''', sentence: '`Tree.twigs` and `Tree.twig` both write under twigs');
     });
 
     test('refuses a name another member or the extension takes', () async {
       await expectTreeRefusal('''
   FileOdb<Leaf> get twigs;
   Branch twig(String key);
-''', '`Tree.twig` takes the name `twigs`, which another member already takes');
+''', sentence: '`Tree.twig` takes the name `twigs`, which another member already takes');
       await expectTreeRefusal(
         'FileOdb<Leaf> get layout;',
-        '`Tree.layout` takes the name `layout`, which the extension of the tree',
+        sentence: '`Tree.layout` takes the name `layout`, which the extension of the tree',
       );
     });
 
@@ -1359,10 +1360,10 @@ abstract interface class Tree {
   factory Tree() = $Tree;
   Tree child(String key);
 }
-''', '`Tree.child` holds `Tree` again inside itself');
+''', sentence: '`Tree.child` holds `Tree` again inside itself');
       await expectTreeRefusal(
         'Loop get loop;',
-        '`Inner.outer` holds `Loop` again inside itself',
+        sentence: '`Inner.outer` holds `Loop` again inside itself',
       );
     });
   });
@@ -1389,7 +1390,7 @@ class Holder {
   final $code = StringOdb();
 }
 '''),
-        r'`Holder.$code` holds a `$`, which the name of its XML can not hold',
+        sentence: r'`Holder.$code` holds a `$`, which the name of its XML can not hold',
       );
     });
 
@@ -1404,7 +1405,7 @@ class Cash$ {
   final amount = IntOdb();
 }
 '''),
-        r'`Cash$` holds a `$`, which the name of its element, `cash$`',
+        sentence: r'`Cash$` holds a `$`, which the name of its element, `cash$`',
       );
     });
 
@@ -1416,8 +1417,9 @@ class Holder {
   final $name = StringOdb();
 }
 '''),
-          '`Holder.$name` takes the name of `$name`, which the generated code '
-          'gives the model or its description',
+          sentence:
+              '`Holder.$name` takes the name of `$name`, which the generated code '
+              'gives the model or its description',
         );
       }
     });
@@ -1428,7 +1430,7 @@ class Holder {
           'class _Hidden {}',
           member: 'FileOdb<_Hidden> get hidden;',
         ),
-        '`_Hidden` is private, which the generated library',
+        sentence: '`_Hidden` is private, which the generated library',
       );
       await expectRefusal(
         probe('''
@@ -1438,7 +1440,7 @@ class Holder {
   final mood = EnumOdb<_Mood>();
 }
 '''),
-        '`Holder.mood` holds `_Mood`, which is private',
+        sentence: '`Holder.mood` holds `_Mood`, which is private',
       );
       await expectRefusal(
         probe('''
@@ -1452,18 +1454,18 @@ class Holder {
   final codes = MapOdb<String, _Code>();
 }
 '''),
-        '`Holder.codes` holds `_Code`, which is private',
+        sentence: '`Holder.codes` holds `_Code`, which is private',
       );
     });
 
     test('refuses a private member of a tree or one with a dollar', () async {
       await expectRefusal(
         probe('class Holder {}', member: 'FileOdb<Holder> get _holder;'),
-        '`Probe._holder` is private, which the generated class',
+        sentence: '`Probe._holder` is private, which the generated class',
       );
       await expectRefusal(
         probe('class Holder {}', member: r'FileOdb<Holder> get $holder;'),
-        r'`Probe.$holder` holds a `$`, which its path can not hold',
+        sentence: r'`Probe.$holder` holds a `$`, which its path can not hold',
       );
     });
 
@@ -1476,7 +1478,7 @@ abstract interface class _Drawer {
   FileOdb<Holder> get holder;
 }
 ''', member: '_Drawer get drawer;'),
-        '`_Drawer` is private',
+        sentence: '`_Drawer` is private',
       );
     });
 
@@ -1491,8 +1493,9 @@ abstract interface class _Drawer {
         ]) {
           await expectRefusal(
             probe('class Holder {}', member: 'FileOdb<Holder> get $name;'),
-            '`Probe.$name` takes the name `$name`, which the extension of the '
-            'tree already takes',
+            sentence:
+                '`Probe.$name` takes the name `$name`, which the extension of the '
+                'tree already takes',
           );
         }
       },
@@ -1514,7 +1517,7 @@ abstract interface class Drawer {
   FileOdb<Holder> get Notes;
 ''',
         ),
-        '`Probe.notes` and `Probe.Notes` both write under notes.xml',
+        sentence: '`Probe.notes` and `Probe.Notes` both write under notes.xml',
       );
       await expectRefusal(
         probe(
@@ -1530,7 +1533,7 @@ abstract interface class Drawer {
   Drawer drawer(String key);
 ''',
         ),
-        '`Probe.Drawers` and `Probe.drawer` both write under Drawers',
+        sentence: '`Probe.Drawers` and `Probe.drawer` both write under Drawers',
       );
     });
 
@@ -1589,17 +1592,19 @@ class HolderOf {
   final text = StringOdb();
 }
 '''),
-        '`HolderOf` is the name the generated library gives a class of '
-        '`Holder`, which `HolderOf` of `package:probe/model.dart` already '
-        'takes',
+        sentence:
+            '`HolderOf` is the name the generated library gives a class of '
+            '`Holder`, which `HolderOf` of `package:probe/model.dart` already '
+            'takes',
       );
       await expectRefusal(
         probe(
           'class ProbeContent {}',
           member: 'FileOdb<ProbeContent> get content;',
         ),
-        '`ProbeContent` is the name the generated library gives a class of '
-        '`Probe`',
+        sentence:
+            '`ProbeContent` is the name the generated library gives a class of '
+            '`Probe`',
       );
     });
 
@@ -1651,8 +1656,8 @@ class Holder {
       expect(
         result.part,
         holds(
-          "OdbValueListField<Holder, String>('s', (Holder model) => model.s, "
-          "'s', const OdbStringCodec())",
+          "OdbValueListField<Holder, String>('s', holderOf: (Holder model) => model.s, "
+          "entryName: 's', codec: const OdbStringCodec())",
         ),
       );
     });

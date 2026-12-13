@@ -70,12 +70,12 @@ import '../writers/writer_epoch.dart';
 final class TreeFilePlace {
   /// The place of the file at the canonical path [file], whose state lives
   /// in [folder], in the git folder [gitFolder] when it is in a work tree.
-  TreeFilePlace._(this.file, this.folder, this.gitFolder);
+  TreeFilePlace._(this.file, {required this.folder, required this.gitFolder});
 
   /// The place of the tree file at [path] whose state lives in [folder],
   /// which a snapshot of the file read in a temporary folder takes.
   factory TreeFilePlace.inside(String path, {required String folder}) =>
-      TreeFilePlace._(canonicalOf(path), folder, null);
+      TreeFilePlace._(canonicalOf(path), folder: folder, gitFolder: null);
 
   /// The place of the tree file at [path], which may not exist yet.
   factory TreeFilePlace.of(String path) {
@@ -83,14 +83,14 @@ final class TreeFilePlace {
     final gitFolder = gitFolderOf(p.dirname(file));
     final name = '${_safe(p.basename(file))}-${_hash(file)}';
     if (gitFolder != null) {
-      return TreeFilePlace._(file, p.join(gitFolder, 'opaldb', name), gitFolder);
+      return TreeFilePlace._(file, folder: p.join(gitFolder, 'opaldb', name), gitFolder: gitFolder);
     }
     final system = localRoot ?? (Platform.isAndroid ? androidFolderOf(file) : null) ?? _systemFolder();
     if (system != null) {
       final folder = p.join(system, name);
-      if (_isWritable(folder)) return TreeFilePlace._(file, folder, null);
+      if (_isWritable(folder)) return TreeFilePlace._(file, folder: folder, gitFolder: null);
     }
-    return TreeFilePlace._(file, p.join(p.dirname(file), '.${p.basename(file)}.opaldb'), null);
+    return TreeFilePlace._(file, folder: p.join(p.dirname(file), '.${p.basename(file)}.opaldb'), gitFolder: null);
   }
 
   /// The folder that holds the state of every tree file outside of git, in
@@ -180,7 +180,7 @@ final class TreeFilePlace {
       if (words.contains('merge=union') && words.contains('eol=lf')) return false;
     }
     final separator = text.isEmpty || text.endsWith('\n') ? '' : '\n';
-    replaceFileAtomically(attributes, '$text$separator$pattern merge=union text eol=lf\n');
+    replaceFileAtomically(attributes, text: '$text$separator$pattern merge=union text eol=lf\n');
     return true;
   }
 
@@ -218,15 +218,16 @@ final class TreeFilePlace {
   /// environment names none.
   static String? _systemFolder() {
     final environment = Platform.environment;
-    String? under(String? base, List<String> parts) =>
+    String? under(String? base, {required List<String> parts}) =>
         base == null || base.isEmpty ? null : p.joinAll([base, ...parts]);
     if (Platform.isWindows) {
-      return under(environment['LOCALAPPDATA'] ?? environment['APPDATA'], ['opaldb']);
+      return under(environment['LOCALAPPDATA'] ?? environment['APPDATA'], parts: ['opaldb']);
     }
     if (Platform.isMacOS || Platform.isIOS) {
-      return under(environment['HOME'], ['Library', 'Caches', 'opaldb']);
+      return under(environment['HOME'], parts: ['Library', 'Caches', 'opaldb']);
     }
-    return under(environment['XDG_CACHE_HOME'], ['opaldb']) ?? under(environment['HOME'], ['.cache', 'opaldb']);
+    return under(environment['XDG_CACHE_HOME'], parts: ['opaldb']) ??
+        under(environment['HOME'], parts: ['.cache', 'opaldb']);
   }
 
   /// Whether [folder] exists or can be made.

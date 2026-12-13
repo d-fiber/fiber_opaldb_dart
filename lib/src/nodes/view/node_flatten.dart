@@ -45,15 +45,15 @@ import 'node_values.dart';
 /// and a class written by hand is kept as its XML.
 ///
 /// ```dart
-/// final ops = flattenNodes(bookstoreType, store, null, clock);
+/// final ops = flattenNodes(bookstoreType, model: store, place: null, clock: clock);
 /// ops.first; // NodeCreateOp of the root
 /// ```
 List<NodeOp> flattenNodes<C extends Object>(
-  OdbModelKind<C> kind,
-  C model,
-  NodePlace? place,
-  OdbClock clock,
-) => [nodeCreation(kind, model, place, clock)];
+  OdbModelKind<C> kind, {
+  required C model,
+  required NodePlace? place,
+  required OdbClock clock,
+}) => [nodeCreation(kind, model: model, place: place, clock: clock)];
 
 /// The creation of [model], of [kind], at [place], holding the creations
 /// of what it holds, each stamped by [clock]: the one operation
@@ -67,35 +67,35 @@ List<NodeOp> flattenNodes<C extends Object>(
 /// of an object field needs none, a refresh keeping it by its place.
 ///
 /// ```dart
-/// ops.add(nodeCreation(bookType, book, NodePlace(store, 'books', key), clock));
+/// ops.add(nodeCreation(bookType, model: book, place: NodePlace(store, field: 'books', key: key), clock: clock));
 /// ```
 NodeCreateOp nodeCreation<C extends Object>(
-  OdbModelKind<C> kind,
-  C model,
-  NodePlace? place,
-  OdbClock clock,
-) {
+  OdbModelKind<C> kind, {
+  required C model,
+  required NodePlace? place,
+  required OdbClock clock,
+}) {
   final id = clock.next();
-  if (place != null && place.key.isNotEmpty) noteNodeId(model, id);
+  if (place != null && place.key.isNotEmpty) noteNodeId(model, id: id);
   final type = kind.asType;
   if (type == null) {
     final hand = kind as OdbHandModel<C>;
     final text = hand.toXml(model).toXmlString(entityMapping: odbEntityMapping);
-    noteNodeText(model, text);
-    return NodeCreateOp(id, place, {'': text});
+    noteNodeText(model, text: text);
+    return NodeCreateOp(id, place: place, values: {'': text});
   }
-  final create = _Flattening<C>(model, id, clock);
+  final create = _Flattening<C>(model, id: id, clock: clock);
   for (final field in type.fields) {
     field.accept(create);
   }
-  return NodeCreateOp(id, place, create.values, create.inner);
+  return NodeCreateOp(id, place: place, values: create.values, inner: create.inner);
 }
 
 /// Collects the values of one model and adds the creations of what it
 /// holds.
 final class _Flattening<M extends Object> implements OdbFieldVisitor<M, void> {
   /// The flattening of [model], the node [id].
-  _Flattening(this.model, this.id, this.clock);
+  _Flattening(this.model, {required this.id, required this.clock});
 
   /// The model flattened.
   final M model;
@@ -113,7 +113,7 @@ final class _Flattening<M extends Object> implements OdbFieldVisitor<M, void> {
   final values = NodeValues();
 
   /// The place [key] of the field [field] of this node.
-  NodePlace _placeIn(OdbField<M> field, String key) => NodePlace(id, field.storedName, key);
+  NodePlace _placeIn(OdbField<M> field, {required String key}) => NodePlace(id, field: field.storedName, key: key);
 
   @override
   void value<T extends Object>(OdbValueField<M, T> field) {
@@ -125,11 +125,11 @@ final class _Flattening<M extends Object> implements OdbFieldVisitor<M, void> {
     final value = holder.clearValue;
     if (value == null) {
       if (field.isRequired && !field.isSealed) {
-        throw unsetNodeValue(model, field.name);
+        throw unsetNodeValue(model, name: field.name);
       }
       return;
     }
-    values[field.storedName] = nodeValueOf(field.codec, value);
+    values[field.storedName] = nodeValueOf(field.codec, value: value);
   }
 
   @override
@@ -143,10 +143,17 @@ final class _Flattening<M extends Object> implements OdbFieldVisitor<M, void> {
     }
     final held = holder.clearValue;
     if (held == null) {
-      if (field.isRequired) throw unsetNodeValue(model, field.name);
+      if (field.isRequired) throw unsetNodeValue(model, name: field.name);
       return;
     }
-    inner.add(nodeCreation(field.kind, held, _placeIn(field, ''), clock));
+    inner.add(
+      nodeCreation(
+        field.kind,
+        model: held,
+        place: _placeIn(field, key: ''),
+        clock: clock,
+      ),
+    );
   }
 
   @override
@@ -156,8 +163,8 @@ final class _Flattening<M extends Object> implements OdbFieldVisitor<M, void> {
       inner.add(
         NodeCreateOp(
           clock.next(),
-          _placeIn(field, OdbPositions.nth(index++)),
-          {'': nodeValueOf(field.codec, entry)},
+          place: _placeIn(field, key: OdbPositions.nth(index++)),
+          values: {'': nodeValueOf(field.codec, value: entry)},
         ),
       );
     }
@@ -170,9 +177,9 @@ final class _Flattening<M extends Object> implements OdbFieldVisitor<M, void> {
       inner.add(
         nodeCreation(
           field.kind,
-          entry,
-          _placeIn(field, OdbPositions.nth(index++)),
-          clock,
+          model: entry,
+          place: _placeIn(field, key: OdbPositions.nth(index++)),
+          clock: clock,
         ),
       );
     }
@@ -186,8 +193,8 @@ final class _Flattening<M extends Object> implements OdbFieldVisitor<M, void> {
       inner.add(
         NodeCreateOp(
           clock.next(),
-          _placeIn(field, field.keyCodec.format(key)),
-          {'': nodeValueOf(field.codec, value)},
+          place: _placeIn(field, key: field.keyCodec.format(key)),
+          values: {'': nodeValueOf(field.codec, value: value)},
         ),
       );
     }
@@ -201,9 +208,9 @@ final class _Flattening<M extends Object> implements OdbFieldVisitor<M, void> {
       inner.add(
         nodeCreation(
           field.kind,
-          value,
-          _placeIn(field, field.keyCodec.format(key)),
-          clock,
+          model: value,
+          place: _placeIn(field, key: field.keyCodec.format(key)),
+          clock: clock,
         ),
       );
     }

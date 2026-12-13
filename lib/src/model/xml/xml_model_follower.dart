@@ -47,7 +47,7 @@ final class XmlModelFollower<M extends Object> implements OdbFieldVisitor<M, voi
   final void Function() grown;
 
   /// Follows [held], of [kind], a model the followed model holds.
-  void _follow<C extends Object>(OdbModelKind<C> kind, C held) {
+  void _follow<C extends Object>(OdbModelKind<C> kind, {required C held}) {
     final type = kind.asType;
     if (type == null) return;
     type.visitFields(XmlModelFollower(held, edited: edited, grown: grown));
@@ -59,7 +59,7 @@ final class XmlModelFollower<M extends Object> implements OdbFieldVisitor<M, voi
   @override
   void object<C extends Object>(OdbObjectField<M, C> field) {
     final holder = field.holderOf(model)..onEdited = grown;
-    if (holder.clearValue case final held?) _follow(field.kind, held);
+    if (holder.clearValue case final held?) _follow(field.kind, held: held);
   }
 
   @override
@@ -69,7 +69,7 @@ final class XmlModelFollower<M extends Object> implements OdbFieldVisitor<M, voi
   void modelList<C extends Object>(OdbModelListField<M, C> field) {
     final list = field.holderOf(model)..onEdited = grown;
     for (final entry in list) {
-      _follow(field.kind, entry);
+      _follow(field.kind, held: entry);
     }
   }
 
@@ -84,7 +84,7 @@ final class XmlModelFollower<M extends Object> implements OdbFieldVisitor<M, voi
   ) {
     final map = field.holderOf(model)..onEdited = grown;
     for (final value in map.values) {
-      _follow(field.kind, value);
+      _follow(field.kind, held: value);
     }
   }
 }

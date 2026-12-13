@@ -222,7 +222,7 @@ final class OdbQueryIndex<M extends Object> implements OdbRows<M> {
     final keys =
         [
           for (final MapEntry(:key, value: row) in _rows.entries)
-            if (_valueIn<T>(row, path, key: key) != null) key,
+            if (_valueIn<T>(row, path: path, key: key) != null) key,
         ]..sort((a, b) {
           final order = compare(_rows[a]!.values[path.id]! as T, _rows[b]!.values[path.id]! as T);
           return order != 0 ? order : a.compareTo(b);
@@ -238,7 +238,7 @@ final class OdbQueryIndex<M extends Object> implements OdbRows<M> {
 
   /// The value of [path] in [row], the row of [key], read when the row
   /// does not hold it yet.
-  T? _valueIn<T extends Object>(QueryRow row, OdbPath<M, T> path, {required String key}) {
+  T? _valueIn<T extends Object>(QueryRow row, {required OdbPath<M, T> path, required String key}) {
     if (!row.values.containsKey(path.id)) _fill(key, paths: [path]);
     return row.values[path.id] as T?;
   }

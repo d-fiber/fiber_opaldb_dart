@@ -58,7 +58,7 @@ File journalOf(String folder, {String author = 'default'}) => journalsOf(folder,
 /// How many batches ([BatchRecord]) the journal [bytes] holds from the
 /// byte [from], where a record starts, to its end.
 int batchesIn(Uint8List bytes, {required int from}) {
-  final reader = NodeReader(bytes, from);
+  final reader = NodeReader(bytes, at: from);
   var batches = 0;
   while (!reader.isDone) {
     final size = reader.uint();

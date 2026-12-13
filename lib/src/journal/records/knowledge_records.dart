@@ -45,7 +45,7 @@ final class KnownRecord extends JournalRecord {
   int get kind => tag;
 
   @override
-  void _writeBody(NodeWriter out, JournalTables tables) => JournalRecord.writeKnown(out, known);
+  void _writeBody(NodeWriter out, {required JournalTables tables}) => JournalRecord.writeKnown(out, known: known);
 }
 
 /// The files the writer of the journal put aside in its trash, each with
@@ -72,7 +72,7 @@ final class TrashRecord extends JournalRecord {
   int get kind => tag;
 
   @override
-  void _writeBody(NodeWriter out, JournalTables tables) => JournalRecord.writeKnown(out, trashed);
+  void _writeBody(NodeWriter out, {required JournalTables tables}) => JournalRecord.writeKnown(out, known: trashed);
 }
 
 /// The writers known, with what each knew when it last compacted.
@@ -90,5 +90,6 @@ final class WritersRecord extends JournalRecord {
   int get kind => tag;
 
   @override
-  void _writeBody(NodeWriter out, JournalTables tables) => JournalRecord._writeWriters(out, writers);
+  void _writeBody(NodeWriter out, {required JournalTables tables}) =>
+      JournalRecord._writeWriters(out, writers: writers);
 }

@@ -47,15 +47,15 @@ List<String> titles(int count) => [
   for (var index = 0; index < count; index++) 'Book $index',
 ];
 
-T filled<T extends NodeSource>(T doc, int count) {
-  created($BookstoreOdb.odbType, store(titles(count))).forEach(doc.apply);
+T filled<T extends NodeSource>(T doc, {required int count}) {
+  created($BookstoreOdb.odbType, model: store(titles(count))).forEach(doc.apply);
   return doc;
 }
 
 String rendered(NodeSource doc) => utf8.decode(
   renderXmlFile(
     $BookstoreOdb.odbType,
-    NodeView.of($BookstoreOdb.odbType, doc)!.read(),
+    model: NodeView.of($BookstoreOdb.odbType, doc: doc)!.read(),
   ),
 );
 
@@ -73,14 +73,14 @@ List<Object?> described(NodeRead read) => [
 
 void main() {
   test('a view reads every book of the engine as it reads those of Dart', () {
-    final native = filled(NativeNodeDoc(), 600);
+    final native = filled(NativeNodeDoc(), count: 600);
     expect(native.entriesPerRead, greaterThan(1));
-    expect(rendered(native), rendered(filled(NodeDoc(), 600)));
+    expect(rendered(native), rendered(filled(NodeDoc(), count: 600)));
   });
 
   test('a window of the engine reads the entries Dart reads, to the end', () {
-    final dart = filled(NodeDoc(), 600);
-    final native = filled(NativeNodeDoc(), 600);
+    final dart = filled(NodeDoc(), count: 600);
+    final native = filled(NativeNodeDoc(), count: 600);
     final shape = shapeOf($BookOdb.odbType);
     for (final window in const [
       [0, 256],
@@ -90,8 +90,8 @@ void main() {
     ]) {
       final [from, count] = window;
       expect(
-        native.readEntries(dart.root!, 'books', from, count, shape).map(described),
-        dart.readEntries(dart.root!, 'books', from, count, shape).map(described),
+        native.readEntries(dart.root!, field: 'books', from: from, count: count, shape: shape).map(described),
+        dart.readEntries(dart.root!, field: 'books', from: from, count: count, shape: shape).map(described),
         reason: 'from $from, $count entries',
       );
     }
@@ -100,48 +100,48 @@ void main() {
   test(
     'a read of the engine refuses a field out of the order of its shape',
     () {
-      final native = filled(NativeNodeDoc(), 3);
+      final native = filled(NativeNodeDoc(), count: 3);
       final shape = shapeOf($BookOdb.odbType);
-      final book = native.orderOf(native.root!, 'books').first.id;
-      final read = native.readNode(book, shape);
+      final book = native.orderOf(native.root!, field: 'books').first.id;
+      final read = native.readNode(book, shape: shape);
       expect(() => read.valueOf('author'), throwsStateError);
-      final again = native.readNode(book, shape);
+      final again = native.readNode(book, shape: shape);
       expect(described(again), [
         book,
-        [native.slotOf(book, 'title'), null, null, 'Book 0'],
+        [native.slotOf(book, field: 'title'), null, null, 'Book 0'],
         'x',
       ]);
     },
   );
 
   test('a file applies to the engine as its operations apply to Dart', () {
-    final ops = created($BookstoreOdb.odbType, store(titles(300)));
+    final ops = created($BookstoreOdb.odbType, model: store(titles(300)));
     final out = NodeWriter();
     final writers = NodeWriters();
     for (final op in ops) {
-      op.write(out, writers);
+      op.write(out, writers: writers);
     }
     final native = NativeNodeDoc();
     expect(native.applyFile(out.toBytes()), [true, true]);
-    expect(rendered(native), rendered(filled(NodeDoc(), 300)));
+    expect(rendered(native), rendered(filled(NodeDoc(), count: 300)));
   });
 
   test('an operation and an answer larger than the buffers of the engine '
       'cross whole, from native memory', () {
     // Arrange
-    final ops = created($BookstoreOdb.odbType, store(titles(5000)));
+    final ops = created($BookstoreOdb.odbType, model: store(titles(5000)));
     final out = NodeWriter();
-    ops.first.write(out, NodeWriters());
+    ops.first.write(out, writers: NodeWriters());
 
     // Act
-    final native = filled(NativeNodeDoc(), 5000);
-    final order = native.orderOf(native.root!, 'books');
-    final again = native.orderOf(native.root!, 'books');
+    final native = filled(NativeNodeDoc(), count: 5000);
+    final order = native.orderOf(native.root!, field: 'books');
+    final again = native.orderOf(native.root!, field: 'books');
 
     // Assert
     expect(out.toBytes().length, greaterThan(1 << 16));
     expect(order, hasLength(5000));
     expect(identical(order, again), isTrue);
-    expect(rendered(native), rendered(filled(NodeDoc(), 5000)));
+    expect(rendered(native), rendered(filled(NodeDoc(), count: 5000)));
   });
 }

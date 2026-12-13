@@ -50,7 +50,7 @@ import 'odb_seal.dart';
 @immutable
 final class OdbTreeKey implements Comparable<OdbTreeKey> {
   /// The key [publicKey], added at [stamp].
-  const OdbTreeKey(this.publicKey, this.stamp);
+  const OdbTreeKey(this.publicKey, {required this.stamp});
 
   /// The key the text [text] of the file [name] holds.
   ///
@@ -62,14 +62,17 @@ final class OdbTreeKey implements Comparable<OdbTreeKey> {
     final key = root.getAttribute('publicKey');
     if (key == null) throw FormatException('$name holds no publicKey attribute.');
     final wall = root.getAttribute('wall');
-    if (wall == null) return OdbTreeKey(key, OdbStamp.zero);
+    if (wall == null) return OdbTreeKey(key, stamp: OdbStamp.zero);
     final wallNumber = int.tryParse(wall);
     final counter = int.tryParse(root.getAttribute('counter') ?? '');
     final writer = root.getAttribute('writer');
     if (wallNumber == null || wallNumber < 0 || counter == null || counter < 0 || writer == null) {
       throw FormatException('$name holds a stamp that does not read.');
     }
-    return OdbTreeKey(key, OdbStamp(wallNumber, counter, writer));
+    return OdbTreeKey(
+      key,
+      stamp: OdbStamp(wallNumber, counter: counter, replica: writer),
+    );
   }
 
   /// The public key, in base64url.
@@ -105,7 +108,9 @@ final class OdbTreeKey implements Comparable<OdbTreeKey> {
   static OdbStamp after(List<OdbTreeKey> keys, {required int now}) {
     final latest = keys.fold(OdbStamp.zero, (latest, key) => key.stamp.isAfter(latest) ? key.stamp : latest);
     final writer = base64Url.encode([for (var index = 0; index < 12; index++) _random.nextInt(256)]);
-    return now > latest.wall ? OdbStamp(now, 0, writer) : OdbStamp(latest.wall, latest.counter + 1, writer);
+    return now > latest.wall
+        ? OdbStamp(now, counter: 0, replica: writer)
+        : OdbStamp(latest.wall, counter: latest.counter + 1, replica: writer);
   }
 
   /// The source of the writers of [after].

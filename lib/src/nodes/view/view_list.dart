@@ -44,12 +44,12 @@ import '../ops/node_value.dart';
 /// no list of theirs.
 ///
 /// ```dart
-/// final books = view.listOf(store, 'books');
+/// final books = view.listOf(store, field: 'books');
 /// books.idAt(0); // the node of the first book
 /// ```
 final class ViewList {
   /// The entries of the list [_field] of [_node] of [_doc].
-  ViewList(this._doc, this._node, this._field);
+  ViewList(this._doc, {required NodeId node, required String field}) : _node = node, _field = field;
 
   /// The document read.
   final NodeSource _doc;
@@ -62,7 +62,7 @@ final class ViewList {
 
   /// The entries, in order, each with its id and key, which the document
   /// never changes once given.
-  late final List<NodeEntry> entries = _doc.orderOf(_node, _field);
+  late final List<NodeEntry> entries = _doc.orderOf(_node, field: _field);
 
   /// The window of entries read last, or `null` before one.
   _ViewWindow? _window;
@@ -83,23 +83,23 @@ final class ViewList {
   /// entry whose node in the window is not the one this list holds at
   /// [origin], the list having changed since this view first read it, is
   /// read alone: each entry reads what its node holds when it is reached.
-  NodeRead readAt(int origin, NodeShape shape) {
+  NodeRead readAt(int origin, {required NodeShape shape}) {
     final id = idAt(origin);
     final count = _doc.entriesPerRead;
-    if (count == 1) return _doc.readNode(id, shape);
+    if (count == 1) return _doc.readNode(id, shape: shape);
     final length = _doc.length;
     var window = _window;
-    if (window == null || !window.holds(origin, shape, length)) {
+    if (window == null || !window.holds(origin, shape: shape, now: length)) {
       window = _window = _ViewWindow(
         origin,
-        shape,
-        length,
-        _doc.readEntries(_node, _field, origin, count, shape),
+        shape: shape,
+        length: length,
+        reads: _doc.readEntries(_node, field: _field, from: origin, count: count, shape: shape),
       );
     }
     final at = origin - window.from;
     final read = at < window.reads.length ? window.reads[at] : null;
-    return read != null && read.isOf(id) ? read : _doc.readNode(id, shape);
+    return read != null && read.isOf(id) ? read : _doc.readNode(id, shape: shape);
   }
 }
 
@@ -107,7 +107,7 @@ final class ViewList {
 final class _ViewWindow {
   /// The entries [reads] from the rank [from], read by [shape] from a
   /// document of [length] operations.
-  _ViewWindow(this.from, this.shape, this.length, this.reads);
+  _ViewWindow(this.from, {required this.shape, required this.length, required this.reads});
 
   /// The rank of the first entry.
   final int from;
@@ -123,7 +123,7 @@ final class _ViewWindow {
 
   /// Whether this window holds the entry at [origin] read by [shape], from
   /// a document still of [now] operations.
-  bool holds(int origin, NodeShape shape, int now) =>
+  bool holds(int origin, {required NodeShape shape, required int now}) =>
       now == length && identical(shape, this.shape) && origin >= from && origin < from + reads.length;
 }
 
@@ -138,7 +138,7 @@ final class _ViewWindow {
 /// hold a list reads none of those lists.
 ///
 /// ```dart
-/// final tags = ViewListLater(() => view.listOf(bookId(), 'tags'));
+/// final tags = ViewListLater(() => view.listOf(bookId(), field: 'tags'));
 /// viewListOf(tags); // finds the list of the book now
 /// ```
 final class ViewListLater {

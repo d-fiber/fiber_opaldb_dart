@@ -170,12 +170,12 @@ final class FieldMarks {
     while (true) {
       switch (current) {
         case MethodInvocation(:final methodName, :final target):
-          calls.add(_MarkCall.of(methodName.name, current));
+          calls.add(_MarkCall.of(methodName.name, invocation: current));
           current = target;
         case CascadeExpression(:final target, :final cascadeSections):
           for (final section in cascadeSections.reversed) {
             if (section case MethodInvocation(:final methodName)) {
-              calls.add(_MarkCall.of(methodName.name, section));
+              calls.add(_MarkCall.of(methodName.name, invocation: section));
             }
           }
           current = target;
@@ -195,7 +195,7 @@ final class _MarkCall {
   const _MarkCall(this.name, {required this.text, required this.source});
 
   /// The call [invocation] of the method [name].
-  factory _MarkCall.of(String name, MethodInvocation invocation) {
+  factory _MarkCall.of(String name, {required MethodInvocation invocation}) {
     final arguments = invocation.argumentList.arguments;
     final text = arguments.length == 1
         ? switch (arguments.single) {

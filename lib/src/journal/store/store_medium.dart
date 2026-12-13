@@ -74,7 +74,7 @@ final class _FolderMedium extends _StoreMedium {
         final file = File(path);
         if (file.lengthSync() < read.at) return true;
         if (read.tailLength == 0) continue;
-        if (!read.matchesTail(JournalFolder.range(file, read.tailStart, read.at))) return true;
+        if (!read.matchesTail(JournalFolder.range(file, start: read.tailStart, end: read.at))) return true;
       } on FileSystemException {
         return true;
       }

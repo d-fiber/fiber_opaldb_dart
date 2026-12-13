@@ -31,7 +31,7 @@
 /// to the index past its last.
 ///
 /// ```dart
-/// gapsOf([true, false, false, true, false]); // ListGap(1, 3), ListGap(4, 5)
+/// gapsOf([true, false, false, true, false]); // ListGap(1, end: 3), ListGap(4, end: 5)
 /// ```
 Iterable<ListGap> gapsOf(List<bool> stays) sync* {
   var index = 0;
@@ -44,7 +44,7 @@ Iterable<ListGap> gapsOf(List<bool> stays) sync* {
     while (end < stays.length && !stays[end]) {
       end++;
     }
-    yield ListGap(index, end);
+    yield ListGap(index, end: end);
     index = end;
   }
 }
@@ -52,9 +52,9 @@ Iterable<ListGap> gapsOf(List<bool> stays) sync* {
 /// Which of [keys], `null` left out, form the longest run in strictly
 /// increasing order by [compare]: the entries that keep their place.
 List<bool> longestRun<T extends Object>(
-  List<T?> keys,
-  int Function(T a, T b) compare,
-) {
+  List<T?> keys, {
+  required int Function(T a, T b) compare,
+}) {
   final tails = <int>[];
   final previous = List<int>.filled(keys.length, -1);
   for (var index = 0; index < keys.length; index++) {
@@ -88,7 +88,7 @@ List<bool> longestRun<T extends Object>(
 /// ([gapsOf]), from [start] to the index past its last.
 final class ListGap {
   /// The run from [start] to [end], [end] excluded.
-  const ListGap(this.start, this.end);
+  const ListGap(this.start, {required this.end});
 
   /// The index of the first entry of the run.
   final int start;

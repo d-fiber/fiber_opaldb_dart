@@ -46,15 +46,15 @@ import '../../../example/models/bookstore.dart';
 import '../../../example/tree/library.dart';
 import '../builder/models/matrix.dart';
 
-M readThroughNodes<M extends Object>(OdbModelType<M> type, M model) {
+M readThroughNodes<M extends Object>(OdbModelType<M> type, {required M model}) {
   final clock = OdbClock('base', now: () => 1);
-  final ops = flattenNodes(type, model, null, clock);
+  final ops = flattenNodes(type, model: model, place: null, clock: clock);
   final doc = NodeDoc();
   [
     ...ops,
-    NodeRootOp(clock.next(), (ops.first as NodeCreateOp).id),
+    NodeRootOp(clock.next(), root: (ops.first as NodeCreateOp).id),
   ].forEach(doc.apply);
-  return NodeView.of(type, doc)!.read();
+  return NodeView.of(type, doc: doc)!.read();
 }
 
 const awkward = [
@@ -211,7 +211,8 @@ final class Change {
         case 3:
           books.insertModel(
             random.nextInt(books.length + 1),
-            draw.bookstore().books.firstOrNull ??
+            model:
+                draw.bookstore().books.firstOrNull ??
                 (Book()
                   ..title.setModel(Title()..text.set('t'))
                   ..author.set('a')),
@@ -281,7 +282,7 @@ final class Change {
             );
           }
         case 3:
-          shapes.prices.insertModel(0, draw.amount());
+          shapes.prices.insertModel(0, model: draw.amount());
         case 4:
           shapes.price.value.currency.set(draw.text());
         case 5:
@@ -322,19 +323,19 @@ void main() {
         final draw = Draw(seed);
         final values = draw.values();
         expect(
-          renderXmlFile($ValuesOdb.odbType, values),
+          renderXmlFile($ValuesOdb.odbType, model: values),
           expected(values.toXml()),
           reason: 'values of seed $seed',
         );
         final shapes = draw.shapes();
         expect(
-          renderXmlFile($ShapesOdb.odbType, shapes),
+          renderXmlFile($ShapesOdb.odbType, model: shapes),
           expected(shapes.toXml()),
           reason: 'shapes of seed $seed',
         );
         final store = draw.bookstore();
         expect(
-          renderXmlFile($BookstoreOdb.odbType, store),
+          renderXmlFile($BookstoreOdb.odbType, model: store),
           expected(store.toXml()),
           reason: 'bookstore of seed $seed',
         );
@@ -347,7 +348,7 @@ void main() {
           ..title.set(text)
           ..badge.setModel(Badge()..label.set(text));
         expect(
-          renderXmlFile($ShapesOdb.odbType, shapes),
+          renderXmlFile($ShapesOdb.odbType, model: shapes),
           expected(shapes.toXml()),
           reason: 'the text ${jsonEncode(text)}',
         );
@@ -357,7 +358,7 @@ void main() {
     test('refuse a required field without a value, as toXml does', () {
       final store = Bookstore()..books.addModel(Book());
       expect(
-        () => renderXmlFile($BookstoreOdb.odbType, store),
+        () => renderXmlFile($BookstoreOdb.odbType, model: store),
         throwsA(
           isA<StateError>().having(
             (error) => error.message,
@@ -375,31 +376,31 @@ void main() {
         final change = Change(seed);
         final store = change.draw.bookstore();
         final shapes = change.draw.shapes();
-        final storeBefore = renderXmlFile($BookstoreOdb.odbType, store);
-        final shapesBefore = renderXmlFile($ShapesOdb.odbType, shapes);
-        final storeCopy = readThroughNodes($BookstoreOdb.odbType, store);
-        final shapesCopy = readThroughNodes($ShapesOdb.odbType, shapes);
-        expect(isCleanModel($BookstoreOdb.odbType, storeCopy), isTrue);
+        final storeBefore = renderXmlFile($BookstoreOdb.odbType, model: store);
+        final shapesBefore = renderXmlFile($ShapesOdb.odbType, model: shapes);
+        final storeCopy = readThroughNodes($BookstoreOdb.odbType, model: store);
+        final shapesCopy = readThroughNodes($ShapesOdb.odbType, model: shapes);
+        expect(isCleanModel($BookstoreOdb.odbType, model: storeCopy), isTrue);
         change
           ..books(storeCopy)
           ..shapes(shapesCopy);
         expect(
-          renderXmlFile($BookstoreOdb.odbType, storeCopy),
+          renderXmlFile($BookstoreOdb.odbType, model: storeCopy),
           expected(storeCopy.toXml()),
           reason: 'the changed bookstore of seed $seed',
         );
         expect(
-          renderXmlFile($ShapesOdb.odbType, shapesCopy),
+          renderXmlFile($ShapesOdb.odbType, model: shapesCopy),
           expected(shapesCopy.toXml()),
           reason: 'the changed shapes of seed $seed',
         );
         expect(
-          renderXmlFile($BookstoreOdb.odbType, store),
+          renderXmlFile($BookstoreOdb.odbType, model: store),
           storeBefore,
           reason: 'the source bookstore of seed $seed',
         );
         expect(
-          renderXmlFile($ShapesOdb.odbType, shapes),
+          renderXmlFile($ShapesOdb.odbType, model: shapes),
           shapesBefore,
           reason: 'the source shapes of seed $seed',
         );
@@ -414,12 +415,12 @@ void main() {
               ..title.setModel(Title()..text.set('b$i'))
               ..author.set('a'),
         ]);
-      final copy = readThroughNodes($BookstoreOdb.odbType, store)..name.set('Downtown');
+      final copy = readThroughNodes($BookstoreOdb.odbType, model: store)..name.set('Downtown');
       expect(
         [for (var i = 0; i < 1000; i++) copy.books.reachedAt(i)].nonNulls,
         isEmpty,
       );
-      expect(isCleanModel($BookstoreOdb.odbType, copy), isFalse);
+      expect(isCleanModel($BookstoreOdb.odbType, model: copy), isFalse);
     });
   });
 }

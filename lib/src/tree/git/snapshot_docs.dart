@@ -37,7 +37,7 @@ import '../../nodes/doc/node_doc.dart';
 @internal
 final class SnapshotDocs {
   /// The documents [docs] and the stamp [latest].
-  const SnapshotDocs(this.docs, this.latest);
+  const SnapshotDocs(this.docs, {required this.latest});
 
   /// The documents, by their paths.
   final Map<String, NodeDoc> docs;

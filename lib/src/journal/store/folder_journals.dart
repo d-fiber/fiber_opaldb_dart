@@ -109,7 +109,7 @@ extension _FolderJournals on NodeStore {
       return;
     }
     if (length == read.at) return;
-    final bytes = JournalFolder.range(log, read.at, length);
+    final bytes = JournalFolder.range(log, start: read.at, end: length);
     final input = NodeReader(bytes);
     final writer = named?.writer;
     if (writer != null) _knowledge.meet(writer);
@@ -139,7 +139,7 @@ extension _FolderJournals on NodeStore {
         throw JournalFrames.changed(source);
       }
       final end = from + record.length;
-      if (crc32(bytes, from, end) != record.crc) {
+      if (crc32(bytes, start: from, end: end) != record.crc) {
         if (!record.isWhole && !JournalFrames.hasBatchAfter(bytes, from: start + 1)) break;
         throw JournalFrames.changed(source);
       }
@@ -168,7 +168,7 @@ extension _FolderJournals on NodeStore {
     final read = folder.reads[journal.path] ??= JournalRead(isOrdered: true);
     final out = NodeWriter();
     for (final record in records) {
-      record.writeTo(out, read.tables);
+      record.writeTo(out, tables: read.tables);
     }
     return _appendTo(journal, parts: JournalFrames.batched(out.written), read: read);
   }
@@ -183,9 +183,9 @@ extension _FolderJournals on NodeStore {
   /// off first, since a batch appended after them would never be read.
   int _appendTo(File journal, {required List<Uint8List> parts, required JournalRead read}) {
     if (author == null && journal.existsSync() && journal.lengthSync() > read.at) {
-      journals.truncate(journal, read.at);
+      journals.truncate(journal, length: read.at);
     }
-    final from = journals.append(journal, parts);
+    final from = journals.append(journal, parts: parts);
     _syncSoon();
     final length = parts.fold(0, (total, part) => total + part.length);
     final builder = BytesBuilder(copy: false);
@@ -230,20 +230,20 @@ extension _FolderJournals on NodeStore {
         forget: (removal) => _retention.isForgotten(removal, path: path),
       );
       for (final op in ops) {
-        OpRecord(path, op).writeTo(out, tables);
+        OpRecord(path, op: op).writeTo(out, tables: tables);
       }
       for (final page in pages) {
-        PageRecord(path, page).writeTo(out, tables);
+        PageRecord(path, page: page).writeTo(out, tables: tables);
       }
     }
     for (final record in _ahead) {
-      record.writeTo(out, tables);
+      record.writeTo(out, tables: tables);
     }
-    WritersRecord(_knowledge.writers).writeTo(out, tables);
+    WritersRecord(_knowledge.writers).writeTo(out, tables: tables);
     if (_trash[replica] case final trashed? when trashed.isNotEmpty) {
-      TrashRecord(trashed).writeTo(out, tables);
+      TrashRecord(trashed).writeTo(out, tables: tables);
     }
-    KnownRecord(_knowledge.known).writeTo(out, tables);
+    KnownRecord(_knowledge.known).writeTo(out, tables: tables);
     final older = [...journals.ownGenerations()];
     final next = (_generation ??= journals.latestGeneration()) + 1;
     final head = NodeWriter();
@@ -254,19 +254,19 @@ extension _FolderJournals on NodeStore {
       forgotten: _retention.forgotten,
       recent: _retention.recent,
     );
-    if (!record.isEmpty) record.writeTo(head, JournalTables());
+    if (!record.isEmpty) record.writeTo(head, tables: JournalTables());
     final records = out.toBytes();
     BatchRecord(
       records.length,
-      crc32(records),
+      crc: crc32(records),
       isWhole: true,
-    ).writeTo(head, JournalTables());
+    ).writeTo(head, tables: JournalTables());
     final bytes =
         (BytesBuilder(copy: false)
               ..add(head.toBytes())
               ..add(records))
             .takeBytes();
-    journals.replace(journals.journalOf(next), bytes);
+    journals.replace(journals.journalOf(next), bytes: bytes);
     _generation = next;
     _compactedSize = bytes.length;
     _noteEpoch(length: bytes.length, end: bytes);

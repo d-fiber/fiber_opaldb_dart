@@ -81,7 +81,7 @@ import 'tree_file_snapshot.dart';
 final class OdbRepair {
   /// The repair that resolved [repaired] and left [unrecoverable], and
   /// took back the changes of the commit [reverted].
-  const OdbRepair._(this.repaired, this.unrecoverable, {this.reverted});
+  const OdbRepair._(this.repaired, {required this.unrecoverable, this.reverted});
 
   /// Resolves the conflicts git left in [folder], the folder of a tree,
   /// or finishes the revert git stopped in there, and adds every path it
@@ -94,7 +94,7 @@ final class OdbRepair {
     final gitFolder = gitFolderOf(folder);
     final revertHead = gitFolder == null ? null : File(p.join(gitFolder, 'REVERT_HEAD'));
     if (revertHead != null && revertHead.existsSync()) {
-      return _revert(folder, revertHead.readAsStringSync().trim());
+      return _revert(folder, commit: revertHead.readAsStringSync().trim());
     }
     return _merge(folder);
   }
@@ -138,14 +138,14 @@ final class OdbRepair {
       if (parts.first == '.assets') {
         final blob = stages[2] ?? stages[3];
         if (blob == null) continue;
-        File(p.join(folder, path)).writeAsBytesSync(await gitBlob(folder, blob));
+        File(p.join(folder, path)).writeAsBytesSync(await gitBlob(folder, blob: blob));
         repaired.add(path);
         continue;
       }
       if (p.posix.joinAll(parts.take(2)) == _keysFolder) {
         final sides = [
           for (final blob in [stages[2], stages[3]])
-            if (blob != null) await gitBlob(folder, blob),
+            if (blob != null) await gitBlob(folder, blob: blob),
         ];
         if (sides.isEmpty) continue;
         File(p.join(folder, path)).writeAsBytesSync(sides.reduce(_laterKeyFile));
@@ -162,12 +162,12 @@ final class OdbRepair {
       }
       final onDisk = File(p.join(folder, path));
       if (ours == null || theirs == null) {
-        final back = base == null || _isReplaced(folder, name, byPath)
+        final back = base == null || _isReplaced(folder, name: name, byPath: byPath)
             ? null
             : TakenBackJournal.of(
                 ours: ours == null ? Uint8List(0) : onDisk.readAsBytesSync(),
-                theirs: theirs == null ? Uint8List(0) : await gitBlob(folder, theirs),
-                base: await gitBlob(folder, base),
+                theirs: theirs == null ? Uint8List(0) : await gitBlob(folder, blob: theirs),
+                base: await gitBlob(folder, blob: base),
               );
         if (back == null) {
           unrecoverable.add('$path: no journal both sides changed');
@@ -179,11 +179,15 @@ final class OdbRepair {
         continue;
       }
       try {
-        final oursBytes = onDisk.existsSync() ? onDisk.readAsBytesSync() : await gitBlob(folder, ours);
-        final theirsBytes = await gitBlob(folder, theirs);
+        final oursBytes = onDisk.existsSync() ? onDisk.readAsBytesSync() : await gitBlob(folder, blob: ours);
+        final theirsBytes = await gitBlob(folder, blob: theirs);
         final back = base == null
             ? null
-            : TakenBackJournal.of(ours: oursBytes, theirs: theirsBytes, base: await gitBlob(folder, base));
+            : TakenBackJournal.of(
+                ours: oursBytes,
+                theirs: theirsBytes,
+                base: await gitBlob(folder, blob: base),
+              );
         if (back != null) {
           onDisk.writeAsBytesSync(back.kept);
           takenBack[p.basename(path)] = back;
@@ -215,8 +219,8 @@ final class OdbRepair {
       if (written != null) rewritten.add(written);
     }
     final added = [...repaired, ...rewritten];
-    if (added.isNotEmpty) await runGit(folder, ['add', '--', ...added]);
-    return OdbRepair._(repaired, unrecoverable);
+    if (added.isNotEmpty) await runGit(folder, arguments: ['add', '--', ...added]);
+    return OdbRepair._(repaired, unrecoverable: unrecoverable);
   }
 
   /// The folder of the ring of keys of a tree, `OdbCrypto.keysFolder`,
@@ -234,20 +238,23 @@ final class OdbRepair {
   /// holder still opens them. A conflict on a file that is not opaldb's
   /// stays, for the caller to resolve. A merge commit is reverted against
   /// its first parent.
-  static Future<OdbRepair> _revert(String folder, String commit) async {
+  static Future<OdbRepair> _revert(String folder, {required String commit}) async {
     final repaired = <String>[];
     final unrecoverable = <String>[];
     final stages = _stagesOf(await unmergedIn(folder));
-    final staged = await runGit(folder, ['diff', '--cached', '--name-only', '--relative', '-z', 'HEAD', '--', '.']);
+    final staged = await runGit(
+      folder,
+      arguments: ['diff', '--cached', '--name-only', '--relative', '-z', 'HEAD', '--', '.'],
+    );
     final paths = {
       ...stages.keys,
       for (final path in staged.split('\u0000'))
         if (path.isNotEmpty) p.joinAll(p.posix.split(path)),
     };
     final head = {
-      ...await gitBlobsAt(folder, 'HEAD', '.nodes'),
-      ...await gitBlobsAt(folder, 'HEAD', '.assets'),
-      ...await gitBlobsAt(folder, 'HEAD', _keysFolder),
+      ...await gitBlobsAt(folder, commit: 'HEAD', path: '.nodes'),
+      ...await gitBlobsAt(folder, commit: 'HEAD', path: '.assets'),
+      ...await gitBlobsAt(folder, commit: 'HEAD', path: _keysFolder),
     };
     for (final path in paths) {
       final parts = p.split(path);
@@ -262,7 +269,7 @@ final class OdbRepair {
       final kept = held == null ? head[path] : held[2] ?? (isKept ? held[3] : null);
       if (kept != null) {
         if (held == null || !file.existsSync()) {
-          final bytes = await gitBlob(folder, kept);
+          final bytes = await gitBlob(folder, blob: kept);
           file
             ..parent.createSync(recursive: true)
             ..writeAsBytesSync(bytes);
@@ -272,18 +279,18 @@ final class OdbRepair {
       }
       repaired.add(path);
     }
-    final parents = (await runGit(folder, ['rev-list', '--parents', '-n', '1', commit])).trim().split(' ');
+    final parents = (await runGit(folder, arguments: ['rev-list', '--parents', '-n', '1', commit])).trim().split(' ');
     final written = _writeReverting(
       folder,
       before: parents.length > 1
-          ? await JournalSnapshot.atCommit(folder, parents[1])
+          ? await JournalSnapshot.atCommit(folder, commit: parents[1])
           : const JournalSnapshot(<String, Uint8List>{}),
-      after: await JournalSnapshot.atCommit(folder, commit),
+      after: await JournalSnapshot.atCommit(folder, commit: commit),
       current: JournalSnapshot.onDisk(folder),
     );
     final added = [...repaired, ?written];
-    if (added.isNotEmpty) await runGit(folder, ['add', '--all', '--', ...added]);
-    return OdbRepair._(repaired, unrecoverable, reverted: commit);
+    if (added.isNotEmpty) await runGit(folder, arguments: ['add', '--all', '--', ...added]);
+    return OdbRepair._(repaired, unrecoverable: unrecoverable, reverted: commit);
   }
 
   /// Repairs the tree file at [path]: finishes the revert git stopped in,
@@ -309,10 +316,12 @@ final class OdbRepair {
     final revertHead = gitFolder == null ? null : File(p.join(gitFolder, 'REVERT_HEAD'));
     if (revertHead != null && revertHead.existsSync()) {
       final commit = revertHead.readAsStringSync().trim();
-      final parents = (await runGit(folder, ['rev-list', '--parents', '-n', '1', commit])).trim().split(' ');
-      final before = TreeFileSnapshot(parents.length > 1 ? await _blobAt(folder, parents[1], name) : Uint8List(0));
-      final after = TreeFileSnapshot(await _blobAt(folder, commit, name));
-      final head = await _blobAt(folder, 'HEAD', name);
+      final parents = (await runGit(folder, arguments: ['rev-list', '--parents', '-n', '1', commit])).trim().split(' ');
+      final before = TreeFileSnapshot(
+        parents.length > 1 ? await _blobAt(folder, commit: parents[1], name: name) : Uint8List(0),
+      );
+      final after = TreeFileSnapshot(await _blobAt(folder, commit: commit, name: name));
+      final head = await _blobAt(folder, commit: 'HEAD', name: name);
       await lock.hold(() {
         final kept = _keptLines([head, _bytesOf(tree)]);
         final current = TreeFileSnapshot(_textOf(kept));
@@ -342,7 +351,7 @@ final class OdbRepair {
                     current: now.doc(document),
                     clock: clock,
                   ))
-                    OpRecord(document, op),
+                    OpRecord(document, op: op),
               ],
               section: section,
               origin: epoch,
@@ -351,8 +360,8 @@ final class OdbRepair {
         }
         tree.replace([...kept, ...lines]);
       });
-      await runGit(folder, ['add', '--', name]);
-      return OdbRepair._([name], const [], reverted: commit);
+      await runGit(folder, arguments: ['add', '--', name]);
+      return OdbRepair._([name], unrecoverable: const [], reverted: commit);
     }
     final held = gitFolder == null
         ? null
@@ -363,7 +372,7 @@ final class OdbRepair {
     final sides = [
       if (held != null)
         for (final stage in [2, 3])
-          if (held[stage] case final blob?) await gitBlob(folder, blob),
+          if (held[stage] case final blob?) await gitBlob(folder, blob: blob),
     ];
     final isRepaired = await lock.hold(() {
       final onDisk = _bytesOf(tree);
@@ -375,9 +384,9 @@ final class OdbRepair {
       tree.replace(_keptLines([...sides, onDisk]));
       return true;
     });
-    if (!isRepaired) return const OdbRepair._([], []);
-    if (held != null) await runGit(folder, ['add', '--', name]);
-    return OdbRepair._([name], const []);
+    if (!isRepaired) return const OdbRepair._([], unrecoverable: []);
+    if (held != null) await runGit(folder, arguments: ['add', '--', name]);
+    return OdbRepair._([name], unrecoverable: const []);
   }
 
   /// The lines of the tree files [files] that read, or that a later
@@ -404,16 +413,16 @@ final class OdbRepair {
 
   /// The bytes of the file [name] of [folder] at the commit [commit], none
   /// when the commit does not hold it.
-  static Future<Uint8List> _blobAt(String folder, String commit, String name) async {
-    final [found] = await gitObjects(folder, ['$commit:./$name']);
-    if (found.split(' ') case [final blob, 'blob', _]) return gitBlob(folder, blob);
+  static Future<Uint8List> _blobAt(String folder, {required String commit, required String name}) async {
+    final [found] = await gitObjects(folder, lines: ['$commit:./$name']);
+    if (found.split(' ') case [final blob, 'blob', _]) return gitBlob(folder, blob: blob);
     return Uint8List(0);
   }
 
   /// Whether the journal [name] has a later generation in [folder], or
   /// in a side of [byPath]: a side that removed the journal then compacted
   /// it rather than took it back.
-  static bool _isReplaced(String folder, JournalName name, Map<String, Map<int, String>> byPath) {
+  static bool _isReplaced(String folder, {required JournalName name, required Map<String, Map<int, String>> byPath}) {
     bool isLater(String path) {
       final other = JournalName.of(File(path));
       return other != null && other.writer == name.writer && other.generation > name.generation;
@@ -459,7 +468,7 @@ final class OdbRepair {
           current: now.doc(path),
           clock: clock,
         ))
-          OpRecord(path, op),
+          OpRecord(path, op: op),
     ];
     if (records.isEmpty) return null;
     final path = p.join('.nodes', '$epoch.1.log');

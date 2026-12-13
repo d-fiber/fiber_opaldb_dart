@@ -38,14 +38,14 @@ import 'media_limits.dart';
 /// functions of the media library take a path.
 ///
 /// ```dart
-/// using((arena) => opaldbLink(nativePath(source.path, arena), nativePath(target.path, arena)));
+/// using((arena) => opaldbLink(nativePath(source.path, arena: arena), nativePath(target.path, arena: arena)));
 /// ```
-Pointer<Char> nativePath(String path, Arena arena) => path.toNativeUtf8(allocator: arena).cast();
+Pointer<Char> nativePath(String path, {required Arena arena}) => path.toNativeUtf8(allocator: arena).cast();
 
 /// Throws the [FileSystemException] of a native [action] that failed with
 /// [code], on [path] when it names one: an [OdbMediaLimitException] for a
 /// form or a picture past the [OdbMediaLimits].
-Never failMedia(String action, int code, [String? path]) {
+Never failMedia(String action, {required int code, String? path}) {
   if (code == _tooLarge) {
     throw OdbMediaLimitException(
       'The media library of opaldb refused to $action a file past the media '

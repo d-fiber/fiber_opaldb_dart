@@ -71,7 +71,7 @@ final class OdbBytes {
       if (unit < 0x80) {
         _bytes[length++] = unit;
       } else {
-        index = _encode(markup, index);
+        index = _encode(markup, index: index);
       }
     }
   }
@@ -119,7 +119,7 @@ final class OdbBytes {
 
   /// Writes the attribute whose UTF-8 name is [name], holding [value]
   /// escaped as [attribute] escapes it, after a space: ` name="value"`.
-  void attributeNamed(List<int> name, String value) {
+  void attributeNamed(List<int> name, {required String value}) {
     byte(XmlBytes.space);
     bytes(name);
     byte(XmlBytes.equals);
@@ -153,7 +153,7 @@ final class OdbBytes {
       } else if (unit < 0x80) {
         _bytes[length++] = unit;
       } else {
-        index = _encode(text, index);
+        index = _encode(text, index: index);
       }
     }
   }
@@ -179,14 +179,14 @@ final class OdbBytes {
       } else if (unit < 0x80) {
         _bytes[length++] = unit;
       } else {
-        index = _encode(value, index);
+        index = _encode(value, index: index);
       }
     }
   }
 
   /// Writes the bytes of [source] from [start] to [end], an element written
   /// before.
-  void copy(Uint8List source, int start, int end) {
+  void copy(Uint8List source, {required int start, required int end}) {
     _room(end - start);
     _bytes.setRange(length, length + end - start, source, start);
     length += end - start;
@@ -215,7 +215,7 @@ final class OdbBytes {
   /// returns the index of its last code unit: a surrogate pair is one
   /// character, and a lone surrogate is written as U+FFFD, as the UTF-8
   /// encoder of Dart does.
-  int _encode(String text, int index) {
+  int _encode(String text, {required int index}) {
     _room(4);
     var last = index;
     var rune = text.codeUnitAt(index);

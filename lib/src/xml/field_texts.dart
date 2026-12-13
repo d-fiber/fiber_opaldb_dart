@@ -45,10 +45,10 @@ import 'writing.dart';
 /// sealed yet.
 ///
 /// ```dart
-/// sealedTextToWrite(loan.token, 'Loan.token', isRequired: false); // null
+/// sealedTextToWrite(loan.token, label: 'Loan.token', isRequired: false); // null
 /// ```
 String? sealedTextToWrite(
-  SealedValue<Object> field,
-  String label, {
+  SealedValue<Object> field, {
+  required String label,
   required bool isRequired,
-}) => sealedTextOf(field, label) ?? (isRequired ? '' : null);
+}) => sealedTextOf(field, name: label) ?? (isRequired ? '' : null);

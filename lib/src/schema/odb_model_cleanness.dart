@@ -35,7 +35,7 @@ import 'odb_schema.dart';
 /// is never.
 ///
 /// A save that finds it true writes nothing for [model].
-bool isCleanModel<M extends Object>(OdbModelType<M> type, M model) {
+bool isCleanModel<M extends Object>(OdbModelType<M> type, {required M model}) {
   final check = _Cleanness(model);
   return type.fields.every((field) => field.accept(check));
 }
@@ -58,20 +58,20 @@ final class _Cleanness<M extends Object> implements OdbFieldVisitor<M, bool> {
     if (holder.isChanged) return false;
     if (field.isSealed) return true;
     final held = holder.clearValue;
-    return held == null || _isCleanKind(field.kind, held);
+    return held == null || _isCleanKind(field.kind, model: held);
   }
 
   @override
   bool valueList<V extends Object>(OdbValueListField<M, V> field) {
     final list = field.holderOf(model);
-    return _isUntouchedCopy(list.isChanged, list.source);
+    return _isUntouchedCopy(list.isChanged, source: list.source);
   }
 
   @override
   bool modelList<C extends Object>(OdbModelListField<M, C> field) {
     final list = field.holderOf(model);
-    return _isUntouchedCopy(list.isChanged, list.source) &&
-        list.reached.values.every((entry) => _isCleanKind(field.kind, entry));
+    return _isUntouchedCopy(list.isChanged, source: list.source) &&
+        list.reached.values.every((entry) => _isCleanKind(field.kind, model: entry));
   }
 
   @override
@@ -87,20 +87,20 @@ final class _Cleanness<M extends Object> implements OdbFieldVisitor<M, bool> {
     OdbModelMapField<M, K, V> field,
   ) {
     final map = field.holderOf(model);
-    return !map.isChanged && map.isRead && map.values.every((value) => _isCleanKind(field.kind, value));
+    return !map.isChanged && map.isRead && map.values.every((value) => _isCleanKind(field.kind, model: value));
   }
 }
 
 /// Whether a list, which [isChanged] and [source] describe, reads the
 /// entries of its document and none was added, removed or moved since;
 /// one built here, without a [source], never is.
-bool _isUntouchedCopy(bool isChanged, Object? source) => !isChanged && source != null;
+bool _isUntouchedCopy(bool isChanged, {required Object? source}) => !isChanged && source != null;
 
 /// Whether [model], of [kind], is clean; a class written by hand always
 /// is, since a save writes it only when it is set anew (`diffNodes`), which
 /// its field or its list tells, so that a model holding one still receives
 /// the changes of other writers.
-bool _isCleanKind<C extends Object>(OdbModelKind<C> kind, C model) {
+bool _isCleanKind<C extends Object>(OdbModelKind<C> kind, {required C model}) {
   final type = kind.asType;
-  return type == null || isCleanModel(type, model);
+  return type == null || isCleanModel(type, model: model);
 }

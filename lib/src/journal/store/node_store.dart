@@ -99,8 +99,8 @@ part 'tree_file_journal.dart';
 /// the node.
 ///
 /// ```dart
-/// final store = NodeStore('my.library', 'kQ3f9xYv2LmA0pZc7rT1sw');
-/// store.append('bookstore.xml', ops);
+/// final store = NodeStore('my.library', replica: 'kQ3f9xYv2LmA0pZc7rT1sw');
+/// store.append('bookstore.xml', ops: ops);
 /// store.doc('bookstore.xml').exists; // true
 /// ```
 final class NodeStore {
@@ -118,8 +118,8 @@ final class NodeStore {
   /// git took the journal of the epoch back. Without one, [replica] names
   /// the journal for good, which a test of the journals gives.
   NodeStore(
-    this.folder,
-    String replica, {
+    this.folder, {
+    required String replica,
     int Function()? now,
     bool packs = true,
     this.author,
@@ -127,7 +127,7 @@ final class NodeStore {
        _now = now ?? (() => DateTime.now().millisecondsSinceEpoch),
        clock = OdbClock(replica, now: now),
        assets = AssetStore(p.join(folder, '.assets'), replica: replica),
-       journals = JournalFolder(folder, replica),
+       journals = JournalFolder(folder, replica: replica),
        _knowledge = WriterKnowledge(replica),
        section = '',
        _medium = _FolderMedium() {
@@ -138,8 +138,8 @@ final class NodeStore {
   /// The store of the section [section] of the tree file at [folder], whose
   /// state lives in [place], this writer being [replica].
   NodeStore._inFile(
-    this.folder,
-    String replica, {
+    this.folder, {
+    required String replica,
     required this.section,
     required TreeFilePlace place,
     required this.author,
@@ -148,7 +148,7 @@ final class NodeStore {
        _now = now ?? (() => DateTime.now().millisecondsSinceEpoch),
        clock = OdbClock(replica, now: now),
        assets = AssetStore(place.assetsFolder, replica: replica),
-       journals = JournalFolder(place.folder, replica),
+       journals = JournalFolder(place.folder, replica: replica),
        _knowledge = WriterKnowledge(replica),
        _medium = _TreeFileMedium(TreeFile(folder), place: place) {
     assets
@@ -175,7 +175,7 @@ final class NodeStore {
     final epoch = WriterEpoch.read(at.epochFile(section: section, author: author));
     return NodeStore._inFile(
       file,
-      epoch?.id ?? WriterEpoch.newId(),
+      replica: epoch?.id ?? WriterEpoch.newId(),
       section: section,
       place: at,
       author: author,
@@ -195,7 +195,7 @@ final class NodeStore {
     final epoch = WriterEpoch.read(_epochFileOf(folder, author: author));
     return NodeStore(
       folder,
-      epoch?.id ?? WriterEpoch.newId(),
+      replica: epoch?.id ?? WriterEpoch.newId(),
       now: now,
       author: author,
     );
@@ -307,7 +307,7 @@ final class NodeStore {
   /// background; writes reach the disk within [syncAfter] without it.
   ///
   /// ```dart
-  /// store.append('bookstore.xml', ops);
+  /// store.append('bookstore.xml', ops: ops);
   /// store.flush(); // survives a power cut from here
   /// ```
   ///
@@ -482,14 +482,14 @@ final class NodeStore {
 
   /// Tells a compaction which nodes the model of the document at [path]
   /// reaches, by [reached], so that it drops the writes to the others.
-  void know(String path, Set<NodeId> Function(NodeDoc doc) reached) => _reached[path] = reached;
+  void know(String path, {required Set<NodeId> Function(NodeDoc doc) reached}) => _reached[path] = reached;
 
   /// Adds [known], what another side told it held once this store received
   /// what that side sent, to what this store knows.
   void learn(Map<String, OdbStamp> known) {
     _observeOwn(known);
     for (final MapEntry(key: writer, value: stamp) in known.entries) {
-      _knowledge.know(writer, stamp);
+      _knowledge.know(writer, stamp: stamp);
     }
   }
 
@@ -557,22 +557,22 @@ final class NodeStore {
   ///
   /// Throws an [ArgumentError] for a [path] some system cannot hold
   /// ([JournalRecord.isTreePath]), before anything is written.
-  void append(String path, List<NodeOp> ops) {
+  void append(String path, {required List<NodeOp> ops}) {
     if (!JournalRecord.isTreePath(path)) {
       throw ArgumentError.value(path, 'path', 'is no portable path of a tree');
     }
     for (final op in ops) {
       for (final sha256 in _assetsOf(op)) {
-        assets.protect(sha256, op.latest);
+        assets.protect(sha256, stamp: op.latest);
       }
     }
     if (ops.isEmpty) return;
     if (_gathered case final gathered?) {
-      gathered.add(_Gathered(path, ops));
-      _applyOwn(path, ops);
+      gathered.add(_Gathered(path, ops: ops));
+      _applyOwn(path, ops: ops);
       return;
     }
-    _keep(path, ops);
+    _keep(path, ops: ops);
     _compactIfDue();
   }
 
@@ -587,8 +587,8 @@ final class NodeStore {
   ///
   /// ```dart
   /// store.together(() {
-  ///   store.append('bookstore.xml', storeOps);
-  ///   store.append('.opaldb/versions/2', versionOps);
+  ///   store.append('bookstore.xml', ops: storeOps);
+  ///   store.append('.opaldb/versions/2', ops: versionOps);
   /// });
   /// ```
   void together(void Function() writes) {
@@ -659,12 +659,12 @@ final class NodeStore {
       refresh();
       if (_resets != resets) {
         for (final _Gathered(:path, :ops) in gathered) {
-          _applyOwn(path, ops);
+          _applyOwn(path, ops: ops);
         }
       }
       final records = [
         for (final _Gathered(:path, :ops) in gathered)
-          for (final op in ops) OpRecord(path, op),
+          for (final op in ops) OpRecord(path, op: op),
       ];
       switch (_medium) {
         case final _TreeFileMedium file:
@@ -736,7 +736,7 @@ final class NodeStore {
     final replica = this.replica;
     unawaited(
       Isolate.run(
-        () => NodeStore(folder, replica, packs: false).sweepFacts(),
+        () => NodeStore(folder, replica: replica, packs: false).sweepFacts(),
       ).then(_sweepLocked, onError: (Object _) {}),
     );
   }
@@ -814,23 +814,23 @@ final class NodeStore {
     final prefix = '$folder/';
     for (final path in [...paths]) {
       if (!path.startsWith(prefix)) continue;
-      append(path, [NodeRootOp(clock.next(), null)]);
+      append(path, ops: [NodeRootOp(clock.next(), root: null)]);
     }
   }
 
   /// Writes [ops] on the file at [path] to the end of the journal of this
   /// writer, on the disk before it returns, and applies them; the caller
   /// compacts the journal next when it grew enough ([_compactIfDue]).
-  void _keep(String path, List<NodeOp> ops) {
-    final from = _write(path, ops);
+  void _keep(String path, {required List<NodeOp> ops}) {
+    final from = _write(path, ops: ops);
     switch (_medium) {
       case _TreeFileMedium():
-        _applyOwn(path, ops);
+        _applyOwn(path, ops: ops);
       case _FolderMedium():
         final document = doc(path);
         for (final op in ops) {
           document.apply(op);
-          if (op.stamp.replica == replica) _knowledge.know(replica, op.latest);
+          if (op.stamp.replica == replica) _knowledge.know(replica, stamp: op.latest);
         }
         if (_compactedSize == 0) _compactedSize = from;
     }
@@ -848,8 +848,8 @@ final class NodeStore {
     for (final MapEntry(key: path, value: document) in _docs.entries) {
       final NodeCompaction(:ops, :pages) = document.compactedInPages(pageSize: pageSize);
       records
-        ..addAll([for (final op in ops) OpRecord(path, op)])
-        ..addAll([for (final page in pages) PageRecord(path, page)]);
+        ..addAll([for (final op in ops) OpRecord(path, op: op)])
+        ..addAll([for (final page in pages) PageRecord(path, page: page)]);
     }
     return records..addAll(_ahead);
   }
@@ -870,7 +870,7 @@ final class NodeStore {
     }
 
     for (final record in records) {
-      record.writeTo(out, tables);
+      record.writeTo(out, tables: tables);
       if (out.length >= _lineRecords) end();
     }
     end();
@@ -897,10 +897,10 @@ final class NodeStore {
   /// Writes [ops] on the file at [path] to the end of the journal of this
   /// writer, on the disk before it returns, without applying them, and
   /// returns the length the journal had before.
-  int _write(String path, List<NodeOp> ops) {
+  int _write(String path, {required List<NodeOp> ops}) {
     _ensureEpoch();
     refresh();
-    final records = [for (final op in ops) OpRecord(path, op)];
+    final records = [for (final op in ops) OpRecord(path, op: op)];
     return switch (_medium) {
       final _TreeFileMedium file => _appendRecords(records, file: file),
       final _FolderMedium folder => _appendBatch(records, folder: folder),
@@ -960,7 +960,7 @@ final class NodeStore {
   /// Brings the assets [sha256s] back into the tree file from the history
   /// of git, and reads it again; gives those it brought back.
   Future<List<String>> _recoverAssets(List<String> sha256s) async {
-    final back = await restoreTreeFileAssets(folder, sha256s, lockPath: lockPath);
+    final back = await restoreTreeFileAssets(folder, sha256s: sha256s, lockPath: lockPath);
     if (back.isNotEmpty) refresh();
     return back;
   }
@@ -995,7 +995,7 @@ final class NodeStore {
     final tree = (_medium as _TreeFileMedium).tree;
     final length = tree.length;
     if (length <= 0) return;
-    final lines = TreeFile.scan(tree.range(0, length), first: 1).lines;
+    final lines = TreeFile.scan(tree.range(0, end: length), first: 1).lines;
     tree.replace([
       for (final line in lines)
         if (!line.isComment && !(line.kind == TreeLineKind.key && line.section == section)) line.text,
@@ -1007,7 +1007,7 @@ final class NodeStore {
 /// The operations of one append [NodeStore.together] gathers.
 final class _Gathered {
   /// The operations [ops] on the file at [path].
-  const _Gathered(this.path, this.ops);
+  const _Gathered(this.path, {required this.ops});
 
   /// The path of the file.
   final String path;

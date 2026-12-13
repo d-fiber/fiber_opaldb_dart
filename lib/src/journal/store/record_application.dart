@@ -39,8 +39,8 @@ extension _RecordApplication on NodeStore {
       case OpRecord(:final path, :final op):
         _knowledge
           ..meet(op.stamp.replica)
-          ..see(op.stamp.replica, op.stamp);
-        if (writer != null) _knowledge.see(writer, op.latest);
+          ..see(op.stamp.replica, stamp: op.stamp);
+        if (writer != null) _knowledge.see(writer, stamp: op.latest);
         if (_retention.isAbsorbedOp(op, writer: writer)) return;
         if (_waits(record)) return;
         clock.observe(op.latest);
@@ -50,15 +50,15 @@ extension _RecordApplication on NodeStore {
         if (!isFile && _isKnown(op) && !_holdsUnknown(op)) return;
         doc(path).apply(op);
         if ((op.stamp.replica == writer || op.stamp.isAnchor) && writer != null && read.isOrdered) {
-          _knowledge.know(writer, op.latest);
+          _knowledge.know(writer, stamp: op.latest);
         }
       case PageRecord(:final path, :final page):
         for (final stamp in page.latests) {
           _knowledge
             ..meet(stamp.replica)
-            ..see(stamp.replica, stamp);
+            ..see(stamp.replica, stamp: stamp);
         }
-        if (writer != null) _knowledge.see(writer, page.latest);
+        if (writer != null) _knowledge.see(writer, stamp: page.latest);
         if (_retention.isAbsorbed(writer, stamps: page.latests)) return;
         if (_waits(record)) return;
         clock.observe(page.latest);
@@ -71,7 +71,7 @@ extension _RecordApplication on NodeStore {
         if (writer != null) {
           _knowledge.join({writer: known});
           for (final stamp in known.values) {
-            _knowledge.see(writer, stamp);
+            _knowledge.see(writer, stamp: stamp);
           }
         }
         read.isOrdered = true;
@@ -85,7 +85,7 @@ extension _RecordApplication on NodeStore {
         if (read.isOrdered && trashed.isNotEmpty) {
           _knowledge.know(
             writer,
-            trashed.values.reduce((a, b) => a.isAfter(b) ? a : b),
+            stamp: trashed.values.reduce((a, b) => a.isAfter(b) ? a : b),
           );
         }
     }
@@ -103,12 +103,12 @@ extension _RecordApplication on NodeStore {
 
   /// Applies [ops], made by this writer on the file at [path], without
   /// writing them.
-  void _applyOwn(String path, List<NodeOp> ops) {
+  void _applyOwn(String path, {required List<NodeOp> ops}) {
     final document = doc(path);
     for (final op in ops) {
       document.apply(op);
       if (op.stamp.replica == replica || op.stamp.isAnchor) {
-        _knowledge.know(replica, op.latest);
+        _knowledge.know(replica, stamp: op.latest);
       }
     }
   }

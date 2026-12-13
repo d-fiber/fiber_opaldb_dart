@@ -174,7 +174,7 @@ final class OdbTreeSlot {
       }
     }
     final held = _root;
-    if (held?.isClosed ?? _isClosed) throw OdbClosedError(name, path);
+    if (held?.isClosed ?? _isClosed) throw OdbClosedError(name, folder: path);
     if (held != null && !p.equals(held.folder, path)) {
       throw StateError(
         '$name is initialized at ${held.folder}: a tree keeps the folder it '
@@ -192,7 +192,7 @@ final class OdbTreeSlot {
         '$name is initialized as ${held.storage}: a tree keeps the storage it was first given.',
       );
     }
-    _refuseOtherKind(path, storage);
+    _refuseOtherKind(path, storage: storage);
     final root = held ?? OdbTreeRoot(path, writer: writer, name: name, storage: storage);
     if (root.isExists.value) {
       await OdbGitConflict.check(path);
@@ -210,7 +210,7 @@ final class OdbTreeSlot {
     }
     if (steps.isNotEmpty && readContent != null) {
       try {
-        await root.migrate(steps, readContent);
+        await root.migrate(steps, readContent: readContent);
       } on Object {
         _root = held;
         rethrow;
@@ -229,7 +229,7 @@ final class OdbTreeSlot {
 
 /// Throws a [StateError] when [path] holds the other kind of tree than
 /// [storage] says: a folder opened as a file, or a file as a folder.
-void _refuseOtherKind(String path, OdbStorage storage) {
+void _refuseOtherKind(String path, {required OdbStorage storage}) {
   final type = FileSystemEntity.typeSync(path);
   if (storage.isFile && type == FileSystemEntityType.directory) {
     throw StateError(

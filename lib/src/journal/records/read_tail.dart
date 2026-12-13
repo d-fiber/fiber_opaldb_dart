@@ -39,7 +39,7 @@ import '../../nodes/ops/node_bytes.dart';
 /// read
 ///   ..at += bytes.length
 ///   ..ended(bytes);
-/// read.matchesTail(range(read.tailStart, read.at)); // false once git replaced it
+/// read.matchesTail(tree.range(read.tailStart, end: read.at)); // false once git replaced it
 /// ```
 mixin ReadTail {
   /// The bytes read, up to the end of the last whole record or line.
@@ -58,7 +58,7 @@ mixin ReadTail {
   void ended(Uint8List end) {
     final from = end.length > 4096 ? end.length - 4096 : 0;
     tailLength = end.length - from;
-    tail = crc32(end, from);
+    tail = crc32(end, start: from);
   }
 
   /// Whether [bytes], read from [tailStart] to [at], are still the bytes

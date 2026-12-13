@@ -40,7 +40,7 @@ part of 'odb_tree_root.dart';
 /// ```
 final class StoredNode {
   /// The node [_id] of [_doc].
-  StoredNode._(this._doc, this._id);
+  StoredNode._(this._doc, {required NodeId id}) : _id = id;
 
   /// The document the node lies in.
   final NodeSource _doc;
@@ -50,7 +50,7 @@ final class StoredNode {
 
   /// The value stored under [name]: a `String`, an `int`, a `double` or a
   /// `bool`, or `null` for none, for a value sealed and for a file.
-  Object? valueOf(String name) => switch (_doc.valueOf(_id, name)) {
+  Object? valueOf(String name) => switch (_doc.valueOf(_id, field: name)) {
     final String text => text,
     final int number => number,
     final double number => number,
@@ -59,19 +59,19 @@ final class StoredNode {
   };
 
   /// The model stored under [name], an object field, or `null`.
-  StoredNode? childOf(String name) => switch (_doc.slotOf(_id, name)) {
-    final NodeId id => StoredNode._(_doc, id),
+  StoredNode? childOf(String name) => switch (_doc.slotOf(_id, field: name)) {
+    final NodeId id => StoredNode._(_doc, id: id),
     null => null,
   };
 
   /// The entries stored under [name], a list, in order.
   List<StoredNode> entriesOf(String name) => [
-    for (final entry in _doc.orderOf(_id, name)) StoredNode._(_doc, entry.id),
+    for (final entry in _doc.orderOf(_id, field: name)) StoredNode._(_doc, id: entry.id),
   ];
 
   /// The entries stored under [name], a map, by the text of their keys.
   Map<String, StoredNode> keysOf(String name) => {
-    for (final entry in _doc.keysOf(_id, name)) entry.key: StoredNode._(_doc, entry.id),
+    for (final entry in _doc.keysOf(_id, field: name)) entry.key: StoredNode._(_doc, id: entry.id),
   };
 }
 
@@ -85,7 +85,12 @@ Map<Object, StoredNode> _paired(Map<FileOdb<Object?>, Object?> files) {
     final root = doc.root;
     if (type == null || model == null || root == null) continue;
     type.withType(<X extends Object>(OdbModelType<X> type) {
-      _pair(type, model as X, StoredNode._(doc, root), nodes);
+      _pair(
+        type,
+        model: model as X,
+        node: StoredNode._(doc, id: root),
+        nodes: nodes,
+      );
     });
   }
   return nodes;
@@ -93,19 +98,19 @@ Map<Object, StoredNode> _paired(Map<FileOdb<Object?>, Object?> files) {
 
 /// Notes [node] as the node of [model], of [type], and pairs what it holds.
 void _pair<M extends Object>(
-  OdbModelType<M> type,
-  M model,
-  StoredNode node,
-  Map<Object, StoredNode> nodes,
-) {
+  OdbModelType<M> type, {
+  required M model,
+  required StoredNode node,
+  required Map<Object, StoredNode> nodes,
+}) {
   nodes[model] = node;
-  type.visitFields(_Pairing(model, node, nodes));
+  type.visitFields(_Pairing(model, node: node, nodes: nodes));
 }
 
 /// Pairs the models one model holds with the nodes its node holds.
 final class _Pairing<M extends Object> implements OdbFieldVisitor<M, void> {
   /// The pairing of the fields of [model], whose node is [node].
-  _Pairing(this.model, this.node, this.nodes);
+  _Pairing(this.model, {required this.node, required this.nodes});
 
   /// The model whose fields this pairs.
   final M model;
@@ -117,12 +122,12 @@ final class _Pairing<M extends Object> implements OdbFieldVisitor<M, void> {
   final Map<Object, StoredNode> nodes;
 
   /// Pairs [held], of [kind], with [child].
-  void _held<C extends Object>(OdbModelKind<C> kind, C held, StoredNode child) {
+  void _held<C extends Object>(OdbModelKind<C> kind, {required C held, required StoredNode child}) {
     final type = kind.asType;
     if (type == null) {
       nodes[held] = child;
     } else {
-      _pair(type, held, child, nodes);
+      _pair(type, model: held, node: child, nodes: nodes);
     }
   }
 
@@ -134,7 +139,7 @@ final class _Pairing<M extends Object> implements OdbFieldVisitor<M, void> {
     if (field.isSealed) return;
     final held = field.holderOf(model).clearValue;
     final child = node.childOf(field.storedName);
-    if (held != null && child != null) _held(field.kind, held, child);
+    if (held != null && child != null) _held(field.kind, held: held, child: child);
   }
 
   @override
@@ -145,7 +150,7 @@ final class _Pairing<M extends Object> implements OdbFieldVisitor<M, void> {
     final entries = node.entriesOf(field.storedName);
     final held = [...field.holderOf(model)];
     for (var index = 0; index < held.length && index < entries.length; index++) {
-      _held(field.kind, held[index], entries[index]);
+      _held(field.kind, held: held[index], child: entries[index]);
     }
   }
 
@@ -161,7 +166,7 @@ final class _Pairing<M extends Object> implements OdbFieldVisitor<M, void> {
     final keys = node.keysOf(field.storedName);
     for (final MapEntry(:key, :value) in field.holderOf(model).entries) {
       if (keys[field.keyCodec.format(key)] case final child?) {
-        _held(field.kind, value, child);
+        _held(field.kind, held: value, child: child);
       }
     }
   }

@@ -60,7 +60,7 @@ import '../../disk/file_watch.dart';
 /// watch of the others.
 ///
 /// ```dart
-/// JournalWatch.follow('/home/ada/my.library/.nodes', () => refreshAll());
+/// JournalWatch.follow('/home/ada/my.library/.nodes', moved: () => refreshAll());
 /// ```
 abstract final class JournalWatch {
   /// What each tree that follows a folder does once a journal of it
@@ -88,7 +88,7 @@ abstract final class JournalWatch {
   /// burst of writes arrived, and once as soon as the watch is in place:
   /// a write made before, whose event the watch could not see, is then
   /// read all the same.
-  static void follow(String path, void Function() moved) {
+  static void follow(String path, {required void Function() moved}) {
     final followers = _followers[path];
     if (followers != null) {
       followers.add(moved);
@@ -108,7 +108,7 @@ abstract final class JournalWatch {
   /// closes trees holds the watch of none it closed.
   ///
   /// A [moved] that does not follow the folder changes nothing.
-  static void unfollow(String path, void Function() moved) {
+  static void unfollow(String path, {required void Function() moved}) {
     final followers = _followers[path];
     if (followers == null || !followers.remove(moved)) return;
     if (followers.isNotEmpty) return;
@@ -187,7 +187,7 @@ void _watchJournals(SendPort events) {
       watches.remove(command.path)?.stop();
       watches[command.path] = _FolderWatch(
         command.path,
-        moved,
+        moved: moved,
         bySystem: command.bySystem,
         dropsEvents: command.dropsEvents,
       )..start();
@@ -235,8 +235,8 @@ final class _FolderWatch {
   /// The watch of the folder at [path], which calls [moved] with it, by
   /// the system only when [bySystem].
   _FolderWatch(
-    this.path,
-    this.moved, {
+    this.path, {
+    required this.moved,
     required this.bySystem,
     required this.dropsEvents,
   }) : _folder = Directory(path);

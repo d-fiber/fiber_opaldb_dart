@@ -173,7 +173,7 @@ base mixin SealedValue<T extends Object> {
   /// the value of [source] or the model that stays in its place, open
   /// when [source] is.
   @internal
-  void copyOf(SealedValue<T> source, T? value) {
+  void copyOf(SealedValue<T> source, {required T? value}) {
     final sealedText = source._state.sealedText;
     final opened = source._state.opened;
     _value = sealedText == null || opened ? value : null;
@@ -190,11 +190,11 @@ base mixin SealedValue<T extends Object> {
   /// and its refresh give each field what its node holds this way.
   ///
   /// ```dart
-  /// title.text.readAs('Learning XML', save);
+  /// title.text.readAs('Learning XML', onEdited: save);
   /// title.text.isChanged; // false
   /// ```
   @internal
-  void readAs(T? value, void Function()? onEdited) {
+  void readAs(T? value, {required void Function()? onEdited}) {
     _value = value;
     _state = FieldState.plain(isChanged: false, onEdited: onEdited);
   }
@@ -203,7 +203,7 @@ base mixin SealedValue<T extends Object> {
   /// unopened and unchanged, calling [onEdited] at its next change; an
   /// empty [text] is a field without a value, as a reset leaves it.
   @internal
-  void readSealed(String text, void Function()? onEdited) {
+  void readSealed(String text, {required void Function()? onEdited}) {
     _value = null;
     _state = FieldState.of(
       isChanged: false,

@@ -60,7 +60,7 @@ final class NodeCompaction {
 /// model reached for it.
 final class _Settled {
   /// The operations [kept], the model reaching [reached].
-  const _Settled(this.kept, this.reached);
+  const _Settled(this.kept, {required this.reached});
 
   /// The operations kept, by node.
   final KeptOps kept;
@@ -81,7 +81,7 @@ final class _Settled {
 /// [NodeDoc], where a caller finds them.
 ///
 /// ```dart
-/// final settled = _compactedSettled(reach, forget);
+/// final settled = _compactedSettled(reach, forget: forget);
 /// KeptOps.opsOf(settled.kept.nodes); // the operations kept
 /// ```
 extension _DocCompaction on NodeDoc {
@@ -89,11 +89,11 @@ extension _DocCompaction on NodeDoc {
   /// [forget]: the nodes kept, those of a list of [pageSize] entries or
   /// more cut in pages ([DocPageCuts]), the others outside every page.
   NodeCompaction _compactInPages(
-    int pageSize,
-    Set<NodeId>? Function()? reach,
-    bool Function(NodeRemoveOp removal)? forget,
-  ) {
-    final settled = _compactedSettled(reach, forget);
+    int pageSize, {
+    required Set<NodeId>? Function()? reach,
+    required bool Function(NodeRemoveOp removal)? forget,
+  }) {
+    final settled = _compactedSettled(reach, forget: forget);
     final kept = settled.kept;
     final paged = {
       ..._fields.listsOfAtLeast(pageSize),
@@ -103,13 +103,13 @@ extension _DocCompaction on NodeDoc {
     final held = <NodeId, List<DocNode>>{};
     final rest = <DocNode>[];
     for (final node in kept.nodes) {
-      if (_pageOwner(node.id, paged, owners) case final owner?) {
+      if (_pageOwner(node.id, paged: paged, owners: owners) case final owner?) {
         (held[owner] ??= []).add(node);
       } else {
         rest.add(node);
       }
     }
-    final pages = DocPageCuts(_nodes).pagesOf(held, pageSize);
+    final pages = DocPageCuts(_nodes).pagesOf(held, pageSize: pageSize);
     return NodeCompaction(
       ops: [?rootOp, ...KeptOps.opsOf(rest)],
       pages: [...pages, ..._keptPages(settled.reached)],
@@ -121,18 +121,18 @@ extension _DocCompaction on NodeDoc {
   /// `null` for a node no page holds; [owners] keeps the answers of one
   /// compaction.
   NodeId? _pageOwner(
-    NodeId id,
-    Set<NodeField> paged,
-    Map<NodeId, NodeId?> owners,
-  ) {
+    NodeId id, {
+    required Set<NodeField> paged,
+    required Map<NodeId, NodeId?> owners,
+  }) {
     if (owners.containsKey(id)) return owners[id];
     owners[id] = null;
     final node = _nodes[id];
     final parent = node?.parent;
     NodeId? owner;
     if (parent != null) {
-      owner = _pageOwner(parent, paged, owners);
-      if (owner == null && paged.contains(NodeField(parent, node!.fieldName!))) {
+      owner = _pageOwner(parent, paged: paged, owners: owners);
+      if (owner == null && paged.contains(NodeField(parent, name: node!.fieldName!))) {
         owner = id;
       }
     }
@@ -150,7 +150,7 @@ extension _DocCompaction on NodeDoc {
     final created = <NodeId, bool>{};
     return [
       for (final page in _pages.all)
-        if (reached == null || reached.contains(page.parent) || !_isCreated(page.parent, created)) page,
+        if (reached == null || reached.contains(page.parent) || !_isCreated(page.parent, held: created)) page,
     ];
   }
 
@@ -159,22 +159,22 @@ extension _DocCompaction on NodeDoc {
   /// kept as it is, would bring the node back, so it is decoded and the
   /// compaction made again, the model reached again over what it decoded.
   _Settled _compactedSettled(
-    Set<NodeId>? Function()? reach,
-    bool Function(NodeRemoveOp removal)? forget,
-  ) {
+    Set<NodeId>? Function()? reach, {
+    required bool Function(NodeRemoveOp removal)? forget,
+  }) {
     for (final id in [..._written]) {
       _readForNode(id);
     }
     while (true) {
       final reached = reach?.call();
-      final kept = _compactedNodes(reached, forget);
-      if (_pages.isEmpty) return _Settled(kept, reached);
+      final kept = _compactedNodes(reached, forget: forget);
+      if (_pages.isEmpty) return _Settled(kept, reached: reached);
       final left = kept.left;
       final stale = [
         for (final page in _pages.all)
           if (left.any(page.filter.mayHold)) page,
       ];
-      if (stale.isEmpty) return _Settled(kept, reached);
+      if (stale.isEmpty) return _Settled(kept, reached: reached);
       stale.forEach(_read);
     }
   }
@@ -188,9 +188,9 @@ extension _DocCompaction on NodeDoc {
   /// document holds its creation and those above it; one without a
   /// creation nor a write is left out.
   KeptOps _compactedNodes(
-    Set<NodeId>? reached,
-    bool Function(NodeRemoveOp removal)? forget,
-  ) {
+    Set<NodeId>? reached, {
+    required bool Function(NodeRemoveOp removal)? forget,
+  }) {
     final created = <NodeId, bool>{};
     final under = <NodeId, bool>{};
     final nodes = <DocNode>[];
@@ -199,22 +199,22 @@ extension _DocCompaction on NodeDoc {
     for (final node in _nodes.values) {
       final id = node.id;
       if (node.removed case final removed?) {
-        if (forget != null && forget(NodeRemoveOp(removed, id))) {
+        if (forget != null && forget(NodeRemoveOp(removed, node: id))) {
           left.add(id);
         } else {
           nodes.add(node);
         }
         continue;
       }
-      if (reached != null && !reached.contains(id) && _isCreated(id, created) ||
-          holdsRemovals && _isUnderRemoved(id, under) && _isCreated(id, created) ||
+      if (reached != null && !reached.contains(id) && _isCreated(id, held: created) ||
+          holdsRemovals && _isUnderRemoved(id, held: under) && _isCreated(id, held: created) ||
           !node.isCreated && !node.holdsWrites && KeptOps.latestMove(node) == null) {
         left.add(id);
         continue;
       }
       nodes.add(node);
     }
-    return KeptOps(nodes, left);
+    return KeptOps(nodes, left: left);
   }
 
   /// Whether a node above [id] was removed, which leaves [id] out of every
@@ -223,22 +223,22 @@ extension _DocCompaction on NodeDoc {
   /// one compaction. A compaction asks it only of a document that holds a
   /// removal: a fresh list of a million books would otherwise walk the
   /// parent of each node for nothing.
-  bool _isUnderRemoved(NodeId id, Map<NodeId, bool> held) {
+  bool _isUnderRemoved(NodeId id, {required Map<NodeId, bool> held}) {
     if (held[id] case final known?) return known;
     held[id] = false;
     final parent = _nodes[id]?.parent;
-    final under = parent != null && ((_nodes[parent]?.isRemoved ?? false) || _isUnderRemoved(parent, held));
+    final under = parent != null && ((_nodes[parent]?.isRemoved ?? false) || _isUnderRemoved(parent, held: held));
     return held[id] = under;
   }
 
   /// Whether this document holds the creation of [id] and of every node
   /// above it; [held] keeps the answers of one compaction.
-  bool _isCreated(NodeId id, Map<NodeId, bool> held) {
+  bool _isCreated(NodeId id, {required Map<NodeId, bool> held}) {
     if (held[id] case final known?) return known;
     held[id] = false;
     final node = _nodes[id];
     final parent = node?.parent;
-    final created = (node?.isCreated ?? false) && (parent == null || _isCreated(parent, held));
+    final created = (node?.isCreated ?? false) && (parent == null || _isCreated(parent, held: held));
     return held[id] = created;
   }
 }

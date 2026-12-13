@@ -121,11 +121,11 @@ final class AssetPacker {
       final done = await Isolate.run(() {
         var made = false;
         try {
-          made = previewAsset(folder, sha256);
+          made = previewAsset(folder, sha256: sha256);
         } on FileSystemException {
           if (!pack) rethrow;
         }
-        final form = pack ? packAsset(folder, sha256) : AssetForm.raw;
+        final form = pack ? packAsset(folder, sha256: sha256) : AssetForm.raw;
         return [made, form != AssetForm.raw];
       });
       if (done[0]) _previewed.add(sha256);

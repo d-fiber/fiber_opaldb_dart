@@ -48,44 +48,49 @@ import '../support/waiting.dart';
 OdbAsset fileOf(String text) => OdbAsset.bytes(Uint8List.fromList(utf8.encode(text)), name: '$text.bin');
 
 void showOnCover(
-  NodeStore store,
-  OdbAsset cover, [
+  NodeStore store, {
+  required OdbAsset cover,
   String path = 'gallery.xml',
-]) {
+}) {
   cover.writeTo(store.assets.folder);
   final ops = flattenNodes(
     $GalleryOdb.odbType,
-    Gallery()..cover.set(cover),
-    null,
-    store.clock,
+    model: Gallery()..cover.set(cover),
+    place: null,
+    clock: store.clock,
   );
-  store.append(path, [
-    ...ops,
-    NodeRootOp(store.clock.next(), (ops.first as NodeCreateOp).id),
-  ]);
+  store.append(
+    path,
+    ops: [
+      ...ops,
+      NodeRootOp(store.clock.next(), root: (ops.first as NodeCreateOp).id),
+    ],
+  );
 }
 
-bool holds(NodeStore store, OdbAsset asset) => StoredAsset.find(store.assets.folder, asset.sha256) != null;
+bool holds(NodeStore store, {required OdbAsset asset}) =>
+    StoredAsset.find(store.assets.folder, sha256: asset.sha256) != null;
 
-bool inFolder(NodeStore store, OdbAsset asset) => StoredAsset.findIn(store.assets.folder, asset.sha256) != null;
+bool inFolder(NodeStore store, {required OdbAsset asset}) =>
+    StoredAsset.findIn(store.assets.folder, sha256: asset.sha256) != null;
 
-bool inTrashOf(NodeStore store, String writer, OdbAsset asset) =>
+bool inTrashOf(NodeStore store, {required String writer, required OdbAsset asset}) =>
     StoredAsset.findIn(
       p.join(store.assets.folder, '.state', writer, 'trash'),
-      asset.sha256,
+      sha256: asset.sha256,
     ) !=
     null;
 
-List<NodeOp> againOf(NodeStore store, OdbAsset cover) {
+List<NodeOp> againOf(NodeStore store, {required OdbAsset cover}) {
   final ops = flattenNodes(
     $GalleryOdb.odbType,
-    Gallery()..cover.set(OdbAsset.parse(cover.text)),
-    null,
-    store.clock,
+    model: Gallery()..cover.set(OdbAsset.parse(cover.text)),
+    place: null,
+    clock: store.clock,
   );
   return [
     ...ops,
-    NodeRootOp(store.clock.next(), (ops.first as NodeCreateOp).id),
+    NodeRootOp(store.clock.next(), root: (ops.first as NodeCreateOp).id),
   ];
 }
 
@@ -106,20 +111,20 @@ void main() {
     await removeFolder(folder);
   });
 
-  NodeStore writer(String replica) => NodeStore(folder.path, replica, packs: false)..join();
+  NodeStore writer(String replica) => NodeStore(folder.path, replica: replica, packs: false)..join();
 
   test('sweeps on when a note of its state is no text', () {
     final store = writer('a');
     final first = fileOf('first');
-    showOnCover(store, first);
-    showOnCover(store, fileOf('second'));
+    showOnCover(store, cover: first);
+    showOnCover(store, cover: fileOf('second'));
     for (final note in ['orphans', 'pinned']) {
       File(p.join(store.assets.folder, '.state', 'a', note))
         ..parent.createSync(recursive: true)
         ..writeAsBytesSync([0xFF, 0xFE, 0x00]);
     }
     store.sweepNow();
-    expect(inFolder(store, first), isFalse);
+    expect(inFolder(store, asset: first), isFalse);
   });
 
   test('never removes a file outside the tree that a forged pin names', () {
@@ -148,11 +153,11 @@ void main() {
       AssetSweepFacts(
         replica: 'a',
         referenced: const {},
-        known: {r'b\c': const OdbStamp(9, 0, r'b\c')},
+        known: {r'b\c': const OdbStamp(9, counter: 0, replica: r'b\c')},
         writers: const {},
         retired: const {r'b\c'},
         trash: {
-          r'b\c': {sha256: const OdbStamp(1, 0, r'b\c')},
+          r'b\c': {sha256: const OdbStamp(1, counter: 0, replica: r'b\c')},
         },
       ),
     );
@@ -169,11 +174,11 @@ void main() {
       AssetSweepFacts(
         replica: 'a',
         referenced: const {},
-        known: {'../..': const OdbStamp(9, 0, '../..')},
+        known: {'../..': const OdbStamp(9, counter: 0, replica: '../..')},
         writers: const {},
         retired: const {'../..'},
         trash: {
-          '../..': {sha256: const OdbStamp(1, 0, '../..')},
+          '../..': {sha256: const OdbStamp(1, counter: 0, replica: '../..')},
         },
       ),
     );
@@ -205,63 +210,63 @@ void main() {
     final store = writer('a');
     final first = fileOf('first');
     final second = fileOf('second');
-    showOnCover(store, first);
-    showOnCover(store, second);
+    showOnCover(store, cover: first);
+    showOnCover(store, cover: second);
     store.sweepNow();
-    expect(holds(store, first), isFalse);
-    expect(holds(store, second), isTrue);
+    expect(holds(store, asset: first), isFalse);
+    expect(holds(store, asset: second), isTrue);
   });
 
   test('puts aside a file of a shared folder until each writer knows', () {
     final a = writer('a');
     final b = writer('b');
-    showOnCover(b, fileOf('of b'), 'other.xml');
+    showOnCover(b, cover: fileOf('of b'), path: 'other.xml');
     final first = fileOf('first');
     a.refresh();
-    showOnCover(a, first);
+    showOnCover(a, cover: first);
     b.refresh();
-    showOnCover(a, fileOf('second'));
+    showOnCover(a, cover: fileOf('second'));
     a.sweepNow();
-    expect(inFolder(a, first), isFalse, reason: 'put aside');
-    expect(inTrashOf(a, 'a', first), isTrue);
-    expect(holds(a, first), isTrue, reason: 'b never compacted');
+    expect(inFolder(a, asset: first), isFalse, reason: 'put aside');
+    expect(inTrashOf(a, writer: 'a', asset: first), isTrue);
+    expect(holds(a, asset: first), isTrue, reason: 'b never compacted');
     b
       ..refresh()
       ..compact();
     a
       ..refresh()
       ..sweepNow();
-    expect(holds(a, first), isFalse);
+    expect(holds(a, asset: first), isFalse);
   });
 
   test('brings back a file put aside that a writer names again', () {
     final a = writer('a');
     final b = writer('b');
-    showOnCover(b, fileOf('of b'), 'other.xml');
+    showOnCover(b, cover: fileOf('of b'), path: 'other.xml');
     final first = fileOf('first');
     a.refresh();
-    showOnCover(a, first);
-    showOnCover(a, fileOf('second'));
+    showOnCover(a, cover: first);
+    showOnCover(a, cover: fileOf('second'));
     a.sweepNow();
-    expect(inTrashOf(a, 'a', first), isTrue);
+    expect(inTrashOf(a, writer: 'a', asset: first), isTrue);
     b.refresh();
-    showOnCover(b, first, 'again.xml');
+    showOnCover(b, cover: first, path: 'again.xml');
     a
       ..refresh()
       ..sweepNow();
-    expect(inFolder(a, first), isTrue);
-    expect(inTrashOf(a, 'a', first), isFalse);
+    expect(inFolder(a, asset: first), isTrue);
+    expect(inTrashOf(a, writer: 'a', asset: first), isFalse);
   });
 
   test('keeps a file a writer names again after it compacted knowing it '
       'aside, though the trash empties before that writer is read', () {
     final a = writer('a');
     final b = writer('b');
-    showOnCover(b, fileOf('of b'), 'other.xml');
+    showOnCover(b, cover: fileOf('of b'), path: 'other.xml');
     final first = fileOf('first');
     a.refresh();
-    showOnCover(a, first);
-    showOnCover(a, fileOf('second'));
+    showOnCover(a, cover: first);
+    showOnCover(a, cover: fileOf('second'));
     a.sweepNow();
     b
       ..refresh()
@@ -270,23 +275,27 @@ void main() {
     final beforeTheNameAgain = a.sweepFacts();
     b
       ..refresh()
-      ..append('again.xml', againOf(b, first));
+      ..append('again.xml', ops: againOf(b, cover: first));
     expect(
       StoredAsset.findIn(
         p.join(b.assets.folder, '.state', 'b', 'pins'),
-        first.sha256,
+        sha256: first.sha256,
       ),
       isNotNull,
       reason: 'b keeps a copy of a file a writer put aside',
     );
-    StoredAsset.findIn(a.assets.folder, first.sha256)?.file.deleteSync();
+    StoredAsset.findIn(a.assets.folder, sha256: first.sha256)?.file.deleteSync();
     a.sweepNow(beforeTheNameAgain);
-    expect(inTrashOf(a, 'a', first), isFalse, reason: 'the trash emptied');
-    expect(holds(a, first), isTrue, reason: 'the copy of b holds the bytes');
+    expect(
+      inTrashOf(a, writer: 'a', asset: first),
+      isFalse,
+      reason: 'the trash emptied',
+    );
+    expect(holds(a, asset: first), isTrue, reason: 'the copy of b holds the bytes');
     a
       ..refresh()
       ..sweepNow();
-    expect(inFolder(a, first), isTrue);
+    expect(inFolder(a, asset: first), isTrue);
   });
 
   test(
@@ -294,13 +303,13 @@ void main() {
     () async {
       final a = writer('a');
       final b = writer('b');
-      showOnCover(a, fileOf('of a'), 'other.xml');
+      showOnCover(a, cover: fileOf('of a'), path: 'other.xml');
       final first = fileOf('first');
       b.refresh();
-      showOnCover(b, first);
-      showOnCover(b, fileOf('second'));
+      showOnCover(b, cover: first);
+      showOnCover(b, cover: fileOf('second'));
       b.sweepNow();
-      expect(inTrashOf(b, 'b', first), isTrue);
+      expect(inTrashOf(b, writer: 'b', asset: first), isTrue);
       final retireAfter = NodeStore.retireAfter;
       addTearDown(() => NodeStore.retireAfter = retireAfter);
       NodeStore.retireAfter = Duration.zero;
@@ -308,48 +317,48 @@ void main() {
       a
         ..refresh()
         ..sweepNow();
-      expect(inTrashOf(a, 'b', first), isFalse);
+      expect(inTrashOf(a, writer: 'b', asset: first), isFalse);
     },
   );
 
   test('a writer back after a long silence finds the file it named', () {
     final a = writer('a');
     final b = writer('b');
-    showOnCover(a, fileOf('of a'), 'other.xml');
+    showOnCover(a, cover: fileOf('of a'), path: 'other.xml');
     final first = fileOf('first');
-    showOnCover(b, first, 'b.xml');
+    showOnCover(b, cover: first, path: 'b.xml');
     b.refresh();
-    final silent = NodeStore(folder.path, 'b', packs: false);
+    final silent = NodeStore(folder.path, replica: 'b', packs: false);
     a.refresh();
-    showOnCover(b, fileOf('second'), 'b.xml');
+    showOnCover(b, cover: fileOf('second'), path: 'b.xml');
     a.refresh();
     final beforeB = a.sweepFacts();
     silent
       ..refresh()
-      ..append('again.xml', againOf(silent, first));
-    StoredAsset.findIn(a.assets.folder, first.sha256)?.file.deleteSync();
+      ..append('again.xml', ops: againOf(silent, cover: first));
+    StoredAsset.findIn(a.assets.folder, sha256: first.sha256)?.file.deleteSync();
     a.sweepNow(beforeB);
-    expect(holds(a, first), isTrue, reason: 'the copy of b holds the bytes');
+    expect(holds(a, asset: first), isTrue, reason: 'the copy of b holds the bytes');
     a
       ..refresh()
       ..sweepNow();
-    expect(inFolder(a, first), isTrue);
+    expect(inFolder(a, asset: first), isTrue);
   });
 
   test('keeps a file unnamed for less than the grace, then forgets it is', () {
     AssetStore.orphanGrace = const Duration(hours: 1);
     final store = writer('a');
     final first = fileOf('first');
-    showOnCover(store, first);
-    showOnCover(store, fileOf('second'));
+    showOnCover(store, cover: first);
+    showOnCover(store, cover: fileOf('second'));
     store.sweepNow();
     final orphans = File(
       p.join(store.assets.folder, '.state', 'a', 'orphans'),
     );
     expect(jsonDecode(orphans.readAsStringSync()), contains(first.sha256));
-    showOnCover(store, first);
+    showOnCover(store, cover: first);
     store.sweepNow();
-    expect(holds(store, first), isTrue);
+    expect(holds(store, asset: first), isTrue);
     expect(
       jsonDecode(orphans.readAsStringSync()),
       isNot(contains(first.sha256)),
@@ -374,7 +383,7 @@ void main() {
     await again.flush();
     await Future<void>.delayed(const Duration(seconds: 2));
     final assets = p.join(folder.path, '.assets');
-    expect(StoredAsset.find(assets, first.sha256), isNotNull);
-    expect(StoredAsset.find(assets, second.sha256), isNotNull);
+    expect(StoredAsset.find(assets, sha256: first.sha256), isNotNull);
+    expect(StoredAsset.find(assets, sha256: second.sha256), isNotNull);
   });
 }

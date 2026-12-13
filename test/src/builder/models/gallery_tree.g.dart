@@ -34,35 +34,35 @@ import 'gallery_tree.dart';
 
 final OdbModelType<Gallery> _$GalleryType = OdbModelType(
   'Gallery',
-  Gallery.new,
-  () => [
+  create: Gallery.new,
+  fields: () => [
     OdbValueField<Gallery, String>(
       'title',
-      (Gallery model) => model.title,
-      const OdbStringCodec(),
+      holderOf: (Gallery model) => model.title,
+      codec: const OdbStringCodec(),
       isAttribute: true,
       isRequired: false,
     ),
     OdbValueField<Gallery, OdbAsset>(
       'cover',
-      (Gallery model) => model.cover,
-      const OdbAssetCodec(),
+      holderOf: (Gallery model) => model.cover,
+      codec: const OdbAssetCodec(),
       isRequired: false,
     ),
     OdbValueListField<Gallery, OdbAsset>(
       'scans',
-      (Gallery model) => model.scans,
-      'scan',
-      const OdbAssetCodec(),
+      holderOf: (Gallery model) => model.scans,
+      entryName: 'scan',
+      codec: const OdbAssetCodec(),
     ),
   ],
   rootName: 'gallery',
 );
-Gallery readGallery(XmlElement element) => readXmlModel(_$GalleryType, element);
+Gallery readGallery(XmlElement element) => readXmlModel(_$GalleryType, element: element);
 
 extension $GalleryOdb on Gallery {
   static OdbModelType<Gallery> get odbType => _$GalleryType;
-  XmlElement toXml() => writeXmlModel(_$GalleryType, this);
+  XmlElement toXml() => writeXmlModel(_$GalleryType, model: this);
 }
 
 final class GalleryOf {
@@ -87,7 +87,7 @@ extension $GalleryOfOptional on OptionalObjectOdb<Gallery> {
 extension $GalleryOfList on ListOdb<Gallery> {
   void add(GalleryOf entry) => addModel(entry.toModel());
   void addAll(Iterable<GalleryOf> entries) => addAllModels([for (final entry in entries) entry.toModel()]);
-  void insert(int index, GalleryOf entry) => insertModel(index, entry.toModel());
+  void insert(int index, {required GalleryOf entry}) => insertModel(index, model: entry.toModel());
   void set(Iterable<GalleryOf> entries) => setModels([for (final entry in entries) entry.toModel()]);
 }
 
@@ -128,7 +128,7 @@ final class $Museum implements Museum {
   @override
   late final FileOdb<Gallery> gallery = FileOdb(
     _folder,
-    'gallery.xml',
+    path: 'gallery.xml',
     read: readGallery,
     write: (model) => model.toXml(),
     empty: Gallery.new,
@@ -141,12 +141,15 @@ final class $Museum implements Museum {
 
   late final _watch = _root.watchOf<MuseumContent>(
     () => _root.stampOf(_folder),
-    _read,
+    build: _read,
   );
   MuseumContent _read() {
     final snapshot = OdbSnapshot();
-    final content = MuseumContent.readFrom(this, snapshot);
-    snapshot.saveWith(_root.autosave, (write) => content._writeTo(this, write));
+    final content = MuseumContent.readFrom(this, snapshot: snapshot);
+    snapshot.saveWith(
+      _root.autosave,
+      collect: (write) => content._writeTo(this, write: write),
+    );
     content._live(snapshot.edited);
     return content;
   }
@@ -178,21 +181,21 @@ extension $MuseumTree on Museum {
     migrations: migrations,
     readContent: (snapshot) {
       final tree = this as $Museum;
-      final content = MuseumContent.readFrom(tree, snapshot);
-      snapshot.collectWith((write) => content._writeTo(tree, write));
+      final content = MuseumContent.readFrom(tree, snapshot: snapshot);
+      snapshot.collectWith((write) => content._writeTo(tree, write: write));
       return content;
     },
   );
-  OdbLayout get layout => const OdbLayout([OdbLayoutFile('gallery.xml', 'Gallery')]);
+  OdbLayout get layout => const OdbLayout([OdbLayoutFile('gallery.xml', model: 'Gallery')]);
   Future<void> create({required GalleryOf gallery}) => createFiles(
     (this as $Museum)._root,
-    (this as $Museum)._folder,
-    [OdbNewFile(this.gallery, gallery.toModel())],
+    folder: (this as $Museum)._folder,
+    files: [OdbNewFile(this.gallery, model: gallery.toModel())],
   );
   List<String> check() => [
     for (final path in (this as $Museum)._root.unknownFiles(
       layout,
-      (this as $Museum)._folder,
+      path: (this as $Museum)._folder,
     ))
       '$path is read by no part of the tree.',
   ];
@@ -207,21 +210,21 @@ final class MuseumContent {
   MuseumContent() {
     registerContent(
       this,
-      write: (tree, write) => _writeTo(tree as Museum, write),
+      write: (tree, write) => _writeTo(tree as Museum, write: write),
       live: _live,
     );
   }
-  factory MuseumContent.readFrom(Museum tree, OdbSnapshot snapshot) {
+  factory MuseumContent.readFrom(Museum tree, {required OdbSnapshot snapshot}) {
     final content = MuseumContent()..gallery.setModel(snapshot.read(tree.gallery));
     return content;
   }
   final gallery = OdbFileContent<Gallery, GalleryOf>(
     Gallery(),
-    (description) => description.toModel(),
+    build: (description) => description.toModel(),
   );
   void remove() => OdbFolders.remove(this);
-  void _writeTo(Museum tree, OdbTreeWrite write) {
-    write.file(tree.gallery, gallery.value);
+  void _writeTo(Museum tree, {required OdbTreeWrite write}) {
+    write.file(tree.gallery, model: gallery.value);
   }
 
   // ignore: use_setters_to_change_properties

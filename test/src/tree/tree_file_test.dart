@@ -48,7 +48,7 @@ Book book(String title) => Book()
   ..title.setModel(Title()..text.set(title))
   ..author.set('x');
 
-Novel novel(String title, int year) => Novel()
+Novel novel(String title, {required int year}) => Novel()
   ..title.set(title)
   ..year.set(year)
   ..genre.set(Genre.novel)
@@ -195,7 +195,7 @@ void main() {
     // Act
     await shop.bookstore.save(Bookstore()..name.set('Downtown'));
     await catalog.create();
-    await catalog.novels['dune'].save(novel('Dune', 1965));
+    await catalog.novels['dune'].save(novel('Dune', year: 1965));
     await shop.flush();
     await catalog.flush();
 
@@ -299,7 +299,7 @@ void main() {
     await catalog.create();
     expect(File(path).readAsStringSync(), startsWith(TreeFile.header));
     for (final MapEntry(:key, :value) in {'dune': 1965, 'emma': 1815, 'ubik': 1969}.entries) {
-      await catalog.novels[key].save(novel(key, value));
+      await catalog.novels[key].save(novel(key, year: value));
     }
 
     // Act

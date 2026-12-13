@@ -49,7 +49,7 @@ String writeCreate(TreeSpec tree, {required String self, required Map<String, Tr
   final arguments = _arguments(tree, trees: trees);
   final list = arguments.isEmpty ? '' : '{${arguments.map(_parameter).join()}}';
   return 'Future<void> create($list) => createFiles($self._root, '
-      '$self._folder, [${_entries(tree, trees: trees, value: '', node: 'this.', name: '')}]);';
+      'folder: $self._folder, files: [${_entries(tree, trees: trees, value: '', node: 'this.', name: '')}]);';
 }
 
 /// The class `<Folder>Of` that describes the files of the folder class
@@ -185,10 +185,10 @@ String _entries(
       case FilePart(isOptional: true):
         entries.write(
           'if ($given case final $bound?) '
-          'OdbNewFile($node${part.name}, ${_toModel(bound, part: part)}),',
+          'OdbNewFile($node${part.name}, model: ${_toModel(bound, part: part)}),',
         );
       case FilePart():
-        entries.write('OdbNewFile($node${part.name}, ${_toModel(given, part: part)}),');
+        entries.write('OdbNewFile($node${part.name}, model: ${_toModel(given, part: part)}),');
       case FolderPart():
         final folder = trees[part.typeName]!;
         final reached = '$node${part.name}.';
@@ -204,7 +204,7 @@ String _entries(
         entries.write(
           'for (final ${bound}Entry in $given) '
           'OdbNewFile($node${part.name}[${bound}Entry.key], '
-          '${_toModel('${bound}Entry.value', part: part)}),',
+          'model: ${_toModel('${bound}Entry.value', part: part)}),',
         );
       case FoldersPart():
         final folder = trees[part.typeName]!;

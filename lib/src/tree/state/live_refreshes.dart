@@ -45,7 +45,7 @@ import '../../xml/reading.dart';
 ///
 /// ```dart
 /// final refreshes = LiveRefreshes(store, isClosed: () => false)
-///   ..onReceived('bookstore.xml', bookstore.refreshLive);
+///   ..onReceived('bookstore.xml', refresh: bookstore.refreshLive);
 /// refreshes.journalsMoved(); // each live bookstore holds the file as it is now
 /// ```
 @internal
@@ -73,9 +73,9 @@ final class LiveRefreshes {
   /// document at [docPath]: those another program or git writes into the
   /// journals, once the system tells it ([JournalWatch]). The first one
   /// starts the watch of the journals.
-  void onReceived(String docPath, void Function() refresh) {
+  void onReceived(String docPath, {required void Function() refresh}) {
     if (_refreshes.isEmpty) {
-      JournalWatch.follow(_store.watchedFolder, journalsMoved);
+      JournalWatch.follow(_store.watchedFolder, moved: journalsMoved);
     }
     (_refreshes[docPath] ??= []).add(refresh);
   }
@@ -108,7 +108,7 @@ final class LiveRefreshes {
   /// Ends the watch of the journals, which the tree does once it is closed.
   void close() {
     if (_refreshes.isEmpty) return;
-    JournalWatch.unfollow(_store.watchedFolder, journalsMoved);
+    JournalWatch.unfollow(_store.watchedFolder, moved: journalsMoved);
     _refreshes.clear();
   }
 

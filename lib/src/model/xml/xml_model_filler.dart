@@ -35,7 +35,7 @@ import 'xml_model_writing.dart';
 /// holds, taking its objects, without telling a change.
 final class XmlModelFiller<M extends Object> implements OdbFieldVisitor<M, void> {
   /// The filler of [model] from [fresh], a model read now and dropped after.
-  XmlModelFiller(this.model, this.fresh);
+  XmlModelFiller(this.model, {required this.fresh});
 
   /// The model filled.
   final M model;
@@ -46,7 +46,7 @@ final class XmlModelFiller<M extends Object> implements OdbFieldVisitor<M, void>
   @override
   void value<T extends Object>(OdbValueField<M, T> field) {
     final from = field.holderOf(fresh);
-    field.holderOf(model).copyOf(from, from.clearValue);
+    field.holderOf(model).copyOf(from, value: from.clearValue);
   }
 
   @override
@@ -57,11 +57,11 @@ final class XmlModelFiller<M extends Object> implements OdbFieldVisitor<M, void>
     final held = to.clearValue;
     final type = field.kind.asType;
     if (given != null && held != null && type != null) {
-      type.visitFields(XmlModelFiller(held, given));
-      to.copyOf(from, held);
+      type.visitFields(XmlModelFiller(held, fresh: given));
+      to.copyOf(from, value: held);
       return;
     }
-    to.copyOf(from, given);
+    to.copyOf(from, value: given);
   }
 
   @override
@@ -74,9 +74,9 @@ final class XmlModelFiller<M extends Object> implements OdbFieldVisitor<M, void>
       .readAll(
         _matched(
           field.kind,
-          field.xmlName,
-          [...field.holderOf(model)],
-          [...field.holderOf(fresh)],
+          name: field.xmlName,
+          held: [...field.holderOf(model)],
+          fresh: [...field.holderOf(fresh)],
         ),
       );
 
@@ -101,7 +101,7 @@ final class XmlModelFiller<M extends Object> implements OdbFieldVisitor<M, void>
       if (kept == null || type == null) {
         filled[key] = value;
       } else {
-        type.visitFields(XmlModelFiller(kept, value));
+        type.visitFields(XmlModelFiller(kept, fresh: value));
         filled[key] = kept;
       }
     }
@@ -126,24 +126,24 @@ final class XmlModelFiller<M extends Object> implements OdbFieldVisitor<M, void>
 /// sealed whole pays, a small model.
 ///
 /// ```dart
-/// _matched(kind, 'items', [pen, ink], [inkRead, tapeRead]); // [ink, pen filled as tape]
+/// _matched(kind, name: 'items', held: [pen, ink], fresh: [inkRead, tapeRead]); // [ink, pen filled as tape]
 /// ```
 List<C> _matched<C extends Object>(
-  OdbModelKind<C> kind,
-  String name,
-  List<C> held,
-  List<C> fresh,
-) {
+  OdbModelKind<C> kind, {
+  required String name,
+  required List<C> held,
+  required List<C> fresh,
+}) {
   final waiting = <String, List<int>>{};
   for (var index = held.length - 1; index >= 0; index--) {
-    if (_textOf(kind, held[index], name) case final text?) {
+    if (_textOf(kind, entry: held[index], name: name) case final text?) {
       (waiting[text] ??= []).add(index);
     }
   }
   final taken = List<bool>.filled(held.length, false);
   final matched = List<C?>.filled(fresh.length, null);
   for (var index = 0; index < fresh.length; index++) {
-    final text = _textOf(kind, fresh[index], name);
+    final text = _textOf(kind, entry: fresh[index], name: name);
     final same = text == null ? null : waiting[text];
     if (same == null || same.isEmpty) continue;
     final at = same.removeLast();
@@ -162,7 +162,7 @@ List<C> _matched<C extends Object>(
       continue;
     }
     final kept = held[left++];
-    type.visitFields(XmlModelFiller(kept, fresh[index]));
+    type.visitFields(XmlModelFiller(kept, fresh: fresh[index]));
     matched[index] = kept;
   }
   return [for (final entry in matched) entry!];
@@ -171,12 +171,12 @@ List<C> _matched<C extends Object>(
 /// The XML [entry], of [kind], writes as an entry named [name], or `null`
 /// for one that misses a required value and does not write, which then
 /// pairs by rank only.
-String? _textOf<C extends Object>(OdbModelKind<C> kind, C entry, String name) {
+String? _textOf<C extends Object>(OdbModelKind<C> kind, {required C entry, required String name}) {
   try {
     return writeKind(
       kind,
-      entry,
-      name,
+      model: entry,
+      name: name,
     ).toXmlString(entityMapping: odbEntityMapping);
     // ignore: avoid_catching_errors
   } on StateError {

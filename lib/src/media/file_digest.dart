@@ -44,17 +44,17 @@ import 'package:meta/meta.dart';
 /// ```dart
 /// final digest = FileDigest.of(File('launch.pdf'));
 /// digest.size; // 48213004
-/// FileDigest.copy(File('launch.pdf'), File('.assets/.tmp')).sha256;
+/// FileDigest.copy(File('launch.pdf'), to: File('.assets/.tmp')).sha256;
 /// ```
 @internal
 final class FileDigest {
   /// The digest [sha256] of a file of [size] bytes.
-  const FileDigest(this.sha256, this.size);
+  const FileDigest(this.sha256, {required this.size});
 
   /// The SHA-256 and the size of [file].
   ///
   /// Throws a [FileSystemException] for a file that does not read.
-  factory FileDigest.of(File file) => FileDigest._read(file, null);
+  factory FileDigest.of(File file) => FileDigest._read(file, copy: null);
 
   /// Copies [from] into [to], which it creates or replaces, and gives the
   /// SHA-256 and the size of the bytes it copied, read once for both, then
@@ -62,11 +62,11 @@ final class FileDigest {
   ///
   /// Throws a [FileSystemException] for a file that does not read or a
   /// target that does not write.
-  factory FileDigest.copy(File from, File to) => FileDigest._read(from, to);
+  factory FileDigest.copy(File from, {required File to}) => FileDigest._read(from, copy: to);
 
   /// The digest of [file], whose bytes are also written to [copy] when it
   /// is given.
-  factory FileDigest._read(File file, File? copy) {
+  factory FileDigest._read(File file, {required File? copy}) {
     final input = file.openSync();
     final output = copy?.openSync(mode: FileMode.write);
     try {
@@ -82,7 +82,7 @@ final class FileDigest {
       }
       hash.close();
       output?.flushSync();
-      return FileDigest(sink.digest!.toString(), size);
+      return FileDigest(sink.digest!.toString(), size: size);
     } finally {
       input.closeSync();
       output?.closeSync();

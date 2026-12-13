@@ -51,7 +51,7 @@ List<String> titlesOf(Library library) => [
 
 /// Changes [bytes] as a disk, a sync service or a person could: one byte
 /// flipped, a cut, garbage added, zeros in the middle, or a part repeated.
-Uint8List damaged(Uint8List bytes, Random random) {
+Uint8List damaged(Uint8List bytes, {required Random random}) {
   final copy = Uint8List.fromList(bytes);
   final at = random.nextInt(bytes.length);
   return switch (random.nextInt(6)) {
@@ -117,7 +117,7 @@ void main() {
         Directory(p.join(copy, '.nodes')).createSync(recursive: true);
         File(
           p.join(copy, '.nodes', p.basename(journal.path)),
-        ).writeAsBytesSync(damaged(bytes, random));
+        ).writeAsBytesSync(damaged(bytes, random: random));
 
         // Act
         Object? failure;

@@ -55,36 +55,39 @@ import '../tree_file/tree_file.dart';
 /// Throws a [ProcessException] when git cannot be run.
 ///
 /// ```dart
-/// final back = await restoreFromHistory('my.library', [sha256]);
+/// final back = await restoreFromHistory('my.library', sha256s: [sha256]);
 /// ```
 @internal
-Future<List<String>> restoreFromHistory(String folder, List<String> sha256s) async {
+Future<List<String>> restoreFromHistory(String folder, {required List<String> sha256s}) async {
   if (gitFolderOf(folder) == null) return const [];
   final assets = p.join(folder, '.assets');
   final restored = <String>[];
   for (final sha256 in sha256s) {
-    if (StoredAsset.find(assets, sha256) != null) continue;
+    if (StoredAsset.find(assets, sha256: sha256) != null) continue;
     for (final form in AssetForm.values) {
       final name = '$sha256${form.suffix}';
       final path = '.assets/$name';
-      final added = await runGit(folder, [
-        'log',
-        '--all',
-        '--reflog',
-        '--full-history',
-        '--diff-filter=A',
-        '--format=%H',
-        '-n',
-        '1',
-        '--',
-        path,
-      ]);
+      final added = await runGit(
+        folder,
+        arguments: [
+          'log',
+          '--all',
+          '--reflog',
+          '--full-history',
+          '--diff-filter=A',
+          '--format=%H',
+          '-n',
+          '1',
+          '--',
+          path,
+        ],
+      );
       final commit = added.trim();
       if (commit.isEmpty) continue;
-      final [found] = await gitObjects(folder, ['$commit:./$path']);
+      final [found] = await gitObjects(folder, lines: ['$commit:./$path']);
       final [blob, type, ...] = found.split(' ');
       if (type != 'blob') continue;
-      final bytes = await gitBlob(folder, blob);
+      final bytes = await gitBlob(folder, blob: blob);
       Directory(assets).createSync(recursive: true);
       final target = p.join(assets, name);
       DurableTemporary.beside(target)
@@ -106,7 +109,11 @@ Future<List<String>> restoreFromHistory(String folder, List<String> sha256s) asy
 /// asset gives its lines. An asset no commit ever held whole does not come
 /// back; nothing comes back outside of git.
 @internal
-Future<List<String>> restoreTreeFileAssets(String file, List<String> sha256s, {required String lockPath}) async {
+Future<List<String>> restoreTreeFileAssets(
+  String file, {
+  required List<String> sha256s,
+  required String lockPath,
+}) async {
   final folder = p.dirname(file);
   final name = p.basename(file);
   if (gitFolderOf(folder) == null) return const [];
@@ -116,11 +123,14 @@ Future<List<String>> restoreTreeFileAssets(String file, List<String> sha256s, {r
     if (treeFileAssets(File(file).existsSync() ? File(file).readAsBytesSync() : Uint8List(0)).contains(sha256)) {
       continue;
     }
-    final commits = await runGit(folder, ['log', '--all', '--reflog', '--format=%H', '-S$sha256', '--', name]);
+    final commits = await runGit(
+      folder,
+      arguments: ['log', '--all', '--reflog', '--format=%H', '-S$sha256', '--', name],
+    );
     for (final commit in const LineSplitter().convert(commits)) {
-      final [found] = await gitObjects(folder, ['$commit:./$name']);
+      final [found] = await gitObjects(folder, lines: ['$commit:./$name']);
       if (found.split(' ') case [final blob, 'blob', ...]) {
-        final held = treeFileAssetLines(await gitBlob(folder, blob), sha256);
+        final held = treeFileAssetLines(await gitBlob(folder, blob: blob), sha256: sha256);
         if (held.isEmpty) continue;
         lines.addAll(held);
         restored.add(sha256);
@@ -151,7 +161,7 @@ List<String> treeFileAssets(Uint8List bytes) {
 /// The lines of the tree file [bytes] that hold the asset [sha256] whole,
 /// one per part, or none when it does not hold every part.
 @internal
-List<String> treeFileAssetLines(Uint8List bytes, String sha256) {
+List<String> treeFileAssetLines(Uint8List bytes, {required String sha256}) {
   final byCount = <int, Map<int, String>>{};
   for (final line in TreeFile.scan(bytes, first: 1).lines) {
     if (line.kind != TreeLineKind.asset || line.damage != null || line.words[1] != sha256) continue;

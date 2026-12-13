@@ -41,7 +41,7 @@ import '../root/odb_tree_root.dart';
 final class OdbTreeCrypto {
   /// The operations of the tree whose keys are [keys] and whose files that
   /// hold sealed fields `files` lists.
-  OdbTreeCrypto(this.keys, this._files);
+  OdbTreeCrypto(this.keys, {required Iterable<FileOdb<Object?>> Function() files}) : _files = files;
 
   /// The keys of the tree.
   final OdbCrypto keys;
@@ -72,7 +72,7 @@ final class OdbTreeCrypto {
     }
     final read = [
       for (final file in _files())
-        if (file.getSync() case final model?) _ReadFile(file, model),
+        if (file.getSync() case final model?) _ReadFile(file, model: model),
     ];
     for (final _ReadFile(:file, :model) in read) {
       for (final place in file.sealedPlacesOf(model)) {
@@ -192,7 +192,7 @@ final class OdbTreeCrypto {
 /// written.
 final class _ReadFile {
   /// The model [model] read from [file].
-  const _ReadFile(this.file, this.model);
+  const _ReadFile(this.file, {required this.model});
 
   /// The file read.
   final FileOdb<Object?> file;

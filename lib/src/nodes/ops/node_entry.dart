@@ -42,14 +42,14 @@ import 'node_value.dart';
 /// later write moves the node.
 ///
 /// ```dart
-/// for (final NodeEntry(:id, :key) in doc.orderOf(store, 'books')) {
-///   print('$key ${doc.valueOf(id, 'title')}'); // a0 Dune
+/// for (final NodeEntry(:id, :key) in doc.orderOf(store, field: 'books')) {
+///   print('$key ${doc.valueOf(id, field: 'title')}'); // a0 Dune
 /// }
 /// ```
 @immutable
 final class NodeEntry {
   /// The entry of the node [id], at [key].
-  const NodeEntry(this.id, this.key);
+  const NodeEntry(this.id, {required this.key});
 
   /// The node listed.
   final NodeId id;

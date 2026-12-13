@@ -43,12 +43,12 @@ typedef NodeId = OdbStamp;
 /// them, so that a move is one write that two writers cannot half apply.
 ///
 /// ```dart
-/// NodePlace(rootId, 'books', OdbPositions.between(null, null)); // a book
+/// NodePlace(rootId, field: 'books', key: OdbPositions.between(null, after: null)); // a book
 /// ```
 @immutable
 final class NodePlace {
   /// The place at [key] in [field] of [parent].
-  const NodePlace(this.parent, this.field, this.key);
+  const NodePlace(this.parent, {required this.field, required this.key});
 
   /// The node that holds this one.
   final NodeId parent;
@@ -119,7 +119,7 @@ final class NodeAsset {
 /// Writes [value], one of the kinds of [NodeValue], with its kind.
 ///
 /// Throws an [ArgumentError] for any other value.
-void writeNodeValue(NodeWriter out, NodeValue value) {
+void writeNodeValue(NodeWriter out, {required NodeValue value}) {
   switch (value) {
     case null:
       out.byte(_noValue);

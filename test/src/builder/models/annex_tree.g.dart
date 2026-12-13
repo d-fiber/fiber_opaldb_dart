@@ -37,24 +37,30 @@ import 'wing.dart';
 
 final OdbModelType<Desk> _$DeskType = OdbModelType(
   'Desk',
-  Desk.new,
-  () => [
+  create: Desk.new,
+  fields: () => [
     OdbObjectField<Desk, Code>(
       'code',
-      (Desk model) => model.code,
-      OdbHandModel<Code>(Code.fromXml, (Code model) => model.toXml()),
+      holderOf: (Desk model) => model.code,
+      kind: OdbHandModel<Code>(
+        Code.fromXml,
+        toXml: (Code model) => model.toXml(),
+      ),
       isRequired: false,
     ),
     OdbModelListField<Desk, Code>(
       'codes',
-      (Desk model) => model.codes,
-      'code',
-      OdbHandModel<Code>(Code.fromXml, (Code model) => model.toXml()),
+      holderOf: (Desk model) => model.codes,
+      entryName: 'code',
+      kind: OdbHandModel<Code>(
+        Code.fromXml,
+        toXml: (Code model) => model.toXml(),
+      ),
     ),
     OdbObjectField<Desk, Drawer>(
       'drawer',
-      (Desk model) => model.drawer,
-      $DrawerOdb.odbType,
+      holderOf: (Desk model) => model.drawer,
+      kind: $DrawerOdb.odbType,
       isSealed: true,
       isRequired: false,
     ),
@@ -62,12 +68,12 @@ final OdbModelType<Desk> _$DeskType = OdbModelType(
   rootName: 'desk',
   holdsSealed: true,
 );
-Desk readDesk(XmlElement element) => readXmlModel(_$DeskType, element);
+Desk readDesk(XmlElement element) => readXmlModel(_$DeskType, element: element);
 
 extension $DeskOdb on Desk {
   static OdbModelType<Desk> get odbType => _$DeskType;
-  XmlElement toXml() => writeXmlModel(_$DeskType, this);
-  List<OdbSealedPlace> sealedPlaces([String path = 'desk']) => xmlSealedPlaces(_$DeskType, this, path);
+  XmlElement toXml() => writeXmlModel(_$DeskType, model: this);
+  List<OdbSealedPlace> sealedPlaces([String path = 'desk']) => xmlSealedPlaces(_$DeskType, model: this, path: path);
 }
 
 final class DeskOf {
@@ -92,7 +98,7 @@ extension $DeskOfOptional on OptionalObjectOdb<Desk> {
 extension $DeskOfList on ListOdb<Desk> {
   void add(DeskOf entry) => addModel(entry.toModel());
   void addAll(Iterable<DeskOf> entries) => addAllModels([for (final entry in entries) entry.toModel()]);
-  void insert(int index, DeskOf entry) => insertModel(index, entry.toModel());
+  void insert(int index, {required DeskOf entry}) => insertModel(index, model: entry.toModel());
   void set(Iterable<DeskOf> entries) => setModels([for (final entry in entries) entry.toModel()]);
 }
 
@@ -126,28 +132,28 @@ extension $DeskQueries on FilesOdb<Desk> {
 
 final OdbModelType<Drawer> _$DrawerType = OdbModelType(
   'Drawer',
-  Drawer.new,
-  () => [
+  create: Drawer.new,
+  fields: () => [
     OdbValueField<Drawer, String>(
       'label',
-      (Drawer model) => model.label,
-      const OdbStringCodec(),
+      holderOf: (Drawer model) => model.label,
+      codec: const OdbStringCodec(),
       isAttribute: true,
     ),
     OdbModelListField<Drawer, Item>(
       'items',
-      (Drawer model) => model.items,
-      'item',
-      $ItemOdb.odbType,
+      holderOf: (Drawer model) => model.items,
+      entryName: 'item',
+      kind: $ItemOdb.odbType,
     ),
   ],
   rootName: 'drawer',
 );
-Drawer readDrawer(XmlElement element) => readXmlModel(_$DrawerType, element);
+Drawer readDrawer(XmlElement element) => readXmlModel(_$DrawerType, element: element);
 
 extension $DrawerOdb on Drawer {
   static OdbModelType<Drawer> get odbType => _$DrawerType;
-  XmlElement toXml() => writeXmlModel(_$DrawerType, this);
+  XmlElement toXml() => writeXmlModel(_$DrawerType, model: this);
 }
 
 final class DrawerOf {
@@ -170,7 +176,7 @@ extension $DrawerOfOptional on OptionalObjectOdb<Drawer> {
 extension $DrawerOfList on ListOdb<Drawer> {
   void add(DrawerOf entry) => addModel(entry.toModel());
   void addAll(Iterable<DrawerOf> entries) => addAllModels([for (final entry in entries) entry.toModel()]);
-  void insert(int index, DrawerOf entry) => insertModel(index, entry.toModel());
+  void insert(int index, {required DrawerOf entry}) => insertModel(index, model: entry.toModel());
   void set(Iterable<DrawerOf> entries) => setModels([for (final entry in entries) entry.toModel()]);
 }
 
@@ -204,22 +210,22 @@ extension $DrawerQueries on FilesOdb<Drawer> {
 
 final OdbModelType<Item> _$ItemType = OdbModelType(
   'Item',
-  Item.new,
-  () => [
+  create: Item.new,
+  fields: () => [
     OdbValueField<Item, String>(
       'name',
-      (Item model) => model.name,
-      const OdbStringCodec(),
+      holderOf: (Item model) => model.name,
+      codec: const OdbStringCodec(),
       isAttribute: true,
     ),
   ],
   rootName: 'item',
 );
-Item readItem(XmlElement element) => readXmlModel(_$ItemType, element);
+Item readItem(XmlElement element) => readXmlModel(_$ItemType, element: element);
 
 extension $ItemOdb on Item {
   static OdbModelType<Item> get odbType => _$ItemType;
-  XmlElement toXml() => writeXmlModel(_$ItemType, this);
+  XmlElement toXml() => writeXmlModel(_$ItemType, model: this);
 }
 
 final class ItemOf {
@@ -239,7 +245,7 @@ extension $ItemOfOptional on OptionalObjectOdb<Item> {
 extension $ItemOfList on ListOdb<Item> {
   void add(ItemOf entry) => addModel(entry.toModel());
   void addAll(Iterable<ItemOf> entries) => addAllModels([for (final entry in entries) entry.toModel()]);
-  void insert(int index, ItemOf entry) => insertModel(index, entry.toModel());
+  void insert(int index, {required ItemOf entry}) => insertModel(index, model: entry.toModel());
   void set(Iterable<ItemOf> entries) => setModels([for (final entry in entries) entry.toModel()]);
 }
 
@@ -280,7 +286,7 @@ final class $Annex implements Annex {
   @override
   late final FileOdb<Desk> desk = FileOdb(
     _folder,
-    'desk.xml',
+    path: 'desk.xml',
     read: readDesk,
     write: (model) => model.toXml(),
     empty: Desk.new,
@@ -290,8 +296,8 @@ final class $Annex implements Annex {
   );
   late final FoldersOdb<Wing> _wings = FoldersOdb(
     _folder,
-    'wings',
-    (path) => $Wing(_root, path),
+    path: 'wings',
+    at: (path) => $Wing(_root, folder: path),
     root: _root,
   );
   @override
@@ -312,12 +318,15 @@ final class $Annex implements Annex {
 
   late final _watch = _root.watchOf<AnnexContent>(
     () => _root.stampOf(_folder),
-    _read,
+    build: _read,
   );
   AnnexContent _read() {
     final snapshot = OdbSnapshot();
-    final content = AnnexContent.readFrom(this, snapshot);
-    snapshot.saveWith(_root.autosave, (write) => content._writeTo(this, write));
+    final content = AnnexContent.readFrom(this, snapshot: snapshot);
+    snapshot.saveWith(
+      _root.autosave,
+      collect: (write) => content._writeTo(this, write: write),
+    );
     content._live(snapshot.edited);
     return content;
   }
@@ -350,36 +359,42 @@ extension $AnnexTree on Annex {
     migrations: migrations,
     readContent: (snapshot) {
       final tree = this as $Annex;
-      final content = AnnexContent.readFrom(tree, snapshot);
-      snapshot.collectWith((write) => content._writeTo(tree, write));
+      final content = AnnexContent.readFrom(tree, snapshot: snapshot);
+      snapshot.collectWith((write) => content._writeTo(tree, write: write));
       return content;
     },
-    sealing: (keys) => OdbTreeCrypto(keys, (this as $Annex).treeSealedFiles),
+    sealing: (keys) => OdbTreeCrypto(keys, files: (this as $Annex).treeSealedFiles),
   );
   OdbLayout get layout => const OdbLayout([
-    OdbLayoutFile('crypto.xml', 'OdbCrypto', isOptional: true),
-    OdbLayoutFile('desk.xml', 'Desk'),
-    OdbLayoutFile('wings/{wing}/desk.xml', 'Desk', isOptional: true),
+    OdbLayoutFile('crypto.xml', model: 'OdbCrypto', isOptional: true),
+    OdbLayoutFile('desk.xml', model: 'Desk'),
+    OdbLayoutFile('wings/{wing}/desk.xml', model: 'Desk', isOptional: true),
   ]);
   Future<void> rotateKey({required String privateKey}) => OdbTreeCrypto(
     (this as $Annex)._root.crypto,
-    (this as $Annex).treeSealedFiles,
+    files: (this as $Annex).treeSealedFiles,
   ).rotate(privateKey: privateKey);
   Future<int> resetKeys() => OdbTreeCrypto(
     (this as $Annex)._root.crypto,
-    (this as $Annex).treeSealedFiles,
+    files: (this as $Annex).treeSealedFiles,
   ).reset();
-  Future<void> create({required DeskOf desk, List<WingOf> wings = const []}) =>
-      createFiles((this as $Annex)._root, (this as $Annex)._folder, [
-        OdbNewFile(this.desk, desk.toModel()),
-        for (final wingsEntry in wings) ...[
-          OdbNewFile(wing(wingsEntry.key).desk, wingsEntry.desk.toModel()),
-        ],
-      ]);
+  Future<void> create({required DeskOf desk, List<WingOf> wings = const []}) => createFiles(
+    (this as $Annex)._root,
+    folder: (this as $Annex)._folder,
+    files: [
+      OdbNewFile(this.desk, model: desk.toModel()),
+      for (final wingsEntry in wings) ...[
+        OdbNewFile(
+          wing(wingsEntry.key).desk,
+          model: wingsEntry.desk.toModel(),
+        ),
+      ],
+    ],
+  );
   List<String> check() => [
     for (final path in (this as $Annex)._root.unknownFiles(
       layout,
-      (this as $Annex)._folder,
+      path: (this as $Annex)._folder,
     ))
       '$path is read by no part of the tree.',
   ];
@@ -394,50 +409,56 @@ final class AnnexContent {
   AnnexContent() {
     registerContent(
       this,
-      write: (tree, write) => _writeTo(tree as Annex, write),
+      write: (tree, write) => _writeTo(tree as Annex, write: write),
       live: _live,
     );
   }
-  factory AnnexContent.readFrom(Annex tree, OdbSnapshot snapshot) {
+  factory AnnexContent.readFrom(Annex tree, {required OdbSnapshot snapshot}) {
     final content = AnnexContent()..desk.setModel(snapshot.read(tree.desk));
-    for (final key in snapshot.keysOf(tree.wings, tree.wings.keys)) {
-      content._wing.put(key, WingContent.readFrom(tree.wing(key), snapshot));
+    for (final key in snapshot.keysOf(tree.wings, keys: tree.wings.keys)) {
+      content._wing.put(
+        key,
+        content: WingContent.readFrom(tree.wing(key), snapshot: snapshot),
+      );
     }
     return content;
   }
   final desk = OdbFileContent<Desk, DeskOf>(
     Desk(),
-    (description) => description.toModel(),
+    build: (description) => description.toModel(),
   );
   final _wing = OdbFolders(WingContent.new);
   WingContent wing(String key) => _wing(key);
   void remove() => OdbFolders.remove(this);
-  void _writeTo(Annex tree, OdbTreeWrite write) {
-    write.file(tree.desk, desk.value);
-    for (final key in write.keys(tree.wings, _wing.keys)) {
+  void _writeTo(Annex tree, {required OdbTreeWrite write}) {
+    write.file(tree.desk, model: desk.value);
+    for (final key in write.keys(tree.wings, now: _wing.keys)) {
       if (_wing.contentOf(key) case final folder?) {
-        writeContent(folder, tree.wing(key), write);
+        writeContent(folder, tree: tree.wing(key), write: write);
       } else {
-        write.removed(tree.wings, key);
+        write.removed(tree.wings, key: key);
       }
     }
   }
 
   void _live(void Function() onEdited) {
     desk.onEdited = onEdited;
-    _wing.live(onEdited, (folder) => liveContent(folder, onEdited));
+    _wing.live(
+      onEdited,
+      own: (folder) => liveContent(folder, onEdited: onEdited),
+    );
   }
 }
 
 final class $Wing implements Wing {
-  $Wing(this._root, this._folder);
+  $Wing(this._root, {required String folder}) : _folder = folder;
   final OdbTreeRoot _root;
   final String _folder;
   late final OdbExists _exists = _root.existsOf(_folder);
   @override
   late final FileOdb<Desk> desk = FileOdb(
     _folder,
-    'desk.xml',
+    path: 'desk.xml',
     read: readDesk,
     write: (model) => model.toXml(),
     empty: Desk.new,
@@ -455,12 +476,15 @@ final class $Wing implements Wing {
 
   late final _watch = _root.watchOf<WingContent>(
     () => _root.stampOf(_folder),
-    _read,
+    build: _read,
   );
   WingContent _read() {
     final snapshot = OdbSnapshot();
-    final content = WingContent.readFrom(this, snapshot);
-    snapshot.saveWith(_root.autosave, (write) => content._writeTo(this, write));
+    final content = WingContent.readFrom(this, snapshot: snapshot);
+    snapshot.saveWith(
+      _root.autosave,
+      collect: (write) => content._writeTo(this, write: write),
+    );
     content._live(snapshot.edited);
     return content;
   }
@@ -472,16 +496,16 @@ extension $WingTree on Wing {
   WingContent get value => (this as $Wing)._watch.value;
   Stream<WingContent> get stream => (this as $Wing)._watch.stream;
   OdbExists get isExists => (this as $Wing)._exists;
-  OdbLayout get layout => const OdbLayout([OdbLayoutFile('desk.xml', 'Desk')]);
+  OdbLayout get layout => const OdbLayout([OdbLayoutFile('desk.xml', model: 'Desk')]);
   Future<void> create({required DeskOf desk}) => createFiles(
     (this as $Wing)._root,
-    (this as $Wing)._folder,
-    [OdbNewFile(this.desk, desk.toModel())],
+    folder: (this as $Wing)._folder,
+    files: [OdbNewFile(this.desk, model: desk.toModel())],
   );
   List<String> check() => [
     for (final path in (this as $Wing)._root.unknownFiles(
       layout,
-      (this as $Wing)._folder,
+      path: (this as $Wing)._folder,
     ))
       '$path is read by no part of the tree.',
   ];
@@ -496,21 +520,21 @@ final class WingContent {
   WingContent() {
     registerContent(
       this,
-      write: (tree, write) => _writeTo(tree as Wing, write),
+      write: (tree, write) => _writeTo(tree as Wing, write: write),
       live: _live,
     );
   }
-  factory WingContent.readFrom(Wing tree, OdbSnapshot snapshot) {
+  factory WingContent.readFrom(Wing tree, {required OdbSnapshot snapshot}) {
     final content = WingContent()..desk.setModel(snapshot.read(tree.desk));
     return content;
   }
   final desk = OdbFileContent<Desk, DeskOf>(
     Desk(),
-    (description) => description.toModel(),
+    build: (description) => description.toModel(),
   );
   void remove() => OdbFolders.remove(this);
-  void _writeTo(Wing tree, OdbTreeWrite write) {
-    write.file(tree.desk, desk.value);
+  void _writeTo(Wing tree, {required OdbTreeWrite write}) {
+    write.file(tree.desk, model: desk.value);
   }
 
   // ignore: use_setters_to_change_properties

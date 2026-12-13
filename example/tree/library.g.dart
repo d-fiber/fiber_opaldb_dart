@@ -42,29 +42,29 @@ import 'shelves.dart';
 
 final OdbModelType<Bookstore> _$BookstoreType = OdbModelType(
   'Bookstore',
-  Bookstore.new,
-  () => [
+  create: Bookstore.new,
+  fields: () => [
     OdbValueField<Bookstore, String>(
       'name',
-      (Bookstore model) => model.name,
-      const OdbStringCodec(),
+      holderOf: (Bookstore model) => model.name,
+      codec: const OdbStringCodec(),
       isAttribute: true,
       isRequired: false,
     ),
     OdbModelListField<Bookstore, Book>(
       'books',
-      (Bookstore model) => model.books,
-      'book',
-      $BookOdb.odbType,
+      holderOf: (Bookstore model) => model.books,
+      entryName: 'book',
+      kind: $BookOdb.odbType,
     ),
   ],
   rootName: 'bookstore',
 );
-Bookstore readBookstore(XmlElement element) => readXmlModel(_$BookstoreType, element);
+Bookstore readBookstore(XmlElement element) => readXmlModel(_$BookstoreType, element: element);
 
 extension $BookstoreOdb on Bookstore {
   static OdbModelType<Bookstore> get odbType => _$BookstoreType;
-  XmlElement toXml() => writeXmlModel(_$BookstoreType, this);
+  XmlElement toXml() => writeXmlModel(_$BookstoreType, model: this);
 }
 
 final class BookstoreOf {
@@ -87,7 +87,7 @@ extension $BookstoreOfOptional on OptionalObjectOdb<Bookstore> {
 extension $BookstoreOfList on ListOdb<Bookstore> {
   void add(BookstoreOf entry) => addModel(entry.toModel());
   void addAll(Iterable<BookstoreOf> entries) => addAllModels([for (final entry in entries) entry.toModel()]);
-  void insert(int index, BookstoreOf entry) => insertModel(index, entry.toModel());
+  void insert(int index, {required BookstoreOf entry}) => insertModel(index, model: entry.toModel());
   void set(Iterable<BookstoreOf> entries) => setModels([for (final entry in entries) entry.toModel()]);
 }
 
@@ -121,26 +121,26 @@ extension $BookstoreQueries on FilesOdb<Bookstore> {
 
 final OdbModelType<Book> _$BookType = OdbModelType(
   'Book',
-  Book.new,
-  () => [
+  create: Book.new,
+  fields: () => [
     OdbObjectField<Book, Title>(
       'title',
-      (Book model) => model.title,
-      $TitleOdb.odbType,
+      holderOf: (Book model) => model.title,
+      kind: $TitleOdb.odbType,
     ),
     OdbValueField<Book, String>(
       'author',
-      (Book model) => model.author,
-      const OdbStringCodec(),
+      holderOf: (Book model) => model.author,
+      codec: const OdbStringCodec(),
     ),
   ],
   rootName: 'book',
 );
-Book readBook(XmlElement element) => readXmlModel(_$BookType, element);
+Book readBook(XmlElement element) => readXmlModel(_$BookType, element: element);
 
 extension $BookOdb on Book {
   static OdbModelType<Book> get odbType => _$BookType;
-  XmlElement toXml() => writeXmlModel(_$BookType, this);
+  XmlElement toXml() => writeXmlModel(_$BookType, model: this);
 }
 
 final class BookOf {
@@ -163,7 +163,7 @@ extension $BookOfOptional on OptionalObjectOdb<Book> {
 extension $BookOfList on ListOdb<Book> {
   void add(BookOf entry) => addModel(entry.toModel());
   void addAll(Iterable<BookOf> entries) => addAllModels([for (final entry in entries) entry.toModel()]);
-  void insert(int index, BookOf entry) => insertModel(index, entry.toModel());
+  void insert(int index, {required BookOf entry}) => insertModel(index, model: entry.toModel());
   void set(Iterable<BookOf> entries) => setModels([for (final entry in entries) entry.toModel()]);
 }
 
@@ -198,35 +198,35 @@ extension $BookQueries on FilesOdb<Book> {
 
 final OdbModelType<Title> _$TitleType = OdbModelType(
   'Title',
-  Title.new,
-  () => [
+  create: Title.new,
+  fields: () => [
     OdbValueField<Title, String>(
       'style',
-      (Title model) => model.style,
-      const OdbStringCodec(),
+      holderOf: (Title model) => model.style,
+      codec: const OdbStringCodec(),
       isAttribute: true,
       isRequired: false,
     ),
     OdbValueField<Title, String>(
       'coco',
-      (Title model) => model.coco,
-      const OdbStringCodec(),
+      holderOf: (Title model) => model.coco,
+      codec: const OdbStringCodec(),
       isAttribute: true,
       isRequired: false,
     ),
     OdbValueField<Title, String>(
       'text',
-      (Title model) => model.text,
-      const OdbStringCodec(),
+      holderOf: (Title model) => model.text,
+      codec: const OdbStringCodec(),
     ),
   ],
   rootName: 'title',
 );
-Title readTitle(XmlElement element) => readXmlModel(_$TitleType, element);
+Title readTitle(XmlElement element) => readXmlModel(_$TitleType, element: element);
 
 extension $TitleOdb on Title {
   static OdbModelType<Title> get odbType => _$TitleType;
-  XmlElement toXml() => writeXmlModel(_$TitleType, this);
+  XmlElement toXml() => writeXmlModel(_$TitleType, model: this);
 }
 
 final class TitleOf {
@@ -251,7 +251,7 @@ extension $TitleOfOptional on OptionalObjectOdb<Title> {
 extension $TitleOfList on ListOdb<Title> {
   void add(TitleOf entry) => addModel(entry.toModel());
   void addAll(Iterable<TitleOf> entries) => addAllModels([for (final entry in entries) entry.toModel()]);
-  void insert(int index, TitleOf entry) => insertModel(index, entry.toModel());
+  void insert(int index, {required TitleOf entry}) => insertModel(index, model: entry.toModel());
   void set(Iterable<TitleOf> entries) => setModels([for (final entry in entries) entry.toModel()]);
 }
 
@@ -291,23 +291,23 @@ extension $TitleQueries on FilesOdb<Title> {
 
 final OdbModelType<Settings> _$SettingsType = OdbModelType(
   'Settings',
-  Settings.new,
-  () => [
+  create: Settings.new,
+  fields: () => [
     OdbValueField<Settings, bool>(
       'lends',
-      (Settings model) => model.lends,
-      const OdbBoolCodec(),
+      holderOf: (Settings model) => model.lends,
+      codec: const OdbBoolCodec(),
       isAttribute: true,
       isRequired: false,
     ),
   ],
   rootName: 'settings',
 );
-Settings readSettings(XmlElement element) => readXmlModel(_$SettingsType, element);
+Settings readSettings(XmlElement element) => readXmlModel(_$SettingsType, element: element);
 
 extension $SettingsOdb on Settings {
   static OdbModelType<Settings> get odbType => _$SettingsType;
-  XmlElement toXml() => writeXmlModel(_$SettingsType, this);
+  XmlElement toXml() => writeXmlModel(_$SettingsType, model: this);
 }
 
 final class SettingsOf {
@@ -327,7 +327,7 @@ extension $SettingsOfOptional on OptionalObjectOdb<Settings> {
 extension $SettingsOfList on ListOdb<Settings> {
   void add(SettingsOf entry) => addModel(entry.toModel());
   void addAll(Iterable<SettingsOf> entries) => addAllModels([for (final entry in entries) entry.toModel()]);
-  void insert(int index, SettingsOf entry) => insertModel(index, entry.toModel());
+  void insert(int index, {required SettingsOf entry}) => insertModel(index, model: entry.toModel());
   void set(Iterable<SettingsOf> entries) => setModels([for (final entry in entries) entry.toModel()]);
 }
 
@@ -361,31 +361,31 @@ extension $SettingsQueries on FilesOdb<Settings> {
 
 final OdbModelType<Loan> _$LoanType = OdbModelType(
   'Loan',
-  Loan.new,
-  () => [
+  create: Loan.new,
+  fields: () => [
     OdbValueField<Loan, DateTime>(
       'until',
-      (Loan model) => model.until,
-      const OdbDateTimeCodec(),
+      holderOf: (Loan model) => model.until,
+      codec: const OdbDateTimeCodec(),
       isAttribute: true,
       isRequired: false,
     ),
     OdbObjectField<Loan, Book>(
       'book',
-      (Loan model) => model.book,
-      $BookOdb.odbType,
+      holderOf: (Loan model) => model.book,
+      kind: $BookOdb.odbType,
       isSealed: true,
     ),
   ],
   rootName: 'loan',
   holdsSealed: true,
 );
-Loan readLoan(XmlElement element) => readXmlModel(_$LoanType, element);
+Loan readLoan(XmlElement element) => readXmlModel(_$LoanType, element: element);
 
 extension $LoanOdb on Loan {
   static OdbModelType<Loan> get odbType => _$LoanType;
-  XmlElement toXml() => writeXmlModel(_$LoanType, this);
-  List<OdbSealedPlace> sealedPlaces([String path = 'loan']) => xmlSealedPlaces(_$LoanType, this, path);
+  XmlElement toXml() => writeXmlModel(_$LoanType, model: this);
+  List<OdbSealedPlace> sealedPlaces([String path = 'loan']) => xmlSealedPlaces(_$LoanType, model: this, path: path);
 }
 
 final class LoanOf {
@@ -408,7 +408,7 @@ extension $LoanOfOptional on OptionalObjectOdb<Loan> {
 extension $LoanOfList on ListOdb<Loan> {
   void add(LoanOf entry) => addModel(entry.toModel());
   void addAll(Iterable<LoanOf> entries) => addAllModels([for (final entry in entries) entry.toModel()]);
-  void insert(int index, LoanOf entry) => insertModel(index, entry.toModel());
+  void insert(int index, {required LoanOf entry}) => insertModel(index, model: entry.toModel());
   void set(Iterable<LoanOf> entries) => setModels([for (final entry in entries) entry.toModel()]);
 }
 
@@ -444,22 +444,22 @@ extension $LoanQueries on FilesOdb<Loan> {
 
 final OdbModelType<Shelf> _$ShelfType = OdbModelType(
   'Shelf',
-  Shelf.new,
-  () => [
+  create: Shelf.new,
+  fields: () => [
     OdbValueField<Shelf, String>(
       'label',
-      (Shelf model) => model.label,
-      const OdbStringCodec(),
+      holderOf: (Shelf model) => model.label,
+      codec: const OdbStringCodec(),
       isAttribute: true,
     ),
   ],
   rootName: 'shelf',
 );
-Shelf readShelf(XmlElement element) => readXmlModel(_$ShelfType, element);
+Shelf readShelf(XmlElement element) => readXmlModel(_$ShelfType, element: element);
 
 extension $ShelfOdb on Shelf {
   static OdbModelType<Shelf> get odbType => _$ShelfType;
-  XmlElement toXml() => writeXmlModel(_$ShelfType, this);
+  XmlElement toXml() => writeXmlModel(_$ShelfType, model: this);
 }
 
 final class ShelfOf {
@@ -479,7 +479,7 @@ extension $ShelfOfOptional on OptionalObjectOdb<Shelf> {
 extension $ShelfOfList on ListOdb<Shelf> {
   void add(ShelfOf entry) => addModel(entry.toModel());
   void addAll(Iterable<ShelfOf> entries) => addAllModels([for (final entry in entries) entry.toModel()]);
-  void insert(int index, ShelfOf entry) => insertModel(index, entry.toModel());
+  void insert(int index, {required ShelfOf entry}) => insertModel(index, model: entry.toModel());
   void set(Iterable<ShelfOf> entries) => setModels([for (final entry in entries) entry.toModel()]);
 }
 
@@ -513,22 +513,22 @@ extension $ShelfQueries on FilesOdb<Shelf> {
 
 final OdbModelType<Card> _$CardType = OdbModelType(
   'Card',
-  Card.new,
-  () => [
+  create: Card.new,
+  fields: () => [
     OdbValueField<Card, String>(
       'name',
-      (Card model) => model.name,
-      const OdbStringCodec(),
+      holderOf: (Card model) => model.name,
+      codec: const OdbStringCodec(),
       isAttribute: true,
     ),
   ],
   rootName: 'card',
 );
-Card readCard(XmlElement element) => readXmlModel(_$CardType, element);
+Card readCard(XmlElement element) => readXmlModel(_$CardType, element: element);
 
 extension $CardOdb on Card {
   static OdbModelType<Card> get odbType => _$CardType;
-  XmlElement toXml() => writeXmlModel(_$CardType, this);
+  XmlElement toXml() => writeXmlModel(_$CardType, model: this);
 }
 
 final class CardOf {
@@ -548,7 +548,7 @@ extension $CardOfOptional on OptionalObjectOdb<Card> {
 extension $CardOfList on ListOdb<Card> {
   void add(CardOf entry) => addModel(entry.toModel());
   void addAll(Iterable<CardOf> entries) => addAllModels([for (final entry in entries) entry.toModel()]);
-  void insert(int index, CardOf entry) => insertModel(index, entry.toModel());
+  void insert(int index, {required CardOf entry}) => insertModel(index, model: entry.toModel());
   void set(Iterable<CardOf> entries) => setModels([for (final entry in entries) entry.toModel()]);
 }
 
@@ -589,7 +589,7 @@ final class $Library implements Library {
   @override
   late final FileOdb<Bookstore> bookstore = FileOdb(
     _folder,
-    'bookstore.xml',
+    path: 'bookstore.xml',
     read: readBookstore,
     write: (model) => model.toXml(),
     empty: Bookstore.new,
@@ -599,7 +599,7 @@ final class $Library implements Library {
   @override
   late final FileOdb<Settings?> settings = FileOdb(
     _folder,
-    'settings.xml',
+    path: 'settings.xml',
     read: readSettings,
     write: (model) => model!.toXml(),
     empty: () => null,
@@ -607,11 +607,14 @@ final class $Library implements Library {
     codec: OdbFileCodec<Settings>($SettingsOdb.odbType),
   );
   @override
-  late final Shelves shelves = $Shelves(_root, folderAt(_folder, 'shelves'));
+  late final Shelves shelves = $Shelves(
+    _root,
+    folder: folderAt(_folder, path: 'shelves'),
+  );
   @override
   late final FilesOdb<Loan> loans = FilesOdb(
     _folder,
-    'loans/{key}.xml',
+    pattern: 'loans/{key}.xml',
     read: readLoan,
     write: (model) => model.toXml(),
     root: _root,
@@ -620,8 +623,8 @@ final class $Library implements Library {
   );
   late final FoldersOdb<Member> _members = FoldersOdb(
     _folder,
-    'members',
-    (path) => $Member(_root, path),
+    path: 'members',
+    at: (path) => $Member(_root, folder: path),
     root: _root,
   );
   @override
@@ -649,12 +652,15 @@ final class $Library implements Library {
 
   late final _watch = _root.watchOf<LibraryContent>(
     () => _root.stampOf(_folder),
-    _read,
+    build: _read,
   );
   LibraryContent _read() {
     final snapshot = OdbSnapshot();
-    final content = LibraryContent.readFrom(this, snapshot);
-    snapshot.saveWith(_root.autosave, (write) => content._writeTo(this, write));
+    final content = LibraryContent.readFrom(this, snapshot: snapshot);
+    snapshot.saveWith(
+      _root.autosave,
+      collect: (write) => content._writeTo(this, write: write),
+    );
     content._live(snapshot.edited);
     return content;
   }
@@ -688,32 +694,32 @@ extension $LibraryTree on Library {
     migrations: migrations,
     readContent: (snapshot) {
       final tree = this as $Library;
-      final content = LibraryContent.readFrom(tree, snapshot);
-      snapshot.collectWith((write) => content._writeTo(tree, write));
+      final content = LibraryContent.readFrom(tree, snapshot: snapshot);
+      snapshot.collectWith((write) => content._writeTo(tree, write: write));
       return content;
     },
-    sealing: (keys) => OdbTreeCrypto(keys, (this as $Library).treeSealedFiles),
+    sealing: (keys) => OdbTreeCrypto(keys, files: (this as $Library).treeSealedFiles),
   );
   OdbLayout get layout => const OdbLayout([
-    OdbLayoutFile('crypto.xml', 'OdbCrypto', isOptional: true),
-    OdbLayoutFile('bookstore.xml', 'Bookstore'),
-    OdbLayoutFile('settings.xml', 'Settings', isOptional: true),
-    OdbLayoutFile('shelves/main.xml', 'Shelf'),
-    OdbLayoutFile('loans/{key}.xml', 'Loan', isOptional: true),
-    OdbLayoutFile('members/{member}/card.xml', 'Card', isOptional: true),
+    OdbLayoutFile('crypto.xml', model: 'OdbCrypto', isOptional: true),
+    OdbLayoutFile('bookstore.xml', model: 'Bookstore'),
+    OdbLayoutFile('settings.xml', model: 'Settings', isOptional: true),
+    OdbLayoutFile('shelves/main.xml', model: 'Shelf'),
+    OdbLayoutFile('loans/{key}.xml', model: 'Loan', isOptional: true),
+    OdbLayoutFile('members/{member}/card.xml', model: 'Card', isOptional: true),
     OdbLayoutFile(
       'members/{member}/borrowed/{key}.xml',
-      'Loan',
+      model: 'Loan',
       isOptional: true,
     ),
   ]);
   Future<void> rotateKey({required String privateKey}) => OdbTreeCrypto(
     (this as $Library)._root.crypto,
-    (this as $Library).treeSealedFiles,
+    files: (this as $Library).treeSealedFiles,
   ).rotate(privateKey: privateKey);
   Future<int> resetKeys() => OdbTreeCrypto(
     (this as $Library)._root.crypto,
-    (this as $Library).treeSealedFiles,
+    files: (this as $Library).treeSealedFiles,
   ).reset();
   Future<void> create({
     required BookstoreOf bookstore,
@@ -721,24 +727,35 @@ extension $LibraryTree on Library {
     SettingsOf? settings,
     List<LoansOf> loans = const [],
     List<MemberOf> members = const [],
-  }) => createFiles((this as $Library)._root, (this as $Library)._folder, [
-    OdbNewFile(this.bookstore, bookstore.toModel()),
-    if (settings case final settings?) OdbNewFile(this.settings, settings.toModel()),
-    OdbNewFile(this.shelves.main, shelves.main.toModel()),
-    for (final loansEntry in loans) OdbNewFile(this.loans[loansEntry.key], loansEntry.value.toModel()),
-    for (final membersEntry in members) ...[
-      OdbNewFile(member(membersEntry.key).card, membersEntry.card.toModel()),
-      for (final membersBorrowedEntry in membersEntry.borrowed)
+  }) => createFiles(
+    (this as $Library)._root,
+    folder: (this as $Library)._folder,
+    files: [
+      OdbNewFile(this.bookstore, model: bookstore.toModel()),
+      if (settings case final settings?) OdbNewFile(this.settings, model: settings.toModel()),
+      OdbNewFile(this.shelves.main, model: shelves.main.toModel()),
+      for (final loansEntry in loans)
         OdbNewFile(
-          member(membersEntry.key).borrowed[membersBorrowedEntry.key],
-          membersBorrowedEntry.value.toModel(),
+          this.loans[loansEntry.key],
+          model: loansEntry.value.toModel(),
         ),
+      for (final membersEntry in members) ...[
+        OdbNewFile(
+          member(membersEntry.key).card,
+          model: membersEntry.card.toModel(),
+        ),
+        for (final membersBorrowedEntry in membersEntry.borrowed)
+          OdbNewFile(
+            member(membersEntry.key).borrowed[membersBorrowedEntry.key],
+            model: membersBorrowedEntry.value.toModel(),
+          ),
+      ],
     ],
-  ]);
+  );
   List<String> check() => [
     for (final path in (this as $Library)._root.unknownFiles(
       layout,
-      (this as $Library)._folder,
+      path: (this as $Library)._folder,
     ))
       '$path is read by no part of the tree.',
   ];
@@ -753,35 +770,38 @@ final class LibraryContent {
   LibraryContent() {
     registerContent(
       this,
-      write: (tree, write) => _writeTo(tree as Library, write),
+      write: (tree, write) => _writeTo(tree as Library, write: write),
       live: _live,
     );
   }
-  factory LibraryContent.readFrom(Library tree, OdbSnapshot snapshot) {
+  factory LibraryContent.readFrom(
+    Library tree, {
+    required OdbSnapshot snapshot,
+  }) {
     final content = LibraryContent()
       ..bookstore.setModel(snapshot.read(tree.bookstore))
       ..settings.setModel(snapshot.read(tree.settings))
-      ..shelves = ShelvesContent.readFrom(tree.shelves, snapshot);
-    for (final key in snapshot.keysOf(tree.loans, tree.loans.keys)) {
+      ..shelves = ShelvesContent.readFrom(tree.shelves, snapshot: snapshot);
+    for (final key in snapshot.keysOf(tree.loans, keys: tree.loans.keys)) {
       if (snapshot.read(tree.loans[key]) case final model?) {
-        content._loans.put(key, model);
+        content._loans.put(key, model: model);
       }
     }
-    for (final key in snapshot.keysOf(tree.members, tree.members.keys)) {
+    for (final key in snapshot.keysOf(tree.members, keys: tree.members.keys)) {
       content._member.put(
         key,
-        MemberContent.readFrom(tree.member(key), snapshot),
+        content: MemberContent.readFrom(tree.member(key), snapshot: snapshot),
       );
     }
     return content;
   }
   final bookstore = OdbFileContent<Bookstore, BookstoreOf>(
     Bookstore(),
-    (description) => description.toModel(),
+    build: (description) => description.toModel(),
   );
   final settings = OdbFileContent<Settings?, SettingsOf?>(
     null,
-    (description) => description?.toModel(),
+    build: (description) => description?.toModel(),
   );
   ShelvesContent shelves = ShelvesContent();
   final _loans = OdbEntries<Loan, LoanOf>(
@@ -791,19 +811,19 @@ final class LibraryContent {
   final _member = OdbFolders(MemberContent.new);
   MemberContent member(String key) => _member(key);
   void remove() => OdbFolders.remove(this);
-  void _writeTo(Library tree, OdbTreeWrite write) {
+  void _writeTo(Library tree, {required OdbTreeWrite write}) {
     write
-      ..file(tree.bookstore, bookstore.value)
-      ..file(tree.settings, settings.value);
-    writeContent(shelves, tree.shelves, write);
-    for (final key in write.keys(tree.loans, _loans.keys)) {
-      write.file(tree.loans[key], _loans.modelOf(key));
+      ..file(tree.bookstore, model: bookstore.value)
+      ..file(tree.settings, model: settings.value);
+    writeContent(shelves, tree: tree.shelves, write: write);
+    for (final key in write.keys(tree.loans, now: _loans.keys)) {
+      write.file(tree.loans[key], model: _loans.modelOf(key));
     }
-    for (final key in write.keys(tree.members, _member.keys)) {
+    for (final key in write.keys(tree.members, now: _member.keys)) {
       if (_member.contentOf(key) case final folder?) {
-        writeContent(folder, tree.member(key), write);
+        writeContent(folder, tree: tree.member(key), write: write);
       } else {
-        write.removed(tree.members, key);
+        write.removed(tree.members, key: key);
       }
     }
   }
@@ -811,21 +831,24 @@ final class LibraryContent {
   void _live(void Function() onEdited) {
     bookstore.onEdited = onEdited;
     settings.onEdited = onEdited;
-    liveContent(shelves, onEdited);
+    liveContent(shelves, onEdited: onEdited);
     _loans.onEdited = onEdited;
-    _member.live(onEdited, (folder) => liveContent(folder, onEdited));
+    _member.live(
+      onEdited,
+      own: (folder) => liveContent(folder, onEdited: onEdited),
+    );
   }
 }
 
 final class $Shelves implements Shelves {
-  $Shelves(this._root, this._folder);
+  $Shelves(this._root, {required String folder}) : _folder = folder;
   final OdbTreeRoot _root;
   final String _folder;
   late final OdbExists _exists = _root.existsOf(_folder);
   @override
   late final FileOdb<Shelf> main = FileOdb(
     _folder,
-    'main.xml',
+    path: 'main.xml',
     read: readShelf,
     write: (model) => model.toXml(),
     empty: Shelf.new,
@@ -838,12 +861,15 @@ final class $Shelves implements Shelves {
 
   late final _watch = _root.watchOf<ShelvesContent>(
     () => _root.stampOf(_folder),
-    _read,
+    build: _read,
   );
   ShelvesContent _read() {
     final snapshot = OdbSnapshot();
-    final content = ShelvesContent.readFrom(this, snapshot);
-    snapshot.saveWith(_root.autosave, (write) => content._writeTo(this, write));
+    final content = ShelvesContent.readFrom(this, snapshot: snapshot);
+    snapshot.saveWith(
+      _root.autosave,
+      collect: (write) => content._writeTo(this, write: write),
+    );
     content._live(snapshot.edited);
     return content;
   }
@@ -855,16 +881,16 @@ extension $ShelvesTree on Shelves {
   ShelvesContent get value => (this as $Shelves)._watch.value;
   Stream<ShelvesContent> get stream => (this as $Shelves)._watch.stream;
   OdbExists get isExists => (this as $Shelves)._exists;
-  OdbLayout get layout => const OdbLayout([OdbLayoutFile('main.xml', 'Shelf')]);
+  OdbLayout get layout => const OdbLayout([OdbLayoutFile('main.xml', model: 'Shelf')]);
   Future<void> create({required ShelfOf main}) => createFiles(
     (this as $Shelves)._root,
-    (this as $Shelves)._folder,
-    [OdbNewFile(this.main, main.toModel())],
+    folder: (this as $Shelves)._folder,
+    files: [OdbNewFile(this.main, model: main.toModel())],
   );
   List<String> check() => [
     for (final path in (this as $Shelves)._root.unknownFiles(
       layout,
-      (this as $Shelves)._folder,
+      path: (this as $Shelves)._folder,
     ))
       '$path is read by no part of the tree.',
   ];
@@ -879,21 +905,24 @@ final class ShelvesContent {
   ShelvesContent() {
     registerContent(
       this,
-      write: (tree, write) => _writeTo(tree as Shelves, write),
+      write: (tree, write) => _writeTo(tree as Shelves, write: write),
       live: _live,
     );
   }
-  factory ShelvesContent.readFrom(Shelves tree, OdbSnapshot snapshot) {
+  factory ShelvesContent.readFrom(
+    Shelves tree, {
+    required OdbSnapshot snapshot,
+  }) {
     final content = ShelvesContent()..main.setModel(snapshot.read(tree.main));
     return content;
   }
   final main = OdbFileContent<Shelf, ShelfOf>(
     Shelf(),
-    (description) => description.toModel(),
+    build: (description) => description.toModel(),
   );
   void remove() => OdbFolders.remove(this);
-  void _writeTo(Shelves tree, OdbTreeWrite write) {
-    write.file(tree.main, main.value);
+  void _writeTo(Shelves tree, {required OdbTreeWrite write}) {
+    write.file(tree.main, model: main.value);
   }
 
   // ignore: use_setters_to_change_properties
@@ -908,14 +937,14 @@ final class ShelvesOf {
 }
 
 final class $Member implements Member {
-  $Member(this._root, this._folder);
+  $Member(this._root, {required String folder}) : _folder = folder;
   final OdbTreeRoot _root;
   final String _folder;
   late final OdbExists _exists = _root.existsOf(_folder);
   @override
   late final FileOdb<Card> card = FileOdb(
     _folder,
-    'card.xml',
+    path: 'card.xml',
     read: readCard,
     write: (model) => model.toXml(),
     empty: Card.new,
@@ -925,7 +954,7 @@ final class $Member implements Member {
   @override
   late final FilesOdb<Loan> borrowed = FilesOdb(
     _folder,
-    'borrowed/{key}.xml',
+    pattern: 'borrowed/{key}.xml',
     read: readLoan,
     write: (model) => model.toXml(),
     root: _root,
@@ -947,12 +976,15 @@ final class $Member implements Member {
 
   late final _watch = _root.watchOf<MemberContent>(
     () => _root.stampOf(_folder),
-    _read,
+    build: _read,
   );
   MemberContent _read() {
     final snapshot = OdbSnapshot();
-    final content = MemberContent.readFrom(this, snapshot);
-    snapshot.saveWith(_root.autosave, (write) => content._writeTo(this, write));
+    final content = MemberContent.readFrom(this, snapshot: snapshot);
+    snapshot.saveWith(
+      _root.autosave,
+      collect: (write) => content._writeTo(this, write: write),
+    );
     content._live(snapshot.edited);
     return content;
   }
@@ -965,24 +997,28 @@ extension $MemberTree on Member {
   Stream<MemberContent> get stream => (this as $Member)._watch.stream;
   OdbExists get isExists => (this as $Member)._exists;
   OdbLayout get layout => const OdbLayout([
-    OdbLayoutFile('card.xml', 'Card'),
-    OdbLayoutFile('borrowed/{key}.xml', 'Loan', isOptional: true),
+    OdbLayoutFile('card.xml', model: 'Card'),
+    OdbLayoutFile('borrowed/{key}.xml', model: 'Loan', isOptional: true),
   ]);
   Future<void> create({
     required CardOf card,
     List<BorrowedOf> borrowed = const [],
-  }) => createFiles((this as $Member)._root, (this as $Member)._folder, [
-    OdbNewFile(this.card, card.toModel()),
-    for (final borrowedEntry in borrowed)
-      OdbNewFile(
-        this.borrowed[borrowedEntry.key],
-        borrowedEntry.value.toModel(),
-      ),
-  ]);
+  }) => createFiles(
+    (this as $Member)._root,
+    folder: (this as $Member)._folder,
+    files: [
+      OdbNewFile(this.card, model: card.toModel()),
+      for (final borrowedEntry in borrowed)
+        OdbNewFile(
+          this.borrowed[borrowedEntry.key],
+          model: borrowedEntry.value.toModel(),
+        ),
+    ],
+  );
   List<String> check() => [
     for (final path in (this as $Member)._root.unknownFiles(
       layout,
-      (this as $Member)._folder,
+      path: (this as $Member)._folder,
     ))
       '$path is read by no part of the tree.',
   ];
@@ -997,32 +1033,35 @@ final class MemberContent {
   MemberContent() {
     registerContent(
       this,
-      write: (tree, write) => _writeTo(tree as Member, write),
+      write: (tree, write) => _writeTo(tree as Member, write: write),
       live: _live,
     );
   }
-  factory MemberContent.readFrom(Member tree, OdbSnapshot snapshot) {
+  factory MemberContent.readFrom(Member tree, {required OdbSnapshot snapshot}) {
     final content = MemberContent()..card.setModel(snapshot.read(tree.card));
-    for (final key in snapshot.keysOf(tree.borrowed, tree.borrowed.keys)) {
+    for (final key in snapshot.keysOf(
+      tree.borrowed,
+      keys: tree.borrowed.keys,
+    )) {
       if (snapshot.read(tree.borrowed[key]) case final model?) {
-        content._borrowed.put(key, model);
+        content._borrowed.put(key, model: model);
       }
     }
     return content;
   }
   final card = OdbFileContent<Card, CardOf>(
     Card(),
-    (description) => description.toModel(),
+    build: (description) => description.toModel(),
   );
   final _borrowed = OdbEntries<Loan, LoanOf>(
     (description) => description.toModel(),
   );
   OdbEntry<Loan, LoanOf> borrowed(String key) => _borrowed(key);
   void remove() => OdbFolders.remove(this);
-  void _writeTo(Member tree, OdbTreeWrite write) {
-    write.file(tree.card, card.value);
-    for (final key in write.keys(tree.borrowed, _borrowed.keys)) {
-      write.file(tree.borrowed[key], _borrowed.modelOf(key));
+  void _writeTo(Member tree, {required OdbTreeWrite write}) {
+    write.file(tree.card, model: card.value);
+    for (final key in write.keys(tree.borrowed, now: _borrowed.keys)) {
+      write.file(tree.borrowed[key], model: _borrowed.modelOf(key));
     }
   }
 

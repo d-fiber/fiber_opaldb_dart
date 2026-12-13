@@ -38,9 +38,9 @@ import 'odb_stamp.dart';
 /// same everywhere, and a change of the rule changes them all.
 ///
 /// ```dart
-/// final known = <String, OdbStamp>{'a': OdbStamp(1000, 0, 'a')};
-/// known.covers(OdbStamp(900, 0, 'a')); // true
-/// known.raise(OdbStamp(1200, 0, 'a')); // true, 'a' moves to 1200
+/// final known = <String, OdbStamp>{'a': OdbStamp(1000, counter: 0, replica: 'a')};
+/// known.covers(OdbStamp(900, counter: 0, replica: 'a')); // true
+/// known.raise(OdbStamp(1200, counter: 0, replica: 'a')); // true, 'a' moves to 1200
 /// ```
 extension OdbKnown on Map<String, OdbStamp> {
   /// Whether this side knows [stamp]: it holds a stamp of its writer that

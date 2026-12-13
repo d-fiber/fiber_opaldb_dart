@@ -47,11 +47,11 @@ part 'xml_model_fields.dart';
 /// value or a sealed value set but not sealed.
 ///
 /// ```dart
-/// renderXmlFile(bookstoreType, store); // <?xml version="1.0" ...
+/// renderXmlFile(bookstoreType, model: store); // <?xml version="1.0" ...
 /// ```
-Uint8List renderXmlFile<M extends Object>(OdbModelType<M> type, M model) {
+Uint8List renderXmlFile<M extends Object>(OdbModelType<M> type, {required M model}) {
   final out = OdbBytes(4096)..markup(xmlDeclaration);
-  renderModel(out, type, model, type.rootName!, 0);
+  renderModel(out, type: type, model: model, name: type.rootName!, level: 0);
   out.newLine(0);
   return out.toBytes();
 }
@@ -62,25 +62,25 @@ const xmlDeclaration = '<?xml version="1.0" encoding="UTF-8"?>\n';
 /// Writes [model], of [type], as the element [name] at [level], the
 /// indentation of its own line, which the caller wrote before it.
 void renderModel<M extends Object>(
-  OdbBytes out,
-  OdbModelType<M> type,
-  M model,
-  String name,
-  int level,
-) => renderModelNamed(out, type, model, utf8.encode(name), level);
+  OdbBytes out, {
+  required OdbModelType<M> type,
+  required M model,
+  required String name,
+  required int level,
+}) => renderModelNamed(out, type: type, model: model, name: utf8.encode(name), level: level);
 
 /// Writes [model], of [type], as the element whose UTF-8 name is [name], at
 /// [level], as [renderModel] does.
 void renderModelNamed<M extends Object>(
-  OdbBytes out,
-  OdbModelType<M> type,
-  M model,
-  Uint8List name,
-  int level, {
+  OdbBytes out, {
+  required OdbModelType<M> type,
+  required M model,
+  required Uint8List name,
+  required int level,
   bool isStored = false,
 }) {
   out.startTag(name);
-  final fields = _Fields(type, model, out, level, isStored: isStored);
+  final fields = _Fields(type, model: model, out: out, level: level, isStored: isStored);
   for (final field in type.attributeFields) {
     field.accept(fields);
   }
@@ -93,30 +93,34 @@ void renderModelNamed<M extends Object>(
 
 /// Writes a model of [kind] as the element [name] at [level].
 void renderKind<C extends Object>(
-  OdbBytes out,
-  OdbModelKind<C> kind,
-  C model,
-  String name,
-  int level, {
+  OdbBytes out, {
+  required OdbModelKind<C> kind,
+  required C model,
+  required String name,
+  required int level,
   bool isStored = false,
 }) {
-  _kind(out, kind, model, utf8.encode(name), level, isStored: isStored);
+  _kind(out, kind: kind, model: model, name: utf8.encode(name), level: level, isStored: isStored);
 }
 
 /// Writes a model of [kind] as the element whose UTF-8 name is [name], at
 /// [level].
 void _kind<C extends Object>(
-  OdbBytes out,
-  OdbModelKind<C> kind,
-  C model,
-  Uint8List name,
-  int level, {
+  OdbBytes out, {
+  required OdbModelKind<C> kind,
+  required C model,
+  required Uint8List name,
+  required int level,
   required bool isStored,
 }) {
   switch (kind) {
     case final OdbModelType<C> type:
-      renderModelNamed(out, type, model, name, level, isStored: isStored);
+      renderModelNamed(out, type: type, model: model, name: name, level: level, isStored: isStored);
     case final OdbHandModel<C> hand:
-      renderElement(out, renamed(hand.toXml(model), utf8.decode(name)), level);
+      renderElement(
+        out,
+        element: renamed(hand.toXml(model), name: utf8.decode(name)),
+        level: level,
+      );
   }
 }

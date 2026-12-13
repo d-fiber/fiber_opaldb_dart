@@ -37,13 +37,16 @@ final class GitSandbox {
   /// A sandbox in a new temporary folder, with a remote holding one empty
   /// commit on `main`, which every clone starts from.
   GitSandbox() : root = Directory.systemTemp.createTempSync('opaldb_git') {
-    runGit(root.path, [
-      'init',
-      '--quiet',
-      '--bare',
-      '--initial-branch=main',
-      'origin.git',
-    ]);
+    runGit(
+      root.path,
+      arguments: [
+        'init',
+        '--quiet',
+        '--bare',
+        '--initial-branch=main',
+        'origin.git',
+      ],
+    );
     clone('seed')
       ..git(['commit', '--quiet', '--allow-empty', '-m', 'start'])
       ..git(['push', '--quiet', 'origin', 'HEAD:main']);
@@ -58,7 +61,7 @@ final class GitSandbox {
   /// Clones the remote into [name], configured for [name] and [settings],
   /// on the branch `main`.
   GitClone clone(String name, {Map<String, String> settings = const {}}) {
-    runGit(root.path, ['clone', '--quiet', remote, name]);
+    runGit(root.path, arguments: ['clone', '--quiet', remote, name]);
     final clone = GitClone(p.join(root.path, name));
     for (final MapEntry(:key, :value) in {
       'user.name': 'writer-$name',
@@ -92,7 +95,8 @@ final class GitClone {
 
   /// Runs git with [arguments] in the clone, and gives what it printed;
   /// throws when git fails, unless [isChecked] is off.
-  String git(List<String> arguments, {bool isChecked = true}) => runGit(path, arguments, isChecked: isChecked);
+  String git(List<String> arguments, {bool isChecked = true}) =>
+      runGit(path, arguments: arguments, isChecked: isChecked);
 
   /// Whether the remote holds a commit yet.
   bool get hasRemoteCommits => git(['ls-remote', '--heads', 'origin']).trim().isNotEmpty;
@@ -126,7 +130,7 @@ final class GitClone {
 
 /// Runs git with [arguments] in [folder], and gives what it printed;
 /// throws when git fails, unless [isChecked] is off.
-String runGit(String folder, List<String> arguments, {bool isChecked = true}) {
+String runGit(String folder, {required List<String> arguments, bool isChecked = true}) {
   final result = Process.runSync('git', arguments, workingDirectory: folder);
   if (isChecked && result.exitCode != 0) {
     throw ProcessException(

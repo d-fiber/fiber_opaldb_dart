@@ -102,16 +102,16 @@ final class HeadRecord extends JournalRecord {
   int get kind => tag;
 
   @override
-  void _writeBody(NodeWriter out, JournalTables tables) {
+  void _writeBody(NodeWriter out, {required JournalTables tables}) {
     out.uint(retired.length);
     for (final writer in retired) {
       out.text(writer);
     }
-    JournalRecord.writeKnown(out, known);
+    JournalRecord.writeKnown(out, known: known);
     out.uint(forgotten.length);
     for (final MapEntry(key: path, value: removals) in forgotten.entries) {
       out.text(path);
-      JournalRecord.writeKnown(out, removals);
+      JournalRecord.writeKnown(out, known: removals);
     }
     out.uint(recent.length);
     for (final MapEntry(key: path, value: nodes) in recent.entries) {

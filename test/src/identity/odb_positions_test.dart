@@ -48,27 +48,27 @@ void main() {
   });
 
   test('refuses a neighbour that is no key on the path of a chain', () {
-    final chain = OdbPositions.run('a0', 'a1', 1, writer).single;
+    final chain = OdbPositions.run('a0', after: 'a1', count: 1, writer: writer).single;
     final forged = '!!$chain';
     expect(
-      () => OdbPositions.run(forged, null, 2, writer),
+      () => OdbPositions.run(forged, after: null, count: 2, writer: writer),
       throwsArgumentError,
     );
     expect(
-      () => OdbPositions.run(null, forged, 2, writer),
+      () => OdbPositions.run(null, after: forged, count: 2, writer: writer),
       throwsArgumentError,
     );
   });
 
   test('gives no key for a count of zero after a key of a chain', () {
-    final chain = OdbPositions.run('a0', 'a1', 1, writer).single;
-    expect(OdbPositions.run(chain, 'a1', 0, writer), isEmpty);
-    expect(OdbPositions.run(null, null, 0, writer), isEmpty);
+    final chain = OdbPositions.run('a0', after: 'a1', count: 1, writer: writer).single;
+    expect(OdbPositions.run(chain, after: 'a1', count: 0, writer: writer), isEmpty);
+    expect(OdbPositions.run(null, after: null, count: 0, writer: writer), isEmpty);
   });
 
   test('carries a chain on as it always did', () {
-    final first = OdbPositions.run('a0', 'a1', 2, writer);
-    final next = OdbPositions.run(first.last, 'a1', 1, writer).single;
+    final first = OdbPositions.run('a0', after: 'a1', count: 2, writer: writer);
+    final next = OdbPositions.run(first.last, after: 'a1', count: 1, writer: writer).single;
     expect(next.compareTo(first.last), greaterThan(0));
     expect(
       next.substring(0, next.length - 3),

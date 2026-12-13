@@ -71,7 +71,9 @@ final class OdbClock {
   /// A stamp later than every stamp made or observed so far.
   OdbStamp next() {
     final now = _now();
-    return _last = now > _last.wall ? OdbStamp(now, 0, replica) : OdbStamp(_last.wall, _last.counter + 1, replica);
+    return _last = now > _last.wall
+        ? OdbStamp(now, counter: 0, replica: replica)
+        : OdbStamp(_last.wall, counter: _last.counter + 1, replica: replica);
   }
 
   /// Whether [stamp] is more than [maxAhead] ahead of the time of this
@@ -79,15 +81,15 @@ final class OdbClock {
   ///
   /// ```dart
   /// final clock = OdbClock('a', now: () => 0);
-  /// clock.isAhead(const OdbStamp(3600000, 0, 'b')); // false
-  /// clock.isAhead(const OdbStamp(3600001, 0, 'b')); // true
+  /// clock.isAhead(const OdbStamp(3600000, counter: 0, replica: 'b')); // false
+  /// clock.isAhead(const OdbStamp(3600001, counter: 0, replica: 'b')); // true
   /// ```
   bool isAhead(OdbStamp stamp) => stamp.wall > _now() + maxAhead.inMilliseconds;
 
   /// Moves the clock past [stamp], a stamp read from another writer.
   void observe(OdbStamp stamp) {
     if (stamp.isAfter(_last)) {
-      _last = OdbStamp(stamp.wall, stamp.counter, replica);
+      _last = OdbStamp(stamp.wall, counter: stamp.counter, replica: replica);
     }
   }
 }

@@ -47,7 +47,7 @@ const previewSide = 512;
 /// picture has none, and a picture gets one in the background once saved
 /// or pulled.
 @internal
-File previewFile(String folder, String sha256) => File(p.join(folder, '$sha256.preview'));
+File previewFile(String folder, {required String sha256}) => File(p.join(folder, '$sha256.preview'));
 
 /// Whether [file] is a preview the media library would have made: a WebP
 /// that decodes, at most [previewSide] pixels on each side.
@@ -55,8 +55,8 @@ File previewFile(String folder, String sha256) => File(p.join(folder, '$sha256.p
 /// Throws a [FileSystemException] for a file that does not read.
 @internal
 bool isPreview(File file) => using((arena) {
-  final code = opaldbCheckPreview(nativePath(file.path, arena), previewSide);
-  if (code < 0) failMedia('check the preview', code, file.path);
+  final code = opaldbCheckPreview(nativePath(file.path, arena: arena), previewSide);
+  if (code < 0) failMedia('check the preview', code: code, path: file.path);
   return code == 1;
 });
 
@@ -72,10 +72,10 @@ bool isPreview(File file) => using((arena) {
 ///
 /// Throws a [FileSystemException] for a file that does not read.
 @internal
-bool previewAsset(String folder, String sha256) {
-  final target = previewFile(folder, sha256);
+bool previewAsset(String folder, {required String sha256}) {
+  final target = previewFile(folder, sha256: sha256);
   if (target.existsSync()) return true;
-  final stored = StoredAsset.find(folder, sha256);
+  final stored = StoredAsset.find(folder, sha256: sha256);
   if (stored == null) return false;
   final scratch = stored.form == AssetForm.raw ? null : Directory.systemTemp.createTempSync('opaldb-preview');
   final plain = scratch == null ? stored.file : File(p.join(scratch.path, sha256));
@@ -83,11 +83,11 @@ bool previewAsset(String folder, String sha256) {
     if (stored.form != AssetForm.raw) stored.unpackTo(plain);
     final made = using((arena) {
       final code = opaldbPreview(
-        nativePath(plain.path, arena),
-        nativePath(target.path, arena),
+        nativePath(plain.path, arena: arena),
+        nativePath(target.path, arena: arena),
         previewSide,
       );
-      if (code < 0) failMedia('make the preview of', code, stored.file.path);
+      if (code < 0) failMedia('make the preview of', code: code, path: stored.file.path);
       return code == 1;
     });
     return made;

@@ -40,42 +40,47 @@ part of 'node_op.dart';
 final class NodeCreateOp extends NodeOp {
   /// The creation of a node at [place] holding [values], with [inner].
   const NodeCreateOp(
-    super.stamp,
-    this.place,
-    this.values, [
+    super.stamp, {
+    required this.place,
+    required this.values,
     this.inner = const [],
-  ]);
+  });
 
   /// The creation [_writeBody] wrote, made at [stamp].
   ///
   /// A place written without its parent, the kind [_heldPlace], is one in
   /// the node of [outer], the creation that holds this one.
   factory NodeCreateOp._readBody(
-    OdbStamp stamp,
-    NodeReader input,
-    NodeWriters writers, [
+    OdbStamp stamp, {
+    required NodeReader input,
+    required NodeWriters writers,
     NodeId? outer,
-  ]) {
+  }) {
     final place = switch (input.byte()) {
       _noPlace => null,
       _namedPlace => NodePlace(
         writers.readStamp(input),
-        writers.readName(input),
-        input.text(),
+        field: writers.readName(input),
+        key: input.text(),
       ),
       _heldPlace when outer != null => NodePlace(
         outer,
-        writers.readName(input),
-        input.text(),
+        field: writers.readName(input),
+        key: input.text(),
       ),
       _ => throw const FormatException('No place'),
     };
-    final values = NodeOp.readValues(input, writers);
+    final values = NodeOp.readValues(input, writers: writers);
     final count = input.uint();
-    return NodeCreateOp(stamp, place, values, [
-      for (var index = 0; index < count; index++)
-        NodeCreateOp._readBody(writers.readStamp(input), input, writers, stamp),
-    ]);
+    return NodeCreateOp(
+      stamp,
+      place: place,
+      values: values,
+      inner: [
+        for (var index = 0; index < count; index++)
+          NodeCreateOp._readBody(writers.readStamp(input), input: input, writers: writers, outer: stamp),
+      ],
+    );
   }
 
   /// The kind of a place in the node of the creation that holds this one,
@@ -121,7 +126,7 @@ final class NodeCreateOp extends NodeOp {
   int get _kind => _code;
 
   @override
-  void _writeBody(NodeWriter out, NodeWriters writers, [NodeId? outer]) {
+  void _writeBody(NodeWriter out, {required NodeWriters writers, NodeId? outer}) {
     final place = this.place;
     if (place == null) {
       out.byte(_noPlace);
@@ -130,16 +135,16 @@ final class NodeCreateOp extends NodeOp {
         out.byte(_heldPlace);
       } else {
         out.byte(_namedPlace);
-        writers.writeStamp(out, place.parent);
+        writers.writeStamp(out, stamp: place.parent);
       }
-      writers.writeName(out, place.field);
+      writers.writeName(out, name: place.field);
       out.text(place.key);
     }
-    NodeOp.writeValues(out, values, writers);
+    NodeOp.writeValues(out, values: values, writers: writers);
     out.uint(inner.length);
     for (final create in inner) {
-      writers.writeStamp(out, create.stamp);
-      create._writeBody(out, writers, stamp);
+      writers.writeStamp(out, stamp: create.stamp);
+      create._writeBody(out, writers: writers, outer: stamp);
     }
   }
 }

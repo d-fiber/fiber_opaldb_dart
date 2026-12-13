@@ -68,7 +68,7 @@ Future<Library> openLibrary(String path, {OdbWriter? writer, String? privateKey,
   return library;
 }
 
-Future<void> add(Library library, String title) async {
+Future<void> add(Library library, {required String title}) async {
   await (library.bookstore.exists
       ? library.bookstore.update((store) => store.books.addModel(book(title)))
       : library.bookstore.save(Bookstore()..books.addModel(book(title))));
@@ -102,8 +102,8 @@ void main() {
     final museumFolder = p.join(folder.path, 'museum');
     final file = p.join(folder.path, 'design.forge');
     final library = await openLibrary(shop, writer: ana, privateKey: key);
-    await add(library, 'one');
-    await add(library, 'two');
+    await add(library, title: 'one');
+    await add(library, title: 'two');
     await library.bookstore.update((store) => store.books.removeAt(0));
     await library.loans['l1'].save(
       Loan()
@@ -170,16 +170,16 @@ void main() {
     addTearDown(sandbox.delete);
     final a = sandbox.clone('a');
     final shared = await openLibrary(a.tree, writer: ana);
-    await add(shared, 'one');
+    await add(shared, title: 'one');
     await shared.close();
     a.sync('folder');
     final b = sandbox.clone('b')..pull();
     final other = await openLibrary(b.tree, writer: ray);
-    await add(other, 'ray');
+    await add(other, title: 'ray');
     await other.close();
     b.commitAll('ray');
     final first = await openLibrary(a.tree, writer: ana);
-    await add(first, 'ana');
+    await add(first, title: 'ana');
     await first.close();
 
     // Act

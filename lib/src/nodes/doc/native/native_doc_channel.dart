@@ -173,20 +173,20 @@ final class NativeDocChannel {
   OdbStamp stamp(NodeReader input) {
     final writer = writers[input.uint() - 1];
     final wall = input.uint();
-    return OdbStamp(wall, input.uint(), writer);
+    return OdbStamp(wall, counter: input.uint(), replica: writer);
   }
 
   /// The entries [input] holds, their number then each node and its key.
   List<NodeEntry> entries(NodeReader input) => List.generate(
     input.uint(),
-    (_) => NodeEntry(stamp(input), input.text()),
+    (_) => NodeEntry(stamp(input), key: input.text()),
     growable: false,
   );
 
   /// The code [call] gives for [bytes], copied to native memory, the place
   /// it is handed, so that a call that is no leaf takes them while the
   /// collector moves the objects of Dart.
-  int across(Uint8List bytes, int Function(Pointer<Uint8> at) call) {
+  int across(Uint8List bytes, {required int Function(Pointer<Uint8> at) call}) {
     if (bytes.length <= keptQuery) {
       _outgoing.setAll(0, bytes);
       return call(_outgoingAt);

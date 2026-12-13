@@ -51,13 +51,13 @@ Uint8List checkedAgain(Uint8List bytes) {
     final size = input.uint();
     final start = input.at;
     if (bytes[start] == BatchRecord.tag || bytes[start] == BatchRecord.wholeTag) {
-      final head = NodeReader(bytes, start + 1);
+      final head = NodeReader(bytes, at: start + 1);
       final length = head.uint();
       final crcAt = head.at;
       final from = start + size;
       ByteData.sublistView(
         bytes,
-      ).setUint32(crcAt, crc32(bytes, from, from + length), Endian.little);
+      ).setUint32(crcAt, crc32(bytes, start: from, end: from + length), Endian.little);
     }
     input.at = start + size;
   }
@@ -341,7 +341,7 @@ void main() {
     await expectLater(
       FilesOdb<Loan>(
         folder.path,
-        'loans/{key}.xml',
+        pattern: 'loans/{key}.xml',
         read: readLoan,
         write: (loan) => loan.toXml(),
         sealed: (loan) => loan.sealedPlaces(),

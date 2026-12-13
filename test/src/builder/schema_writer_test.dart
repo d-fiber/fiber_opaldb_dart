@@ -77,7 +77,7 @@ final class SchemaReader {
 }
 
 final class SchemaModel {
-  SchemaModel(this.className, this.rootName, this.fields);
+  SchemaModel(this.className, {required this.rootName, required this.fields});
 
   final String className;
 
@@ -99,10 +99,10 @@ List<SchemaModel> readSchema(String hex) {
     names.add(className);
     final fields = <String Function()>[];
     for (var field = input.uint(); field > 0; field--) {
-      fields.add(readField(input, names));
+      fields.add(readField(input, names: names));
     }
     raw.add(fields);
-    models.add(SchemaModel(className, rootName, []));
+    models.add(SchemaModel(className, rootName: rootName, fields: []));
   }
   expect(input.isDone, isTrue, reason: 'nothing follows the last model');
   for (final (index, fields) in raw.indexed) {
@@ -111,7 +111,7 @@ List<SchemaModel> readSchema(String hex) {
   return models;
 }
 
-String Function() readField(SchemaReader input, List<String> names) {
+String Function() readField(SchemaReader input, {required List<String> names}) {
   final kind = input.byte();
   final xmlName = input.text();
   final storedName = input.text();
@@ -250,7 +250,7 @@ Map<String, List<String>> describedModels(List<OdbModelType<Object>> files) {
   return described;
 }
 
-void expectSchema(String hex, List<OdbModelType<Object>> files) {
+void expectSchema(String hex, {required List<OdbModelType<Object>> files}) {
   final schema = readSchema(hex);
   final described = describedModels(files);
   expect(
@@ -293,32 +293,41 @@ void expectSchema(String hex, List<OdbModelType<Object>> files) {
 
 void main() {
   test('the schema of the library says what its descriptors say', () {
-    expectSchema(books.$LibrarySchema, [
-      books.$BookstoreOdb.odbType,
-      books.$SettingsOdb.odbType,
-      books.$LoanOdb.odbType,
-      books.$CardOdb.odbType,
-      books.$ShelfOdb.odbType,
-    ]);
+    expectSchema(
+      books.$LibrarySchema,
+      files: [
+        books.$BookstoreOdb.odbType,
+        books.$SettingsOdb.odbType,
+        books.$LoanOdb.odbType,
+        books.$CardOdb.odbType,
+        books.$ShelfOdb.odbType,
+      ],
+    );
   });
 
   test('the schema of the design file says what its descriptors say', () {
-    expectSchema(design.$DesignFileSchema, [
-      design.$DocumentOdb.odbType,
-      design.$SharingOdb.odbType,
-      design.$StylesOdb.odbType,
-      design.$ComponentOdb.odbType,
-      design.$CanvasOdb.odbType,
-      design.$CommentOdb.odbType,
-    ]);
+    expectSchema(
+      design.$DesignFileSchema,
+      files: [
+        design.$DocumentOdb.odbType,
+        design.$SharingOdb.odbType,
+        design.$StylesOdb.odbType,
+        design.$ComponentOdb.odbType,
+        design.$CanvasOdb.odbType,
+        design.$CommentOdb.odbType,
+      ],
+    );
   });
 
   test('the schema of the matrix covers every kind of field and codec', () {
-    expectSchema(matrix.$MatrixSchema, [
-      matrix.$ValuesOdb.odbType,
-      matrix.$ShapesOdb.odbType,
-      matrix.$VaultOdb.odbType,
-    ]);
+    expectSchema(
+      matrix.$MatrixSchema,
+      files: [
+        matrix.$ValuesOdb.odbType,
+        matrix.$ShapesOdb.odbType,
+        matrix.$VaultOdb.odbType,
+      ],
+    );
     final fields = readSchema(
       matrix.$MatrixSchema,
     ).expand((model) => model.fields).join('\n');
@@ -340,8 +349,8 @@ void main() {
   });
 
   test('two trees that share a model each describe it in their schema', () {
-    expectSchema(desk.$OfficeSchema, [desk.$DeskOdb.odbType]);
-    expectSchema(annex.$AnnexSchema, [annex.$DeskOdb.odbType]);
+    expectSchema(desk.$OfficeSchema, files: [desk.$DeskOdb.odbType]);
+    expectSchema(annex.$AnnexSchema, files: [annex.$DeskOdb.odbType]);
     expect(
       identical(desk.$DeskOdb.odbType, annex.$DeskOdb.odbType),
       isTrue,
@@ -350,14 +359,17 @@ void main() {
   });
 
   test('the schemas of the gallery and the safe say what they hold', () {
-    expectSchema(gallery.$MuseumSchema, [gallery.$GalleryOdb.odbType]);
-    expectSchema(safe.$VaultSchema, [safe.$SafeOdb.odbType]);
+    expectSchema(gallery.$MuseumSchema, files: [gallery.$GalleryOdb.odbType]);
+    expectSchema(safe.$VaultSchema, files: [safe.$SafeOdb.odbType]);
   });
 
   test('the schema of a renamed model names what XML and data hold', () {
-    expectSchema(evolution.$EvolutionV2Schema, [
-      evolution.$ShelfOdb.odbType,
-    ]);
+    expectSchema(
+      evolution.$EvolutionV2Schema,
+      files: [
+        evolution.$ShelfOdb.odbType,
+      ],
+    );
 
     final shelf = readSchema(evolution.$EvolutionV2Schema).first;
 
@@ -377,11 +389,14 @@ void main() {
   });
 
   test('the schema of the edges says what its descriptors say', () {
-    expectSchema(edges.$EdgesSchema, [
-      edges.$WordsOdb.odbType,
-      edges.$NodeOdb.odbType,
-      edges.$ExtremesOdb.odbType,
-    ]);
+    expectSchema(
+      edges.$EdgesSchema,
+      files: [
+        edges.$WordsOdb.odbType,
+        edges.$NodeOdb.odbType,
+        edges.$ExtremesOdb.odbType,
+      ],
+    );
     final words = readSchema(edges.$EdgesSchema).first;
     expect(
       words.fields.take(3).map((field) => field.split(' ')[1]),

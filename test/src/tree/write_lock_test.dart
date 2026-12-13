@@ -45,7 +45,7 @@ import '../../../example/tree/library.dart';
 import '../support/waiting.dart';
 
 final class Holding {
-  const Holding(this.from, this.to);
+  const Holding(this.from, {required this.to});
 
   final int from;
 
@@ -60,7 +60,7 @@ Future<Holding> holdInAnIsolate(String path) => Isolate.run(() async {
     from = DateTime.now().microsecondsSinceEpoch;
     await Future<void>.delayed(const Duration(milliseconds: 300));
   });
-  return Holding(from, DateTime.now().microsecondsSinceEpoch);
+  return Holding(from, to: DateTime.now().microsecondsSinceEpoch);
 });
 
 /// Takes the lock of [path] as another program would, at once, and gives

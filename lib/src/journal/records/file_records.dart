@@ -48,7 +48,7 @@ sealed class FileRecord extends JournalRecord {
 /// An operation on a file.
 final class OpRecord extends FileRecord {
   /// The record of [op] on the file at [path].
-  const OpRecord(super.path, this.op);
+  const OpRecord(super.path, {required this.op});
 
   /// The byte that opens this kind.
   static const tag = 1;
@@ -63,9 +63,9 @@ final class OpRecord extends FileRecord {
   OdbStamp get latest => op.latest;
 
   @override
-  void _writeBody(NodeWriter out, JournalTables tables) {
-    tables.paths.write(out, path);
-    op.write(out, tables.writers);
+  void _writeBody(NodeWriter out, {required JournalTables tables}) {
+    tables.paths.write(out, path: path);
+    op.write(out, writers: tables.writers);
   }
 }
 
@@ -73,7 +73,7 @@ final class OpRecord extends FileRecord {
 /// decodes when it reaches it.
 final class PageRecord extends FileRecord {
   /// The record of [page] of the file at [path].
-  const PageRecord(super.path, this.page);
+  const PageRecord(super.path, {required this.page});
 
   /// The byte that opens this kind, for a page whose body is not
   /// compressed, as an older journal holds it.
@@ -93,8 +93,8 @@ final class PageRecord extends FileRecord {
   OdbStamp get latest => page.latest;
 
   @override
-  void _writeBody(NodeWriter out, JournalTables tables) {
-    tables.paths.write(out, path);
-    page.write(out, tables.writers);
+  void _writeBody(NodeWriter out, {required JournalTables tables}) {
+    tables.paths.write(out, path: path);
+    page.write(out, writers: tables.writers);
   }
 }

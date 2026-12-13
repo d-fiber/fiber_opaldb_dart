@@ -61,7 +61,7 @@ final class AssetStore {
   /// The files of the tree whose bytes live in [folder], kept by the writer
   /// [replica].
   AssetStore(this.folder, {this.replica = 'local'}) : packer = AssetPacker(folder) {
-    registerFetcher(folder, request);
+    registerFetcher(folder, fetcher: request);
     packer.packed.listen(_relinkPin);
   }
 
@@ -95,7 +95,7 @@ final class AssetStore {
 
   /// Whether this tree holds the bytes of the file whose SHA-256 is
   /// [sha256]; `false` for a text that is no SHA-256.
-  bool holds(String sha256) => _isSha256(sha256) && StoredAsset.find(folder, sha256) != null;
+  bool holds(String sha256) => _isSha256(sha256) && StoredAsset.find(folder, sha256: sha256) != null;
 
   /// Writes the bytes of [asset] into [folder], unless it holds them in any
   /// form, then packs them in the background.
@@ -132,7 +132,7 @@ final class AssetStore {
   /// git that cannot run, leaves them waiting for another way.
   Future<void> _recover(String sha256) async {
     try {
-      await (recover ?? (sha256s) => restoreFromHistory(p.dirname(folder), sha256s))([sha256]);
+      await (recover ?? (sha256s) => restoreFromHistory(p.dirname(folder), sha256s: sha256s))([sha256]);
     } on ProcessException {
       return;
     } on FileSystemException {
@@ -223,7 +223,7 @@ final class AssetStore {
     for (final file in _storedFiles()) {
       final sha256 = _shaOf(file);
       if (sha256 == null || facts.referenced.contains(sha256)) continue;
-      final orphan = noted[sha256] ?? _Orphan(now, facts.known);
+      final orphan = noted[sha256] ?? _Orphan(now, known: facts.known);
       if (now - orphan.since < orphanGrace.inMilliseconds) {
         orphans[sha256] = orphan;
       } else if (!shared) {
@@ -241,7 +241,7 @@ final class AssetStore {
         trash.remove(sha256);
         changed = true;
       } else if (facts.isKnownByAll(at)) {
-        _clear(p.join(_stateFolder, 'trash'), sha256);
+        _clear(p.join(_stateFolder, 'trash'), sha256: sha256);
         trash.remove(sha256);
         changed = true;
       }
@@ -253,7 +253,7 @@ final class AssetStore {
       for (final MapEntry(key: sha256, value: at) in kept.entries) {
         if (facts.referenced.contains(sha256)) continue;
         if (facts.isKnownByAll(at, of: writer)) {
-          _clear(p.join(folder, '.state', writer, 'trash'), sha256);
+          _clear(p.join(folder, '.state', writer, 'trash'), sha256: sha256);
         }
       }
     }
@@ -264,12 +264,12 @@ final class AssetStore {
     final released = [
       for (final MapEntry(key: sha256, value: at) in pinned.entries)
         if (facts.isKnownByAll(at) &&
-            (StoredAsset.findIn(folder, sha256) != null || !facts.referenced.contains(sha256)))
+            (StoredAsset.findIn(folder, sha256: sha256) != null || !facts.referenced.contains(sha256)))
           sha256,
     ];
     if (released.isNotEmpty) {
       for (final sha256 in released) {
-        _clear(p.join(_stateFolder, 'pins'), sha256);
+        _clear(p.join(_stateFolder, 'pins'), sha256: sha256);
         pinned.remove(sha256);
       }
       _writePinned(pinned);
@@ -289,7 +289,7 @@ final class AssetStore {
   /// operation, which a folder synced late, or a writer back after a long
   /// silence, gives, may remove the file from the folder; the copy keeps
   /// its bytes, and the sweep that reads the operation puts them back.
-  void protect(String sha256, OdbStamp stamp) {
+  void protect(String sha256, {required OdbStamp stamp}) {
     if (!_isSha256(sha256)) return;
     _restore(sha256);
     final pins = p.join(_stateFolder, 'pins');
@@ -299,11 +299,11 @@ final class AssetStore {
       pinned[sha256] = stamp;
       _writePinned(pinned);
     }
-    if (StoredAsset.findIn(pins, sha256) != null) return;
-    final source = StoredAsset.findIn(folder, sha256);
+    if (StoredAsset.findIn(pins, sha256: sha256) != null) return;
+    final source = StoredAsset.findIn(folder, sha256: sha256);
     if (source == null) return;
     Directory(pins).createSync(recursive: true);
-    linkOrCopy(source.file, File(p.join(pins, p.basename(source.file.path))));
+    linkOrCopy(source.file, target: File(p.join(pins, p.basename(source.file.path))));
   }
 
   /// Links the protected copy of [sha256], when this writer keeps one, to
@@ -311,15 +311,15 @@ final class AssetStore {
   /// no longer holds the plain bytes alive.
   void _relinkPin(String sha256) {
     final pins = p.join(_stateFolder, 'pins');
-    final pinned = StoredAsset.findIn(pins, sha256);
-    final packed = StoredAsset.findIn(folder, sha256);
+    final pinned = StoredAsset.findIn(pins, sha256: sha256);
+    final packed = StoredAsset.findIn(folder, sha256: sha256);
     if (pinned == null || packed == null || pinned.form == packed.form) {
       return;
     }
     try {
       linkOrCopy(
         packed.file,
-        File(p.join(pins, p.basename(packed.file.path))),
+        target: File(p.join(pins, p.basename(packed.file.path))),
       );
       pinned.file.deleteSync();
     } on FileSystemException {
@@ -369,12 +369,12 @@ final class AssetStore {
   /// that no file outside the tree is copied into it.
   void _restore(String sha256) {
     if (!_isSha256(sha256)) return;
-    if (StoredAsset.findIn(folder, sha256) != null) return;
-    final kept = StoredAsset.find(folder, sha256);
+    if (StoredAsset.findIn(folder, sha256: sha256) != null) return;
+    final kept = StoredAsset.find(folder, sha256: sha256);
     if (kept == null) return;
     final target = File(p.join(folder, p.basename(kept.file.path)));
     final partial = DurableTemporary.beside(target.path);
-    FileDigest.copy(kept.file, partial);
+    FileDigest.copy(kept.file, to: partial);
     partial.renameSync(target.path);
   }
 
@@ -395,7 +395,7 @@ final class AssetStore {
   /// the copy there when the folder holds the file again.
   void _bringBack(String sha256) {
     _restore(sha256);
-    _clear(p.join(_stateFolder, 'trash'), sha256);
+    _clear(p.join(_stateFolder, 'trash'), sha256: sha256);
   }
 
   /// Removes every form of the file [sha256] from [kept], a trash or the
@@ -404,7 +404,7 @@ final class AssetStore {
   /// The name comes from a list of copies or from the journal of another
   /// writer, which another program may have forged: a name such as
   /// `../../x` would remove a file outside the tree.
-  void _clear(String kept, String sha256) {
+  void _clear(String kept, {required String sha256}) {
     if (!_isSha256(sha256)) return;
     for (final form in AssetForm.values) {
       final file = File(p.join(kept, '$sha256${form.suffix}'));
@@ -427,7 +427,7 @@ final class AssetStore {
 
   /// Removes the previews of the file [sha256].
   void _removePreviews(String sha256) {
-    final preview = previewFile(folder, sha256);
+    final preview = previewFile(folder, sha256: sha256);
     if (preview.existsSync()) preview.deleteSync();
   }
 
@@ -521,7 +521,7 @@ final class AssetStore {
 final class _Orphan {
   /// The file found unnamed at [since], milliseconds since the epoch, when
   /// the tree knew [known].
-  _Orphan(this.since, Map<String, OdbStamp> known) : known = {...known};
+  _Orphan(this.since, {required Map<String, OdbStamp> known}) : known = {...known};
 
   /// The orphan [json] holds, or `null` for a value that is none.
   static _Orphan? of(Object? json) {
@@ -530,10 +530,13 @@ final class _Orphan {
       'known': final Map<String, Object?> known,
     }) {
       try {
-        return _Orphan(since, {
-          for (final MapEntry(:key, :value) in known.entries)
-            if (value is String) key: OdbStamp.parse(value),
-        });
+        return _Orphan(
+          since,
+          known: {
+            for (final MapEntry(:key, :value) in known.entries)
+              if (value is String) key: OdbStamp.parse(value),
+          },
+        );
       } on FormatException {
         return null;
       }

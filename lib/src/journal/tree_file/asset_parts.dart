@@ -35,7 +35,7 @@ import 'tree_file.dart';
 /// ([TreeLineKind.asset]).
 ///
 /// ```dart
-/// final parts = AssetParts(2, isHeld: false)..add(1, first)..add(2, second);
+/// final parts = AssetParts(2, isHeld: false)..add(1, text: first)..add(2, text: second);
 /// if (parts.isWhole) save(parts.bytes());
 /// ```
 final class AssetParts {

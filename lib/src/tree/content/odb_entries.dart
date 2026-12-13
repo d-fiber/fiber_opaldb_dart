@@ -69,8 +69,8 @@ final class OdbEntries<M extends Object, D> {
   /// [checkTreeKey] says.
   OdbEntry<M, D> call(String key) {
     checkTreeKey(key);
-    checkNewTreeKey(key, _models.keys);
-    return OdbEntry._(this, key);
+    checkNewTreeKey(key, existing: _models.keys);
+    return OdbEntry._(this, key: key);
   }
 
   /// The keys that hold a model, sorted.
@@ -81,14 +81,14 @@ final class OdbEntries<M extends Object, D> {
 
   /// Gives [key] [model] as it was read, which the generated `readFrom`
   /// calls.
-  void put(String key, M model) => _models[key] = model;
+  void put(String key, {required M model}) => _models[key] = model;
 }
 
 /// The model of one key of an [OdbEntries], which a set adds and a remove
 /// takes away.
 final class OdbEntry<M extends Object, D> {
   /// The entry [key] of [_entries].
-  OdbEntry._(this._entries, this.key);
+  OdbEntry._(this._entries, {required this.key});
 
   /// The entries this one belongs to.
   final OdbEntries<M, D> _entries;

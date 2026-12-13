@@ -75,9 +75,9 @@ import 'native_node_read.dart';
 ///
 /// ```dart
 /// final doc = NativeNodeDoc()
-///   ..apply(NodeCreateOp(root, null, {'name': 'Downtown'}))
-///   ..apply(NodeRootOp(rootWrite, root));
-/// doc.valueOf(root, 'name'); // 'Downtown'
+///   ..apply(NodeCreateOp(root, place: null, values: {'name': 'Downtown'}))
+///   ..apply(NodeRootOp(rootWrite, root: root));
+/// doc.valueOf(root, field: 'name'); // 'Downtown'
 /// ```
 final class NativeNodeDoc implements NodeSource, Finalizable {
   /// A new document of the engine, empty.
@@ -146,11 +146,11 @@ final class NativeNodeDoc implements NodeSource, Finalizable {
       ..clear()
       ..uint(nodes.length);
     for (final node in nodes) {
-      _sent.writeStamp(_query, node);
+      _sent.writeStamp(_query, stamp: node);
     }
     final bytes = _query.written;
     NativeDocChannel.check(
-      _channel.across(bytes, (at) => opaldbDocForget(_handle, at, bytes.length)),
+      _channel.across(bytes, call: (at) => opaldbDocForget(_handle, at, bytes.length)),
     );
     _forgotten = nodes;
   }
@@ -171,7 +171,7 @@ final class NativeNodeDoc implements NodeSource, Finalizable {
           ? null
           : NodeRootOp(
               channel.stamp(answer),
-              answer.byte() == 0 ? null : channel.stamp(answer),
+              root: answer.byte() == 0 ? null : channel.stamp(answer),
             );
       _rootKnown = true;
     }
@@ -199,13 +199,13 @@ final class NativeNodeDoc implements NodeSource, Finalizable {
   @override
   bool apply(NodeOp op) {
     _query.clear();
-    op.write(_query, _sent);
+    op.write(_query, writers: _sent);
     final bytes = _query.written;
     final changedAt = _channel.changedAt..value = 0;
     NativeDocChannel.check(
       _channel.across(
         bytes,
-        (at) => opaldbDocApply(_handle, at, bytes.length, changedAt, 1),
+        call: (at) => opaldbDocApply(_handle, at, bytes.length, changedAt, 1),
       ),
     );
     if (bytes.length > NativeDocChannel.keptQuery) _query = NodeWriter();
@@ -233,7 +233,7 @@ final class NativeNodeDoc implements NodeSource, Finalizable {
   /// final out = NodeWriter();
   /// final writers = NodeWriters();
   /// for (final op in ops) {
-  ///   op.write(out, writers);
+  ///   op.write(out, writers: writers);
   /// }
   /// NativeNodeDoc().applyFile(out.written); // [true, true]
   /// ```
@@ -259,14 +259,14 @@ final class NativeNodeDoc implements NodeSource, Finalizable {
   @override
   bool hasApplied(NodeOp op) {
     _query.clear();
-    op.write(_query, _sent);
+    op.write(_query, writers: _sent);
     final bytes = _query.written;
     return NativeDocChannel.check(opaldbDocHasApplied(_handle, bytes.address, bytes.length)) == 1;
   }
 
   @override
-  NodeValue valueOf(NodeId node, String field) {
-    final query = _fieldQuery(node, field);
+  NodeValue valueOf(NodeId node, {required String field}) {
+    final query = _fieldQuery(node, field: field);
     return readNodeValue(
       _channel.answered(
         opaldbDocValue(
@@ -282,13 +282,13 @@ final class NativeNodeDoc implements NodeSource, Finalizable {
   }
 
   @override
-  List<NodeEntry> orderOf(NodeId node, String field) {
-    final key = NodeField(node, field);
+  List<NodeEntry> orderOf(NodeId node, {required String field}) {
+    final key = NodeField(node, name: field);
     final held = _orders[key];
-    final query = _fieldQuery(node, field);
+    final query = _fieldQuery(node, field: field);
     final code = _channel.across(
       query,
-      (at) => opaldbDocOrder(
+      call: (at) => opaldbDocOrder(
         _handle,
         at,
         query.length,
@@ -303,11 +303,11 @@ final class NativeNodeDoc implements NodeSource, Finalizable {
   }
 
   @override
-  List<NodeEntry> decodedOrderOf(NodeId node, String field) => orderOf(node, field);
+  List<NodeEntry> decodedOrderOf(NodeId node, {required String field}) => orderOf(node, field: field);
 
   @override
-  NodeId? slotOf(NodeId node, String field, [String key = '']) {
-    _fieldQuery(node, field);
+  NodeId? slotOf(NodeId node, {required String field, String key = ''}) {
+    _fieldQuery(node, field: field);
     _query.text(key);
     final query = _query.written;
     final answer = _channel.answered(
@@ -324,16 +324,16 @@ final class NativeNodeDoc implements NodeSource, Finalizable {
   }
 
   @override
-  NodeId? decodedSlotOf(NodeId node, String field, [String key = '']) => slotOf(node, field, key);
+  NodeId? decodedSlotOf(NodeId node, {required String field, String key = ''}) => slotOf(node, field: field, key: key);
 
   @override
-  List<NodeEntry> keysOf(NodeId node, String field) {
-    final query = _fieldQuery(node, field);
+  List<NodeEntry> keysOf(NodeId node, {required String field}) {
+    final query = _fieldQuery(node, field: field);
     return _channel.entries(
       _channel.answered(
         _channel.across(
           query,
-          (at) => opaldbDocKeys(
+          call: (at) => opaldbDocKeys(
             _handle,
             at,
             query.length,
@@ -347,13 +347,13 @@ final class NativeNodeDoc implements NodeSource, Finalizable {
   }
 
   @override
-  List<NodeEntry> decodedKeysOf(NodeId node, String field) => keysOf(node, field);
+  List<NodeEntry> decodedKeysOf(NodeId node, {required String field}) => keysOf(node, field: field);
 
   @override
-  NodeRead readNode(NodeId node, NodeShape shape) {
+  NodeRead readNode(NodeId node, {required NodeShape shape}) {
     final index = _shapeIndex(shape);
     _query.clear();
-    _sent.writeStamp(_query, node);
+    _sent.writeStamp(_query, stamp: node);
     _query.uint(index);
     final query = _query.written;
     final answer = _channel.answered(
@@ -366,7 +366,7 @@ final class NativeNodeDoc implements NodeSource, Finalizable {
         _channel.writtenAt,
       ),
     );
-    return NativeNodeRead(_channel.writers, shape, NodeReader(_channel.bodyOf(answer)), node);
+    return NativeNodeRead(_channel.writers, shape: shape, input: NodeReader(_channel.bodyOf(answer)), id: node);
   }
 
   /// Two hundred and fifty-six: each read crosses the boundary, so a
@@ -377,14 +377,14 @@ final class NativeNodeDoc implements NodeSource, Finalizable {
 
   @override
   List<NodeRead> readEntries(
-    NodeId node,
-    String field,
-    int from,
-    int count,
-    NodeShape shape,
-  ) {
+    NodeId node, {
+    required String field,
+    required int from,
+    required int count,
+    required NodeShape shape,
+  }) {
     final index = _shapeIndex(shape);
-    _fieldQuery(node, field);
+    _fieldQuery(node, field: field);
     _query
       ..uint(index)
       ..uint(from)
@@ -393,7 +393,7 @@ final class NativeNodeDoc implements NodeSource, Finalizable {
     final answer = _channel.answered(
       _channel.across(
         query,
-        (at) => opaldbDocReadEntries(
+        call: (at) => opaldbDocReadEntries(
           _handle,
           at,
           query.length,
@@ -411,23 +411,23 @@ final class NativeNodeDoc implements NodeSource, Finalizable {
       offsets[index] = input.at;
       input.at += length;
     }
-    return NativeWindowReads(_channel.writers, shape, bytes, offsets);
+    return NativeWindowReads(_channel.writers, shape: shape, bytes: bytes, offsets: offsets);
   }
 
   /// The index the engine keeps [shape] at, given to it the first time.
   int _shapeIndex(NodeShape shape) => _shapes[shape] ??= () {
     _query.clear();
-    shape.write(_query, _sent);
+    shape.write(_query, writers: _sent);
     final bytes = _query.written;
     return NativeDocChannel.check(opaldbDocShape(_handle, bytes.address, bytes.length));
   }();
 
   /// The bytes of a query that names the field [field] of [node], which a
   /// slot query goes on writing its key after.
-  Uint8List _fieldQuery(NodeId node, String field) {
+  Uint8List _fieldQuery(NodeId node, {required String field}) {
     _query.clear();
-    _sent.writeStamp(_query, node);
-    _sent.writeName(_query, field);
+    _sent.writeStamp(_query, stamp: node);
+    _sent.writeName(_query, name: field);
     return _query.written;
   }
 }

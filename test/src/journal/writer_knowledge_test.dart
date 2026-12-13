@@ -35,15 +35,15 @@ import 'package:opaldb/src/journal/folder/journal_name.dart';
 import 'package:opaldb/src/journal/writers/writer_knowledge.dart';
 import 'package:test/test.dart';
 
-const early = OdbStamp(1000, 0, 'a');
-const late = OdbStamp(2000, 0, 'a');
+const early = OdbStamp(1000, counter: 0, replica: 'a');
+const late = OdbStamp(2000, counter: 0, replica: 'a');
 
 void main() {
   test('a known table covers a stamp up to the one it holds', () {
     final known = {'a': early};
     expect(known.covers(early), isTrue);
     expect(known.covers(late), isFalse);
-    expect(known.covers(const OdbStamp(1, 0, 'b')), isFalse);
+    expect(known.covers(const OdbStamp(1, counter: 0, replica: 'b')), isFalse);
   });
 
   test('a known table keeps the later stamp only', () {
@@ -56,7 +56,7 @@ void main() {
   test('a writer silent since before the bound is retired', () {
     final writers = WriterKnowledge('me')
       ..meet('a')
-      ..see('a', early);
+      ..see('a', stamp: early);
     expect(writers.isRetired('a', silentBefore: 1500), isTrue);
     expect(writers.isRetired('a', silentBefore: 500), isFalse);
     expect(writers.isRetired('me', silentBefore: 1 << 40), isFalse);

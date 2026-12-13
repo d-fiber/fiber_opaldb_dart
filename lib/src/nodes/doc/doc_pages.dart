@@ -48,14 +48,14 @@ part of 'node_doc.dart';
 ///
 /// ```dart
 /// pages.forEach(doc.addPage); // decodes none of them
-/// doc.valueOf(book, 'title'); // decodes the page that holds the book
+/// doc.valueOf(book, field: 'title'); // decodes the page that holds the book
 /// ```
 extension _DocPages on NodeDoc {
   /// Whether [page], just taken in, must be decoded at once: its keys meet
   /// those of the pages [met], or of entries decoded already
   /// ([DocFields.meets]), or it may hold a node met before its creation, or
   /// a node of [NodeDoc.forgotten], whose entry its head counts.
-  bool _mustDecode(NodePage page, List<NodePage> met) =>
+  bool _mustDecode(NodePage page, {required List<NodePage> met}) =>
       met.isNotEmpty || _fields.meets(page) || _pending.any(page.filter.mayHold) || forgotten.any(page.filter.mayHold);
 
   /// Decodes [page], taken in and not decoded yet; during the decoding of
@@ -99,18 +99,18 @@ extension _DocPages on NodeDoc {
       _decodingFrom = null;
     }
     pagesRead++;
-    page.entries = _liveEntries(page, ops);
+    page.entries = _liveEntries(page, ops: ops);
   }
 
   /// The entries of the list of [page] that its operations [ops] create
   /// and that still lie there, removed ones left out, in order, each with
   /// its key.
-  List<NodeEntry> _liveEntries(NodePage page, List<NodeOp> ops) => [
+  List<NodeEntry> _liveEntries(NodePage page, {required List<NodeOp> ops}) => [
     for (final op in ops)
       if (op case NodeCreateOp(:final id))
         if (_nodes[id] case final node?
             when !node.isRemoved && node.parent == page.parent && node.fieldName == page.field)
-          NodeEntry(id, node.key!),
+          NodeEntry(id, key: node.key!),
   ]..sort(compareEntries);
 
   /// Decodes every page of this document.
@@ -121,8 +121,8 @@ extension _DocPages on NodeDoc {
   }
 
   /// Decodes every page of the field [field] of [node].
-  void _readField(NodeId node, String field) {
-    _pages.inField(node, field).forEach(_read);
+  void _readField(NodeId node, {required String field}) {
+    _pages.inField(node, field: field).forEach(_read);
   }
 
   /// Decodes every page [op] may reach: those that may hold a node it

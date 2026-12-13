@@ -61,7 +61,7 @@ void main() {
     await removeFolder(folder);
   });
 
-  Future<Library> open(String path, OdbWriter writer) async {
+  Future<Library> open(String path, {required OdbWriter writer}) async {
     final library = Library();
     addTearDown(library.close);
     expect(await library.initialize(path: path, writer: writer), isTrue);
@@ -80,7 +80,7 @@ void main() {
         final random = Random(seed);
         final change = Change(seed);
         final libraries = [
-          for (var index = 0; index < 3; index++) await open(path, writers[index]),
+          for (var index = 0; index < 3; index++) await open(path, writer: writers[index]),
         ];
         await libraries[0].bookstore.save(change.draw.bookstore());
 
@@ -100,7 +100,7 @@ void main() {
             await library.flush();
           }
         }
-        final late = await open(path, writers[3]);
+        final late = await open(path, writer: writers[3]);
 
         // Assert
         expect(textsOf([...libraries, late]), hasLength(1), reason: '$seed');

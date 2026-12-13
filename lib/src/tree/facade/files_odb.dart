@@ -65,8 +65,8 @@ final class FilesOdb<M extends Object> {
   ///
   /// Throws an [ArgumentError] when [pattern] holds no `{key}`.
   FilesOdb(
-    this.folder,
-    this.pattern, {
+    this.folder, {
+    required this.pattern,
     required M Function(XmlElement element) read,
     required XmlElement Function(M model) write,
     OdbTreeRoot? root,
@@ -115,7 +115,7 @@ final class FilesOdb<M extends Object> {
   /// The watch behind [stream].
   late final _watch = _tree.watchOf<Map<String, M>>(
     () => _store.stamp,
-    getSync,
+    build: getSync,
   );
 
   /// The store of the tree, which keeps the files of the entries.
@@ -159,14 +159,14 @@ final class FilesOdb<M extends Object> {
       key,
       () => FileOdb<M?>(
         folder,
-        pattern.replaceAll(_key, key),
+        path: pattern.replaceAll(_key, key),
         read: _read,
         write: (M? model) => _write(model!),
         empty: () => null,
         root: _root,
         sealed: _sealed == null ? null : (M? model) => model == null ? const [] : _sealed(model),
         codec: _codec,
-        beforeCreate: () => checkNewTreeKey(key, keys),
+        beforeCreate: () => checkNewTreeKey(key, existing: keys),
       ),
     );
   }
@@ -221,7 +221,7 @@ final class FilesOdb<M extends Object> {
     docPathOf: (key) => this[key].docPath,
     read: (key) => this[key].readQueried(),
     live: (key) => this[key].getSync(),
-    watchOf: (stamp, build) => _tree.watchOf(stamp, build),
+    watchOf: (stamp, build) => _tree.watchOf(stamp, build: build),
   );
 
   /// Removes the file of [key], and the folders it leaves empty.

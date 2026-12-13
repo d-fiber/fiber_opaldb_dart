@@ -32,6 +32,6 @@ import 'package:path/path.dart' as p;
 /// The folder at [path], written with `/`, inside [folder].
 ///
 /// ```dart
-/// folderAt('my.library', 'shelves'); // 'my.library/shelves'
+/// folderAt('my.library', path: 'shelves'); // 'my.library/shelves'
 /// ```
-String folderAt(String folder, String path) => p.joinAll([folder, ...p.posix.split(path)]);
+String folderAt(String folder, {required String path}) => p.joinAll([folder, ...p.posix.split(path)]);

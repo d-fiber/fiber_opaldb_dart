@@ -70,13 +70,13 @@ List<NodeOp> revertedOps({
   required NodeDoc after,
   required NodeDoc current,
   required OdbClock clock,
-}) => _Revert(before, after, current, clock).ops();
+}) => _Revert(before, after: after, current: current, clock: clock).ops();
 
 /// The state [revertedOps] works with.
 final class _Revert {
   /// The revert of the change from [before] to [after] in [current],
   /// stamped by [clock].
-  _Revert(NodeDoc before, NodeDoc after, NodeDoc current, this.clock)
+  _Revert(NodeDoc before, {required NodeDoc after, required NodeDoc current, required this.clock})
     : _before = before,
       _after = after,
       _current = current,
@@ -128,12 +128,12 @@ final class _Revert {
         continue;
       }
       if (node.isRemoved && !was.isRemoved) {
-        ops.addAll(_restored(was, node));
+        ops.addAll(_restored(was, removed: node));
         continue;
       }
       ops
-        ..addAll(_rewritten(was, node))
-        ..addAll(_moved(was, node));
+        ..addAll(_rewritten(was, node: node))
+        ..addAll(_moved(was, node: node));
     }
     return ops;
   }
@@ -155,9 +155,9 @@ final class _Revert {
   List<NodeOp> _root() {
     if (!_isRootTakenBack) return const [];
     final root = _before.rootOp?.root;
-    if (root == null) return [NodeRootOp(clock.next(), null)];
-    if (_isLive(root)) return [NodeRootOp(clock.next(), root)];
-    final copy = _copy(before[root]!, null);
+    if (root == null) return [NodeRootOp(clock.next(), root: null)];
+    if (_isLive(root)) return [NodeRootOp(clock.next(), root: root)];
+    final copy = _copy(before[root]!, place: null);
     return anchoredCreation(copy, last: _current.rootOp, clock: clock);
   }
 
@@ -171,9 +171,9 @@ final class _Revert {
     final now = current[node.id];
     if (now == null || !now.isCreated || now.isRemoved) return const [];
     if (node.parent == null || node.id.isAnchor) {
-      return _isRootTakenBack ? const [] : _rewritten(DocNode(node.id), node);
+      return _isRootTakenBack ? const [] : _rewritten(DocNode(node.id), node: node);
     }
-    return [NodeRemoveOp(clock.next(), node.id)];
+    return [NodeRemoveOp(clock.next(), node: node.id)];
   }
 
   /// A copy of [was], which the change removed as [removed], at its place
@@ -181,38 +181,38 @@ final class _Revert {
   /// held it still lives, and no other node took that place since: the
   /// model of an object field or the value of a key placed later, or an
   /// entry of a list at the same position key.
-  List<NodeOp> _restored(DocNode was, DocNode removed) {
+  List<NodeOp> _restored(DocNode was, {required DocNode removed}) {
     final now = current[was.id];
     if (now == null || now.removed != removed.removed) return const [];
     final place = was.place;
     if (place == null || !_isLive(place.parent)) return const [];
-    if (_current.slotOf(place.parent, place.field, place.key) != null) return const [];
-    return [_copy(was, place)];
+    if (_current.slotOf(place.parent, field: place.field, key: place.key) != null) return const [];
+    return [_copy(was, place: place)];
   }
 
   /// The writes that give back to [node] the values [was] held, for each
   /// field the change wrote and nobody wrote since.
-  List<NodeOp> _rewritten(DocNode was, DocNode node) {
+  List<NodeOp> _rewritten(DocNode was, {required DocNode node}) {
     final now = current[node.id];
     if (now == null) return const [];
     final ops = <NodeOp>[];
     node.forEachWrite((field, value, stamp) {
       if (was.stampOf(field) == stamp || now.stampOf(field) != stamp) return;
-      ops.add(NodeSetOp(clock.next(), node.id, field, was.valueOf(field)));
+      ops.add(NodeSetOp(clock.next(), node: node.id, field: field, value: was.valueOf(field)));
     });
     return ops;
   }
 
   /// The move that gives back to [node] the place [was] held, when the
   /// change moved it and nobody moved it since.
-  List<NodeOp> _moved(DocNode was, DocNode node) {
+  List<NodeOp> _moved(DocNode was, {required DocNode node}) {
     final placed = node.placedAt;
     final place = was.place;
     if (placed == null || placed == was.placedAt || place == null) return const [];
     if (current[node.id]?.placedAt != placed || !_isLive(place.parent)) {
       return const [];
     }
-    return [NodePlaceOp(clock.next(), node.id, place)];
+    return [NodePlaceOp(clock.next(), node: node.id, place: place)];
   }
 
   /// Whether [id] is a node created and not removed now.
@@ -223,13 +223,21 @@ final class _Revert {
 
   /// A creation of a copy of [node] as it was before the change, at
   /// [place], under a new id, holding a copy of each node it held.
-  NodeCreateOp _copy(DocNode node, NodePlace? place) {
+  NodeCreateOp _copy(DocNode node, {required NodePlace? place}) {
     final id = clock.next();
     final values = <String, NodeValue>{};
     node.forEachWrite((field, value, _) => values[field] = value);
-    return NodeCreateOp(id, place, values, [
-      for (final held in _heldBefore[node.id] ?? const <DocNode>[])
-        _copy(held, NodePlace(id, held.fieldName!, held.key!)),
-    ]);
+    return NodeCreateOp(
+      id,
+      place: place,
+      values: values,
+      inner: [
+        for (final held in _heldBefore[node.id] ?? const <DocNode>[])
+          _copy(
+            held,
+            place: NodePlace(id, field: held.fieldName!, key: held.key!),
+          ),
+      ],
+    );
   }
 }

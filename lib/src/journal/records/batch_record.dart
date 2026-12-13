@@ -48,12 +48,12 @@ part of 'journal_record.dart';
 /// journal changed on the disk.
 ///
 /// ```dart
-/// BatchRecord(bytes.length, crc32(bytes)).writeTo(out, tables);
+/// BatchRecord(bytes.length, crc: crc32(bytes)).writeTo(out, tables: tables);
 /// ```
 final class BatchRecord extends JournalRecord {
   /// The head of a batch of [length] bytes whose CRC-32 is [crc], marked
   /// whole when [isWhole].
-  const BatchRecord(this.length, this.crc, {this.isWhole = false});
+  const BatchRecord(this.length, {required this.crc, this.isWhole = false});
 
   /// The byte that opens this kind.
   static const tag = 7;
@@ -76,7 +76,7 @@ final class BatchRecord extends JournalRecord {
   int get kind => isWhole ? wholeTag : tag;
 
   @override
-  void _writeBody(NodeWriter out, JournalTables tables) => out
+  void _writeBody(NodeWriter out, {required JournalTables tables}) => out
     ..uint(length)
     ..u32(crc);
 }

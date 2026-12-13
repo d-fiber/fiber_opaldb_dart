@@ -40,22 +40,25 @@ import 'package:opaldb/src/nodes/ops/node_value.dart';
 import 'package:opaldb/src/nodes/pages/node_page.dart';
 import 'package:test/test.dart';
 
-const stamp = OdbStamp(1000, 2, 'a');
+const stamp = OdbStamp(1000, counter: 2, replica: 'a');
 
 JournalRecord roundTrip(JournalRecord record) {
   final out = NodeWriter();
-  record.writeTo(out, JournalTables());
+  record.writeTo(out, tables: JournalTables());
   final input = NodeReader(out.toBytes());
   final size = input.uint();
   final body = NodeReader(input.take(size));
   expect(input.isDone, isTrue);
-  return JournalRecord.read(body, JournalTables(), source: 'a.1.log');
+  return JournalRecord.read(body, tables: JournalTables(), source: 'a.1.log');
 }
 
 void main() {
   test('reads back each kind of record it writes', () {
     final op = roundTrip(
-      const OpRecord('bookstore.xml', NodeSetOp(stamp, stamp, 'name', 'x')),
+      const OpRecord(
+        'bookstore.xml',
+        op: NodeSetOp(stamp, node: stamp, field: 'name', value: 'x'),
+      ),
     );
     expect(op, isA<OpRecord>().having((r) => r.path, 'path', 'bookstore.xml'));
     expect((op as OpRecord).op, isA<NodeSetOp>());
@@ -105,9 +108,9 @@ void main() {
     ops: [
       for (var index = 0; index < 50; index++)
         NodeCreateOp(
-          OdbStamp(2000 + index, 0, 'a'),
-          NodePlace(stamp, 'books', 'a$index'),
-          {'title': 'Book number $index', 'author': 'Erik T. Ray'},
+          OdbStamp(2000 + index, counter: 0, replica: 'a'),
+          place: NodePlace(stamp, field: 'books', key: 'a$index'),
+          values: {'title': 'Book number $index', 'author': 'Erik T. Ray'},
         ),
     ],
   );
@@ -115,7 +118,7 @@ void main() {
   test('writes a page compressed, and reads it back', () {
     final written = page();
     expect(written.isDeflated, isTrue);
-    final read = roundTrip(PageRecord('bookstore.xml', written));
+    final read = roundTrip(PageRecord('bookstore.xml', page: written));
     expect(read.kind, PageRecord.deflatedTag);
     final ops = (read as PageRecord).page.read();
     expect(ops, hasLength(50));
@@ -142,7 +145,7 @@ void main() {
       digest: NodePage.digestOf(body),
       body: body,
     );
-    final read = roundTrip(PageRecord('bookstore.xml', older));
+    final read = roundTrip(PageRecord('bookstore.xml', page: older));
     expect(read.kind, PageRecord.tag);
     expect((read as PageRecord).page.read(), hasLength(50));
   });
@@ -172,7 +175,7 @@ void main() {
     expect(
       () => JournalRecord.read(
         NodeReader(NodeWriter().toBytes()),
-        JournalTables(),
+        tables: JournalTables(),
         source: 'x',
       ),
       throwsFormatException,
@@ -181,7 +184,7 @@ void main() {
     expect(
       () => JournalRecord.read(
         NodeReader(out.toBytes()),
-        JournalTables(),
+        tables: JournalTables(),
         source: 'x',
       ),
       throwsFormatException,

@@ -52,7 +52,7 @@ NodeId? nodeIdOf(Object model) => _keepsNode(model) ? _nodes[model] : null;
 /// Notes [id] as the node [model] stands for; nothing for a model an
 /// Expando cannot hold, a text, a number or a boolean a class written by
 /// hand reads as, which a refresh then reads again.
-void noteNodeId(Object model, NodeId? id) {
+void noteNodeId(Object model, {required NodeId? id}) {
   if (id != null && _keepsNode(model)) _nodes[model] = id;
 }
 
@@ -69,7 +69,7 @@ String? nodeTextOf(Object model) => _keepsNode(model) ? _texts[model] : null;
 
 /// Notes [text] as the XML [model], of a class written by hand, was read
 /// from or written as.
-void noteNodeText(Object model, String? text) {
+void noteNodeText(Object model, {required String? text}) {
   if (text != null && _keepsNode(model)) _texts[model] = text;
 }
 

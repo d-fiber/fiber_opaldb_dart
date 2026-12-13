@@ -59,7 +59,7 @@ List<String> titlesOf(Library library) => [
 String stateOf(Library library) =>
     library.bookstore.exists ? library.bookstore.getSync().toXml().toXmlString() : 'none';
 
-Future<void> add(Library library, String title) => library.bookstore.exists
+Future<void> add(Library library, {required String title}) => library.bookstore.exists
     ? library.bookstore.update((store) => store.books.addModel(book(title)))
     : library.bookstore.save(Bookstore()..books.addModel(book(title)));
 
@@ -78,7 +78,7 @@ void main() {
   setUp(() => sandbox = GitSandbox());
   tearDown(() => sandbox.delete());
 
-  Future<Library> open(GitClone clone, OdbWriter writer) async {
+  Future<Library> open(GitClone clone, {required OdbWriter writer}) async {
     Directory(clone.tree).createSync(recursive: true);
     final library = Library();
     addTearDown(library.close);
@@ -90,8 +90,8 @@ void main() {
   }
 
   Future<void> sync(
-    Library library,
-    GitClone clone, {
+    Library library, {
+    required GitClone clone,
     bool isRebase = false,
   }) async {
     await library.flush();
@@ -101,7 +101,7 @@ void main() {
   test('commits the journals and the files git reads, and nothing that '
       'stays on the machine', () async {
     final a = sandbox.clone('a');
-    final library = await open(a, ana);
+    final library = await open(a, writer: ana);
     await library.bookstore.save(Bookstore()..books.addModel(book('one')));
     final museumFolder = Directory(p.join(a.path, 'museum'))..createSync();
     final museum = Museum();
@@ -117,7 +117,7 @@ void main() {
         ),
     );
     await museum.flush();
-    await sync(library, a);
+    await sync(library, clone: a);
     final epoch = epochOf(a.tree, author: ana.id);
     final committed = a.git(['ls-files']).trim().split('\n');
     expect(
@@ -157,19 +157,19 @@ void main() {
     final clones = [
       for (final name in ['a', 'b', 'c']) sandbox.clone(name),
     ];
-    final first = await open(clones[0], ana);
+    final first = await open(clones[0], writer: ana);
     await first.bookstore.save(
       Bookstore()
         ..name.set('Downtown')
         ..books.addAllModels([book('one'), book('two')]),
     );
-    await sync(first, clones[0]);
+    await sync(first, clone: clones[0]);
     clones[1].pull();
     clones[2].pull();
     final libraries = [
       first,
-      await open(clones[1], ray),
-      await open(clones[2], eve),
+      await open(clones[1], writer: ray),
+      await open(clones[2], writer: eve),
     ];
     await libraries[0].bookstore.update((store) => store.name.set('By a'));
     await libraries[1].bookstore.update((store) {
@@ -181,7 +181,7 @@ void main() {
     );
     for (var round = 0; round < 2; round++) {
       for (var index = 0; index < 3; index++) {
-        await sync(libraries[index], clones[index], isRebase: index == 1);
+        await sync(libraries[index], clone: clones[index], isRebase: index == 1);
       }
     }
     final states = {for (final library in libraries) stateOf(library)};
@@ -200,8 +200,8 @@ void main() {
     () async {
       final a = sandbox.clone('a');
       final b = sandbox.clone('b');
-      final first = await open(a, ana);
-      final second = await open(b, ray);
+      final first = await open(a, writer: ana);
+      final second = await open(b, writer: ray);
       await first.bookstore.save(
         Bookstore()
           ..name.set('By a')
@@ -213,24 +213,24 @@ void main() {
           ..books.addModel(book('b1')),
       );
       await second.bookstore.update((store) => store.name.set('Later by b'));
-      await sync(first, a);
-      await sync(second, b);
-      await sync(first, a);
+      await sync(first, clone: a);
+      await sync(second, clone: b);
+      await sync(first, clone: a);
       expect(titlesOf(first), unorderedEquals(['a1', 'a2', 'b1']));
       expect(first.bookstore.getSync().name.value, 'Later by b');
       expect(stateOf(first), stateOf(second));
       await first.settings.save(Settings()..lends.set(true));
-      await sync(first, a);
-      await sync(second, b);
+      await sync(first, clone: a);
+      await sync(second, clone: b);
       await second.settings.save(null);
-      await sync(second, b);
-      await sync(first, a);
+      await sync(second, clone: b);
+      await sync(first, clone: a);
       expect(first.settings.getSync(), isNull);
       await first.settings.save(Settings());
       await second.settings.save(Settings());
-      await sync(first, a);
-      await sync(second, b);
-      await sync(first, a);
+      await sync(first, clone: a);
+      await sync(second, clone: b);
+      await sync(first, clone: a);
       expect(first.settings.getSync()?.lends.value, isNull);
       expect(second.settings.getSync()?.lends.value, isNull);
     },
@@ -239,11 +239,11 @@ void main() {
   test('a switch of branch shows the branch, tells the listeners, and '
       'writing goes on', () async {
     final a = sandbox.clone('a');
-    final library = await open(a, ana);
-    await add(library, 'one');
-    await sync(library, a);
+    final library = await open(a, writer: ana);
+    await add(library, title: 'one');
+    await sync(library, clone: a);
     a.git(['checkout', '--quiet', '-b', 'feature']);
-    await add(library, 'two');
+    await add(library, title: 'two');
     await library.flush();
     a.commitAll('two');
     final heard = <List<String>>[];
@@ -256,7 +256,7 @@ void main() {
     a.git(['checkout', '--quiet', 'main']);
     await eventually(() => heard.isNotEmpty && heard.last.length == 1);
     expect(titlesOf(library), ['one']);
-    await add(library, 'three');
+    await add(library, title: 'three');
     expect(titlesOf(library), ['one', 'three']);
     await library.flush();
     a
@@ -265,8 +265,8 @@ void main() {
     expect(titlesOf(library), ['one', 'two']);
     a.git(['merge', '--quiet', '--no-edit', 'main']);
     expect(titlesOf(library), unorderedEquals(['one', 'two', 'three']));
-    await add(library, 'four');
-    final reopened = await open(a, ana);
+    await add(library, title: 'four');
+    final reopened = await open(a, writer: ana);
     expect(stateOf(reopened), stateOf(library));
     expect(titlesOf(reopened), hasLength(4));
   });
@@ -274,16 +274,16 @@ void main() {
   test('a hard reset takes the tree back, and a write after it goes to a '
       'journal of its own', () async {
     final a = sandbox.clone('a');
-    final library = await open(a, ana);
-    await add(library, 'one');
+    final library = await open(a, writer: ana);
+    await add(library, title: 'one');
     await library.flush();
     a.commitAll('one');
     final journal = journalOf(a.tree, author: ana.id);
     final committed = journal.readAsBytesSync();
-    await add(library, 'two');
+    await add(library, title: 'two');
     a.git(['reset', '--quiet', '--hard']);
     expect(titlesOf(library), ['one']);
-    await add(library, 'three');
+    await add(library, title: 'three');
     expect(titlesOf(library), ['one', 'three']);
     expect(journal.readAsBytesSync(), committed);
     expect(journalOf(a.tree, author: ana.id).path, isNot(journal.path));
@@ -292,8 +292,8 @@ void main() {
       ..commitAll('three')
       ..git(['reset', '--quiet', '--hard', 'HEAD~1']);
     expect(titlesOf(library), ['one']);
-    final reopened = await open(a, ana);
-    await add(reopened, 'four');
+    final reopened = await open(a, writer: ana);
+    await add(reopened, title: 'four');
     expect(titlesOf(library), ['one', 'four']);
     expect(titlesOf(reopened), ['one', 'four']);
   });
@@ -301,68 +301,68 @@ void main() {
   test('a stash takes the changes away, and its pop brings them back with '
       'those made between', () async {
     final a = sandbox.clone('a');
-    final library = await open(a, ana);
-    await add(library, 'one');
+    final library = await open(a, writer: ana);
+    await add(library, title: 'one');
     await library.flush();
     a.commitAll('one');
-    await add(library, 'two');
+    await add(library, title: 'two');
     await library.flush();
     a.git(['stash', '--quiet']);
     expect(titlesOf(library), ['one']);
-    await add(library, 'three');
+    await add(library, title: 'three');
     await library.flush();
     a.git(['stash', 'pop', '--quiet']);
     expect(titlesOf(library), unorderedEquals(['one', 'two', 'three']));
-    await add(library, 'four');
+    await add(library, title: 'four');
     expect(titlesOf(library), hasLength(4));
-    expect(titlesOf(await open(a, ana)), hasLength(4));
+    expect(titlesOf(await open(a, writer: ana)), hasLength(4));
   });
 
   test('a revert of the last commit takes its writes back', () async {
     final a = sandbox.clone('a');
-    final library = await open(a, ana);
-    await add(library, 'one');
+    final library = await open(a, writer: ana);
+    await add(library, title: 'one');
     await library.flush();
     a.commitAll('one');
-    await add(library, 'two');
+    await add(library, title: 'two');
     await library.flush();
     a
       ..commitAll('two')
       ..git(['revert', '--no-edit', 'HEAD']);
     expect(titlesOf(library), ['one']);
-    await add(library, 'three');
+    await add(library, title: 'three');
     expect(titlesOf(library), ['one', 'three']);
-    expect(titlesOf(await open(a, ana)), ['one', 'three']);
+    expect(titlesOf(await open(a, writer: ana)), ['one', 'three']);
   });
 
   test('a clean of every ignored file while the tree is open loses nothing '
       'committed', () async {
     final a = sandbox.clone('a');
-    final library = await open(a, ana);
-    await add(library, 'one');
+    final library = await open(a, writer: ana);
+    await add(library, title: 'one');
     await library.flush();
     a
       ..commitAll('one')
       ..git(['clean', '--quiet', '-fdx']);
     expect(Directory(p.join(a.tree, '.opaldb')).existsSync(), isFalse);
-    await add(library, 'two');
+    await add(library, title: 'two');
     expect(titlesOf(library), ['one', 'two']);
     await library.flush();
     a.commitAll('two');
     expect(a.git(['status', '--porcelain']).trim(), isEmpty);
-    expect(titlesOf(await open(a, ana)), ['one', 'two']);
+    expect(titlesOf(await open(a, writer: ana)), ['one', 'two']);
   });
 
   test('a worktree of the same clone writes journals of its own', () async {
     final a = sandbox.clone('a');
-    final library = await open(a, ana);
-    await add(library, 'one');
-    await sync(library, a);
+    final library = await open(a, writer: ana);
+    await add(library, title: 'one');
+    await sync(library, clone: a);
     a.git(['worktree', 'add', '--quiet', '-b', 'other', '../a-other']);
     final other = GitClone(p.join(sandbox.root.path, 'a-other'));
-    final beside = await open(other, ana);
-    await add(beside, 'beside');
-    await add(library, 'main');
+    final beside = await open(other, writer: ana);
+    await add(beside, title: 'beside');
+    await add(library, title: 'main');
     await beside.flush();
     other.commitAll('beside');
     await library.flush();
@@ -379,19 +379,19 @@ void main() {
   test('keeps every journal byte for byte with core.autocrlf on', () async {
     final a = sandbox.clone('a', settings: {'core.autocrlf': 'true'});
     final b = sandbox.clone('b', settings: {'core.autocrlf': 'true'});
-    final library = await open(a, ana);
+    final library = await open(a, writer: ana);
     await library.bookstore.save(
       Bookstore()
         ..name.set('line\r\nbreak\nand\r')
         ..books.addAllModels([for (var i = 0; i < 20; i++) book('b$i\n\r')]),
     );
-    await sync(library, a);
+    await sync(library, clone: a);
     b.pull();
     final journal = journalOf(a.tree, author: ana.id);
     final copy = File(p.join(b.tree, '.nodes', p.basename(journal.path)));
     expect(copy.readAsBytesSync(), journal.readAsBytesSync());
     expect(journal.readAsBytesSync(), contains(10));
-    final read = await open(b, ray);
+    final read = await open(b, writer: ray);
     expect(stateOf(read), stateOf(library));
     a
       ..git(['rm', '--quiet', '-r', '--cached', '.'])
@@ -402,19 +402,19 @@ void main() {
   test('a copy of a clone with its local folder writes journals of its '
       'own', () async {
     final a = sandbox.clone('a');
-    final library = await open(a, ana);
-    await add(library, 'one');
-    await sync(library, a);
+    final library = await open(a, writer: ana);
+    await add(library, title: 'one');
+    await sync(library, clone: a);
     final copied = p.join(sandbox.root.path, 'a-copy');
     final result = Process.runSync('cp', ['-R', a.path, copied]);
     expect(result.exitCode, 0);
     final copy = GitClone(copied);
-    final fromCopy = await open(copy, ana);
-    await add(fromCopy, 'copy');
-    await add(library, 'original');
-    await sync(library, a);
-    await sync(fromCopy, copy);
-    await sync(library, a);
+    final fromCopy = await open(copy, writer: ana);
+    await add(fromCopy, title: 'copy');
+    await add(library, title: 'original');
+    await sync(library, clone: a);
+    await sync(fromCopy, clone: copy);
+    await sync(library, clone: a);
     expect(titlesOf(library), unorderedEquals(['one', 'copy', 'original']));
     expect(stateOf(library), stateOf(fromCopy));
   });
@@ -423,9 +423,9 @@ void main() {
       'names and the repair resolves, losing no write', () async {
     final a = sandbox.clone('a');
     final b = sandbox.clone('b');
-    final first = await open(a, ana);
-    await add(first, 'one');
-    await sync(first, a);
+    final first = await open(a, writer: ana);
+    await add(first, title: 'one');
+    await sync(first, clone: a);
     b.pull();
     final state = File(
       p.join(a.tree, '.opaldb', 'local', 'writers', '${ana.id}.json'),
@@ -441,24 +441,24 @@ void main() {
         '"fingerprint":${jsonEncode(fingerprint)}',
       ),
     );
-    final second = await open(b, ana);
-    await add(second, 'from b');
+    final second = await open(b, writer: ana);
+    await add(second, title: 'from b');
     expect(epochOf(b.tree, author: ana.id), held.id);
-    await add(first, 'from a');
-    await sync(first, a);
+    await add(first, title: 'from a');
+    await sync(first, clone: a);
     await second.flush();
     b.commitAll('from b');
     expect(b.pull, throwsA(isA<ProcessException>()));
-    await expectLater(open(b, ana), throwsA(isA<OdbGitConflict>()));
+    await expectLater(open(b, writer: ana), throwsA(isA<OdbGitConflict>()));
     final repair = await OdbRepair.run(b.tree);
     expect(repair.unrecoverable, isEmpty);
     expect(repair.repaired, ['.nodes/${held.id}.1.log']);
     b.git(['commit', '--quiet', '--no-edit']);
-    final repaired = await open(b, ana);
+    final repaired = await open(b, writer: ana);
     expect(titlesOf(repaired), unorderedEquals(['one', 'from a', 'from b']));
-    await add(repaired, 'after');
-    await sync(repaired, b);
-    await sync(first, a);
+    await add(repaired, title: 'after');
+    await sync(repaired, clone: b);
+    await sync(first, clone: a);
     expect(stateOf(first), stateOf(repaired));
     expect(
       titlesOf(second),

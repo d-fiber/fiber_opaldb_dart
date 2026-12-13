@@ -56,7 +56,7 @@ void main() {
   setUp(() => sandbox = GitSandbox());
   tearDown(() => sandbox.delete());
 
-  Future<Catalog> open(GitClone clone, OdbWriter writer) async {
+  Future<Catalog> open(GitClone clone, {required OdbWriter writer}) async {
     Directory(clone.tree).createSync(recursive: true);
     final catalog = Catalog();
     addTearDown(catalog.close);
@@ -64,7 +64,7 @@ void main() {
     return catalog;
   }
 
-  Future<void> sync(Catalog catalog, GitClone clone) async {
+  Future<void> sync(Catalog catalog, {required GitClone clone}) async {
     await catalog.flush();
     clone.sync('save');
   }
@@ -79,14 +79,14 @@ void main() {
     // Arrange
     final a = sandbox.clone('a');
     final b = sandbox.clone('b');
-    final first = await open(a, ana);
+    final first = await open(a, writer: ana);
     await first.novels['dune'].save(novel('Dune', year: 1965));
-    await sync(first, a);
+    await sync(first, clone: a);
     b.pull();
-    final second = await open(b, ray);
+    final second = await open(b, writer: ray);
     final dune = second.novels['dune'].getSync()!;
     await threeNovels(first);
-    await sync(first, a);
+    await sync(first, clone: a);
 
     // Act
     b.pull();
@@ -101,11 +101,11 @@ void main() {
     // Arrange
     final a = sandbox.clone('a');
     final b = sandbox.clone('b');
-    final first = await open(a, ana);
+    final first = await open(a, writer: ana);
     await first.novels['dune'].save(novel('Dune', year: 1965));
-    await sync(first, a);
+    await sync(first, clone: a);
     b.pull();
-    final second = await open(b, ray);
+    final second = await open(b, writer: ray);
     final journal = journalOf(a.tree, author: ana.id);
     final before = journal.lengthSync();
     await threeNovels(first);
@@ -132,13 +132,13 @@ void main() {
     // Arrange
     final a = sandbox.clone('a');
     final b = sandbox.clone('b');
-    final first = await open(a, ana);
+    final first = await open(a, writer: ana);
     await first.novels['dune'].save(novel('Dune', year: 1965));
-    await sync(first, a);
+    await sync(first, clone: a);
     b.pull();
-    final second = await open(b, ray);
+    final second = await open(b, writer: ray);
     await first.novels['tide'].save(novel('Tide', year: 2020));
-    await sync(first, a);
+    await sync(first, clone: a);
     late List<String> during;
 
     // Act
@@ -148,7 +148,7 @@ void main() {
       during = tx.novels.keys;
     });
     final after = second.novels.keys;
-    await sync(second, b);
+    await sync(second, clone: b);
     a.pull();
 
     // Assert

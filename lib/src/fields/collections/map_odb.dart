@@ -110,7 +110,7 @@ final class MapOdb<K, V> {
   /// ray.set(const LoanOf(book: BookOf(...)));
   /// ray.value; // the loan
   /// ```
-  MapOdbEntry<K, V> key(K key) => MapOdbEntry._(this, key);
+  MapOdbEntry<K, V> key(K key) => MapOdbEntry._(this, key: key);
 
   /// The keys this map holds, in their order.
   Iterable<K> get keys => _entries.keys;
@@ -230,7 +230,7 @@ final class MapOdb<K, V> {
   /// Gives [key] the model [model], as [MapOdbEntry.setModel] describes:
   /// after the last entry for a key this map does not hold, or when
   /// [_movesReplaced], in its place otherwise.
-  void _set(K key, V model) {
+  void _set(K key, {required V model}) {
     if (_movesReplaced) _entries.remove(key);
     _change();
     _origins?.remove(key);
@@ -262,7 +262,7 @@ final class MapOdb<K, V> {
 /// `remove` of the same key elsewhere sees it.
 final class MapOdbEntry<K, V> {
   /// The entry of [key] in [_map].
-  MapOdbEntry._(this._map, this.key);
+  MapOdbEntry._(this._map, {required this.key});
 
   /// The map that holds this entry.
   final MapOdb<K, V> _map;
@@ -287,7 +287,7 @@ final class MapOdbEntry<K, V> {
   /// store.loans.key('ray').set(const LoanOf(...)); // 'ray' now comes last
   /// store.scores.key('ray').set(12); // a value keeps its place
   /// ```
-  void setModel(V model) => _map._set(key, model);
+  void setModel(V model) => _map._set(key, model: model);
 
   /// Removes [key] from the map; nothing happens when the map does not hold
   /// it.

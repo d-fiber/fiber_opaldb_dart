@@ -99,7 +99,7 @@ abstract final class OdbAssets {
     final gitFolder = gitFolderOf(folder);
     final referenced = gitFolder == null
         ? JournalSnapshot.onDisk(folder).referencedAssets()
-        : await GitReferences.referencedInFolder(folder, gitFolder);
+        : await GitReferences.referencedInFolder(folder, gitFolder: gitFolder);
     final committed = gitFolder == null ? null : await GitReferences.committedIn(folder);
     final now = DateTime.now();
     final removed = <String>[];
@@ -142,9 +142,9 @@ abstract final class OdbAssets {
         kept.add(sha256);
         continue;
       }
-      final preview = previewFile(assets, sha256);
+      final preview = previewFile(assets, sha256: sha256);
       if (preview.existsSync()) preview.deleteSync();
-      _forgetCopies(assets, sha256);
+      _forgetCopies(assets, sha256: sha256);
       gone.add(sha256);
     }
     kept.sort();
@@ -175,14 +175,14 @@ abstract final class OdbAssets {
         for (final sha256 in snapshot.referencedAssets())
           if (!held.contains(sha256)) sha256,
       ]..sort();
-      return restoreTreeFileAssets(folder, missing, lockPath: TreeFilePlace.of(folder).lockPath);
+      return restoreTreeFileAssets(folder, sha256s: missing, lockPath: TreeFilePlace.of(folder).lockPath);
     }
     final assets = p.join(folder, '.assets');
     final missing = [
       for (final sha256 in JournalSnapshot.onDisk(folder).referencedAssets())
-        if (StoredAsset.find(assets, sha256) == null) sha256,
+        if (StoredAsset.find(assets, sha256: sha256) == null) sha256,
     ]..sort();
-    return restoreFromHistory(folder, missing);
+    return restoreFromHistory(folder, sha256s: missing);
   }
 
   /// The sweep of the tree file at [path]: the lines of each asset nothing
@@ -194,7 +194,7 @@ abstract final class OdbAssets {
     final gitFolder = gitFolderOf(folder);
     final referenced = gitFolder == null
         ? TreeFileSnapshot.onDisk(path).referencedAssets()
-        : await GitReferences.referencedInTreeFile(path, gitFolder);
+        : await GitReferences.referencedInTreeFile(path, gitFolder: gitFolder);
     final committed = gitFolder == null ? null : await GitReferences.committedInTreeFile(path);
     final removed = <String>[];
     final kept = <String>[];
@@ -224,7 +224,7 @@ abstract final class OdbAssets {
   /// `.state/<writer>/` of [assets], which git ignores: the copy a save
   /// protects in `pins`, which would hold its bytes on the disk forever,
   /// and the file put aside in `trash`.
-  static void _forgetCopies(String assets, String sha256) {
+  static void _forgetCopies(String assets, {required String sha256}) {
     final state = Directory(p.join(assets, '.state'));
     if (!state.existsSync()) return;
     for (final writer in state.listSync().whereType<Directory>()) {

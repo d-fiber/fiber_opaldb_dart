@@ -43,7 +43,7 @@ void main() {
   });
 
   test('reads a filter it wrote', () {
-    const id = OdbStamp(1, 0, 'a');
+    const id = OdbStamp(1, counter: 0, replica: 'a');
     final out = NodeWriter();
     NodeIdFilter.of([id]).write(out);
     final filter = NodeIdFilter.readFrom(NodeReader(out.toBytes()));

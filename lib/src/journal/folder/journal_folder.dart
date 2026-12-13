@@ -47,14 +47,14 @@ import 'journal_name.dart';
 /// through it without reading them.
 ///
 /// ```dart
-/// final journals = JournalFolder('my.library', 'a');
+/// final journals = JournalFolder('my.library', replica: 'a');
 /// journals.journalOf(2).path; // 'my.library/.nodes/a.2.log'
 /// journals.latest(); // the latest generation of each writer
 /// ```
 final class JournalFolder {
   /// The journals of the tree in [treeFolder], this writer being
   /// [replica].
-  JournalFolder(String treeFolder, this.replica)
+  JournalFolder(String treeFolder, {required this.replica})
     : directory = Directory(p.join(treeFolder, '.nodes')),
       lockPath = WriteLock.fileOf(treeFolder, name: 'journal.$replica');
 
@@ -134,10 +134,10 @@ final class JournalFolder {
   /// make every write wait for the disk.
   ///
   /// ```dart
-  /// journals.append(journals.journalOf(1), [head, records]);
+  /// journals.append(journals.journalOf(1), parts: [head, records]);
   /// journals.sync(); // now on the disk too
   /// ```
-  int append(File journal, List<Uint8List> parts) {
+  int append(File journal, {required List<Uint8List> parts}) {
     directory.createSync(recursive: true);
     final isNew = !journal.existsSync();
     if (isNew) _named = true;
@@ -157,7 +157,7 @@ final class JournalFolder {
   /// Cuts [journal] to its first [length] bytes, the tail a crash left
   /// after them dropped, before a writer appends to it again; the cut
   /// reaches the disk with the next [sync].
-  void truncate(File journal, int length) {
+  void truncate(File journal, {required int length}) {
     final file = journal.openSync(mode: FileMode.append);
     try {
       file.truncateSync(length);
@@ -221,7 +221,7 @@ final class JournalFolder {
     final folder = _named ? directory.path : null;
     _named = false;
     backgroundSyncs++;
-    final running = _forceAway(paths, folder);
+    final running = _forceAway(paths, folder: folder);
     _syncing = running;
     try {
       await running;
@@ -241,17 +241,17 @@ final class JournalFolder {
   /// Forces the journals at [paths], and the folder at [folder] when one is
   /// given, from an isolate of their own, or from this one when no isolate
   /// starts.
-  static Future<void> _forceAway(List<String> paths, String? folder) async {
+  static Future<void> _forceAway(List<String> paths, {required String? folder}) async {
     try {
-      await Isolate.run(() => _force(paths, folder));
+      await Isolate.run(() => _force(paths, folder: folder));
     } on Object {
-      _force(paths, folder);
+      _force(paths, folder: folder);
     }
   }
 
   /// Forces the journals at [paths], those that still exist, and the
   /// folder at [folder] when one is given ([DiskSync]).
-  static void _force(List<String> paths, String? folder) {
+  static void _force(List<String> paths, {required String? folder}) {
     for (final path in paths) {
       final file = File(path);
       if (file.existsSync()) DiskSync.file(file);
@@ -264,7 +264,7 @@ final class JournalFolder {
   /// beside it, forced to the disk, which a rename puts in place, and the
   /// folder is forced too, so that a power cut leaves the old journal or
   /// the new one, never a name without its bytes.
-  void replace(File journal, Uint8List bytes) {
+  void replace(File journal, {required Uint8List bytes}) {
     directory.createSync(recursive: true);
     final hidden = File(
       p.join(directory.path, '.${p.basename(journal.path)}.tmp'),
@@ -287,7 +287,7 @@ final class JournalFolder {
   }
 
   /// The bytes of [file] from [start] to [end].
-  static Uint8List range(File file, int start, int end) {
+  static Uint8List range(File file, {required int start, required int end}) {
     final opened = file.openSync();
     try {
       opened.setPositionSync(start);

@@ -40,7 +40,7 @@ import '../../identity/odb_stamp.dart';
 ///
 /// ```dart
 /// final writers = WriterKnowledge('a')..meet('b');
-/// writers.know('b', stamp);
+/// writers.know('b', stamp: stamp);
 /// writers.isRetired('b', silentBefore: now - month); // false: b wrote at stamp
 /// ```
 final class WriterKnowledge {
@@ -64,7 +64,7 @@ final class WriterKnowledge {
   final _lastSeen = <String, OdbStamp>{};
 
   /// Knows every operation of [writer] up to [stamp].
-  void know(String writer, OdbStamp stamp) => known.raise(stamp, writer: writer);
+  void know(String writer, {required OdbStamp stamp}) => known.raise(stamp, writer: writer);
 
   /// Knows of [writer], with nothing compacted when it is new.
   /// An anchor, the id of a root two writers may create alike, names no
@@ -101,7 +101,7 @@ final class WriterKnowledge {
   }
 
   /// Notes that [writer] was at work at [stamp].
-  void see(String writer, OdbStamp stamp) {
+  void see(String writer, {required OdbStamp stamp}) {
     if (writer.startsWith('~')) return;
     _lastSeen.raise(stamp, writer: writer);
   }

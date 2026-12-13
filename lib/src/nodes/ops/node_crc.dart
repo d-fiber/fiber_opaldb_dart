@@ -36,9 +36,9 @@ import 'dart:typed_data';
 /// below four kilobytes or where the system holds no zlib ([NativeCrc]).
 ///
 /// ```dart
-/// slicedCrc32(bytes, 0, bytes.length) == crc32(bytes); // true
+/// slicedCrc32(bytes, start: 0, stop: bytes.length) == crc32(bytes); // true
 /// ```
-int slicedCrc32(Uint8List bytes, int start, int stop) {
+int slicedCrc32(Uint8List bytes, {required int start, required int stop}) {
   final tables = _crcTables;
   final t0 = tables[0];
   final t1 = tables[1];
@@ -93,7 +93,12 @@ final List<Uint32List> _crcTables = () {
 /// buffer of native memory the bytes are copied into.
 final class NativeCrc {
   /// The `crc32` of zlib, and `malloc` and `free` of the C library.
-  NativeCrc._(this._compute, this._malloc, this._free);
+  NativeCrc._(
+    this._compute, {
+    required Pointer<Uint8> Function(int) malloc,
+    required void Function(Pointer<Uint8>) free,
+  }) : _malloc = malloc,
+       _free = free;
 
   /// The `crc32` of zlib, or `null` where no zlib is found: on Windows, or
   /// a system without it.
@@ -108,8 +113,8 @@ final class NativeCrc {
         zlib.lookupFunction<Uint64 Function(Uint64, Pointer<Uint8>, Uint32), int Function(int, Pointer<Uint8>, int)>(
           'crc32',
         ),
-        process.lookupFunction<Pointer<Uint8> Function(IntPtr), Pointer<Uint8> Function(int)>('malloc'),
-        process.lookupFunction<Void Function(Pointer<Uint8>), void Function(Pointer<Uint8>)>('free'),
+        malloc: process.lookupFunction<Pointer<Uint8> Function(IntPtr), Pointer<Uint8> Function(int)>('malloc'),
+        free: process.lookupFunction<Void Function(Pointer<Uint8>), void Function(Pointer<Uint8>)>('free'),
       );
     } on Object {
       return null;
@@ -128,10 +133,10 @@ final class NativeCrc {
   /// The CRC-32 of the bytes of [bytes] from [start] to [stop], copied
   /// into native memory, by pieces of at most a gigabyte since zlib counts
   /// a length in 32 bits.
-  int of(Uint8List bytes, int start, int stop) {
+  int of(Uint8List bytes, {required int start, required int stop}) {
     final length = stop - start;
     final buffer = _malloc(length);
-    if (buffer.address == 0) return slicedCrc32(bytes, start, stop);
+    if (buffer.address == 0) return slicedCrc32(bytes, start: start, stop: stop);
     try {
       buffer.asTypedList(length).setRange(0, length, bytes, start);
       var crc = 0;

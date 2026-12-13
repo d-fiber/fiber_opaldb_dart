@@ -42,11 +42,11 @@ import '../tree/merge_test.dart' show book;
 /// Adds [count] books titled `<tag>-<n>` to the library in [folder] as the
 /// writer of [privateKey], one update each.
 Future<void> addBooks(
-  String folder,
-  String privateKey,
-  String tag,
-  int count,
-) async {
+  String folder, {
+  required String privateKey,
+  required String tag,
+  required int count,
+}) async {
   final library = Library();
   await library.initialize(
     path: folder,
@@ -62,8 +62,8 @@ Future<void> addBooks(
 
 /// The adding of 150 books titled `ray-<n>` that another isolate runs,
 /// made apart from the test so that it holds nothing but its arguments.
-Future<void> Function() adding(String folder, String privateKey) =>
-    () => addBooks(folder, privateKey, 'ray', 150);
+Future<void> Function() adding(String folder, {required String privateKey}) =>
+    () => addBooks(folder, privateKey: privateKey, tag: 'ray', count: 150);
 
 void main() {
   late Directory root;
@@ -91,7 +91,7 @@ void main() {
     await eventually(() => other.bookstore.getSync().name.value == 'shop');
 
     // Act
-    final saving = Isolate.run(adding(folder, ray.privateKey));
+    final saving = Isolate.run(adding(folder, privateKey: ray.privateKey));
     for (var index = 0; index < 150; index++) {
       await other.bookstore.update(
         (store) => store.books.addModel(book('ana-$index')),

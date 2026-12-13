@@ -43,7 +43,7 @@ import '../pages/node_page.dart';
 /// reaches a page decodes it first.
 ///
 /// ```dart
-/// final order = PagedOrder(decoded, pages, decode);
+/// final order = PagedOrder(decoded, pages: pages, decode: decode);
 /// order.length; // decodes nothing
 /// order[1500]; // decodes the page that holds it, and no other
 /// ```
@@ -51,10 +51,10 @@ final class PagedOrder extends ListBase<NodeEntry> {
   /// The order of [decoded] and [pages], whose keys never meet, which
   /// [_decode] decodes a page of when it is read.
   PagedOrder(
-    List<NodeEntry> decoded,
-    List<NodePage> pages,
-    this._decode,
-  ) {
+    List<NodeEntry> decoded, {
+    required List<NodePage> pages,
+    required void Function(NodePage) decode,
+  }) : _decode = decode {
     var at = 0;
     for (final page in pages) {
       final start = at;
@@ -106,7 +106,7 @@ final class PagedOrder extends ListBase<NodeEntry> {
         high = middle - 1;
       }
     }
-    return _parts[low].entryAt(index - _starts[low], _decode);
+    return _parts[low].entryAt(index - _starts[low], decode: _decode);
   }
 
   @override
@@ -121,7 +121,7 @@ sealed class _OrderPart {
 
   /// The entry at [at] in this part, [decode] decoding the page that holds
   /// it first when it is not.
-  NodeEntry entryAt(int at, void Function(NodePage page) decode);
+  NodeEntry entryAt(int at, {required void Function(NodePage page) decode});
 }
 
 /// Entries decoded, as the document ordered them.
@@ -136,7 +136,7 @@ final class _DecodedPart extends _OrderPart {
   int get count => entries.length;
 
   @override
-  NodeEntry entryAt(int at, void Function(NodePage page) decode) => entries[at];
+  NodeEntry entryAt(int at, {required void Function(NodePage page) decode}) => entries[at];
 }
 
 /// A page, counted by its head.
@@ -157,7 +157,7 @@ final class _PagePart extends _OrderPart {
   /// page a compaction wrote does: the head changed on the disk, its digest
   /// covering the body only.
   @override
-  NodeEntry entryAt(int at, void Function(NodePage page) decode) {
+  NodeEntry entryAt(int at, {required void Function(NodePage page) decode}) {
     if (!page.isRead) decode(page);
     final entries = page.entries!;
     if (entries.length != page.count) {

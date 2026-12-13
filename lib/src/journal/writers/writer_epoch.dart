@@ -166,7 +166,7 @@ final class WriterEpoch {
   static const tailMost = 64 * 1024;
 
   /// The latest stamp of the clock after the last write.
-  OdbStamp get clock => OdbStamp(wall, counter, id);
+  OdbStamp get clock => OdbStamp(wall, counter: counter, replica: id);
 
   /// Whether the journal of this epoch in [journals] stands as the last
   /// write left it: no generation of it before any write, or its latest
@@ -181,7 +181,7 @@ final class WriterEpoch {
     final journal = journals.journalOf(generation, replica: id);
     try {
       if (journal.lengthSync() != length) return false;
-      final bytes = JournalFolder.range(journal, length - tailLength, length);
+      final bytes = JournalFolder.range(journal, start: length - tailLength, end: length);
       return bytes.length == tailLength && crc32(bytes) == tail;
     } on FileSystemException {
       return false;
@@ -244,7 +244,7 @@ final class WriterEpoch {
   /// missing: `git clean -fdx` removes the whole folder, and the state a
   /// writer writes there next must stay out of the commits.
   static String fingerprintOf(String treeFolder) {
-    writeFileOnce(File(p.join(treeFolder, '.opaldb', 'local', '.gitignore')), '*\n');
+    writeFileOnce(File(p.join(treeFolder, '.opaldb', 'local', '.gitignore')), text: '*\n');
     final mark = File(p.join(treeFolder, '.opaldb', 'local', 'clone'));
     if (!mark.existsSync()) {
       mark.parent.createSync(recursive: true);

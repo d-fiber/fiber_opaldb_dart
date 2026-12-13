@@ -113,17 +113,17 @@ final class OdbAsset {
     if (startsAsPng(bytes)) {
       final source = AssetStaging.newFile('.source')..writeAsBytesSync(bytes);
       try {
-        if (_canonical(source, name, type) case final asset?) return asset;
+        if (_canonical(source, name: name, type: type) case final asset?) return asset;
       } finally {
         source.deleteSync();
       }
     }
-    return OdbAsset._ofBytes(bytes, name, type);
+    return OdbAsset._ofBytes(bytes, name: name, type: type);
   }
 
   /// The asset of [bytes] as they are, named [name], of the media type
   /// [type].
-  OdbAsset._ofBytes(Uint8List bytes, this.name, this.type)
+  OdbAsset._ofBytes(Uint8List bytes, {required this.name, required this.type})
     : sha256 = hexOf(crypto.sha256.convert(bytes).bytes),
       size = bytes.length,
       _bytes = bytes,
@@ -139,25 +139,26 @@ final class OdbAsset {
   /// Throws a [FileSystemException] for a file that does not read.
   factory OdbAsset.file(File file, {String? name, String type = defaultType}) {
     final named = name ?? p.basename(file.path);
-    if (_canonical(file, named, type) case final asset?) return asset;
+    if (_canonical(file, name: named, type: type) case final asset?) return asset;
     final digest = FileDigest.of(file);
-    return OdbAsset._ofFile(file, named, type, digest.sha256, digest.size);
+    return OdbAsset._ofFile(file, name: named, type: type, sha256: digest.sha256, size: digest.size);
   }
 
   /// The asset of the file [_file], named [name], of the media type [type],
   /// whose bytes have the SHA-256 [sha256] and are [size].
   const OdbAsset._ofFile(
-    this._file,
-    this.name,
-    this.type,
-    this.sha256,
-    this.size,
-  ) : _bytes = null,
-      _folder = null;
+    this._file, {
+    required this.name,
+    required this.type,
+    required this.sha256,
+    required this.size,
+  }) : _bytes = null,
+       _folder = null;
 
   /// This asset, whose bytes live in [_folder].
-  OdbAsset._placed(OdbAsset asset, String this._folder)
-    : sha256 = asset.sha256,
+  OdbAsset._placed(OdbAsset asset, {required String folder})
+    : _folder = folder,
+      sha256 = asset.sha256,
       size = asset.size,
       name = asset.name,
       type = asset.type,
@@ -186,13 +187,13 @@ final class OdbAsset {
   /// The asset of the canonical form of the PNG [source], named [name], of
   /// the media type [type], its bytes written once into the staging folder
   /// under its SHA-256; `null` for a file with no canonical form.
-  static OdbAsset? _canonical(File source, String name, String type) {
+  static OdbAsset? _canonical(File source, {required String name, required String type}) {
     final written = AssetStaging.newFile('.png');
-    final digest = writeCanonicalPng(source, written);
+    final digest = writeCanonicalPng(source, target: written);
     if (digest == null) return null;
     final kept = File(p.join(AssetStaging.folder.path, '${digest.sha256}.png'));
     written.renameSync(kept.path);
-    return OdbAsset._ofFile(kept, name, type, digest.sha256, digest.size);
+    return OdbAsset._ofFile(kept, name: name, type: type, sha256: digest.sha256, size: digest.size);
   }
 
   /// The media type of an asset made without one.
@@ -245,7 +246,7 @@ final class OdbAsset {
   /// or the tree it was read from holds them already, which a tree whose
   /// pull has not brought them yet may not do.
   bool get isAvailable =>
-      _bytes != null || _file != null || (_folder != null && StoredAsset.find(_folder, sha256) != null);
+      _bytes != null || _file != null || (_folder != null && StoredAsset.find(_folder, sha256: sha256) != null);
 
   /// The preview of this file when it is a picture: a lossy WebP at most
   /// 512 pixels on its longer side, a few tens of kilobytes, which a
@@ -264,7 +265,7 @@ final class OdbAsset {
     final folder = _folder;
     if (folder == null) return null;
     try {
-      return previewFile(folder, sha256).readAsBytesSync();
+      return previewFile(folder, sha256: sha256).readAsBytesSync();
     } on FileSystemException {
       return null;
     }
@@ -288,7 +289,7 @@ final class OdbAsset {
   Future<void> fetch() {
     final folder = _folder;
     if (isAvailable || folder == null) return Future.value();
-    return fetchAsset(folder, sha256);
+    return fetchAsset(folder, sha256: sha256);
   }
 
   /// The bytes of the file, fetched first when the tree does not hold them
@@ -334,7 +335,7 @@ final class OdbAsset {
   /// This asset as read from the tree whose assets live in [folder], which
   /// [readBytes] reads from.
   @internal
-  OdbAsset placedIn(String folder) => OdbAsset._placed(this, folder);
+  OdbAsset placedIn(String folder) => OdbAsset._placed(this, folder: folder);
 
   /// Whether this asset holds bytes or a file a save writes into a tree.
   @internal
@@ -353,7 +354,7 @@ final class OdbAsset {
   /// the asset was made, and for an asset that holds no bytes.
   @internal
   bool writeTo(String folder) {
-    if (StoredAsset.find(folder, sha256) != null) return false;
+    if (StoredAsset.find(folder, sha256: sha256) != null) return false;
     final target = File(_pathIn(folder));
     final bytes = _bytes;
     final file = _file;
@@ -364,7 +365,7 @@ final class OdbAsset {
     final temporary = DurableTemporary.beside(p.join(folder, '.$sha256.tmp'));
     if (bytes != null) {
       temporary.writeAsBytesSync(bytes, flush: true);
-    } else if (FileDigest.copy(file!, temporary).sha256 != sha256) {
+    } else if (FileDigest.copy(file!, to: temporary).sha256 != sha256) {
       temporary.deleteSync();
       throw StateError(
         '$name changed since its asset was made: make it again.',

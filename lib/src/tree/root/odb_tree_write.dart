@@ -49,15 +49,15 @@ final class OdbTreeWrite {
 
   /// Writes [model] into the file of [node], or removes it when [model] is
   /// `null`; a file whose model did not change is left alone.
-  void file<T>(FileOdb<T> node, T model) => _files.add(_FileWrite(node, model));
+  void file<T>(FileOdb<T> node, {required T model}) => _files.add(_FileWrite(node, model: model));
 
   /// Removes the folder [key] of [part], with every file in it.
-  void removed(FoldersOdb<Object?> part, String key) => _folders.add(_RemovedFolder(part, key));
+  void removed(FoldersOdb<Object?> part, {required String key}) => _folders.add(_RemovedFolder(part, key: key));
 
   /// The keys of [part] the read saw and those of [now], the keys the
   /// content holds now, so that a key removed from the content is written
   /// as removed.
-  Iterable<String> keys(Object part, Iterable<String> now) {
+  Iterable<String> keys(Object part, {required Iterable<String> now}) {
     final current = now.toSet();
     _keys[part] = current;
     return {...?_snapshot._keys[part], ...current};
@@ -67,7 +67,7 @@ final class OdbTreeWrite {
 /// One file of a write and the model it holds now.
 final class _FileWrite<T> {
   /// [node] holding [model].
-  _FileWrite(this.node, this.model);
+  _FileWrite(this.node, {required this.model});
 
   /// The node of the file.
   final FileOdb<T> node;
@@ -83,7 +83,7 @@ final class _FileWrite<T> {
   FileChange<T>? _change;
 
   /// Makes [model] call [onEdited] at each next change, once saved.
-  void own(void Function() onEdited) => node.own(model, onEdited);
+  void own(void Function() onEdited) => node.own(model, onEdited: onEdited);
 
   /// Makes the operations that write [model], without writing them, so
   /// that a model missing a required value throws before any file of the
@@ -101,7 +101,7 @@ final class _FileWrite<T> {
 /// A folder per key a write removes: the part that holds it and its key.
 final class _RemovedFolder {
   /// The folder [key] of [part].
-  const _RemovedFolder(this.part, this.key);
+  const _RemovedFolder(this.part, {required this.key});
 
   /// The part of the folders per key.
   final FoldersOdb<Object?> part;

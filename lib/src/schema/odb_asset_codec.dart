@@ -71,10 +71,10 @@ final class OdbAssetCodec extends OdbValueCodec<OdbAsset> {
 
   @override
   OdbAsset readElement(
-    String? Function(String name) attribute,
-    String text,
-    String place,
-  ) {
+    String? Function(String name) attribute, {
+    required String text,
+    required String place,
+  }) {
     final name = attribute(_name);
     final size = int.tryParse(attribute(_size) ?? '');
     final sha256 = attribute(_sha256);

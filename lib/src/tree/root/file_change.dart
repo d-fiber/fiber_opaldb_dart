@@ -33,7 +33,7 @@ part of 'odb_tree_root.dart';
 /// whole tree writes any of them.
 final class FileChange<T> {
   /// The change of [_model] by [_ops].
-  FileChange._(this._model, this._ops, {required bool isForeign}) : _isForeign = isForeign;
+  FileChange._(this._model, {required List<NodeOp> ops, required bool isForeign}) : _ops = ops, _isForeign = isForeign;
 
   /// The model saved, `null` for a removal.
   final T _model;

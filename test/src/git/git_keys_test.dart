@@ -65,7 +65,7 @@ void main() {
   setUp(() => sandbox = GitSandbox());
   tearDown(() => sandbox.delete());
 
-  Future<Library> open(GitClone clone, OdbWriter writer, String key) async {
+  Future<Library> open(GitClone clone, {required OdbWriter writer, required String key}) async {
     Directory(clone.tree).createSync(recursive: true);
     final library = Library();
     addTearDown(library.close);
@@ -73,13 +73,13 @@ void main() {
     return library;
   }
 
-  Future<bool> initialize(GitClone clone, OdbWriter writer, String key) async {
+  Future<bool> initialize(GitClone clone, {required OdbWriter writer, required String key}) async {
     final library = Library();
     addTearDown(library.close);
     return library.initialize(path: clone.tree, writer: writer, privateKey: key);
   }
 
-  Future<void> sync(Library library, GitClone clone, String message) async {
+  Future<void> sync(Library library, {required GitClone clone, required String message}) async {
     await library.flush();
     clone.sync(message);
   }
@@ -95,11 +95,11 @@ void main() {
     final ofA = OdbKeyPair.generate().privateKey;
     final ofB = OdbKeyPair.generate().privateKey;
     final a = sandbox.clone('a');
-    final libraryOfA = await open(a, ana, first);
+    final libraryOfA = await open(a, writer: ana, key: first);
     await libraryOfA.loans['ray'].save(loan('first'));
-    await sync(libraryOfA, a, 'first');
+    await sync(libraryOfA, clone: a, message: 'first');
     final b = sandbox.clone('b');
-    final libraryOfB = await open(b, ray, first);
+    final libraryOfB = await open(b, writer: ray, key: first);
     await libraryOfA.rotateKey(privateKey: ofA);
     await libraryOfA.loans['max'].save(loan('of a'));
     await Future<void>.delayed(const Duration(milliseconds: 5));
@@ -107,15 +107,15 @@ void main() {
     await libraryOfB.loans['zoe'].save(loan('of b'));
 
     // Act
-    await sync(libraryOfA, a, 'rotated on a');
-    await sync(libraryOfB, b, 'rotated on b');
+    await sync(libraryOfA, clone: a, message: 'rotated on a');
+    await sync(libraryOfB, clone: b, message: 'rotated on b');
     a.pull();
-    final merged = await open(b, ray, ofB);
+    final merged = await open(b, writer: ray, key: ofB);
     final before = merged.loans['max'].getSync()!;
-    final isTakenByA = await initialize(a, ana, ofA);
+    final isTakenByA = await initialize(a, writer: ana, key: ofA);
     a.sync('sealed again');
     b.pull();
-    final after = await open(b, ray, ofB);
+    final after = await open(b, writer: ray, key: ofB);
 
     // Assert
     expect(ringOf(a), hasLength(3));
@@ -125,7 +125,7 @@ void main() {
     expect(titleOf(after.loans['ray'].getSync()!), 'first');
     expect(titleOf(after.loans['max'].getSync()!), 'of a');
     expect(titleOf(after.loans['zoe'].getSync()!), 'of b');
-    expect(await initialize(b, ray, first), isFalse);
+    expect(await initialize(b, writer: ray, key: first), isFalse);
   });
 
   test('two clones that seal a first value at once under two keys merge, and '
@@ -137,21 +137,21 @@ void main() {
     final other = current == ofA ? ofB : ofA;
     final a = sandbox.clone('a');
     final b = sandbox.clone('b');
-    final libraryOfA = await open(a, ana, ofA);
-    final libraryOfB = await open(b, ray, ofB);
+    final libraryOfA = await open(a, writer: ana, key: ofA);
+    final libraryOfB = await open(b, writer: ray, key: ofB);
     await libraryOfA.loans['ray'].save(loan('of a'));
     await libraryOfB.loans['zoe'].save(loan('of b'));
 
     // Act
-    await sync(libraryOfA, a, 'a');
-    await sync(libraryOfB, b, 'b');
+    await sync(libraryOfA, clone: a, message: 'a');
+    await sync(libraryOfB, clone: b, message: 'b');
     a.pull();
     final holder = current == ofA ? a : b;
     final otherClone = current == ofA ? b : a;
-    final isOtherTaken = await initialize(otherClone, current == ofA ? ray : ana, other);
+    final isOtherTaken = await initialize(otherClone, writer: current == ofA ? ray : ana, key: other);
     otherClone.sync('sealed again');
     holder.pull();
-    final read = await open(holder, current == ofA ? ana : ray, current);
+    final read = await open(holder, writer: current == ofA ? ana : ray, key: current);
 
     // Assert
     expect(ringOf(a), hasLength(2));
@@ -166,7 +166,7 @@ void main() {
     final first = OdbKeyPair.generate().privateKey;
     final next = OdbKeyPair.generate().privateKey;
     final a = sandbox.clone('a');
-    final library = await open(a, ana, first);
+    final library = await open(a, writer: ana, key: first);
     await library.loans['ray'].save(loan('first'));
     await library.close();
     final ring = Directory(p.join(a.tree, '.opaldb', 'keys'));
@@ -175,17 +175,17 @@ void main() {
     File(p.join(a.tree, 'crypto.xml')).writeAsStringSync(text);
 
     // Act
-    final legacy = await open(a, ana, first);
+    final legacy = await open(a, writer: ana, key: first);
     final title = titleOf(legacy.loans['ray'].getSync()!);
     await legacy.rotateKey(privateKey: next);
-    final rotated = await open(a, ana, next);
+    final rotated = await open(a, writer: ana, key: next);
 
     // Assert
     expect(title, 'first');
     expect(File(p.join(a.tree, 'crypto.xml')).existsSync(), isTrue);
     expect(ringOf(a), hasLength(1));
     expect(titleOf(rotated.loans['ray'].getSync()!), 'first');
-    expect(await initialize(a, ana, first), isFalse);
+    expect(await initialize(a, writer: ana, key: first), isFalse);
   });
 
   test('a revert of a rotation keeps the key it added, so that the values '
@@ -194,9 +194,9 @@ void main() {
     final first = OdbKeyPair.generate().privateKey;
     final next = OdbKeyPair.generate().privateKey;
     final a = sandbox.clone('a');
-    final library = await open(a, ana, first);
+    final library = await open(a, writer: ana, key: first);
     await library.loans['ray'].save(loan('first'));
-    await sync(library, a, 'first');
+    await sync(library, clone: a, message: 'first');
     await library.rotateKey(privateKey: next);
     await library.flush();
     a.commitAll('rotated');
@@ -210,9 +210,9 @@ void main() {
     a.git(['revert', '--no-edit', rotation], isChecked: false);
     final repair = await OdbRepair.run(a.tree);
     a.git(['-c', 'core.editor=true', 'revert', '--continue']);
-    final held = await open(a, ana, next);
-    final isFirstTaken = await initialize(a, ana, first);
-    final read = await open(a, ana, next);
+    final held = await open(a, writer: ana, key: next);
+    final isFirstTaken = await initialize(a, writer: ana, key: first);
+    final read = await open(a, writer: ana, key: next);
 
     // Assert
     expect(repair.reverted, rotation);
@@ -229,22 +229,22 @@ void main() {
     final first = OdbKeyPair.generate().privateKey;
     final next = OdbKeyPair.generate().privateKey;
     final a = sandbox.clone('a');
-    final library = await open(a, ana, first);
+    final library = await open(a, writer: ana, key: first);
     await library.loans['ray'].save(loan('first'));
     await library.rotateKey(privateKey: next);
     await library.loans['max'].save(loan('later'));
-    await sync(library, a, 'rotated');
+    await sync(library, clone: a, message: 'rotated');
     await library.close();
     final lost = File(p.join(a.tree, '.opaldb', 'keys', '${hexOf(OdbKeyPair.of(next).publicKey)}.xml'))..deleteSync();
     a.commitAll('lost');
 
     // Act
-    final isOtherTaken = await initialize(a, ana, OdbKeyPair.generate().privateKey);
+    final isOtherTaken = await initialize(a, writer: ana, key: OdbKeyPair.generate().privateKey);
     final ringBefore = ringOf(a);
-    final isNextTaken = await initialize(a, ana, next);
-    final isFirstTaken = await initialize(a, ana, first);
-    final current = await initialize(a, ana, next) ? next : first;
-    final read = await open(a, ana, current);
+    final isNextTaken = await initialize(a, writer: ana, key: next);
+    final isFirstTaken = await initialize(a, writer: ana, key: first);
+    final current = await initialize(a, writer: ana, key: next) ? next : first;
+    final read = await open(a, writer: ana, key: current);
 
     // Assert
     expect(isOtherTaken, isFalse);

@@ -48,7 +48,7 @@ OdbAsset assetOf(String name, {int size = 100 * 1024}) => OdbAsset.bytes(
   name: '$name.bin',
 );
 
-List<String> assetLines(String path, OdbAsset asset) =>
+List<String> assetLines(String path, {required OdbAsset asset}) =>
     File(path).readAsLinesSync().where((line) => line.startsWith('a1 ${asset.sha256} ')).toList();
 
 void main() {
@@ -66,7 +66,7 @@ void main() {
 
   String fileOf(GitClone clone) => p.join(clone.path, 'museum.forge');
 
-  Future<Museum> open(GitClone clone, OdbWriter writer) async {
+  Future<Museum> open(GitClone clone, {required OdbWriter writer}) async {
     final path = fileOf(clone);
     if (!File(path).existsSync()) File(path).createSync(recursive: true);
     final museum = Museum();
@@ -75,7 +75,7 @@ void main() {
     return museum;
   }
 
-  Future<void> cover(Museum museum, OdbAsset asset) async {
+  Future<void> cover(Museum museum, {required OdbAsset asset}) async {
     await museum.gallery.save(Gallery()..cover.set(asset));
     await museum.flush();
   }
@@ -85,17 +85,17 @@ void main() {
   test('keeps an asset in the file as lines another clone reads after a pull', () async {
     // Arrange
     final a = sandbox.clone('a');
-    final museum = await open(a, ana);
+    final museum = await open(a, writer: ana);
     final asset = assetOf('cover');
 
     // Act
-    await cover(museum, asset);
+    await cover(museum, asset: asset);
     a.sync('cover');
     final b = sandbox.clone('b');
-    final other = await open(b, ray);
+    final other = await open(b, writer: ray);
 
     // Assert
-    expect(assetLines(fileOf(a), asset), hasLength(3));
+    expect(assetLines(fileOf(a), asset: asset), hasLength(3));
     expect(a.git(['ls-files']).trim().split('\n')..sort(), ['.gitattributes', 'museum.forge']);
     expect(await coverOf(other), await asset.read());
     expect(
@@ -111,13 +111,13 @@ void main() {
     NodeStore.compactAt = 4 * 1024;
     final a = sandbox.clone('a');
     final b = sandbox.clone('b');
-    final first = await open(a, ana);
-    final second = await open(b, ray);
+    final first = await open(a, writer: ana);
+    final second = await open(b, writer: ray);
     final asset = assetOf('shared');
 
     // Act
-    await cover(first, asset);
-    await cover(second, asset);
+    await cover(first, asset: asset);
+    await cover(second, asset: asset);
     a.sync('a');
     b.sync('b');
     a.pull();
@@ -127,7 +127,7 @@ void main() {
     await first.flush();
 
     // Assert
-    expect(assetLines(fileOf(a), asset), hasLength(3));
+    expect(assetLines(fileOf(a), asset: asset), hasLength(3));
     expect(await coverOf(first), await asset.read());
     expect(await coverOf(second), await asset.read());
   });
@@ -135,7 +135,7 @@ void main() {
   test('refuses an asset larger than a tree file keeps, and writes nothing', () async {
     // Arrange
     final a = sandbox.clone('a');
-    final museum = await open(a, ana);
+    final museum = await open(a, writer: ana);
     final large = OdbAsset.bytes(Uint8List(TreeFile.assetLimit + 1), name: 'large.bin');
     final before = File(fileOf(a)).readAsStringSync();
 
@@ -152,14 +152,14 @@ void main() {
     () async {
       // Arrange
       final a = sandbox.clone('a');
-      final museum = await open(a, ana);
+      final museum = await open(a, writer: ana);
       final first = assetOf('first');
       final second = assetOf('second');
-      await cover(museum, first);
+      await cover(museum, asset: first);
       a.sync('first');
       final b = sandbox.clone('b');
-      final other = await open(b, ray);
-      await cover(museum, second);
+      final other = await open(b, writer: ray);
+      await cover(museum, asset: second);
       a.commitAll('second');
 
       // Act
@@ -173,7 +173,7 @@ void main() {
       await other.flush();
       b.sync('again');
       final c = sandbox.clone('c');
-      final third = await open(c, ana);
+      final third = await open(c, writer: ana);
       final read = await coverOf(third).timeout(const Duration(seconds: 30));
       a.pull();
       final back = await OdbAssets.restore(fileOf(a));
@@ -183,9 +183,9 @@ void main() {
       expect(kept.removed, isEmpty);
       expect(swept.removed, [first.sha256]);
       expect(read, await first.read());
-      expect(assetLines(fileOf(c), first), hasLength(3));
+      expect(assetLines(fileOf(c), asset: first), hasLength(3));
       expect(back, [first.sha256]);
-      expect(assetLines(fileOf(a), first), hasLength(3));
+      expect(assetLines(fileOf(a), asset: first), hasLength(3));
     },
   );
 }

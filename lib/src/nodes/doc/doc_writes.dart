@@ -39,7 +39,7 @@ part of 'node_doc.dart';
 /// class; the entry point stays on [NodeDoc], where a caller finds it.
 ///
 /// ```dart
-/// doc.apply(NodeSetOp(stamp, book, 'title', 'Dune')); // _metByWrite(book).write(...)
+/// doc.apply(NodeSetOp(stamp, node: book, field: 'title', value: 'Dune')); // _metByWrite(book).write(...)
 /// ```
 extension _DocWrites on NodeDoc {
   /// [op] without what it does to a node of [forgotten], or `null` when
@@ -47,10 +47,15 @@ extension _DocWrites on NodeDoc {
   /// creations it holds.
   NodeOp? _withoutForgotten(NodeOp op) => switch (op) {
     NodeCreateOp(:final id) when forgotten.contains(id) => null,
-    NodeCreateOp(:final inner) => NodeCreateOp(op.stamp, op.place, op.values, [
-      for (final held in inner)
-        if (_withoutForgotten(held) case final NodeCreateOp kept) kept,
-    ]),
+    NodeCreateOp(:final inner) => NodeCreateOp(
+      op.stamp,
+      place: op.place,
+      values: op.values,
+      inner: [
+        for (final held in inner)
+          if (_withoutForgotten(held) case final NodeCreateOp kept) kept,
+      ],
+    ),
     NodeSetOp(:final node) ||
     NodePlaceOp(:final node) ||
     NodeRemoveOp(:final node) when forgotten.contains(node) => null,
@@ -86,9 +91,9 @@ extension _DocWrites on NodeDoc {
     var changed = false;
     if (!node.isCreated) {
       for (final MapEntry(:key, :value) in op.values.entries) {
-        node.write(key, value, op.stamp);
+        node.write(key, value: value, stamp: op.stamp);
       }
-      if (op.place case final place?) _place(node, place, op.stamp);
+      if (op.place case final place?) _place(node, place: place, stamp: op.stamp);
       node.isCreated = true;
       _pending.remove(op.id);
       _written.remove(op.id);
@@ -107,7 +112,7 @@ extension _DocWrites on NodeDoc {
 
   /// Notes the removal of [node] at [stamp], the earliest one staying;
   /// whether it changed this document.
-  bool _remove(DocNode node, OdbStamp stamp) {
+  bool _remove(DocNode node, {required OdbStamp stamp}) {
     final known = node.removed;
     if (known != null && !known.isAfter(stamp)) return false;
     if (known == null && node.isCreated) _fields.unorder(node);
@@ -117,10 +122,10 @@ extension _DocWrites on NodeDoc {
 
   /// Gives the file the root [root] at [stamp] when it is later than the
   /// write it holds; whether it changed this document.
-  bool _writeRoot(NodeId? root, OdbStamp stamp) {
+  bool _writeRoot(NodeId? root, {required OdbStamp stamp}) {
     final known = _root;
     if (known != null && !stamp.isAfter(known.stamp)) return false;
-    _root = NodeRootOp(stamp, root);
+    _root = NodeRootOp(stamp, root: root);
     return true;
   }
 
@@ -131,7 +136,7 @@ extension _DocWrites on NodeDoc {
   /// A move received before the creation of its node only notes the place:
   /// a node joins a list or a field with its creation, so that no writer
   /// sees an entry without the values it was created with.
-  bool _place(DocNode node, NodePlace place, OdbStamp stamp) {
+  bool _place(DocNode node, {required NodePlace place, required OdbStamp stamp}) {
     final known = node.placedAt;
     if (known != null && !stamp.isAfter(known)) return false;
     final indexed = node.isCreated;

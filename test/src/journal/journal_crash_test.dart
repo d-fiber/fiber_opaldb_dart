@@ -58,14 +58,14 @@ List<String> titlesOf(Bookstore store) => [
 ];
 
 Uint8List deeplyNestedJournal(int depth) {
-  const root = OdbStamp(1, 0, 'w');
+  const root = OdbStamp(1, counter: 0, replica: 'w');
   final framed = NodeWriter();
   const OpRecord(
     'bookstore.xml',
-    NodeRemoveOp(root, root),
-  ).writeTo(framed, JournalTables());
+    op: NodeRemoveOp(root, node: root),
+  ).writeTo(framed, tables: JournalTables());
   final removal = NodeWriter();
-  const NodeRemoveOp(root, root).write(removal, NodeWriters());
+  const NodeRemoveOp(root, node: root).write(removal, writers: NodeWriters());
   final head = NodeReader(framed.toBytes());
   final size = head.uint();
   final record = head.take(size);
@@ -130,7 +130,7 @@ void main() {
     return library;
   }
 
-  Directory copyOf(Directory tree, String name) {
+  Directory copyOf(Directory tree, {required String name}) {
     final copy = Directory(p.join(folder.path, name))..createSync();
     for (final entity in tree.listSync(recursive: true)) {
       final target = p.join(
@@ -198,7 +198,7 @@ void main() {
       final after = await lengthAfterSecondSave(tree);
       final full = journalIn(tree).readAsBytesSync();
       for (var cut = before; cut < after; cut++) {
-        final crashed = copyOf(tree, 'cut$cut');
+        final crashed = copyOf(tree, name: 'cut$cut');
         journalIn(crashed).writeAsBytesSync(full.sublist(0, cut));
         final reopened = await opened(crashed);
         final read = reopened.bookstore.getSync();
@@ -217,7 +217,7 @@ void main() {
       () async {
         final tree = await twoSaves();
         for (final count in [1, 7, 512, 4096]) {
-          final crashed = copyOf(tree, 'zeros$count');
+          final crashed = copyOf(tree, name: 'zeros$count');
           journalIn(
             crashed,
           ).writeAsBytesSync(Uint8List(count), mode: FileMode.append);
@@ -238,7 +238,7 @@ void main() {
       final tree = await twoSaves();
       for (var seed = 0; seed < 60; seed++) {
         final random = Random(seed);
-        final crashed = copyOf(tree, 'noise$seed');
+        final crashed = copyOf(tree, name: 'noise$seed');
         journalIn(crashed).writeAsBytesSync([
           for (var at = random.nextInt(300) + 1; at > 0; at--) random.nextInt(256),
         ], mode: FileMode.append);
@@ -265,7 +265,7 @@ void main() {
       final before = journalIn(tree).lengthSync();
       final after = await lengthAfterSecondSave(tree);
       final bytes = journalIn(tree).readAsBytesSync();
-      final head = NodeReader(bytes, before);
+      final head = NodeReader(bytes, at: before);
       final size = head.uint();
       bytes.fillRange(head.at + size, after, 0);
       journalIn(tree).writeAsBytesSync(bytes);
@@ -281,7 +281,7 @@ void main() {
       await lengthAfterSecondSave(tree);
       final full = journalIn(tree).readAsBytesSync();
       for (final at in [0, before ~/ 3, before ~/ 2, before - 1]) {
-        final changed = copyOf(tree, 'flip$at');
+        final changed = copyOf(tree, name: 'flip$at');
         final bytes = Uint8List.fromList(full);
         bytes[at] ^= 0x20;
         final journal = journalIn(changed)..writeAsBytesSync(bytes);
@@ -307,7 +307,7 @@ void main() {
         final tree = await twoSaves();
         final reader = await opened(tree);
         expect(reader.bookstore.getSync().name.value, 'Downtown');
-        final copy = copyOf(tree, 'writer');
+        final copy = copyOf(tree, name: 'writer');
         final writer = await opened(copy);
         await writer.bookstore.update((store) => store.name.set('Uptown'));
         final source = journalIn(copy);
@@ -324,7 +324,7 @@ void main() {
   });
 
   group('a journal changed at random', () {
-    Future<List<String>> fuzzed(Directory tree, File journal) async {
+    Future<List<String>> fuzzed(Directory tree, {required File journal}) async {
       final full = journal.readAsBytesSync();
       final name = p.basename(journal.path);
       final failures = <String>[];
@@ -345,7 +345,7 @@ void main() {
           }
           if (bytes.isEmpty) bytes.add(0);
         }
-        final changed = copyOf(tree, 'fuzz$seed');
+        final changed = copyOf(tree, name: 'fuzz$seed');
         File(p.join(changed.path, '.nodes', name)).writeAsBytesSync(bytes);
         try {
           final read = (await opened(changed)).bookstore.getSync();
@@ -386,14 +386,14 @@ void main() {
           for (final entity in nodes.listSync())
             if (entity is File && entity.path.endsWith('.log')) entity,
         ].single;
-        expect(await fuzzed(tree, journal), isEmpty);
+        expect(await fuzzed(tree, journal: journal), isEmpty);
       },
     );
 
     test('reads or refuses it, never failing any other way', () async {
       final tree = await twoSaves();
       await lengthAfterSecondSave(tree);
-      expect(await fuzzed(tree, journalIn(tree)), isEmpty);
+      expect(await fuzzed(tree, journal: journalIn(tree)), isEmpty);
     });
   });
 
@@ -404,19 +404,19 @@ void main() {
       final clock = OdbClock('local');
       final ops = flattenNodes(
         $BookstoreOdb.odbType,
-        Bookstore()
+        model: Bookstore()
           ..name.set('Old')
           ..books.addModel(book('kept')),
-        null,
-        clock,
+        place: null,
+        clock: clock,
       );
       final out = NodeWriter();
       final tables = JournalTables();
       for (final op in [
         ...ops,
-        NodeRootOp(clock.next(), (ops.first as NodeCreateOp).id),
+        NodeRootOp(clock.next(), root: (ops.first as NodeCreateOp).id),
       ]) {
-        OpRecord('bookstore.xml', op).writeTo(out, tables);
+        OpRecord('bookstore.xml', op: op).writeTo(out, tables: tables);
       }
       journalIn(tree)
         ..parent.createSync(recursive: true)
@@ -460,7 +460,7 @@ void main() {
       final journal = await compacted(tree);
       final full = journal.readAsBytesSync();
       for (final at in [full.length ~/ 4, full.length ~/ 2, full.length - 1]) {
-        final changed = copyOf(tree, 'changed$at');
+        final changed = copyOf(tree, name: 'changed$at');
         final bytes = Uint8List.fromList(full);
         bytes[at] ^= 0x01;
         File(
@@ -523,7 +523,7 @@ void main() {
     );
   });
 
-  int bitwiseCrc(Uint8List bytes, int start, int end) {
+  int bitwiseCrc(Uint8List bytes, {required int start, required int end}) {
     var crc = 0xFFFFFFFF;
     for (var at = start; at < end; at++) {
       crc ^= bytes[at];
@@ -551,8 +551,8 @@ void main() {
       [333, 69999],
     ]) {
       expect(
-        crc32(bytes, start, end),
-        bitwiseCrc(bytes, start, end),
+        crc32(bytes, start: start, end: end),
+        bitwiseCrc(bytes, start: start, end: end),
         reason: 'bytes $start to $end',
       );
     }

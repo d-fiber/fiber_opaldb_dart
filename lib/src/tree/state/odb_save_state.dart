@@ -78,7 +78,7 @@ final class OdbSaving extends OdbSaveState {
 /// a required value or a disk that refuses the write.
 final class OdbSaveFailed extends OdbSaveState {
   /// The state of a tree whose last save threw [error] at [stackTrace].
-  const OdbSaveFailed(this.error, this.stackTrace);
+  const OdbSaveFailed(this.error, {required this.stackTrace});
 
   /// What the save threw.
   final Object error;

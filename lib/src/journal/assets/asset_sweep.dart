@@ -40,7 +40,7 @@ import '../../identity/odb_stamp.dart';
 /// these facts back to the tree.
 ///
 /// ```dart
-/// final facts = await Isolate.run(() => NodeStore(folder, id, packs: false).sweepFacts());
+/// final facts = await Isolate.run(() => NodeStore(folder, replica: id, packs: false).sweepFacts());
 /// store.assets.sweep(facts); // the files unnamed long enough are removed
 /// ```
 @internal

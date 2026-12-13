@@ -157,7 +157,7 @@ final class WriteLock {
     return previous.then((_) async {
       try {
         final taken = await _take();
-        final holding = _Holding(this, taken, outer: within);
+        final holding = _Holding(this, taken: taken, outer: within);
         try {
           return await runZoned(() => Future.sync(action), zoneValues: {_heldKey: holding});
         } finally {
@@ -255,7 +255,7 @@ final class WriteLock {
         p.basename(p.dirname(local)) != '.opaldb') {
       return;
     }
-    writeFileOnce(File(p.join(local, '.gitignore')), '*\n');
+    writeFileOnce(File(p.join(local, '.gitignore')), text: '*\n');
   }
 
   /// The longest wait between two tries of a lock another holder has.
@@ -271,9 +271,9 @@ final class WriteLock {
 /// failure leaves [file] as it was, for the next call.
 ///
 /// ```dart
-/// writeFileOnce(File('my.library/.gitattributes'), text);
+/// writeFileOnce(File('my.library/.gitattributes'), text: text);
 /// ```
-void writeFileOnce(File file, String text) {
+void writeFileOnce(File file, {required String text}) {
   if (file.existsSync()) return;
   try {
     file.parent.createSync(recursive: true);
@@ -301,11 +301,11 @@ final _random = Random();
 /// text calls [replaceFileAtomically] instead.
 ///
 /// ```dart
-/// writeFileAtomically(File('my.library/bookstore.xml'), text);
+/// writeFileAtomically(File('my.library/bookstore.xml'), text: text);
 /// ```
-void writeFileAtomically(File file, String text) {
+void writeFileAtomically(File file, {required String text}) {
   if (file.existsSync() && file.readAsStringSync() == text) return;
-  replaceFileAtomically(file, text);
+  replaceFileAtomically(file, text: text);
 }
 
 /// Writes [text] into [file] in one step, without reading it first: a reader
@@ -318,9 +318,9 @@ void writeFileAtomically(File file, String text) {
 /// folders of [file] are created when missing.
 ///
 /// ```dart
-/// replaceFileAtomically(File('my.library/bookstore.xml'), text);
+/// replaceFileAtomically(File('my.library/bookstore.xml'), text: text);
 /// ```
-void replaceFileAtomically(File file, String text) {
+void replaceFileAtomically(File file, {required String text}) {
   file.parent.createSync(recursive: true);
   final hidden = File(p.join(file.parent.path, '.${p.basename(file.path)}.tmp'))..writeAsStringSync(text);
   DiskSync.file(hidden);
@@ -335,11 +335,11 @@ void replaceFileAtomically(File file, String text) {
 /// bytes calls [replaceBytesAtomically] instead.
 ///
 /// ```dart
-/// writeBytesAtomically(File('my.library/bookstore.xml'), bytes);
+/// writeBytesAtomically(File('my.library/bookstore.xml'), bytes: bytes);
 /// ```
-void writeBytesAtomically(File file, Uint8List bytes) {
-  if (file.existsSync() && sameBytes(file.readAsBytesSync(), bytes)) return;
-  replaceBytesAtomically(file, bytes);
+void writeBytesAtomically(File file, {required Uint8List bytes}) {
+  if (file.existsSync() && sameBytes(file.readAsBytesSync(), second: bytes)) return;
+  replaceBytesAtomically(file, bytes: bytes);
 }
 
 /// Writes [bytes] into [file] in one step, without reading it first, by a
@@ -347,9 +347,9 @@ void writeBytesAtomically(File file, Uint8List bytes) {
 /// a text.
 ///
 /// ```dart
-/// replaceBytesAtomically(File('my.library/bookstore.xml'), bytes);
+/// replaceBytesAtomically(File('my.library/bookstore.xml'), bytes: bytes);
 /// ```
-void replaceBytesAtomically(File file, Uint8List bytes) {
+void replaceBytesAtomically(File file, {required Uint8List bytes}) {
   file.parent.createSync(recursive: true);
   final hidden = File(p.join(file.parent.path, '.${p.basename(file.path)}.tmp'))..writeAsBytesSync(bytes);
   DiskSync.file(hidden);
@@ -361,9 +361,9 @@ void replaceBytesAtomically(File file, Uint8List bytes) {
 /// time where both start on a boundary of eight.
 ///
 /// ```dart
-/// sameBytes(Uint8List.fromList([1, 2]), Uint8List.fromList([1, 2])); // true
+/// sameBytes(Uint8List.fromList([1, 2]), second: Uint8List.fromList([1, 2])); // true
 /// ```
-bool sameBytes(Uint8List first, Uint8List second) {
+bool sameBytes(Uint8List first, {required Uint8List second}) {
   if (identical(first, second)) return true;
   final length = first.length;
   if (length != second.length) return false;
@@ -391,7 +391,7 @@ bool sameBytes(Uint8List first, Uint8List second) {
 /// other code does.
 final class _Holding {
   /// The holding of [lock], taken as [taken], inside [outer].
-  _Holding(this.lock, this.taken, {required this.outer});
+  _Holding(this.lock, {required this.taken, required this.outer});
 
   /// The lock held.
   final WriteLock lock;
