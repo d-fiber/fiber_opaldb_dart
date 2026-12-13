@@ -34,7 +34,7 @@ import 'dart:typed_data';
 import 'package:opaldb/opaldb.dart';
 import 'package:opaldb/src/journal/store/node_store.dart';
 import 'package:opaldb/src/journal/tree_file/tree_file.dart';
-import 'package:opaldb/src/tree/file_odb.dart' show lostKeyHint;
+import 'package:opaldb/src/tree/keys/file_seals.dart' show lostKeyHint;
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 

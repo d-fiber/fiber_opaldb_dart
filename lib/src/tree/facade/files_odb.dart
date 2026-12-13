@@ -29,17 +29,15 @@
 
 import 'package:meta/meta.dart';
 import 'package:path/path.dart' as p;
-import 'package:unorm_dart/unorm_dart.dart' as unorm;
 import 'package:xml/xml.dart';
 
-import '../crypto/odb_crypto.dart';
-import '../journal/records/journal_record.dart';
-import '../journal/store/node_store.dart';
-import '../model/odb_file_codec.dart';
-import '../query/odb_query.dart';
-import '../query/odb_query_index.dart';
-import 'file_odb.dart';
-import 'odb_tree_root.dart';
+import '../../crypto/odb_crypto.dart';
+import '../../journal/store/node_store.dart';
+import '../../model/odb_file_codec.dart';
+import '../../query/odb_query.dart';
+import '../../query/odb_query_index.dart';
+import '../layout/tree_key.dart';
+import '../root/odb_tree_root.dart';
 
 /// The files of a tree that hold one model each, one file per key.
 ///
@@ -115,16 +113,16 @@ final class FilesOdb<M extends Object> {
   final _nodes = <String, FileOdb<M?>>{};
 
   /// The watch behind [stream].
-  late final _watch = (_root ?? _alone).watchOf<Map<String, M>>(
+  late final _watch = _tree.watchOf<Map<String, M>>(
     () => _store.stamp,
     getSync,
   );
 
   /// The store of the tree, which keeps the files of the entries.
-  NodeStore get _store => (_root ?? _alone).store;
+  NodeStore get _store => _tree.store;
 
-  /// The root of a node read outside a tree, over its own folder.
-  late final OdbTreeRoot _alone = OdbTreeRoot(folder);
+  /// The root of the tree, or of a node read outside one, over its folder.
+  late final OdbTreeRoot _tree = _root ?? OdbTreeRoot(folder);
 
   /// The keys of the entries, sorted: those of the files of the tree that
   /// exist and that [pattern] names.
@@ -140,7 +138,7 @@ final class FilesOdb<M extends Object> {
     _root?.requireExists();
     final store = _store..refresh();
     final from = p.posix.joinAll(
-      p.split(p.relative(folder, from: (_root ?? _alone).folder)),
+      p.split(p.relative(folder, from: _tree.folder)),
     );
     final prefix = from == '.' ? '' : '$from/';
     final keys = <String>[];
@@ -223,7 +221,7 @@ final class FilesOdb<M extends Object> {
     docPathOf: (key) => this[key].docPath,
     read: (key) => this[key].readQueried(),
     live: (key) => this[key].getSync(),
-    watchOf: (stamp, build) => (_root ?? _alone).watchOf(stamp, build),
+    watchOf: (stamp, build) => _tree.watchOf(stamp, build),
   );
 
   /// Removes the file of [key], and the folders it leaves empty.
@@ -245,65 +243,3 @@ final class FilesOdb<M extends Object> {
     return RegExp('$source\$');
   }
 }
-
-/// Refuses a [key] of a tree that is no plain name: empty, holding `/` or
-/// `\`, starting with a dot, or a name some system does not hold as it is
-/// written ([JournalRecord.isPortableName]): `aux`, `C:x`, `a.` and
-/// `a<b` among them.
-///
-/// A key names a file or a folder of the tree, so such a key would name one
-/// elsewhere in the tree, a hidden one, the folder above, or one Windows
-/// reads as a device or a drive.
-///
-/// Throws an [ArgumentError] naming [key].
-///
-/// ```dart
-/// checkTreeKey('ray'); // nothing
-/// checkTreeKey('../ray'); // ArgumentError
-/// ```
-void checkTreeKey(String key) {
-  if (key.isEmpty ||
-      key.contains('/') ||
-      key.contains(r'\') ||
-      key.startsWith('.') ||
-      !JournalRecord.isPortableName(key)) {
-    throw ArgumentError.value(key, 'key', 'is no file name');
-  }
-}
-
-/// Refuses a new [key] that one of [existing] spells otherwise: the same
-/// name in another case, or in another normalization of its accents, as
-/// [foldTreeKey] folds it.
-///
-/// macOS and Windows hold `Ray` and `ray`, or `é` composed and decomposed,
-/// as one file, so two such keys would write over each other there, even
-/// in a tree written on Linux. A key that is one of [existing] as it is
-/// spelled is its own file, and passes.
-///
-/// Throws an [ArgumentError] naming [key] and the key it meets.
-///
-/// ```dart
-/// checkNewTreeKey('ray', ['ann']); // nothing
-/// checkNewTreeKey('Ray', ['ray']); // ArgumentError
-/// ```
-void checkNewTreeKey(String key, Iterable<String> existing) {
-  final folded = foldTreeKey(key);
-  for (final held in existing) {
-    if (held != key && foldTreeKey(held) == folded) {
-      throw ArgumentError.value(
-        key,
-        'key',
-        'is the key $held spelled otherwise: macOS and Windows hold both as '
-            'one file',
-      );
-    }
-  }
-}
-
-/// The form of [key] two keys share when a system that ignores case and
-/// normalization holds them as one file: its NFC form, in lower case.
-///
-/// ```dart
-/// foldTreeKey('Ren\u0065\u0301') == foldTreeKey('ren\u00e9'); // true
-/// ```
-String foldTreeKey(String key) => unorm.nfc(key).toLowerCase();

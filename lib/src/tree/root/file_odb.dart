@@ -27,34 +27,7 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'dart:async';
-import 'dart:convert';
-import 'dart:io';
-import 'dart:typed_data';
-
-import 'package:meta/meta.dart';
-import 'package:path/path.dart' as p;
-import 'package:xml/xml.dart';
-
-import '../crypto/odb_crypto.dart';
-import '../crypto/odb_seal.dart';
-import '../disk/durable_temporary.dart';
-import '../disk/file_watch.dart';
-import '../disk/write_lock.dart';
-import '../fields/values/odb_asset.dart';
-import '../journal/store/node_store.dart';
-import '../model/odb_file_codec.dart';
-import '../nodes/doc/node_doc.dart';
-import '../nodes/doc/node_source.dart';
-import '../nodes/ops/node_anchor.dart';
-import '../nodes/ops/node_op.dart';
-import '../nodes/view/node_view.dart';
-import '../schema/odb_schema.dart';
-import '../xml/odb_entity_mapping.dart';
-import '../xml/reading.dart';
-import '../xml/xml_file_text.dart';
-import '../xml/xml_line_ends.dart';
-import 'odb_tree_root.dart';
+part of 'odb_tree_root.dart';
 
 /// One file of a tree, read as a model and written back.
 ///
@@ -155,6 +128,10 @@ final class FileOdb<T> {
   /// The keys of the tree.
   OdbCrypto get _crypto => _root.crypto;
 
+  /// The sealed fields of the models of the file, which a read opens and
+  /// a save seals.
+  late final _seals = FileSeals<T>(path: path, crypto: _crypto, sealed: _sealed, codec: _codec);
+
   /// The sealed fields of a model, or `null` for a model that has none.
   final List<OdbSealedPlace> Function(T model)? _sealed;
 
@@ -191,15 +168,9 @@ final class FileOdb<T> {
   /// of the entries the caller added included.
   final _onEditedOf = Expando<void Function()>();
 
-  /// The live models this node handed out, held weakly so that a model the
-  /// caller dropped goes, which [_refreshLive] gives the changes of other
-  /// writers.
-  final _live = <WeakReference<Object>>[];
-
-  /// How many live models [_live] held when it last dropped those gone,
-  /// which tells when to drop them again so that it never grows more than
-  /// twice what is alive.
-  var _liveKept = 0;
+  /// The live models this node handed out, which [_refreshLive] gives the
+  /// changes of other writers.
+  final _live = LiveModels();
 
   /// Whether the tree refreshes this file each time the journals move
   /// under it, which the first live model asks.
@@ -213,7 +184,6 @@ final class FileOdb<T> {
   void _release() {
     _view = null;
     _live.clear();
-    _liveKept = 0;
     _isFollowed = false;
   }
 
@@ -354,42 +324,7 @@ final class FileOdb<T> {
     final text = version == 0 ? written : written.replaceFirst('?>\n', '?>\n<?opaldb schema="$version"?>\n');
     target.parent.createSync(recursive: true);
     writeFileAtomically(target, text);
-    await _exportAssets(assets ?? p.join(target.parent.path, 'assets'));
-  }
-
-  /// Writes the plain bytes of every file the model of this file names
-  /// into [folder], each as `<sha256>/<name>`, fetched first when the tree
-  /// does not hold it yet, so that an export holds what its XML names.
-  ///
-  /// The SHA-256 a file element of the XML carries finds its folder, and
-  /// the name it carries the file inside, the name the file was imported
-  /// with; a file already there is left as it is, so that two files of
-  /// the tree that name one image copy it once.
-  Future<void> _exportAssets(String folder) async {
-    final store = _store.assets;
-    for (final text in _store.doc(docPath).referencedAssetTexts()) {
-      final OdbAsset asset;
-      try {
-        asset = OdbAsset.parse(text).placedIn(store.folder);
-      } on FormatException {
-        continue;
-      }
-      final name = p.basename(asset.name);
-      final target = File(
-        p.join(folder, asset.sha256, name.isEmpty ? 'file' : name),
-      );
-      if (target.existsSync()) continue;
-      await asset.fetch();
-      target.parent.createSync(recursive: true);
-      final partial = DurableTemporary.beside(target.path);
-      try {
-        await asset.openRead().pipe(partial.openWrite());
-        partial.renameSync(target.path);
-      } on Object {
-        if (partial.existsSync()) partial.deleteSync();
-        rethrow;
-      }
-    }
+    await exportAssets(_store, docPath: docPath, folder: assets ?? p.join(target.parent.path, 'assets'));
   }
 
   /// The stamp of the file at the read of [model], or [FileStamp.missing]
@@ -415,17 +350,7 @@ final class FileOdb<T> {
   /// Whether a save of [model] seals a value, so that the tree needs its
   /// public key first, and the file changes.
   @internal
-  bool needsSeal(T model) {
-    if (model == null) return false;
-    final codec = _codec;
-    if (codec == null) {
-      return sealedPlacesOf(
-        model,
-      ).any((place) => !place.field.isSealed && place.clear() != null);
-    }
-    if (_sealed == null) return false;
-    return codec.changedSealsOf(model as Object).any((seal) => !seal.field.isSealed && seal.clear() != null);
-  }
+  bool needsSeal(T model) => _seals.needsSeal(model);
 
   /// Writes the public key of the tree's keys into its ring when it is
   /// not there yet, before a write that seals.
@@ -487,7 +412,7 @@ final class FileOdb<T> {
   /// The sealed fields of [model], which the key operations of the tree
   /// walk.
   @internal
-  List<OdbSealedPlace> sealedPlacesOf(T model) => model == null || _sealed == null ? const [] : _sealed(model);
+  List<OdbSealedPlace> sealedPlacesOf(T model) => _seals.placesOf(model);
 
   /// A model of the file as it is now, its sealed fields opened when the
   /// tree holds its key, and not live: what a query reads the values of
@@ -559,7 +484,7 @@ final class FileOdb<T> {
     final stamp = stampNow;
     if (codec == null) {
       final model = _handModel();
-      if (open) _open(model);
+      if (open) _seals.open(model);
       if (model != null) _readAt[model] = stamp;
       return model;
     }
@@ -574,7 +499,7 @@ final class FileOdb<T> {
       _onEditedOf[model as Object] = onEdited;
       _keepLive(model);
     }
-    if (open) _open(model);
+    if (open) _seals.open(model);
     _viewOf[model as Object] = view;
     _readAt[model] = stamp;
     return model;
@@ -625,7 +550,7 @@ final class FileOdb<T> {
       if (!doc.exists) return null;
       ops = [NodeRootOp(store.clock.next(), null)];
     } else {
-      _seal(model);
+      _seals.seal(model);
       final view = _viewOf[model as Object];
       final current = _view;
       isForeign = view != null && (current == null || !identical(current.view, view) || current.length != doc.length);
@@ -701,9 +626,7 @@ final class FileOdb<T> {
     if (codec == null || _live.isEmpty) return;
     final now = _viewNow();
     if (now == null) return;
-    for (final reference in [..._live]) {
-      final model = reference.target;
-      if (model == null) continue;
+    for (final model in _live.alive) {
       final view = _viewOf[model];
       if (view == null || identical(view, now) || !codec.isClean(model)) {
         continue;
@@ -721,9 +644,8 @@ final class FileOdb<T> {
     if (_codec == null || _live.isEmpty) return;
     final now = _viewNow();
     if (now == null) return;
-    for (final reference in [..._live]) {
-      final model = reference.target;
-      if (model == null || _viewOf[model] == null) continue;
+    for (final model in _live.alive) {
+      if (_viewOf[model] == null) continue;
       _refresh(model, now);
     }
   }
@@ -733,14 +655,14 @@ final class FileOdb<T> {
   /// file now.
   void _refresh(Object model, NodeView<Object> view) {
     _codec!.refresh(model, view, onEdited: _onEditedOf[model]);
-    _open(model as T);
+    _seals.open(model as T);
     _viewOf[model] = view;
     _readAt[model] = stampNow;
   }
 
-  /// Keeps [model], a live model handed out, for [_refreshLive], and drops
-  /// those gone once the list doubled; the first one also asks the tree to
-  /// refresh this file each time the journals bring a change of it.
+  /// Keeps [model], a live model handed out, for [_refreshLive]; the first
+  /// one also asks the tree to refresh this file each time the journals
+  /// bring a change of it.
   void _keepLive(Object model) {
     if (!_isFollowed) {
       _isFollowed = true;
@@ -748,11 +670,7 @@ final class FileOdb<T> {
         ..onReceived(docPath, _refreshLive)
         ..onRolledBack(_rereadLive);
     }
-    _live.add(WeakReference(model));
-    if (_live.length > 2 * _liveKept + 8) {
-      _live.removeWhere((reference) => reference.target == null);
-      _liveKept = _live.length;
-    }
+    _live.add(model);
   }
 
   /// Whether [model] is what a missing file reads as, which the write of a
@@ -780,157 +698,6 @@ final class FileOdb<T> {
       return null;
     }
   }
-
-  /// Opens the sealed fields of [model] with the private key of the tree,
-  /// when it holds one: in a model of the engine, those of an entry of a
-  /// list the first time a caller reaches it, so that a read decodes no
-  /// page it does not need.
-  ///
-  /// Throws an [OdbReadError] naming the file when a value does not open,
-  /// from the read, or from the access to the entry of a list that holds
-  /// it, unless the ring of the tree holds several keys
-  /// ([OdbCrypto.holdsSeveral]): the value may then be sealed under another
-  /// of them, by a rotation another clone made at once, and stays closed
-  /// until a tree given that key seals it again under the current one.
-  void _open(T model) {
-    if (model == null || _sealed == null) return;
-    final String? opening;
-    try {
-      opening = _crypto.openingKey;
-    } on OdbSealError catch (error) {
-      throw OdbReadError('$path: ${error.message}');
-    }
-    final key = opening;
-    if (key == null) return;
-    final isLenient = _crypto.holdsSeveral;
-    final rotating = _crypto.rotatingKey;
-    void open(Iterable<OdbSealedPlace> places) {
-      for (final place in places) {
-        if (place.field.isOpen) continue;
-        final String clear;
-        try {
-          clear = _openWith(place, key, rotating);
-        } on OdbSealError catch (error) {
-          if (isLenient) continue;
-          throw OdbReadError('$path: ${error.message} $lostKeyHint');
-        }
-        place.open(clear);
-      }
-    }
-
-    final codec = _codec;
-    if (codec == null) {
-      open(sealedPlacesOf(model));
-    } else {
-      codec.openSealed(model as Object, open);
-    }
-  }
-
-  /// The clear text of [place], opened with [key], or with [rotating], the
-  /// key of a rotation under way, which sealed it already.
-  ///
-  /// Throws an [OdbSealError] when neither opens it.
-  String _openWith(OdbSealedPlace place, String key, String? rotating) {
-    final sealed = place.field.sealedText!;
-    try {
-      return openText(sealed, privateKey: key, binding: place.binding);
-    } on OdbSealError {
-      if (rotating == null) rethrow;
-      return openText(sealed, privateKey: rotating, binding: place.binding);
-    }
-  }
-
-  /// Seals with the tree's public key each value of [model] set since it was
-  /// read.
-  void _seal(T model) {
-    final codec = _codec;
-    if (codec != null) {
-      if (_sealed == null || model == null) return;
-      for (final seal in codec.changedSealsOf(model as Object)) {
-        if (seal.field.isSealed) continue;
-        final clear = seal.clear();
-        if (clear == null) continue;
-        seal.field.sealedAs(
-          sealText(
-            clear,
-            publicKey: _crypto.publicKey!,
-            binding: seal.binding,
-          ),
-        );
-      }
-      return;
-    }
-    for (final place in sealedPlacesOf(model)) {
-      if (place.field.isSealed) continue;
-      final clear = place.clear();
-      if (clear == null) continue;
-      place.field.sealedAs(
-        sealText(clear, publicKey: _crypto.publicKey!, binding: place.binding),
-      );
-    }
-  }
-}
-
-/// What an [OdbReadError] of a sealed value that does not open adds: the
-/// value may be sealed under a key the ring of the tree lost, which a
-/// `git revert` or a `git reset` of the commit of a rotation takes out of
-/// it, and the holder of that key brings it back.
-@internal
-const lostKeyHint =
-    'If a git revert or reset took back the rotation of a key, give '
-    'initialize the private key of that rotation: the tree adds its key back.';
-
-/// The folder at [path], written with `/`, inside [folder].
-///
-/// ```dart
-/// folderAt('my.library', 'shelves'); // 'my.library/shelves'
-/// ```
-String folderAt(String folder, String path) => p.joinAll([folder, ...p.posix.split(path)]);
-
-/// The operations a save of one file adds, checked before the write of a
-/// whole tree writes any of them.
-final class FileChange<T> {
-  /// The change of [_model] by [_ops].
-  FileChange._(this._model, this._ops, {required bool isForeign}) : _isForeign = isForeign;
-
-  /// The model saved, `null` for a removal.
-  final T _model;
-
-  /// The operations, in order.
-  List<NodeOp> _ops;
-
-  /// The operations, which this change then no longer holds, so that the
-  /// store drops them once written, before it compacts.
-  List<NodeOp> _takeOps() {
-    final ops = _ops;
-    _ops = const [];
-    return ops;
-  }
-
-  /// Whether the changes of another writer arrived since the read of
-  /// [_model].
-  final bool _isForeign;
-}
-
-/// A save refused because the file changed since its model was read, or
-/// exists while the model was built.
-///
-/// ```dart
-/// try {
-///   await library.bookstore.save(store);
-/// } on OdbConflict {
-///   await library.bookstore.update((store) => store.name.set('Downtown'));
-/// }
-/// ```
-final class OdbConflict implements Exception {
-  /// The refusal that [message] explains.
-  OdbConflict(this.message);
-
-  /// What changed, and what the caller does about it.
-  final String message;
-
-  @override
-  String toString() => message;
 }
 
 /// A view of a file kept with the document and the length it was built

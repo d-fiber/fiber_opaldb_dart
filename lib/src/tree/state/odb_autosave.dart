@@ -31,67 +31,8 @@ import 'dart:async';
 
 import 'package:rxdart/rxdart.dart';
 
-import '../journal/store/node_store.dart';
-
-/// Where the changes of a tree stand: all saved, some waiting, a save
-/// running, or the last save refused.
-///
-/// A tree saves each change of a model it handed out by itself
-/// ([OdbAutosave]), so the caller never calls a save; it shows this state
-/// instead, as an editor shows "Saved" or "Saving…", and tells the user of a
-/// change that could not be written.
-///
-/// ```dart
-/// library.saveState.listen((state) => label.text = switch (state) {
-///   OdbSaved() => 'Saved',
-///   OdbUnsaved() => 'Changed',
-///   OdbSaving() => 'Saving…',
-///   OdbSaveFailed(:final error) => 'Not saved: $error',
-/// });
-/// ```
-sealed class OdbSaveState {
-  /// A state.
-  const OdbSaveState();
-}
-
-/// Every change is in the journal of this writer, which a crash of the
-/// program does not undo; [OdbAutosave.flush] forces it to the disk.
-final class OdbSaved extends OdbSaveState {
-  /// The state of a tree whose changes are all saved.
-  const OdbSaved();
-}
-
-/// Some change waits for the end of the caller's code of this turn, after
-/// which it is saved.
-final class OdbUnsaved extends OdbSaveState {
-  /// The state of a tree with a change not saved yet.
-  const OdbUnsaved();
-}
-
-/// A save is running, and ends in [OdbSaved] or [OdbSaveFailed].
-final class OdbSaving extends OdbSaveState {
-  /// The state of a tree being saved.
-  const OdbSaving();
-}
-
-/// The last save threw [error]: the change stays in its model, not in the
-/// files, until a next change saves it again or the caller reads the model
-/// again.
-///
-/// A tree that does not merge its writers refuses a file another program
-/// changed since its read (an `OdbConflict`); a tree that merges never
-/// refuses, and fails only on what no save can write, a model that misses
-/// a required value or a disk that refuses the write.
-final class OdbSaveFailed extends OdbSaveState {
-  /// The state of a tree whose last save threw [error] at [stackTrace].
-  const OdbSaveFailed(this.error, this.stackTrace);
-
-  /// What the save threw.
-  final Object error;
-
-  /// Where it threw.
-  final StackTrace stackTrace;
-}
+import '../../journal/store/node_store.dart';
+import 'odb_save_state.dart';
 
 /// The saves of a tree: each live model that changed is saved once the
 /// caller's code of this turn ran, one save after another.

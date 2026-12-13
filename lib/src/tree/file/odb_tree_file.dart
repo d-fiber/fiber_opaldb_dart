@@ -31,67 +31,20 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:meta/meta.dart';
 import 'package:path/path.dart' as p;
 
-import '../crypto/odb_crypto.dart';
-import '../disk/durable_temporary.dart';
-import '../disk/write_lock.dart';
-import '../journal/assets/asset_history.dart';
-import '../journal/store/node_store.dart';
-import '../journal/tree_file/odb_damaged_line.dart';
-import '../journal/tree_file/tree_file.dart';
-import '../journal/tree_file/tree_file_place.dart';
-import '../journal/writers/writer_epoch.dart';
-import '../media/asset_form.dart';
-
-/// What a tree file holds, as [OdbTreeFile.inspect] reads it.
-@immutable
-final class OdbTreeFileReport {
-  /// The report of a file of [length] bytes and [lines] lines, holding
-  /// [sections], the parts of [assets], and the lines [damaged].
-  const OdbTreeFileReport({
-    required this.length,
-    required this.lines,
-    required this.sections,
-    required this.assets,
-    required this.damaged,
-  });
-
-  /// The size of the file in bytes.
-  final int length;
-
-  /// How many lines the file holds, its header included.
-  final int lines;
-
-  /// The sections that hold a line, sorted, `''` for the section without a
-  /// name.
-  final List<String> sections;
-
-  /// The SHA-256 of each asset the file holds a part of, sorted.
-  final List<String> assets;
-
-  /// The lines a reader leaves out, and why.
-  final List<OdbDamagedLine> damaged;
-}
-
-/// What [OdbTreeFile.fromFolder] copied from a folder into a section of a
-/// tree file.
-@immutable
-final class OdbTreeFileCopy {
-  /// A copy of [documents] documents, [keys] keys of the ring and the
-  /// [assets] the file did not hold yet.
-  const OdbTreeFileCopy({required this.documents, required this.keys, required this.assets});
-
-  /// How many documents the folder held, those of files removed included.
-  final int documents;
-
-  /// How many keys of the ring the folder held.
-  final int keys;
-
-  /// The SHA-256 of each asset added to the file, sorted.
-  final List<String> assets;
-}
+import '../../crypto/odb_crypto.dart';
+import '../../disk/durable_temporary.dart';
+import '../../disk/write_lock.dart';
+import '../../journal/assets/asset_history.dart';
+import '../../journal/store/node_store.dart';
+import '../../journal/tree_file/odb_damaged_line.dart';
+import '../../journal/tree_file/tree_file.dart';
+import '../../journal/tree_file/tree_file_place.dart';
+import '../../journal/writers/writer_epoch.dart';
+import '../../media/asset_form.dart';
+import 'odb_tree_file_copy.dart';
+import 'odb_tree_file_report.dart';
 
 /// What a program asks of a tree file as a whole, outside of any tree: its
 /// sections, whether it reads whole, and the line of `.gitattributes` git

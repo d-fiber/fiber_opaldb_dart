@@ -33,98 +33,22 @@ import 'dart:typed_data';
 
 import 'package:path/path.dart' as p;
 
-import '../disk/git_folder.dart';
-import '../disk/write_lock.dart';
-import '../identity/odb_clock.dart';
-import '../identity/odb_stamp.dart';
-import '../journal/folder/journal_name.dart';
-import '../journal/records/journal_record.dart';
-import '../journal/records/journal_tables.dart';
-import '../journal/store/node_store.dart';
-import '../journal/tree_file/odb_damaged_line.dart';
-import '../journal/tree_file/tree_file.dart';
-import '../journal/tree_file/tree_file_place.dart';
-import '../journal/writers/writer_epoch.dart';
-import '../nodes/doc/doc_revert.dart';
-import '../nodes/ops/node_bytes.dart';
-import '../nodes/ops/node_op.dart';
-import '../nodes/ops/node_value.dart';
+import '../../disk/git_folder.dart';
+import '../../disk/write_lock.dart';
+import '../../identity/odb_clock.dart';
+import '../../journal/folder/journal_name.dart';
+import '../../journal/records/journal_record.dart';
+import '../../journal/store/node_store.dart';
+import '../../journal/tree_file/odb_damaged_line.dart';
+import '../../journal/tree_file/tree_file.dart';
+import '../../journal/tree_file/tree_file_place.dart';
+import '../../journal/writers/writer_epoch.dart';
+import '../../nodes/doc/doc_revert.dart';
+import 'journal_bytes.dart';
 import 'journal_snapshot.dart';
-
-/// The error of a tree opened while git holds conflicts in its folder, a
-/// merge, a rebase, a cherry-pick or a revert stopped on them.
-///
-/// Every journal is written by one writer of one clone and only grows, so
-/// a merge never meets a journal both sides changed but in three cases: a
-/// folder copied with its local state, `.opaldb/local/`, to a place that
-/// looks the same, which made two clones write one journal; a revert of an
-/// older commit, which would take bytes out of the middle of a journal; and
-/// a merge with a branch that took bytes back from a journal another branch
-/// grew, after a revert git made alone. Picking one side of such a conflict
-/// drops writes or brings back what was reverted: run [OdbRepair.run]
-/// instead, or `dart run opaldb:repair <folder>`.
-///
-/// ```dart
-/// try {
-///   await library.initialize(path: 'my.library');
-/// } on OdbGitConflict catch (conflict) {
-///   final repair = await OdbRepair.run(conflict.folder);
-/// }
-/// ```
-final class OdbGitConflict implements Exception {
-  /// The conflict of the tree in [folder] on [paths].
-  const OdbGitConflict(this.folder, this.paths);
-
-  /// The folder of the tree.
-  final String folder;
-
-  /// The paths in conflict, relative to [folder].
-  final List<String> paths;
-
-  @override
-  String toString() =>
-      'OdbGitConflict: git holds conflicts in $folder (${paths.join(', ')}): '
-      'run `dart run opaldb:repair $folder`, or OdbRepair.run, before '
-      'opening the tree, then let git go on (`git commit`, or `git revert '
-      '--continue`, `git rebase --continue`); never pick one side of a journal.';
-
-  /// Throws an [OdbGitConflict] when git stopped a merge, a rebase, a
-  /// cherry-pick or a revert on conflicts inside [folder]; does nothing
-  /// when [folder] is in no repository, when git is not installed, as on a
-  /// phone, or when no operation is under way, which costs a few checks of
-  /// files.
-  static Future<void> check(String folder) async {
-    final gitFolder = gitFolderOf(folder);
-    if (gitFolder == null) return;
-    const underWay = [
-      'MERGE_HEAD',
-      'REBASE_HEAD',
-      'CHERRY_PICK_HEAD',
-      'REVERT_HEAD',
-      'rebase-merge',
-      'rebase-apply',
-    ];
-    if (!underWay.any(
-      (name) => FileSystemEntity.typeSync(p.join(gitFolder, name)) != FileSystemEntityType.notFound,
-    )) {
-      return;
-    }
-    final isFile = FileSystemEntity.isFileSync(folder);
-    final List<GitUnmerged> unmerged;
-    try {
-      unmerged = [
-        for (final entry in await unmergedIn(isFile ? p.dirname(folder) : folder))
-          if (!isFile || entry.path == p.basename(folder)) entry,
-      ];
-    } on ProcessException {
-      return;
-    }
-    if (unmerged.isEmpty) return;
-    throw OdbGitConflict(folder, [
-      for (final entry in unmerged) entry.path,
-    ]);
-  }
-}
+import 'parted_journal.dart';
+import 'taken_back_journal.dart';
+import 'tree_file_snapshot.dart';
 
 /// What [OdbRepair.run] did to the conflicts git left in the folder of a
 /// tree, or to the revert it stopped in.
@@ -208,7 +132,7 @@ final class OdbRepair {
     final unrecoverable = <String>[];
     final byPath = _stagesOf(await unmergedIn(folder));
     final rewritten = <String>[];
-    final takenBack = <String, _TakenBack>{};
+    final takenBack = <String, TakenBackJournal>{};
     for (final MapEntry(key: path, value: stages) in byPath.entries) {
       final parts = p.split(path);
       if (parts.first == '.assets') {
@@ -240,7 +164,7 @@ final class OdbRepair {
       if (ours == null || theirs == null) {
         final back = base == null || _isReplaced(folder, name, byPath)
             ? null
-            : _TakenBack.of(
+            : TakenBackJournal.of(
                 ours: ours == null ? Uint8List(0) : onDisk.readAsBytesSync(),
                 theirs: theirs == null ? Uint8List(0) : await gitBlob(folder, theirs),
                 base: await gitBlob(folder, base),
@@ -259,14 +183,14 @@ final class OdbRepair {
         final theirsBytes = await gitBlob(folder, theirs);
         final back = base == null
             ? null
-            : _TakenBack.of(ours: oursBytes, theirs: theirsBytes, base: await gitBlob(folder, base));
+            : TakenBackJournal.of(ours: oursBytes, theirs: theirsBytes, base: await gitBlob(folder, base));
         if (back != null) {
           onDisk.writeAsBytesSync(back.kept);
           takenBack[p.basename(path)] = back;
           repaired.add(path);
           continue;
         }
-        final moved = _Parted(ours: oursBytes, theirs: theirsBytes, writer: name.writer).moved();
+        final moved = PartedJournal(ours: oursBytes, theirs: theirsBytes, writer: name.writer).moved();
         onDisk.writeAsBytesSync(moved.theirs);
         final next = p.join('.nodes', '${moved.epoch}.1.log');
         File(p.join(folder, next)).writeAsBytesSync(moved.journal);
@@ -541,297 +465,7 @@ final class OdbRepair {
     final path = p.join('.nodes', '$epoch.1.log');
     File(p.join(folder, path))
       ..parent.createSync(recursive: true)
-      ..writeAsBytesSync(_journalOf(records));
+      ..writeAsBytesSync(journalOf(records));
     return path;
   }
-}
-
-/// The bytes of a journal of [records], one batch.
-Uint8List _journalOf(List<OpRecord> records) {
-  final out = NodeWriter();
-  final tables = JournalTables();
-  for (final record in records) {
-    record.writeTo(out, tables);
-  }
-  final bytes = out.toBytes();
-  final head = NodeWriter();
-  BatchRecord(bytes.length, crc32(bytes)).writeTo(head, JournalTables());
-  return (BytesBuilder(copy: false)
-        ..add(head.toBytes())
-        ..add(bytes))
-      .takeBytes();
-}
-
-/// A journal in conflict whose one side, [short], took bytes back from the
-/// common ancestor [base], as a revert git makes alone does, while the
-/// other side grew [base] into [kept].
-///
-/// The journal keeps [kept], every write of the side that grew, and the
-/// writes [base] holds after [short] are then reverted: picking [kept]
-/// alone would bring them back, picking [short] would drop what the other
-/// side wrote.
-final class _TakenBack {
-  /// The journal [kept], [short] and [base] hold.
-  const _TakenBack({required this.kept, required this.short, required this.base});
-
-  /// The side that took bytes back, and the one that grew, when one of
-  /// [ours] and [theirs] is a part of [base] cut short and [base] a part of
-  /// the other; `null` for any other conflict.
-  static _TakenBack? of({required Uint8List ours, required Uint8List theirs, required Uint8List base}) {
-    if (ours.length < base.length && _startsWith(base, ours) && _startsWith(theirs, base)) {
-      return _TakenBack(kept: theirs, short: ours, base: base);
-    }
-    if (theirs.length < base.length && _startsWith(base, theirs) && _startsWith(ours, base)) {
-      return _TakenBack(kept: ours, short: theirs, base: base);
-    }
-    return null;
-  }
-
-  /// The bytes the journal keeps.
-  final Uint8List kept;
-
-  /// The side cut short.
-  final Uint8List short;
-
-  /// The common ancestor.
-  final Uint8List base;
-
-  /// Whether [bytes] starts with [prefix].
-  static bool _startsWith(Uint8List bytes, Uint8List prefix) =>
-      bytes.length >= prefix.length && _same(Uint8List.sublistView(bytes, 0, prefix.length), prefix);
-}
-
-/// One journal of [writer] two clones wrote after they parted: [ours] and
-/// [theirs], whose first batches are the same.
-///
-/// [ours] is the journal on the disk, which git leaves as the side checked
-/// out and which a program still open may have grown since.
-final class _Parted {
-  /// The journal of [writer] as [ours] and [theirs] hold it.
-  const _Parted({
-    required this.ours,
-    required this.theirs,
-    required this.writer,
-  });
-
-  /// The journal of the side checked out.
-  final Uint8List ours;
-
-  /// The journal of the side merged in.
-  final Uint8List theirs;
-
-  /// The writer of the journal.
-  final String writer;
-
-  /// [theirs] as it is, and the operations [ours] holds after the batches
-  /// both share in a journal of a new epoch, every stamp of [writer] made
-  /// after the parting moved to it.
-  ///
-  /// Throws a [FormatException] for a journal that does not read, and for
-  /// one whose part of its own after the parting holds a page, which only
-  /// a compaction writes and which this repair cannot move.
-  _Moved moved() {
-    final shared = _sharedLength();
-    final tables = JournalTables();
-    var latest = OdbStamp.zero;
-    final after = <OpRecord>[];
-    for (final _Read(:at, :record) in _records(ours, tables)) {
-      final isShared = at < shared;
-      final stamps = switch (record) {
-        OpRecord(:final op) => _stampsOf(op),
-        PageRecord(:final page) => page.latests,
-        _ => const <OdbStamp>[],
-      };
-      if (isShared) {
-        for (final stamp in stamps) {
-          if (stamp.replica == writer && stamp.isAfter(latest)) latest = stamp;
-        }
-      } else if (record is OpRecord) {
-        after.add(record);
-      } else if (record is PageRecord) {
-        throw const FormatException('a compaction after the parting');
-      }
-    }
-    final epoch = WriterEpoch.newId();
-    OdbStamp moved(OdbStamp stamp) =>
-        stamp.replica == writer &&
-            (stamp.wall > latest.wall || stamp.wall == latest.wall && stamp.counter > latest.counter)
-        ? OdbStamp(stamp.wall, stamp.counter, epoch)
-        : stamp;
-    final journal = _journalOf([
-      for (final OpRecord(:path, :op) in after) OpRecord(path, _remapped(op, moved)),
-    ]);
-    return _Moved(theirs: theirs, epoch: epoch, journal: journal);
-  }
-
-  /// The length of the batches [ours] and [theirs] both start with.
-  int _sharedLength() {
-    final first = NodeReader(ours);
-    final second = NodeReader(theirs);
-    var shared = 0;
-    while (!first.isDone && !second.isDone) {
-      final a = _frame(first);
-      final b = _frame(second);
-      if (a == null || b == null || !_same(a, b)) break;
-      if (a.first == BatchRecord.tag || a.first == BatchRecord.wholeTag) {
-        final length = NodeReader(a, 1).uint();
-        if (first.at + length > ours.length ||
-            second.at + length > theirs.length ||
-            !_same(
-              Uint8List.sublistView(ours, first.at, first.at + length),
-              Uint8List.sublistView(theirs, second.at, second.at + length),
-            )) {
-          break;
-        }
-        first.at += length;
-        second.at += length;
-      }
-      shared = first.at;
-    }
-    return shared;
-  }
-}
-
-/// What [_Parted.moved] gives.
-final class _Moved {
-  /// The journal [theirs] keeps, and [journal], the new [epoch].
-  const _Moved({
-    required this.theirs,
-    required this.epoch,
-    required this.journal,
-  });
-
-  /// The bytes the path in conflict keeps.
-  final Uint8List theirs;
-
-  /// The id of the new epoch.
-  final String epoch;
-
-  /// The bytes of `.nodes/<epoch>.1.log`.
-  final Uint8List journal;
-}
-
-/// The body of the record [input] holds next, its frame taken off, or
-/// `null` for a frame cut short.
-Uint8List? _frame(NodeReader input) {
-  final start = input.at;
-  try {
-    final size = input.uint();
-    if (size <= 0 || size > input.bytes.length - input.at) {
-      input.at = start;
-      return null;
-    }
-    return input.take(size);
-  } on FormatException {
-    input.at = start;
-    return null;
-  }
-}
-
-/// Whether [a] and [b] hold the same bytes.
-bool _same(Uint8List a, Uint8List b) {
-  if (a.length != b.length) return false;
-  for (var index = 0; index < a.length; index++) {
-    if (a[index] != b[index]) return false;
-  }
-  return true;
-}
-
-/// Every record of the journal [bytes], the records of a batch included,
-/// each with where its frame starts, read with [tables]; stops at a tail
-/// cut short.
-Iterable<_Read> _records(
-  Uint8List bytes,
-  JournalTables tables,
-) sync* {
-  final input = NodeReader(bytes);
-  while (!input.isDone) {
-    final at = input.at;
-    final body = _frame(input);
-    if (body == null) return;
-    final record = JournalRecord.read(
-      NodeReader(body),
-      tables,
-      source: 'repair',
-    );
-    if (record is! BatchRecord) {
-      yield _Read(at, record);
-      continue;
-    }
-    final end = input.at + record.length;
-    if (end > bytes.length) return;
-    final batch = NodeReader(Uint8List.sublistView(bytes, input.at, end));
-    while (!batch.isDone) {
-      final held = _frame(batch);
-      if (held == null) break;
-      yield _Read(at, JournalRecord.read(NodeReader(held), tables, source: 'repair'));
-    }
-    input.at = end;
-  }
-}
-
-/// A record of a journal and where its frame starts.
-final class _Read {
-  /// The record [record], whose frame starts at [at].
-  const _Read(this.at, this.record);
-
-  /// Where the frame starts.
-  final int at;
-
-  /// The record.
-  final JournalRecord record;
-}
-
-/// Every stamp [op] holds: its own, and those of the nodes it names.
-Iterable<OdbStamp> _stampsOf(NodeOp op) sync* {
-  yield op.stamp;
-  switch (op) {
-    case NodeCreateOp(:final place, :final inner):
-      if (place != null) yield place.parent;
-      for (final held in inner) {
-        yield* _stampsOf(held);
-      }
-    case NodeSetOp(:final node):
-      yield node;
-    case NodePlaceOp(:final node, :final place):
-      yield node;
-      yield place.parent;
-    case NodeRemoveOp(:final node):
-      yield node;
-    case NodeRootOp(:final root):
-      if (root != null) yield root;
-  }
-}
-
-/// [op] with each of its stamps given by [moved].
-NodeOp _remapped(NodeOp op, OdbStamp Function(OdbStamp stamp) moved) {
-  NodePlace placeOf(NodePlace place) => NodePlace(moved(place.parent), place.field, place.key);
-  NodeCreateOp created(NodeCreateOp op) => NodeCreateOp(
-    moved(op.stamp),
-    switch (op.place) {
-      final place? => placeOf(place),
-      null => null,
-    },
-    op.values,
-    [for (final held in op.inner) created(held)],
-  );
-  return switch (op) {
-    NodeCreateOp() => created(op),
-    NodeSetOp(:final node, :final field, :final value) => NodeSetOp(
-      moved(op.stamp),
-      moved(node),
-      field,
-      value,
-    ),
-    NodePlaceOp(:final node, :final place) => NodePlaceOp(
-      moved(op.stamp),
-      moved(node),
-      placeOf(place),
-    ),
-    NodeRemoveOp(:final node) => NodeRemoveOp(moved(op.stamp), moved(node)),
-    NodeRootOp(:final root) => NodeRootOp(
-      moved(op.stamp),
-      root == null ? null : moved(root),
-    ),
-  };
 }

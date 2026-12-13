@@ -27,14 +27,7 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'package:meta/meta.dart';
-import 'package:path/path.dart' as p;
-
-import '../disk/file_watch.dart';
-import '../disk/write_lock.dart';
-import 'file_odb.dart';
-import 'folders_odb.dart';
-import 'odb_autosave.dart';
+part of 'odb_tree_root.dart';
 
 /// What one read of a whole tree saw of each of its files, which its write
 /// compares with the tree.
@@ -245,75 +238,6 @@ final class OdbSnapshot {
   );
 }
 
-/// The files and folders the content of a tree holds now, which the content
-/// gives to the snapshot it was read through at each save.
-final class OdbTreeWrite {
-  /// A write compared with [_snapshot].
-  OdbTreeWrite._(this._snapshot);
-
-  /// The snapshot of the read.
-  final OdbSnapshot _snapshot;
-
-  /// Each file and the model it holds now, `null` for a file removed.
-  final _files = <_FileWrite<Object?>>[];
-
-  /// Each folder per key removed, by its part and its key.
-  final _folders = <_RemovedFolder>[];
-
-  /// The keys of each part now, which the snapshot keeps after the write.
-  final _keys = Map<Object, Set<String>>.identity();
-
-  /// Writes [model] into the file of [node], or removes it when [model] is
-  /// `null`; a file whose model did not change is left alone.
-  void file<T>(FileOdb<T> node, T model) => _files.add(_FileWrite(node, model));
-
-  /// Removes the folder [key] of [part], with every file in it.
-  void removed(FoldersOdb<Object?> part, String key) => _folders.add(_RemovedFolder(part, key));
-
-  /// The keys of [part] the read saw and those of [now], the keys the
-  /// content holds now, so that a key removed from the content is written
-  /// as removed.
-  Iterable<String> keys(Object part, Iterable<String> now) {
-    final current = now.toSet();
-    _keys[part] = current;
-    return {...?_snapshot._keys[part], ...current};
-  }
-}
-
-/// One file of a write and the model it holds now.
-final class _FileWrite<T> {
-  /// [node] holding [model].
-  _FileWrite(this.node, this.model);
-
-  /// The node of the file.
-  final FileOdb<T> node;
-
-  /// The model the file holds now, `null` for a file removed.
-  final T model;
-
-  /// Whether a save of [model] seals a value, which changes the file.
-  late final bool needsSeal = node.needsSeal(model);
-
-  /// The operations [prepare] made for [model], `null` before it ran or
-  /// when the model changes nothing.
-  FileChange<T>? _change;
-
-  /// Makes [model] call [onEdited] at each next change, once saved.
-  void own(void Function() onEdited) => node.own(model, onEdited);
-
-  /// Makes the operations that write [model], without writing them, so
-  /// that a model missing a required value throws before any file of the
-  /// write is touched.
-  ///
-  /// Throws what [FileOdb.prepare] throws.
-  void prepare() => _change = node.prepare(model, refuse: false);
-
-  /// Writes the operations [prepare] made, if any.
-  void apply() {
-    if (_change case final change?) node.apply(change);
-  }
-}
-
 /// What a read of a snapshot saw of one file: its stamp and the model it
 /// handed out, which a write compares with the file and the model it gets.
 final class _SeenFile {
@@ -330,19 +254,4 @@ final class _SeenFile {
   /// keeps for it, which a refresh of a live model moves with the changes
   /// of other writers it received, or [stamp] for a missing file.
   FileStamp stampOf(FileOdb<Object?> node) => model == null ? stamp : node.readStampOf(model);
-}
-
-/// A folder per key a write removes: the part that holds it and its key.
-final class _RemovedFolder {
-  /// The folder [key] of [part].
-  const _RemovedFolder(this.part, this.key);
-
-  /// The part of the folders per key.
-  final FoldersOdb<Object?> part;
-
-  /// The key of the folder removed.
-  final String key;
-
-  /// The path of the folder removed.
-  String get path => part.folderOf(key).path;
 }

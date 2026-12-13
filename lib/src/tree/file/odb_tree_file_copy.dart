@@ -29,39 +29,20 @@
 
 import 'package:meta/meta.dart';
 
-import '../crypto/odb_crypto.dart';
-import '../journal/store/node_store.dart';
+/// What `OdbTreeFile.fromFolder` copied from a folder into a section of a
+/// tree file.
+@immutable
+final class OdbTreeFileCopy {
+  /// A copy of [documents] documents, [keys] keys of the ring and the
+  /// [assets] the file did not hold yet.
+  const OdbTreeFileCopy({required this.documents, required this.keys, required this.assets});
 
-/// The ring of a tree kept in a tree file: one line per key of its section,
-/// which git merges as it merges every other line.
-///
-/// Two lines of one public key, the key brought back unstamped on one
-/// branch and stamped on another, read as the later one.
-@internal
-final class FileKeyRing implements OdbKeyRing {
-  /// The ring of the section of [store].
-  FileKeyRing(this.store);
+  /// How many documents the folder held, those of files removed included.
+  final int documents;
 
-  /// The store of the section.
-  final NodeStore store;
+  /// How many keys of the ring the folder held.
+  final int keys;
 
-  @override
-  String get lockPath => store.lockPath;
-
-  @override
-  List<OdbTreeKey> read() {
-    final byKey = <String, OdbTreeKey>{};
-    for (final text in store.keyTexts) {
-      final key = OdbTreeKey.read(text, name: 'a key of ${store.folder}');
-      final held = byKey[key.publicKey];
-      if (held == null || key.compareTo(held) > 0) byKey[key.publicKey] = key;
-    }
-    return [...byKey.values];
-  }
-
-  @override
-  void write(OdbTreeKey key) => store.addKey(key.text);
-
-  @override
-  void clear() => store.clearKeys();
+  /// The SHA-256 of each asset added to the file, sorted.
+  final List<String> assets;
 }

@@ -27,9 +27,9 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import '../crypto/odb_crypto.dart';
-import '../crypto/odb_seal.dart';
-import 'file_odb.dart';
+import '../../crypto/odb_crypto.dart';
+import '../../crypto/odb_seal.dart';
+import '../root/odb_tree_root.dart';
 
 /// The key operations of a tree that holds sealed fields, which the
 /// generated `rotateKey` and `resetKeys` of the root of the tree call.

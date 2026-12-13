@@ -31,9 +31,8 @@ import '../fields/collections/list_odb.dart';
 import '../fields/values/field_marks.dart';
 import '../fields/values/object_odb.dart';
 import '../fields/values/value_odb.dart';
-import '../tree/file_odb.dart';
-import '../tree/files_odb.dart';
-import '../tree/folders_odb.dart';
+import '../tree/facade/files_odb.dart';
+import '../tree/root/odb_tree_root.dart';
 
 /// Marks the root of a tree of a project's files: which file or folder
 /// holds which model. It is the only annotation of `opaldb`.

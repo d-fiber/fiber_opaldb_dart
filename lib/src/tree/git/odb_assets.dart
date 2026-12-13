@@ -26,54 +26,23 @@
 // Unauthorized copying or reproduction of this script, in whole or in part,
 // is a violation of applicable intellectual property laws and will result
 
-import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:path/path.dart' as p;
 
-import '../disk/durable_temporary.dart';
-import '../disk/git_folder.dart';
-import '../disk/write_lock.dart';
-import '../journal/assets/asset_history.dart';
-import '../journal/tree_file/tree_file.dart';
-import '../journal/tree_file/tree_file_place.dart';
-import '../media/asset_form.dart';
-import '../media/asset_preview.dart';
+import '../../disk/durable_temporary.dart';
+import '../../disk/git_folder.dart';
+import '../../disk/write_lock.dart';
+import '../../journal/assets/asset_history.dart';
+import '../../journal/tree_file/tree_file.dart';
+import '../../journal/tree_file/tree_file_place.dart';
+import '../../media/asset_form.dart';
+import '../../media/asset_preview.dart';
+import 'git_references.dart';
 import 'journal_snapshot.dart';
-
-/// Why [OdbAssets.sweep] removed nothing: git, which it needs to see what
-/// every branch names, could not read the repository, or an operation of
-/// git was under way.
-final class OdbSweepRefused implements Exception {
-  /// The refusal to sweep the tree in [folder], for [reason].
-  const OdbSweepRefused(this.folder, {required this.reason});
-
-  /// The folder of the tree.
-  final String folder;
-
-  /// What stopped the sweep, and what to do about it.
-  final String reason;
-
-  @override
-  String toString() => 'OdbSweepRefused: $reason Nothing was removed from $folder.';
-}
-
-/// What [OdbAssets.sweep] removed from `.assets`, or would remove.
-final class OdbAssetSweep {
-  /// A sweep that removed [removed] and kept [kept].
-  const OdbAssetSweep({required this.removed, required this.kept});
-
-  /// The SHA-256 of each file removed, or that a dry run would remove, in
-  /// order: no document names it on any branch, tag, stash or remote ref,
-  /// nor in the index or on the disk of any worktree.
-  final List<String> removed;
-
-  /// The SHA-256 of each file nothing names either, in order, which the
-  /// sweep kept: the last commit does not hold it yet, as for a save under
-  /// way, or, outside of git, it is not [OdbAssets.recentGrace] old.
-  final List<String> kept;
-}
+import 'odb_asset_sweep.dart';
+import 'odb_sweep_refused.dart';
+import 'tree_file_snapshot.dart';
 
 /// The files of `.assets` of a tree in a folder git shares, and the only
 /// way to remove those nothing names any more.
@@ -130,8 +99,8 @@ abstract final class OdbAssets {
     final gitFolder = gitFolderOf(folder);
     final referenced = gitFolder == null
         ? JournalSnapshot.onDisk(folder).referencedAssets()
-        : await _referencedInGit(folder, gitFolder);
-    final committed = gitFolder == null ? null : await _committedIn(folder);
+        : await GitReferences.referencedInFolder(folder, gitFolder);
+    final committed = gitFolder == null ? null : await GitReferences.committedIn(folder);
     final now = DateTime.now();
     final removed = <String>[];
     final kept = <String>[];
@@ -225,8 +194,8 @@ abstract final class OdbAssets {
     final gitFolder = gitFolderOf(folder);
     final referenced = gitFolder == null
         ? TreeFileSnapshot.onDisk(path).referencedAssets()
-        : await _referencedInGitFile(path, gitFolder);
-    final committed = gitFolder == null ? null : await _committedInFile(path);
+        : await GitReferences.referencedInTreeFile(path, gitFolder);
+    final committed = gitFolder == null ? null : await GitReferences.committedInTreeFile(path);
     final removed = <String>[];
     final kept = <String>[];
     for (final sha256 in held) {
@@ -249,195 +218,6 @@ abstract final class OdbAssets {
     });
     kept.sort();
     return OdbAssetSweep(removed: gone, kept: kept);
-  }
-
-  /// The SHA-256 a document of any section names in anything git holds for
-  /// the tree file at [path], [gitFolder] holding the state of git.
-  static Future<Set<String>> _referencedInGitFile(String path, String gitFolder) async {
-    final folder = p.dirname(path);
-    final name = p.basename(path);
-    final prefix = await _gitPrefix(folder);
-    _refuseUnderWay(folder, gitFolder);
-    final roots = await _rootsOf(folder);
-    final referenced = <String>{};
-    for (final worktree in await _worktrees(folder)) {
-      roots.add(worktree.head);
-      final file = p.join(worktree.path, prefix, name);
-      if (!File(file).existsSync()) continue;
-      referenced.addAll(TreeFileSnapshot.onDisk(file).referencedAssets());
-      final listed = await runGit(p.dirname(file), ['ls-files', '-s', '-z', '--', name]);
-      for (final line in listed.split('\u0000')) {
-        if (line.split('\t') case [final head, _]) {
-          if (head.split(' ') case [_, final blob, '0']) {
-            referenced.addAll(TreeFileSnapshot(await gitBlob(folder, blob)).referencedAssets());
-          }
-        }
-      }
-    }
-    final found = await gitObjects(folder, [
-      for (final root in {...roots}) '$root:$prefix$name',
-    ]);
-    final blobs = <String>{
-      for (final line in found)
-        if (line.split(' ') case [final id, 'blob', _]) id,
-    };
-    for (final blob in blobs) {
-      referenced.addAll(TreeFileSnapshot(await gitBlob(folder, blob)).referencedAssets());
-    }
-    return referenced;
-  }
-
-  /// The SHA-256 of each asset the last commit holds whole in the tree file
-  /// at [path], none before the first commit.
-  static Future<List<String>> _committedInFile(String path) async {
-    try {
-      final [found] = await gitObjects(p.dirname(path), ['HEAD:./${p.basename(path)}']);
-      if (found.split(' ') case [final blob, 'blob', _]) {
-        return treeFileAssets(await gitBlob(p.dirname(path), blob));
-      }
-      return const [];
-    } on ProcessException {
-      return const [];
-    }
-  }
-
-  /// The path of [folder] in its repository, ending with `/`, or empty at
-  /// its root.
-  ///
-  /// Throws an [OdbSweepRefused] when git cannot read the repository.
-  static Future<String> _gitPrefix(String folder) async {
-    try {
-      return (await runGit(folder, ['rev-parse', '--show-prefix'])).trim();
-    } on ProcessException catch (error) {
-      throw OdbSweepRefused(
-        folder,
-        reason:
-            'git could not read the repository of the tree (${error.message.trim()}): the sweep needs it to see '
-            'what every branch, tag, stash and remote ref names. Install git, or sweep where it runs.',
-      );
-    }
-  }
-
-  /// Throws an [OdbSweepRefused] while git has a merge, a rebase, a
-  /// cherry-pick, a revert or a bisect under way in [gitFolder].
-  static void _refuseUnderWay(String folder, String gitFolder) {
-    const underWay = [
-      'MERGE_HEAD',
-      'REBASE_HEAD',
-      'CHERRY_PICK_HEAD',
-      'REVERT_HEAD',
-      'BISECT_LOG',
-      'rebase-merge',
-      'rebase-apply',
-    ];
-    for (final name in underWay) {
-      if (FileSystemEntity.typeSync(p.join(gitFolder, name)) == FileSystemEntityType.notFound) continue;
-      throw OdbSweepRefused(
-        folder,
-        reason: 'git has an operation under way ($name): finish or abort it, then sweep again.',
-      );
-    }
-  }
-
-  /// `HEAD`, every ref and every stash of the repository holding [folder],
-  /// with the index and the files a stash keeps.
-  static Future<List<String>> _rootsOf(String folder) async => [
-    'HEAD',
-    ...const LineSplitter().convert(await runGit(folder, ['for-each-ref', '--format=%(objectname)'])),
-    for (final stash in await _stashes(folder)) ...[stash, '$stash^2', '$stash^3'],
-  ];
-
-  /// The SHA-256 a document names in anything git holds for the tree in
-  /// [folder], [gitFolder] holding the state of git.
-  static Future<Set<String>> _referencedInGit(String folder, String gitFolder) async {
-    final prefix = await _gitPrefix(folder);
-    _refuseUnderWay(folder, gitFolder);
-    final roots = await _rootsOf(folder);
-    final referenced = <String>{};
-    final worktrees = await _worktrees(folder);
-    for (final worktree in worktrees) {
-      roots.add(worktree.head);
-      final tree = p.join(worktree.path, prefix);
-      if (!Directory(tree).existsSync()) continue;
-      referenced
-        ..addAll(JournalSnapshot.onDisk(tree).referencedAssets())
-        ..addAll((await _indexed(tree)).referencedAssets());
-    }
-    final found = await gitObjects(folder, [
-      for (final root in {...roots}) '$root:$prefix.nodes',
-    ]);
-    final trees = <String>{
-      for (final line in found)
-        if (line.split(' ') case [final id, 'tree', _]) id,
-    };
-    final blobs = <String, Uint8List>{};
-    for (final tree in trees) {
-      final journals = <String, Uint8List>{};
-      for (final MapEntry(key: name, value: blob) in (await _blobsOf(folder, tree)).entries) {
-        journals[name] = blobs[blob] ??= await gitBlob(folder, blob);
-      }
-      referenced.addAll(JournalSnapshot(journals).referencedAssets());
-    }
-    return referenced;
-  }
-
-  /// Each stash of the repository holding [folder], the latest first; none
-  /// when it holds none.
-  static Future<List<String>> _stashes(String folder) async {
-    try {
-      return const LineSplitter().convert(await runGit(folder, ['reflog', 'show', '--format=%H', 'refs/stash', '--']));
-    } on ProcessException {
-      return const [];
-    }
-  }
-
-  /// Every worktree of the repository holding [folder], this one included.
-  static Future<List<_Worktree>> _worktrees(String folder) async {
-    final worktrees = <_Worktree>[];
-    String? path;
-    for (final line in const LineSplitter().convert(await runGit(folder, ['worktree', 'list', '--porcelain']))) {
-      if (line.startsWith('worktree ')) {
-        path = line.substring('worktree '.length);
-      } else if (line.startsWith('HEAD ') && path != null) {
-        worktrees.add(_Worktree(path, head: line.substring('HEAD '.length)));
-      }
-    }
-    return worktrees;
-  }
-
-  /// The journals the index of git holds for the tree in [folder].
-  static Future<JournalSnapshot> _indexed(String folder) async {
-    final listed = await runGit(folder, ['ls-files', '-s', '-z', '--', '.nodes/']);
-    final journals = <String, Uint8List>{};
-    for (final line in listed.split('\u0000')) {
-      if (line.split('\t') case [final head, final path]) {
-        if (head.split(' ') case [_, final blob, '0']) {
-          journals[p.posix.basename(path)] = await gitBlob(folder, blob);
-        }
-      }
-    }
-    return JournalSnapshot(journals);
-  }
-
-  /// The blob of each journal the tree [tree], a `.nodes` folder of a
-  /// commit, holds, by its name.
-  static Future<Map<String, String>> _blobsOf(String folder, String tree) async {
-    final listed = await runGit(folder, ['ls-tree', '--full-tree', '-z', tree]);
-    return {
-      for (final line in listed.split('\u0000'))
-        if (line.split('\t') case [final head, final name])
-          if (head.split(' ') case [_, 'blob', final blob]) name: blob,
-    };
-  }
-
-  /// The name of each file of `.assets` the last commit holds, none
-  /// before the first commit.
-  static Future<Set<String>> _committedIn(String folder) async {
-    try {
-      return {for (final path in (await gitBlobsAt(folder, 'HEAD', '.assets')).keys) p.basename(path)};
-    } on ProcessException {
-      return const {};
-    }
   }
 
   /// Removes the copies of the file [sha256] each writer keeps in
@@ -475,16 +255,4 @@ abstract final class OdbAssets {
     '^[0-9a-f]{64}(${[for (final form in AssetForm.values)
       if (form.suffix.isNotEmpty) RegExp.escape(form.suffix)].join('|')})?\$',
   );
-}
-
-/// A worktree of a repository: its folder and the commit it is on.
-final class _Worktree {
-  /// The worktree in [path], on [head].
-  const _Worktree(this.path, {required this.head});
-
-  /// The folder of the worktree.
-  final String path;
-
-  /// The commit of its `HEAD`.
-  final String head;
 }
