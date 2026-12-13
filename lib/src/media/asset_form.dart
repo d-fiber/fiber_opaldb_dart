@@ -34,8 +34,9 @@ import 'package:ffi/ffi.dart';
 import 'package:meta/meta.dart';
 import 'package:path/path.dart' as p;
 
-import '../disk/durable_temporary.dart';
+import '../identity/hex_text.dart';
 import 'file_digest.dart';
+import 'media_call.dart';
 import 'media_limits.dart';
 import 'native.dart';
 
@@ -143,13 +144,13 @@ final class StoredAsset {
       final sha256 = arena<Uint8>(32);
       final size = arena<Uint64>();
       final code = opaldbUnpackedDigest(
-        _path(file.path, arena),
+        nativePath(file.path, arena),
         form.code,
         sha256,
         size,
       );
-      if (code != 0) _fail('unpack', code);
-      return FileDigest(_hex(sha256.asTypedList(32)), size.value);
+      if (code != 0) failMedia('unpack', code);
+      return FileDigest(hexOf(sha256.asTypedList(32)), size.value);
     });
   }
 
@@ -166,203 +167,12 @@ final class StoredAsset {
     }
     using((arena) {
       final code = opaldbUnpack(
-        _path(file.path, arena),
+        nativePath(file.path, arena),
         form.code,
-        _path(target.path, arena),
+        nativePath(target.path, arena),
         size ?? -1,
       );
-      if (code != 0) _fail('unpack', code);
+      if (code != 0) failMedia('unpack', code);
     });
   }
 }
-
-/// Keeps the plain file of [sha256] in [folder] in its lightest form, the
-/// plain file removed once the form is written, and gives that form;
-/// [AssetForm.raw] leaves it as it is.
-///
-/// A PNG is tried as lossless WebP first, which only a canonical one
-/// takes (`writeCanonicalPng`), then every file as Lepton for a JPEG or
-/// zstd. Each form is checked by unpacking it before it is kept. A file
-/// already kept in a form, or gone, is left alone.
-///
-/// Throws a [FileSystemException] for a file that does not read or a form
-/// that does not write.
-@internal
-AssetForm packAsset(String folder, String sha256) {
-  final raw = File(p.join(folder, sha256));
-  if (!raw.existsSync()) return AssetForm.raw;
-  return using((arena) {
-    final rawPath = _path(raw.path, arena);
-    var code = 0;
-    if (_isPng(raw)) {
-      code = opaldbPackPng(
-        rawPath,
-        _path('${raw.path}${AssetForm.webpPng.suffix}', arena),
-      );
-    }
-    if (code == 0) {
-      final packed = DurableTemporary.beside('${raw.path}.packed');
-      code = opaldbPack(rawPath, _path(packed.path, arena));
-      if (code > 0) {
-        packed.renameSync('${raw.path}${AssetForm.ofCode(code)!.suffix}');
-      } else if (packed.existsSync()) {
-        packed.deleteSync();
-      }
-    }
-    if (code < 0) _fail('pack', code);
-    final form = AssetForm.ofCode(code) ?? AssetForm.raw;
-    if (form != AssetForm.raw) raw.deleteSync();
-    return form;
-  });
-}
-
-/// The largest side of a preview, in pixels: the size below which a
-/// design tool keeps only one version of a picture.
-@internal
-const previewSide = 512;
-
-/// The file of the preview of the file [sha256] in [folder], made here
-/// from the bytes of the file, which may not exist: a file that is no
-/// picture has none, and a picture gets one in the background once saved
-/// or pulled.
-@internal
-File previewFile(String folder, String sha256) => File(p.join(folder, '$sha256.preview'));
-
-/// Whether [file] is a preview the media library would have made: a WebP
-/// that decodes, at most [previewSide] pixels on each side.
-///
-/// Throws a [FileSystemException] for a file that does not read.
-@internal
-bool isPreview(File file) => using((arena) {
-  final code = opaldbCheckPreview(_path(file.path, arena), previewSide);
-  if (code < 0) _fail('check the preview', code, file.path);
-  return code == 1;
-});
-
-/// Writes the preview of the picture of [sha256] in [folder], at most
-/// [previewSide] pixels on its longer side, unless it has one already, and
-/// says whether one is there now; a file that is no picture, or gone, gets
-/// none.
-///
-/// A file kept in a packed form is unpacked into a folder of its own in the
-/// temporary folder of the system for the time of it, so that two trees
-/// of one process that preview the same file never write the same plain
-/// file.
-///
-/// Throws a [FileSystemException] for a file that does not read.
-@internal
-bool previewAsset(String folder, String sha256) {
-  final target = previewFile(folder, sha256);
-  if (target.existsSync()) return true;
-  final stored = StoredAsset.find(folder, sha256);
-  if (stored == null) return false;
-  final scratch = stored.form == AssetForm.raw ? null : Directory.systemTemp.createTempSync('opaldb-preview');
-  final plain = scratch == null ? stored.file : File(p.join(scratch.path, sha256));
-  try {
-    if (stored.form != AssetForm.raw) stored.unpackTo(plain);
-    final made = using((arena) {
-      final code = opaldbPreview(
-        _path(plain.path, arena),
-        _path(target.path, arena),
-        previewSide,
-      );
-      if (code < 0) _fail('make the preview of', code, stored.file.path);
-      return code == 1;
-    });
-    return made;
-  } finally {
-    scratch?.deleteSync(recursive: true);
-  }
-}
-
-/// Makes [target] hold the bytes of [source]: a hard link, which costs no
-/// space and keeps them as long as either name stays, or a copy where the
-/// system refuses a link; [target] is whole once it is there.
-///
-/// Throws a [FileSystemException] for a file that does not read.
-@internal
-void linkOrCopy(File source, File target) {
-  final linked = using(
-    (arena) => opaldbLink(_path(source.path, arena), _path(target.path, arena)) == 1,
-  );
-  if (linked) return;
-  final partial = DurableTemporary.beside(target.path);
-  try {
-    FileDigest.copy(source, partial);
-    partial.renameSync(target.path);
-  } on FileSystemException {
-    if (partial.existsSync()) partial.deleteSync();
-    rethrow;
-  }
-}
-
-/// Writes into [target] the canonical PNG of [source], the same pixels and
-/// the same chunks of colour and text in the one encoding lossless WebP
-/// gives back byte for byte, and gives its digest; gives `null` without
-/// writing for a file that is no PNG, or a PNG with no canonical form, an
-/// animated one or one of 16 bits per sample.
-///
-/// Throws a [FileSystemException] for a file that does not read.
-@internal
-FileDigest? writeCanonicalPng(File source, File target) {
-  if (!_isPng(source)) return null;
-  return using((arena) {
-    final sha256 = arena<Uint8>(32);
-    final size = arena<Uint64>();
-    final code = opaldbCanonicalPng(
-      _path(source.path, arena),
-      _path(target.path, arena),
-      sha256,
-      size,
-    );
-    if (code < 0) _fail('make a canonical PNG of', code, source.path);
-    if (code == 0) return null;
-    return FileDigest(_hex(sha256.asTypedList(32)), size.value);
-  });
-}
-
-/// The eight bytes every PNG starts with.
-const _pngSignature = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
-
-/// Whether [file] starts as a PNG.
-bool _isPng(File file) {
-  final opened = file.openSync();
-  try {
-    final head = opened.readSync(_pngSignature.length);
-    if (head.length != _pngSignature.length) return false;
-    for (var i = 0; i < head.length; i++) {
-      if (head[i] != _pngSignature[i]) return false;
-    }
-    return true;
-  } finally {
-    opened.closeSync();
-  }
-}
-
-/// [path] as a text ending in a zero byte, freed with [arena].
-Pointer<Char> _path(String path, Arena arena) => path.toNativeUtf8(allocator: arena).cast();
-
-/// [bytes] in lowercase hexadecimal.
-String _hex(List<int> bytes) => [
-  for (final byte in bytes) byte.toRadixString(16).padLeft(2, '0'),
-].join();
-
-/// Throws the [FileSystemException] of a native [action] that failed with
-/// [code], on [path] when it names one: an [OdbMediaLimitException] for a
-/// form or a picture past the [OdbMediaLimits].
-Never _fail(String action, int code, [String? path]) {
-  if (code == _tooLarge) {
-    throw OdbMediaLimitException(
-      'The media library of opaldb refused to $action a file past the media '
-      'limits: raise them with OdbMediaLimits.apply.',
-      path,
-    );
-  }
-  throw FileSystemException(
-    'The media library of opaldb could not $action a file (code $code).',
-    path,
-  );
-}
-
-/// The code of a form or a picture past the media limits.
-const _tooLarge = -7;

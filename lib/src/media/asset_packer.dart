@@ -33,6 +33,8 @@ import 'dart:isolate';
 
 import 'package:meta/meta.dart';
 import 'asset_form.dart';
+import 'asset_packing.dart';
+import 'asset_preview.dart';
 
 /// Keeps the plain files of a folder of `.assets` in their lightest form,
 /// in the background, one at a time, and gives each picture its preview.

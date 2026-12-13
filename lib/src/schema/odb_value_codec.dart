@@ -27,9 +27,7 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import '../fields/values/odb_asset.dart';
 import '../xml/reading.dart';
-import 'odb_names.dart';
 
 /// How one value is written as text and read back: the text of an
 /// attribute, of a value element, of a key or of a list entry.
@@ -88,67 +86,6 @@ abstract base class OdbValueCodec<T extends Object> {
     String text,
     String place,
   ) => read(text, place);
-}
-
-/// A file a model holds, kept as one text in a node and written as the
-/// attributes of its element: `<cover name="cover.png" type="image/png"
-/// size="48213" sha256="9f86d0…"/>`.
-///
-/// ```dart
-/// const OdbAssetCodec().attributesOf(cover)!['size']; // '48213'
-/// ```
-final class OdbAssetCodec extends OdbValueCodec<OdbAsset> {
-  /// The codec of a file.
-  const OdbAssetCodec();
-
-  /// The attribute of the name of the file.
-  static const _name = 'name';
-
-  /// The attribute of the media type of the file, read as
-  /// [OdbAsset.defaultType] when it is absent.
-  static const _type = 'type';
-
-  /// The attribute of the number of bytes, in decimal.
-  static const _size = 'size';
-
-  /// The attribute of the SHA-256 of the bytes, in lowercase hexadecimal.
-  static const _sha256 = 'sha256';
-
-  @override
-  String format(OdbAsset value) => value.text;
-
-  @override
-  OdbAsset parse(String text) => OdbAsset.parse(text);
-
-  @override
-  Map<String, String> attributesOf(OdbAsset value) => {
-    _name: value.name,
-    _type: value.type,
-    _size: '${value.size}',
-    _sha256: value.sha256,
-  };
-
-  @override
-  OdbAsset readElement(
-    String? Function(String name) attribute,
-    String text,
-    String place,
-  ) {
-    final name = attribute(_name);
-    final size = int.tryParse(attribute(_size) ?? '');
-    final sha256 = attribute(_sha256);
-    if (name == null || size == null || size < 0 || sha256 == null || !OdbAsset.isSha256(sha256)) {
-      throw OdbReadError(
-        '$place holds no file: it needs a name, a size and a sha256.',
-      );
-    }
-    return OdbAsset(
-      sha256: sha256,
-      size: size,
-      name: name,
-      type: attribute(_type) ?? OdbAsset.defaultType,
-    );
-  }
 }
 
 /// A text, which is its own value.
@@ -245,56 +182,4 @@ final class OdbUriCodec extends OdbValueCodec<Uri> {
 
   @override
   Uri parse(String text) => Uri.parse(text);
-}
-
-/// A value of the enum whose [values] it is given, written by its name, or
-/// by the texts its [names] give.
-///
-/// The journals keep a value under its first text, the oldest of
-/// [OdbEnumNames.renamedFrom] that names it, so that older programs read
-/// it; XML writes it under its text now, [OdbEnumNames.named] or its name.
-/// A read takes either, and every earlier text.
-///
-/// ```dart
-/// const OdbEnumCodec(Shade.values).format(Shade.dark); // 'dark'
-/// const OdbEnumCodec(Shade.values, names: Shade.names).parse('grey');
-/// ```
-final class OdbEnumCodec<E extends Enum> extends OdbValueCodec<E> {
-  /// The codec of the enum of [values], whose texts [names] gives.
-  const OdbEnumCodec(this.values, {this.names});
-
-  /// Every value of the enum, in declaration order.
-  final List<E> values;
-
-  /// The texts of the values that are not their names, and the value of a
-  /// text no value holds, or `null` for an enum written by its names.
-  final OdbEnumNames<E>? names;
-
-  @override
-  String format(E value) {
-    String? first;
-    for (final MapEntry(key: text, value: named) in names?.renamedFrom.entries ?? const <MapEntry<String, Never>>[]) {
-      if (named == value) first = text;
-    }
-    return first ?? formatXml(value);
-  }
-
-  @override
-  String formatXml(E value) => names?.named[value] ?? value.name;
-
-  @override
-  E parse(String text) {
-    for (final value in values) {
-      if (formatXml(value) == text) return value;
-    }
-    final names = this.names;
-    if (names != null) {
-      if (names.renamedFrom[text] case final value?) return value;
-      if (names.unknown case final value?) return value;
-    }
-    throw FormatException(
-      'Expected one of ${values.map(formatXml).join(', ')}',
-      text,
-    );
-  }
 }

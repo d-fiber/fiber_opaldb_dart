@@ -29,6 +29,8 @@
 
 import 'package:meta/meta.dart';
 
+import 'field_state.dart';
+
 /// The state of a field whose value its file may keep sealed, a field marked
 /// `.sealed()`.
 ///
@@ -47,7 +49,7 @@ import 'package:meta/meta.dart';
 /// caller reads [isOpen] and [isSealed] at most. The field classes of
 /// `opaldb`, which live in libraries of their own, reach the value through
 /// [openValue], [clearValue] and [replaceWith], so the state itself stays
-/// private to this file and no field class can leave it half changed.
+/// private to this mixin and no field class can leave it half changed.
 ///
 /// ```dart
 /// final loan = await library.loans['ray'].get();
@@ -65,8 +67,8 @@ base mixin SealedValue<T extends Object> {
   /// this state only, two words beside the type of its value, thirty-two
   /// bytes where five fields of their own took sixty-four. The fields of a
   /// model share the two states of their model, changed and unchanged
-  /// ([_FieldState.plain]); a sealed field, rarer, holds one of its own.
-  _FieldState _state = _FieldState.changedAlone;
+  /// ([FieldState.plain]); a sealed field, rarer, holds one of its own.
+  FieldState _state = FieldState.changedAlone;
 
   /// Gives this field what its tree calls at each change from now on, set
   /// when the tree hands its model out.
@@ -77,12 +79,7 @@ base mixin SealedValue<T extends Object> {
   /// ```
   @internal
   // ignore: avoid_setters_without_getters
-  set onEdited(void Function()? onEdited) => _state = _FieldState.of(
-    isChanged: _state.isChanged,
-    onEdited: onEdited,
-    sealedText: _state.sealedText,
-    opened: _state.opened,
-  );
+  set onEdited(void Function()? onEdited) => _state = _state.withOnEdited(onEdited);
 
   /// The sealed text this field writes, or `null` when it holds no sealed
   /// text: a field never sealed, or one whose value was set since.
@@ -125,7 +122,7 @@ base mixin SealedValue<T extends Object> {
   @internal
   void keepSealed(String text) {
     _value = null;
-    _state = _FieldState.of(
+    _state = FieldState.of(
       isChanged: true,
       onEdited: _state.onEdited,
       sealedText: text.isEmpty ? null : text,
@@ -137,18 +134,13 @@ base mixin SealedValue<T extends Object> {
   @internal
   void openWith(T? value) {
     _value = value;
-    _state = _FieldState.of(
-      isChanged: _state.isChanged,
-      onEdited: _state.onEdited,
-      sealedText: _state.sealedText,
-      opened: true,
-    );
+    _state = _state.asOpened();
   }
 
   /// Keeps [text] as the sealed text of the value this field holds in the
   /// clear.
   @internal
-  void sealedAs(String text) => _state = _FieldState.of(
+  void sealedAs(String text) => _state = FieldState.of(
     isChanged: true,
     onEdited: _state.onEdited,
     sealedText: text,
@@ -166,7 +158,7 @@ base mixin SealedValue<T extends Object> {
   void replaceWith(T? value) {
     _value = value;
     final onEdited = _state.onEdited;
-    _state = _FieldState.plain(isChanged: true, onEdited: onEdited);
+    _state = FieldState.plain(isChanged: true, onEdited: onEdited);
     onEdited?.call();
   }
 
@@ -185,7 +177,7 @@ base mixin SealedValue<T extends Object> {
     final sealedText = source._state.sealedText;
     final opened = source._state.opened;
     _value = sealedText == null || opened ? value : null;
-    _state = _FieldState.of(
+    _state = FieldState.of(
       isChanged: false,
       onEdited: _state.onEdited,
       sealedText: sealedText,
@@ -204,7 +196,7 @@ base mixin SealedValue<T extends Object> {
   @internal
   void readAs(T? value, void Function()? onEdited) {
     _value = value;
-    _state = _FieldState.plain(isChanged: false, onEdited: onEdited);
+    _state = FieldState.plain(isChanged: false, onEdited: onEdited);
   }
 
   /// Makes this field hold [text], the sealed text its node holds,
@@ -213,7 +205,7 @@ base mixin SealedValue<T extends Object> {
   @internal
   void readSealed(String text, void Function()? onEdited) {
     _value = null;
-    _state = _FieldState.of(
+    _state = FieldState.of(
       isChanged: false,
       onEdited: onEdited,
       sealedText: text.isEmpty ? null : text,
@@ -223,100 +215,10 @@ base mixin SealedValue<T extends Object> {
 
   /// Notes that this field holds what its tree now keeps, after a save.
   @internal
-  void markSaved() => _state = _FieldState.of(
-    isChanged: false,
-    onEdited: _state.onEdited,
-    sealedText: _state.sealedText,
-    opened: _state.opened,
-  );
+  void markSaved() => _state = _state.withChanged(isChanged: false);
 
   /// The value in the clear, or `null` when there is none or the field is not
   /// open.
   @internal
   T? get clearValue => isOpen ? _value : null;
-}
-
-/// What a field holds beside its value: whether it changed, what it calls
-/// at a change, and its sealed text, unchangeable, so that fields in the
-/// same state share one.
-///
-/// ```dart
-/// final state = _FieldState.plain(isChanged: false, onEdited: save);
-/// identical(state, _FieldState.plain(isChanged: false, onEdited: save)); // true
-/// ```
-final class _FieldState {
-  /// The state of [isChanged] and [onEdited], with [sealedText], opened
-  /// when [opened].
-  const _FieldState._(
-    this.isChanged,
-    this.onEdited,
-    this.sealedText, {
-    required this.opened,
-  });
-
-  /// The state of a field that holds no sealed text, shared by every field
-  /// that calls [onEdited]: one changed and one not, kept by the function.
-  factory _FieldState.plain({
-    required bool isChanged,
-    required void Function()? onEdited,
-  }) {
-    if (onEdited == null) return isChanged ? changedAlone : unchangedAlone;
-    final pair = _plainOf[onEdited] ??= _PlainStates(onEdited);
-    return isChanged ? pair.changed : pair.unchanged;
-  }
-
-  /// The state of [isChanged] and [onEdited] with [sealedText], opened
-  /// when [opened]; one without a sealed text nor an opening is a shared
-  /// plain state ([_FieldState.plain]).
-  factory _FieldState.of({
-    required bool isChanged,
-    required void Function()? onEdited,
-    required String? sealedText,
-    required bool opened,
-  }) => sealedText == null && !opened
-      ? _FieldState.plain(isChanged: isChanged, onEdited: onEdited)
-      : _FieldState._(isChanged, onEdited, sealedText, opened: opened);
-
-  /// The state of a field built here, changed, that calls nothing.
-  static const changedAlone = _FieldState._(true, null, null, opened: false);
-
-  /// The state of a field unchanged that calls nothing.
-  static const unchangedAlone = _FieldState._(
-    false,
-    null,
-    null,
-    opened: false,
-  );
-
-  /// The two plain states of each function a field calls at a change.
-  static final _plainOf = Expando<_PlainStates>('states');
-
-  /// Whether the value or the sealed text changed since the field was
-  /// read from the document of its file, or since its last save.
-  final bool isChanged;
-
-  /// What a tree that handed the model out calls at each change the caller
-  /// makes, or `null` for a model the caller built.
-  final void Function()? onEdited;
-
-  /// The sealed text read from the file or given by the last seal, or
-  /// `null` when the value is in the clear only.
-  final String? sealedText;
-
-  /// Whether the value is the clear value of [sealedText].
-  final bool opened;
-}
-
-/// The two plain states of one function a field calls at a change.
-final class _PlainStates {
-  /// The states that call [onEdited].
-  _PlainStates(void Function() onEdited)
-    : changed = _FieldState._(true, onEdited, null, opened: false),
-      unchanged = _FieldState._(false, onEdited, null, opened: false);
-
-  /// The state of a field that changed.
-  final _FieldState changed;
-
-  /// The state of a field that did not.
-  final _FieldState unchanged;
 }

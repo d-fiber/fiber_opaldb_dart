@@ -36,6 +36,8 @@ import 'package:cryptography/cryptography.dart';
 import 'package:cryptography/dart.dart';
 import 'package:meta/meta.dart';
 
+import '../identity/hex_text.dart';
+
 /// A key pair of a tree: the public key seals a value, the private key opens
 /// it.
 ///
@@ -244,9 +246,7 @@ List<int>? _sharedKey(
 /// hexOfKey(OdbKeyPair.generate().publicKey); // 64 digits of 0-9 and a-f
 /// ```
 @internal
-String hexOfKey(String publicKey) => [
-  for (final byte in _key(publicKey, 'public key')) byte.toRadixString(16).padLeft(2, '0'),
-].join();
+String hexOfKey(String publicKey) => hexOf(_key(publicKey, 'public key'));
 
 /// The 32 bytes of the key [text], named [what] in the error.
 List<int> _key(String text, String what) {

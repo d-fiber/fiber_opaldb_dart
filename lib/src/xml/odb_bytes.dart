@@ -29,6 +29,8 @@
 
 import 'dart:typed_data';
 
+import 'xml_bytes.dart';
+
 /// The bytes of a file being written, UTF-8, in a buffer that grows.
 ///
 /// The engine writes a model straight to bytes, escaped as `package:xml`
@@ -83,47 +85,47 @@ final class OdbBytes {
   /// Writes a new line, then [level] indentations of two spaces.
   void newLine(int level) {
     _room(1 + level * _indent);
-    _bytes[length++] = _newLine;
+    _bytes[length++] = XmlBytes.newLine;
     for (var index = 0; index < level * _indent; index++) {
-      _bytes[length++] = _space;
+      _bytes[length++] = XmlBytes.space;
     }
   }
 
   /// Writes `<` and [name], the UTF-8 name of an element, which
   /// [closeStartTag] or [closeEmptyTag] ends.
   void startTag(Uint8List name) {
-    byte(_lessThan);
+    byte(XmlBytes.lessThan);
     bytes(name);
   }
 
   /// Writes `>`, which ends the start tag of an element that holds text or
   /// children.
-  void closeStartTag() => byte(_greaterThan);
+  void closeStartTag() => byte(XmlBytes.greaterThan);
 
   /// Writes `/>`, which ends the tag of an element that holds nothing.
   void closeEmptyTag() {
-    byte(_slash);
-    byte(_greaterThan);
+    byte(XmlBytes.slash);
+    byte(XmlBytes.greaterThan);
   }
 
   /// Writes the end tag `</name>` of the element whose UTF-8 name is
   /// [name].
   void endTag(Uint8List name) {
-    byte(_lessThan);
-    byte(_slash);
+    byte(XmlBytes.lessThan);
+    byte(XmlBytes.slash);
     bytes(name);
-    byte(_greaterThan);
+    byte(XmlBytes.greaterThan);
   }
 
   /// Writes the attribute whose UTF-8 name is [name], holding [value]
   /// escaped as [attribute] escapes it, after a space: ` name="value"`.
   void attributeNamed(List<int> name, String value) {
-    byte(_space);
+    byte(XmlBytes.space);
     bytes(name);
-    byte(_equals);
-    byte(_quote);
+    byte(XmlBytes.equals);
+    byte(XmlBytes.quote);
     attribute(value);
-    byte(_quote);
+    byte(XmlBytes.quote);
   }
 
   /// Writes [text] as the text of an element: `&` and `<` as entities,
@@ -136,17 +138,17 @@ final class OdbBytes {
     _room(text.length * _widest);
     for (var index = 0; index < text.length; index++) {
       final unit = text.codeUnitAt(index);
-      if (unit == _ampersand) {
+      if (unit == XmlBytes.ampersand) {
         _ascii('&amp;');
-      } else if (unit == _lessThan) {
+      } else if (unit == XmlBytes.lessThan) {
         _ascii('&lt;');
-      } else if (unit == _closingBracket &&
+      } else if (unit == XmlBytes.closingBracket &&
           index + 2 < text.length &&
-          text.codeUnitAt(index + 1) == _closingBracket &&
-          text.codeUnitAt(index + 2) == _greaterThan) {
+          text.codeUnitAt(index + 1) == XmlBytes.closingBracket &&
+          text.codeUnitAt(index + 2) == XmlBytes.greaterThan) {
         _ascii(']]&gt;');
         index += 2;
-      } else if (unit == _carriageReturn || _isDiscouraged(unit)) {
+      } else if (unit == XmlBytes.carriageReturn || XmlBytes.isDiscouraged(unit)) {
         _reference(unit);
       } else if (unit < 0x80) {
         _bytes[length++] = unit;
@@ -163,13 +165,16 @@ final class OdbBytes {
     _room(value.length * _widest);
     for (var index = 0; index < value.length; index++) {
       final unit = value.codeUnitAt(index);
-      if (unit == _quote) {
+      if (unit == XmlBytes.quote) {
         _ascii('&quot;');
-      } else if (unit == _ampersand) {
+      } else if (unit == XmlBytes.ampersand) {
         _ascii('&amp;');
-      } else if (unit == _lessThan) {
+      } else if (unit == XmlBytes.lessThan) {
         _ascii('&lt;');
-      } else if (unit == _tab || unit == _newLine || unit == _carriageReturn || _isDiscouraged(unit)) {
+      } else if (unit == XmlBytes.tab ||
+          unit == XmlBytes.newLine ||
+          unit == XmlBytes.carriageReturn ||
+          XmlBytes.isDiscouraged(unit)) {
         _reference(unit);
       } else if (unit < 0x80) {
         _bytes[length++] = unit;
@@ -248,39 +253,6 @@ final class OdbBytes {
   /// The number of spaces of one level of indentation.
   static const _indent = 2;
 
-  /// The byte of a tab.
-  static const _tab = 0x09;
-
-  /// The byte of a new line.
-  static const _newLine = 0x0A;
-
-  /// The byte of a carriage return.
-  static const _carriageReturn = 0x0D;
-
-  /// The byte of a space.
-  static const _space = 0x20;
-
-  /// The byte of `"`.
-  static const _quote = 0x22;
-
-  /// The byte of `&`.
-  static const _ampersand = 0x26;
-
-  /// The byte of `/`.
-  static const _slash = 0x2F;
-
-  /// The byte of `<`.
-  static const _lessThan = 0x3C;
-
-  /// The byte of `=`.
-  static const _equals = 0x3D;
-
-  /// The byte of `>`.
-  static const _greaterThan = 0x3E;
-
-  /// The byte of `]`, which `]]>` starts.
-  static const _closingBracket = 0x5D;
-
   /// Makes room for [more] bytes, doubling the buffer as often as needed.
   void _room(int more) {
     if (length + more <= _bytes.length) return;
@@ -290,15 +262,4 @@ final class OdbBytes {
     }
     _bytes = Uint8List(size)..setRange(0, length, _bytes);
   }
-
-  /// Whether [unit] is a character XML discourages, which `package:xml`
-  /// writes as a numeric reference: the controls but tab, new line and
-  /// carriage return, and 0x7F to 0x9F but 0x85.
-  static bool _isDiscouraged(int unit) =>
-      (unit >= 0x01 && unit <= 0x08) ||
-      unit == 0x0B ||
-      unit == 0x0C ||
-      (unit >= 0x0E && unit <= 0x1F) ||
-      (unit >= 0x7F && unit <= 0x84) ||
-      (unit >= 0x86 && unit <= 0x9F);
 }

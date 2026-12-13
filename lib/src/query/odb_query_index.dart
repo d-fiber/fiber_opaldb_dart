@@ -31,9 +31,10 @@ import 'package:meta/meta.dart';
 
 import '../disk/file_watch.dart';
 import '../journal/node_store.dart';
-import '../nodes/doc/node_doc.dart';
 import 'odb_condition.dart';
 import 'odb_path.dart';
+import 'query_row.dart';
+import 'sorted_keys.dart';
 
 /// The indexes of the queries of one part of a tree that holds a file per
 /// key: the values each query read from each file, by the key of the file
@@ -98,10 +99,10 @@ final class OdbQueryIndex<M extends Object> implements OdbRows<M> {
   var _resets = -1;
 
   /// What was read of the file of each key.
-  final _rows = <String, _Row>{};
+  final _rows = <String, QueryRow>{};
 
   /// The keys sorted by each value, by the [OdbPath.id] of the value.
-  final _sorted = <String, _Sorted>{};
+  final _sorted = <String, SortedKeys>{};
 
   /// Moves each time a row is dropped, added or read again, which tells a
   /// sorted index built before that it is stale.
@@ -165,7 +166,7 @@ final class OdbQueryIndex<M extends Object> implements OdbRows<M> {
       final doc = _store.doc(_docPathOf(key));
       final row = _rows[key];
       if (row != null && identical(row.doc, doc) && row.length == doc.length) continue;
-      _rows[key] = _Row(doc, length: doc.length);
+      _rows[key] = QueryRow(doc, length: doc.length);
       _version++;
     }
   }
@@ -204,25 +205,18 @@ final class OdbQueryIndex<M extends Object> implements OdbRows<M> {
     bool isFromExcluded = false,
     bool isToExcluded = false,
   }) {
-    final sorted = _sortedBy(path, compare: compare);
-    final values = sorted.values.cast<T>();
-    var start = 0;
-    if (from != null) {
-      start = _firstWhere(
-        values,
-        test: (value) => isFromExcluded ? compare(value, from) > 0 : compare(value, from) >= 0,
-      );
-    }
-    var end = values.length;
-    if (to != null) {
-      end = _firstWhere(values, test: (value) => isToExcluded ? compare(value, to) >= 0 : compare(value, to) > 0);
-    }
-    return start >= end ? const [] : sorted.keys.sublist(start, end);
+    return _sortedBy(path, compare: compare).keysBetween(
+      compare: compare,
+      from: from,
+      to: to,
+      isFromExcluded: isFromExcluded,
+      isToExcluded: isToExcluded,
+    );
   }
 
   /// The keys of the files that hold a value of [path], sorted by it with
   /// [compare], then by key, built again when a row changed since.
-  _Sorted _sortedBy<T extends Object>(OdbPath<M, T> path, {required int Function(T first, T second) compare}) {
+  SortedKeys _sortedBy<T extends Object>(OdbPath<M, T> path, {required int Function(T first, T second) compare}) {
     final held = _sorted[path.id];
     if (held != null && held.version == _version) return held;
     final keys =
@@ -233,7 +227,7 @@ final class OdbQueryIndex<M extends Object> implements OdbRows<M> {
           final order = compare(_rows[a]!.values[path.id]! as T, _rows[b]!.values[path.id]! as T);
           return order != 0 ? order : a.compareTo(b);
         });
-    final sorted = _Sorted(
+    final sorted = SortedKeys(
       version: _version,
       keys: keys,
       values: [for (final key in keys) _rows[key]!.values[path.id]!],
@@ -244,56 +238,8 @@ final class OdbQueryIndex<M extends Object> implements OdbRows<M> {
 
   /// The value of [path] in [row], the row of [key], read when the row
   /// does not hold it yet.
-  T? _valueIn<T extends Object>(_Row row, OdbPath<M, T> path, {required String key}) {
+  T? _valueIn<T extends Object>(QueryRow row, OdbPath<M, T> path, {required String key}) {
     if (!row.values.containsKey(path.id)) _fill(key, paths: [path]);
     return row.values[path.id] as T?;
   }
-
-  /// The first index of [values] whose value passes [test], or its length:
-  /// a binary search, [test] failing for a first part of [values] and
-  /// holding for the rest.
-  static int _firstWhere<T>(List<T> values, {required bool Function(T value) test}) {
-    var low = 0;
-    var high = values.length;
-    while (low < high) {
-      final middle = (low + high) >> 1;
-      if (test(values[middle])) {
-        high = middle;
-      } else {
-        low = middle + 1;
-      }
-    }
-    return low;
-  }
-}
-
-/// What was read of one file: its document and its length then, and the
-/// values read from it, by the [OdbPath.id] of each.
-final class _Row {
-  /// The row of [doc], which held [length] operations.
-  _Row(this.doc, {required this.length});
-
-  /// The document of the file.
-  final NodeDoc doc;
-
-  /// How many operations it held.
-  final int length;
-
-  /// The values read, `null` for a file without a value there.
-  final values = <String, Object?>{};
-}
-
-/// The keys of the files that hold a value, sorted by it.
-final class _Sorted {
-  /// The [keys] and their [values], in order, built at [version].
-  _Sorted({required this.version, required this.keys, required this.values});
-
-  /// The [OdbQueryIndex._version] it was built at.
-  final int version;
-
-  /// The keys, sorted by value, then by key.
-  final List<String> keys;
-
-  /// The value of each key.
-  final List<Object> values;
 }

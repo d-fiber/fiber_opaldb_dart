@@ -27,20 +27,19 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'dart:convert';
-import 'dart:io';
-import 'dart:math';
-
 import 'package:meta/meta.dart';
-import 'package:path/path.dart' as p;
-import 'package:xml/xml.dart';
 
 import '../disk/write_lock.dart';
-import '../fields/values/sealed_value.dart';
 import '../identity/odb_stamp.dart';
-import '../xml/xml_file_text.dart';
-import '../xml/xml_line_ends.dart';
+import 'odb_folder_ring.dart';
+import 'odb_key_ring.dart';
 import 'odb_seal.dart';
+import 'odb_tree_key.dart';
+
+export 'odb_folder_ring.dart';
+export 'odb_key_ring.dart';
+export 'odb_sealed_place.dart';
+export 'odb_tree_key.dart';
 
 /// The keys of a tree whose models hold fields marked `.sealed()`.
 ///
@@ -87,11 +86,11 @@ final class OdbCrypto {
 
   /// The name of the file that held the public key of a tree made before
   /// the ring, at the root of its folder.
-  static const keyFile = 'crypto.xml';
+  static const keyFile = OdbFolderRing.keyFile;
 
   /// The folder of the ring of a tree, one file per key, `<key>.xml` named
   /// by the 32 bytes of the key in hexadecimal.
-  static const keysFolder = '.opaldb/keys';
+  static const keysFolder = OdbFolderRing.keysFolder;
 
   /// The private key and the callback, shared by every tree the keys go to.
   final _KeyState _state;
@@ -262,153 +261,6 @@ final class OdbCrypto {
   void _write(OdbTreeKey key) => _ring!.write(key);
 }
 
-/// Where the public keys of a tree live: files of a folder, or lines of a
-/// tree file.
-///
-/// Every key is added on its own and none is ever changed, so that two
-/// clones that add a key each merge without a conflict.
-@internal
-abstract interface class OdbKeyRing {
-  /// The lock every change of the keys takes.
-  String get lockPath;
-
-  /// Every key of the ring, in no order.
-  ///
-  /// Throws a [FormatException] when a key holds no public key.
-  List<OdbTreeKey> read();
-
-  /// Adds [key] to the ring.
-  void write(OdbTreeKey key);
-
-  /// Removes every key of the ring.
-  void clear();
-}
-
-/// The ring of a tree kept in a folder: one file per key in
-/// `.opaldb/keys/`, and `crypto.xml` at the root for a tree made before the
-/// ring.
-@internal
-final class OdbFolderRing implements OdbKeyRing {
-  /// The ring of the tree in [folder].
-  OdbFolderRing(this.folder);
-
-  /// The folder of the tree.
-  final String folder;
-
-  /// The file that held the public key of a tree made before the ring.
-  File get _file => File(p.join(folder, OdbCrypto.keyFile));
-
-  /// The folder of the ring.
-  Directory get _keys => Directory(p.joinAll([folder, ...p.posix.split(OdbCrypto.keysFolder)]));
-
-  @override
-  String get lockPath => WriteLock.fileOf(folder, name: 'crypto');
-
-  @override
-  List<OdbTreeKey> read() => [
-    if (_file.existsSync()) OdbTreeKey.read(_file.readAsStringSync(), name: OdbCrypto.keyFile),
-    if (_keys.existsSync())
-      for (final entity in _keys.listSync())
-        if (entity is File && entity.path.endsWith('.xml') && !p.basename(entity.path).startsWith('.'))
-          OdbTreeKey.read(entity.readAsStringSync(), name: p.basename(entity.path)),
-  ];
-
-  @override
-  void write(OdbTreeKey key) => writeFileAtomically(File(p.join(_keys.path, key.fileName)), key.text);
-
-  @override
-  void clear() {
-    if (_file.existsSync()) _file.deleteSync();
-    if (_keys.existsSync()) _keys.deleteSync(recursive: true);
-  }
-}
-
-/// One public key of the ring of a tree, and the stamp of the rotation that
-/// added it: [OdbStamp.zero] for the first key of a tree, which every clone
-/// writes alike.
-///
-/// ```dart
-/// final key = OdbTreeKey.read(File('my.library/.opaldb/keys/1f...e0.xml').readAsStringSync(), name: '1f...e0.xml');
-/// key.publicKey; // 'Hq3...'
-/// ```
-@internal
-@immutable
-final class OdbTreeKey implements Comparable<OdbTreeKey> {
-  /// The key [publicKey], added at [stamp].
-  const OdbTreeKey(this.publicKey, this.stamp);
-
-  /// The key the text [text] of the file [name] holds.
-  ///
-  /// Throws a [FormatException] for a file that holds no public key, or a
-  /// stamp that does not read: a wall or a counter that is no number of 0
-  /// or more, or no writer.
-  factory OdbTreeKey.read(String text, {required String name}) {
-    final root = XmlDocument.parse(xmlLineEnds(text)).rootElement;
-    final key = root.getAttribute('publicKey');
-    if (key == null) throw FormatException('$name holds no publicKey attribute.');
-    final wall = root.getAttribute('wall');
-    if (wall == null) return OdbTreeKey(key, OdbStamp.zero);
-    final wallNumber = int.tryParse(wall);
-    final counter = int.tryParse(root.getAttribute('counter') ?? '');
-    final writer = root.getAttribute('writer');
-    if (wallNumber == null || wallNumber < 0 || counter == null || counter < 0 || writer == null) {
-      throw FormatException('$name holds a stamp that does not read.');
-    }
-    return OdbTreeKey(key, OdbStamp(wallNumber, counter, writer));
-  }
-
-  /// The public key, in base64url.
-  final String publicKey;
-
-  /// The stamp of the rotation that added it.
-  final OdbStamp stamp;
-
-  /// The name of its file in the ring: the 32 bytes of the key in
-  /// hexadecimal, which no file system folds as it folds the case of
-  /// base64url.
-  String get fileName => '${hexOfKey(publicKey)}.xml';
-
-  /// The text of its file, the same bytes on every clone that writes it.
-  String get text => xmlFileText(
-    XmlElement.tag(
-      'crypto',
-      attributes: [
-        XmlAttribute(const XmlName.qualified('publicKey'), publicKey),
-        if (stamp != OdbStamp.zero) ...[
-          XmlAttribute(const XmlName.qualified('wall'), '${stamp.wall}'),
-          XmlAttribute(const XmlName.qualified('counter'), '${stamp.counter}'),
-          XmlAttribute(const XmlName.qualified('writer'), stamp.replica),
-        ],
-      ],
-    ),
-  );
-
-  /// A stamp later than the one of every key of [keys], at [now] or later,
-  /// with a writer of its own drawn at random: a rotation made after another
-  /// one was pulled wins over it, and two made at once are ordered alike on
-  /// every clone.
-  static OdbStamp after(List<OdbTreeKey> keys, {required int now}) {
-    final latest = keys.fold(OdbStamp.zero, (latest, key) => key.stamp.isAfter(latest) ? key.stamp : latest);
-    final writer = base64Url.encode([for (var index = 0; index < 12; index++) _random.nextInt(256)]);
-    return now > latest.wall ? OdbStamp(now, 0, writer) : OdbStamp(latest.wall, latest.counter + 1, writer);
-  }
-
-  /// The source of the writers of [after].
-  static final _random = Random.secure();
-
-  @override
-  int compareTo(OdbTreeKey other) {
-    final byStamp = stamp.compareTo(other.stamp);
-    return byStamp != 0 ? byStamp : publicKey.compareTo(other.publicKey);
-  }
-
-  @override
-  bool operator ==(Object other) => other is OdbTreeKey && other.publicKey == publicKey && other.stamp == stamp;
-
-  @override
-  int get hashCode => Object.hash(publicKey, stamp);
-}
-
 /// The private key, which the copies of an [OdbCrypto] bound to the folders
 /// of one tree share.
 final class _KeyState {
@@ -421,36 +273,6 @@ final class _KeyState {
   /// The private key of a rotation under way, which opens the files the
   /// rotation wrote already, or `null`.
   String? rotating;
-}
-
-/// One sealed field of a model, as the code generated for the model gives it
-/// to the tree that reads and writes the file.
-///
-/// The tree opens the field from its sealed text by [open] and seals the
-/// text [clear] gives, at [binding], the place of the field in the file, so
-/// a sealed text moved to another place does not open.
-final class OdbSealedPlace {
-  /// The field [field] at [binding].
-  const OdbSealedPlace(
-    this.field,
-    this.binding, {
-    required this.clear,
-    required this.open,
-  });
-
-  /// The field that holds the sealed text.
-  final SealedValue<Object> field;
-
-  /// The place of the field from the root element of its file
-  /// (`loan/book`), the associated data of its seal.
-  final String binding;
-
-  /// The text of the field's value in the clear, or `null` when it holds no
-  /// value.
-  final String? Function() clear;
-
-  /// Gives the field the value of the clear text it is given.
-  final void Function(String clear) open;
 }
 
 /// The change of keys a rotation makes, which the operations of a tree on

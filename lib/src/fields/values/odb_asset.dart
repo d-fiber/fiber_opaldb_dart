@@ -35,9 +35,15 @@ import 'package:meta/meta.dart';
 import 'package:path/path.dart' as p;
 
 import '../../disk/durable_temporary.dart';
+import '../../identity/hex_text.dart';
 import '../../media/asset_fetch.dart';
 import '../../media/asset_form.dart';
+import '../../media/asset_preview.dart';
+import '../../media/asset_staging.dart';
+import '../../media/canonical_png.dart';
 import '../../media/file_digest.dart';
+import '../../media/png_signature.dart';
+import '../../media/stored_asset_reader.dart';
 
 /// A file a model holds: its name, its media type, its size and the
 /// SHA-256 of its bytes, which name it in the tree.
@@ -104,8 +110,8 @@ final class OdbAsset {
     required String name,
     String type = defaultType,
   }) {
-    if (_startsAsPng(bytes)) {
-      final source = File(p.join(_staging.path, '${_unique()}.source'))..writeAsBytesSync(bytes);
+    if (startsAsPng(bytes)) {
+      final source = AssetStaging.newFile('.source')..writeAsBytesSync(bytes);
       try {
         if (_canonical(source, name, type) case final asset?) return asset;
       } finally {
@@ -118,7 +124,7 @@ final class OdbAsset {
   /// The asset of [bytes] as they are, named [name], of the media type
   /// [type].
   OdbAsset._ofBytes(Uint8List bytes, this.name, this.type)
-    : sha256 = _hexOf(crypto.sha256.convert(bytes).bytes),
+    : sha256 = hexOf(crypto.sha256.convert(bytes).bytes),
       size = bytes.length,
       _bytes = bytes,
       _file = null,
@@ -181,37 +187,12 @@ final class OdbAsset {
   /// the media type [type], its bytes written once into the staging folder
   /// under its SHA-256; `null` for a file with no canonical form.
   static OdbAsset? _canonical(File source, String name, String type) {
-    final written = File(p.join(_staging.path, '${_unique()}.png'));
+    final written = AssetStaging.newFile('.png');
     final digest = writeCanonicalPng(source, written);
     if (digest == null) return null;
-    final kept = File(p.join(_staging.path, '${digest.sha256}.png'));
+    final kept = File(p.join(AssetStaging.folder.path, '${digest.sha256}.png'));
     written.renameSync(kept.path);
     return OdbAsset._ofFile(kept, name, type, digest.sha256, digest.size);
-  }
-
-  /// The folder the canonical forms of PNG files wait in until a save
-  /// copies them into a tree, in the temporary folder of the system,
-  /// which clears it.
-  static Directory get _staging =>
-      Directory(p.join(Directory.systemTemp.path, 'opaldb-staging'))..createSync(recursive: true);
-
-  /// A name no other file of the staging folder takes, from this process
-  /// and the time.
-  static String _unique() => '$pid-${DateTime.now().microsecondsSinceEpoch}-${_count++}';
-
-  /// The number of names [_unique] gave in this isolate.
-  static int _count = 0;
-
-  /// The eight bytes every PNG starts with.
-  static const _pngSignature = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
-
-  /// Whether [bytes] start as a PNG.
-  static bool _startsAsPng(Uint8List bytes) {
-    if (bytes.length < _pngSignature.length) return false;
-    for (var i = 0; i < _pngSignature.length; i++) {
-      if (bytes[i] != _pngSignature[i]) return false;
-    }
-    return true;
   }
 
   /// The media type of an asset made without one.
@@ -259,11 +240,6 @@ final class OdbAsset {
   /// ```
   @internal
   static bool isSha256(String text) => _hex.hasMatch(text);
-
-  /// [bytes] in lowercase hexadecimal.
-  static String _hexOf(List<int> bytes) => [
-    for (final byte in bytes) byte.toRadixString(16).padLeft(2, '0'),
-  ].join();
 
   /// Whether the bytes can be read here: this asset holds them, or its file,
   /// or the tree it was read from holds them already, which a tree whose
@@ -333,20 +309,7 @@ final class OdbAsset {
   Uint8List readBytes() {
     if (_bytes case final bytes?) return bytes;
     if (_file case final file?) return file.readAsBytesSync();
-    final stored = _stored;
-    if (stored.form == AssetForm.raw) {
-      try {
-        return stored.file.readAsBytesSync();
-      } on FileSystemException {
-        return _stored.file.readAsBytesSync();
-      }
-    }
-    final plain = _unpacked(stored);
-    try {
-      return plain.readAsBytesSync();
-    } finally {
-      plain.deleteSync();
-    }
+    return _reader.readBytes();
   }
 
   /// The bytes of the file as a stream of chunks, read as the listener
@@ -361,68 +324,12 @@ final class OdbAsset {
   /// ([isAvailable]).
   Stream<List<int>> openRead() {
     if (_bytes case final bytes?) return Stream.value(bytes);
-    if (_file case final file?) return _chunksOf(file.openSync());
-    final stored = _stored;
-    if (stored.form == AssetForm.raw) {
-      try {
-        return _chunksOf(stored.file.openSync());
-      } on FileSystemException {
-        return _openUnpacked(_stored);
-      }
-    }
-    return _openUnpacked(stored);
+    if (_file case final file?) return StoredAssetReader.chunksOf(file.openSync());
+    return _reader.openRead();
   }
 
-  /// The plain bytes [stored] stands for, as a stream, from a plain file
-  /// it is unpacked into, removed once the stream is done.
-  Stream<List<int>> _openUnpacked(StoredAsset stored) {
-    if (stored.form == AssetForm.raw) return _chunksOf(stored.file.openSync());
-    final plain = _unpacked(stored);
-    return _chunksOf(plain.openSync(), removing: plain);
-  }
-
-  /// The file of the tree this asset was read from, in whichever form it
-  /// is kept, found anew at each read since the packer may change it, and
-  /// noted as read now.
-  ///
-  /// Throws a [StateError] while the tree does not hold it yet.
-  StoredAsset get _stored {
-    final folder = _folder;
-    final stored = folder == null ? null : StoredAsset.find(folder, sha256);
-    if (stored == null) {
-      throw StateError(
-        'The bytes of $name ($sha256) are not in this tree yet: fetch them '
-        'first, or wait for the writer that saved them to sync them.',
-      );
-    }
-    return stored;
-  }
-
-  /// A plain file of the bytes [stored] stands for, in the temporary
-  /// folder of the system, which the caller removes.
-  File _unpacked(StoredAsset stored) {
-    final plain = File(p.join(_staging.path, '${_unique()}.plain'));
-    stored.unpackTo(plain, size: size);
-    return plain;
-  }
-
-  /// The chunks of the opened file [file], read as the listener takes
-  /// them, the file closed at the end and [removing] removed with it.
-  static Stream<List<int>> _chunksOf(
-    RandomAccessFile file, {
-    File? removing,
-  }) async* {
-    try {
-      while (true) {
-        final chunk = await file.read(FileDigest.chunkSize);
-        if (chunk.isEmpty) break;
-        yield chunk;
-      }
-    } finally {
-      await file.close();
-      if (removing != null && removing.existsSync()) removing.deleteSync();
-    }
-  }
+  /// The reader of the bytes of the tree this asset was read from.
+  StoredAssetReader get _reader => StoredAssetReader(folder: _folder, sha256: sha256, name: name, size: size);
 
   /// This asset as read from the tree whose assets live in [folder], which
   /// [readBytes] reads from.

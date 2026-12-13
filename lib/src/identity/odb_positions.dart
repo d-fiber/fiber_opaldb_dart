@@ -27,6 +27,9 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
+import 'position_chain.dart';
+import 'position_numbers.dart';
+
 /// The keys that order the entries of a list, each a text that sorts
 /// between its neighbours.
 ///
@@ -54,13 +57,10 @@
 /// ```
 abstract final class OdbPositions {
   /// The digits, in sorting order.
-  static const digits = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz';
+  static const digits = PositionNumbers.digits;
 
   /// The largest index of 64 bits, past which no count of keys is taken.
   static const _largestIndex = 0x7FFFFFFFFFFFFFFF;
-
-  /// The smallest whole number, below which a key only has fractions.
-  static final _smallest = 'A${'0' * 26}';
 
   /// A key strictly between [before] and [after], `null` meaning the start
   /// and the end of the list.
@@ -71,24 +71,24 @@ abstract final class OdbPositions {
     _checkNeighbours(before, after);
     if (before == null) {
       if (after == null) return 'a0';
-      final whole = _wholeOf(after);
+      final whole = PositionNumbers.wholeOf(after);
       final fraction = after.substring(whole.length);
-      if (whole == _smallest) return whole + _middle('', fraction);
+      if (whole == PositionNumbers.smallest) return whole + PositionNumbers.middle('', fraction);
       if (fraction.isNotEmpty) return whole;
-      return _previous(whole)!;
+      return PositionNumbers.previous(whole)!;
     }
-    final whole = _wholeOf(before);
+    final whole = PositionNumbers.wholeOf(before);
     final fraction = before.substring(whole.length);
     if (after == null) {
-      return _next(whole) ?? whole + _middle(fraction, null);
+      return PositionNumbers.next(whole) ?? whole + PositionNumbers.middle(fraction, null);
     }
-    final afterWhole = _wholeOf(after);
+    final afterWhole = PositionNumbers.wholeOf(after);
     if (whole == afterWhole) {
-      return whole + _middle(fraction, after.substring(afterWhole.length));
+      return whole + PositionNumbers.middle(fraction, after.substring(afterWhole.length));
     }
-    final next = _next(whole);
+    final next = PositionNumbers.next(whole);
     if (next != null && next.compareTo(after) < 0) return next;
-    return whole + _middle(fraction, null);
+    return whole + PositionNumbers.middle(fraction, null);
   }
 
   /// [count] keys in order strictly between [before] and [after], for the
@@ -135,13 +135,13 @@ abstract final class OdbPositions {
   ) {
     _checkNeighbours(before, after);
     if (count == 0) return [];
-    final tag = _tagOf(writer);
+    final tag = PositionChain.tagOf(writer);
     if (before != null) {
-      if (_chainOf(before, tag) case _Chain(:final stem, :final whole)) {
+      if (PositionChain.of(before, tag: tag) case PositionChain(:final stem, :final whole)) {
         final keys = <String>[];
         String? next = whole;
         for (var index = 0; index < count && next != null; index++) {
-          next = _next(next);
+          next = PositionNumbers.next(next);
           if (next != null) keys.add('$stem${next}V');
         }
         if (keys.length == count && (after == null || keys.last.compareTo(after) < 0)) {
@@ -150,14 +150,14 @@ abstract final class OdbPositions {
       }
     }
     if (after != null) {
-      if (_chainOf(after, tag) case _Chain(
+      if (PositionChain.of(after, tag: tag) case PositionChain(
         :final stem,
         :final whole,
       ) when before == null || !before.startsWith(stem)) {
         final keys = <String>[];
         String? previous = whole;
         for (var index = 0; index < count && previous != null; index++) {
-          previous = _previous(previous);
+          previous = PositionNumbers.previous(previous);
           if (previous != null) keys.add('$stem${previous}V');
         }
         if (keys.length == count && (before == null || before.compareTo(keys.last) < 0)) {
@@ -185,45 +185,6 @@ abstract final class OdbPositions {
     }
   }
 
-  /// The stem and the whole number of [key] when it is a key of a chain
-  /// whose tag is [tag], or `null`: a stem ending in [tag], a whole number
-  /// and a final `V`.
-  static _Chain? _chainOf(String key, String tag) {
-    if (!key.endsWith('V')) return null;
-    for (var start = key.length - 3; start >= tag.length + 2; start--) {
-      final length = _wholeLength(key.codeUnitAt(start));
-      if (length != key.length - 1 - start) continue;
-      if (key.substring(start - tag.length, start) != tag) continue;
-      return _Chain(
-        key.substring(0, start),
-        key.substring(start, key.length - 1),
-      );
-    }
-    return null;
-  }
-
-  /// Four digits drawn from [writer] by FNV-1a over its code units, the
-  /// same on every machine and in every version of Dart, unlike
-  /// `String.hashCode`.
-  static String _tagOf(String writer) {
-    var hash = 0x811c9dc5;
-    for (final unit in writer.codeUnits) {
-      hash = ((hash ^ unit) * 0x01000193) & 0xFFFFFFFF;
-    }
-    return _digitsOf(hash % 14776336, 4);
-  }
-
-  /// [value] written in [width] of [digits], zeros first.
-  static String _digitsOf(int value, int width) {
-    final out = List.filled(width, digits[0]);
-    var rest = value;
-    for (var at = width - 1; at >= 0; at--) {
-      out[at] = digits[rest % digits.length];
-      rest ~/= digits.length;
-    }
-    return out.join();
-  }
-
   /// [count] keys in order, for the entries of a list written at once:
   /// the whole numbers from `a0` up.
   ///
@@ -234,7 +195,7 @@ abstract final class OdbPositions {
     final keys = <String>[];
     String? last;
     for (var index = 0; index < count; index++) {
-      last = last == null ? 'a0' : _next(last)!;
+      last = last == null ? 'a0' : PositionNumbers.next(last)!;
       keys.add(last);
     }
     return keys;
@@ -280,110 +241,12 @@ abstract final class OdbPositions {
   /// by another program can hold any text.
   static bool isValid(String key) {
     if (key.isEmpty) return false;
-    final length = _wholeLength(key.codeUnitAt(0));
+    final length = PositionNumbers.wholeLength(key.codeUnitAt(0));
     if (length == null || key.length < length) return false;
     for (var index = 1; index < key.length; index++) {
       if (!digits.contains(key[index])) return false;
     }
     if (key.length > length && key.endsWith('0')) return false;
-    return key.substring(0, length) != _smallest || key.length > length;
+    return key.substring(0, length) != PositionNumbers.smallest || key.length > length;
   }
-
-  /// The number of characters of a whole number whose letter is [head],
-  /// the letter included, or `null` for no such letter.
-  static int? _wholeLength(int head) {
-    if (head >= 0x61 && head <= 0x7A) return head - 0x61 + 2;
-    if (head >= 0x41 && head <= 0x5A) return 0x5A - head + 2;
-    return null;
-  }
-
-  /// The whole number [key] starts with.
-  static String _wholeOf(String key) => key.substring(0, _wholeLength(key.codeUnitAt(0)));
-
-  /// The whole number after [whole], or `null` past the largest.
-  static String? _next(String whole) {
-    final head = whole[0];
-    final number = whole.substring(1).split('');
-    for (var index = number.length - 1; index >= 0; index--) {
-      final digit = digits.indexOf(number[index]) + 1;
-      if (digit < digits.length) {
-        number[index] = digits[digit];
-        return head + number.join();
-      }
-      number[index] = digits[0];
-    }
-    if (head == 'Z') return 'a0';
-    if (head == 'z') return null;
-    final longer = String.fromCharCode(head.codeUnitAt(0) + 1);
-    if (longer.compareTo('a') > 0) {
-      number.add(digits[0]);
-    } else {
-      number.removeLast();
-    }
-    return longer + number.join();
-  }
-
-  /// The whole number before [whole], or `null` below the smallest.
-  static String? _previous(String whole) {
-    final head = whole[0];
-    final number = whole.substring(1).split('');
-    for (var index = number.length - 1; index >= 0; index--) {
-      final digit = digits.indexOf(number[index]) - 1;
-      if (digit >= 0) {
-        number[index] = digits[digit];
-        return head + number.join();
-      }
-      number[index] = digits[digits.length - 1];
-    }
-    if (head == 'a') return 'Z${digits[digits.length - 1]}';
-    if (head == 'A') return null;
-    final longer = String.fromCharCode(head.codeUnitAt(0) - 1);
-    if (longer.compareTo('Z') < 0) {
-      number.add(digits[digits.length - 1]);
-    } else {
-      number.removeLast();
-    }
-    return longer + number.join();
-  }
-
-  /// The fraction between [low], `''` for none, and [high], `null` for
-  /// one, neither ending in `0`.
-  static String _middle(String low, String? high) {
-    if (high != null) {
-      var common = 0;
-      while (common < high.length && (common < low.length ? low[common] : '0') == high[common]) {
-        common++;
-      }
-      if (common > 0) {
-        return high.substring(0, common) +
-            _middle(
-              common < low.length ? low.substring(common) : '',
-              high.substring(common),
-            );
-      }
-    }
-    final lowDigit = low.isEmpty ? 0 : digits.indexOf(low[0]);
-    final highDigit = high == null ? digits.length : digits.indexOf(high[0]);
-    if (highDigit - lowDigit > 1) {
-      return digits[(lowDigit + highDigit + 1) >> 1];
-    }
-    if (high != null && high.length > 1) return high[0];
-    return digits[lowDigit] + _middle(low.isEmpty ? '' : low.substring(1), null);
-  }
-}
-
-/// A key of a chain of one writer cut in two, which [OdbPositions.run]
-/// carries on by counting [whole] up or down under the same [stem].
-///
-/// The key `a0V4xMba1V` cuts into the stem `a0V4xMb`, ending in the tag of
-/// its writer, and the whole number `a1`, the final `V` left out.
-final class _Chain {
-  /// The key cut into [stem] and [whole].
-  const _Chain(this.stem, this.whole);
-
-  /// The start of the key, up to and with the tag of its writer.
-  final String stem;
-
-  /// The whole number of the key, between [stem] and the final `V`.
-  final String whole;
 }

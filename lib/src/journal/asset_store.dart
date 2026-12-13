@@ -39,7 +39,9 @@ import '../identity/odb_stamp.dart';
 import '../media/asset_fetch.dart';
 import '../media/asset_form.dart';
 import '../media/asset_packer.dart';
+import '../media/asset_preview.dart';
 import '../media/file_digest.dart';
+import '../media/link_or_copy.dart';
 import 'asset_history.dart';
 import 'asset_sweep.dart';
 

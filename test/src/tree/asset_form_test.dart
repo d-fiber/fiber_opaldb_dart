@@ -35,6 +35,7 @@ import 'package:crypto/crypto.dart' as crypto;
 import 'package:image/image.dart' as img;
 import 'package:opaldb/opaldb.dart';
 import 'package:opaldb/src/media/asset_form.dart';
+import 'package:opaldb/src/media/asset_preview.dart';
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 

@@ -27,6 +27,7 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
+import 'column_order.dart';
 import 'odb_condition.dart';
 import 'odb_path.dart';
 
@@ -83,7 +84,7 @@ base class OdbSortedColumn<R extends Object, T extends Object> extends OdbColumn
 
   /// The order that is the other way round: the greatest value first, a
   /// file without a value still last.
-  OdbOrder<R> get descending => _DescendingOrder(this);
+  OdbOrder<R> get descending => DescendingOrder(path, compare: compare);
 
   @override
   OdbCondition<R> isEqualTo(T value) => _range(from: value, to: value, test: (held) => compare(held, value) == 0);
@@ -131,7 +132,7 @@ base class OdbSortedColumn<R extends Object, T extends Object> extends OdbColumn
   List<OdbPath<R, Object>> get paths => [path];
 
   @override
-  int compareIn(OdbRows<R> rows, {required String first, required String second}) => _compareValues(
+  int compareIn(OdbRows<R> rows, {required String first, required String second}) => compareMissingLast(
     rows.valueOf(path, key: first),
     second: rows.valueOf(path, key: second),
     compare: compare,
@@ -182,59 +183,6 @@ final class OdbBoolColumn<R extends Object> extends OdbSortedColumn<R, bool> {
 final class OdbEnumColumn<R extends Object, E extends Enum> extends OdbSortedColumn<R, E> {
   /// The value [path] leads to.
   OdbEnumColumn(super.path) : super(compare: _compareEnums);
-}
-
-/// A list of values, which a query asks whether it holds one.
-///
-/// ```dart
-/// library.books.where((book) => book.tags.contains('poetry'));
-/// ```
-final class OdbListColumn<R extends Object, E extends Object> {
-  /// The list [path] leads to.
-  OdbListColumn(this.path);
-
-  /// The way from the model of the file to the list.
-  final OdbPath<R, List<E>> path;
-
-  /// The files whose list holds [value].
-  OdbCondition<R> contains(E value) => OdbCondition.on(path, test: (held) => held != null && held.contains(value));
-
-  /// The files whose list holds one of [values] at least.
-  OdbCondition<R> containsAny(List<E> values) =>
-      OdbCondition.on(path, test: (held) => held != null && held.any(values.contains));
-
-  /// The files whose list holds no entry.
-  OdbCondition<R> get isEmpty => OdbCondition.on(path, test: (held) => held == null || held.isEmpty);
-
-  /// The files whose list holds an entry at least.
-  OdbCondition<R> get isNotEmpty => OdbCondition.on(path, test: (held) => held != null && held.isNotEmpty);
-}
-
-/// The descending order of a column.
-final class _DescendingOrder<R extends Object, T extends Object> implements OdbOrder<R> {
-  /// The order of [column] the other way round.
-  _DescendingOrder(this.column);
-
-  /// The column.
-  final OdbSortedColumn<R, T> column;
-
-  @override
-  List<OdbPath<R, Object>> get paths => [column.path];
-
-  @override
-  int compareIn(OdbRows<R> rows, {required String first, required String second}) => _compareValues(
-    rows.valueOf(column.path, key: first),
-    second: rows.valueOf(column.path, key: second),
-    compare: (a, b) => column.compare(b, a),
-  );
-}
-
-/// Compares [first] and [second] by [compare], a missing value after any
-/// other.
-int _compareValues<T extends Object>(T? first, {required T? second, required int Function(T first, T second) compare}) {
-  if (first == null) return second == null ? 0 : 1;
-  if (second == null) return -1;
-  return compare(first, second);
 }
 
 /// Compares two texts by their code units.

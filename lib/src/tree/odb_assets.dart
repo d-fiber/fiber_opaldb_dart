@@ -39,6 +39,7 @@ import '../journal/asset_history.dart';
 import '../journal/tree_file.dart';
 import '../journal/tree_file_place.dart';
 import '../media/asset_form.dart';
+import '../media/asset_preview.dart';
 import 'journal_snapshot.dart';
 
 /// Why [OdbAssets.sweep] removed nothing: git, which it needs to see what

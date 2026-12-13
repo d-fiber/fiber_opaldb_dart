@@ -29,6 +29,10 @@
 
 import 'package:meta/meta.dart';
 
+import 'entries_with_origins.dart';
+import 'list_pieces.dart';
+import 'list_pieces_iterator.dart';
+
 /// A field of a model that holds a list of values or models, changed in
 /// place.
 ///
@@ -63,30 +67,15 @@ import 'package:meta/meta.dart';
 final class ListOdb<E> extends Iterable<E> {
   /// A list that holds [entries], none by default.
   ListOdb([Iterable<E> entries = const []]) {
-    _addPiece(_addedHere, [...entries]);
+    _pieces.addAdded([...entries]);
   }
 
   /// The origin of a piece, or of an entry, added here rather than read
   /// from [_source], which [pieceStart] and [originAt] give too.
-  static const _addedHere = -1;
+  static const _addedHere = ListPieces.addedHere;
 
-  /// The origin, in [_source], of the first entry of each piece, or
-  /// [_addedHere] for a piece of entries added here.
-  final _pieceStarts = <int>[];
-
-  /// The number of entries of each piece.
-  final _pieceLengths = <int>[];
-
-  /// The entries of each piece added here, `null` for a piece taken from
-  /// [_source].
-  final _pieceEntries = <List<E>?>[];
-
-  /// The number of entries.
-  int _length = 0;
-
-  /// The offset of the first entry of each piece, rebuilt after a change,
-  /// or `null` until a lookup needs it.
-  List<int>? _pieceOffsets;
+  /// The entries, in pieces taken from [_source] and pieces added here.
+  final _pieces = ListPieces<E>();
 
   /// The entries of the document this list reads, in the order its view
   /// first read them, or `null` for a list built here: an object of the
@@ -132,10 +121,10 @@ final class ListOdb<E> extends Iterable<E> {
   }
 
   @override
-  Iterator<E> get iterator => _ListOdbIterator(this);
+  Iterator<E> get iterator => ListPiecesIterator(_pieces, take: _taken);
 
   @override
-  int get length => _length;
+  int get length => _pieces.length;
 
   @override
   bool get isEmpty => length == 0;
@@ -150,25 +139,25 @@ final class ListOdb<E> extends Iterable<E> {
   ///
   /// Throws a [RangeError] when [index] is outside the list.
   E operator [](int index) {
-    RangeError.checkValidIndex(index, this, 'index', _length);
-    final piece = _pieceOf(index);
-    final offset = index - _pieceOffsets![piece];
-    final added = _pieceEntries[piece];
+    RangeError.checkValidIndex(index, this, 'index', length);
+    final piece = _pieces.pieceOf(index);
+    final offset = _pieces.offsetIn(piece, index: index);
+    final added = _pieces.entriesOf(piece);
     if (added != null) return added[offset];
-    return _taken(_pieceStarts[piece] + offset);
+    return _taken(_pieces.startOf(piece) + offset);
   }
 
   /// The index of the first [entry] from [start], or -1 when it is not
   /// there; a model is found by identity, since it has no equality.
   int indexOf(E entry, [int start = 0]) {
     var offset = 0;
-    for (var piece = 0; piece < _pieceStarts.length; piece++) {
-      final length = _pieceLengths[piece];
-      final added = _pieceEntries[piece];
+    for (var piece = 0; piece < _pieces.count; piece++) {
+      final length = _pieces.lengthOf(piece);
+      final added = _pieces.entriesOf(piece);
       for (var at = 0; at < length; at++) {
         final index = offset + at;
         if (index < start) continue;
-        final candidate = added == null ? _reached[_pieceStarts[piece] + at] : added[at];
+        final candidate = added == null ? _reached[_pieces.startOf(piece) + at] : added[at];
         if (candidate == entry) return index;
       }
       offset += length;
@@ -179,7 +168,7 @@ final class ListOdb<E> extends Iterable<E> {
   /// Adds [model] at the end.
   void addModel(E model) {
     _changed();
-    _append(model);
+    _pieces.append(model);
   }
 
   /// Adds every one of [models] at the end, in their order.
@@ -193,24 +182,21 @@ final class ListOdb<E> extends Iterable<E> {
   ///
   /// Throws a [RangeError] when [index] is outside `0..length`.
   void insertModel(int index, E model) {
-    RangeError.checkValueInInterval(index, 0, _length, 'index');
-    if (index == _length) {
+    RangeError.checkValueInInterval(index, 0, length, 'index');
+    if (index == length) {
       addModel(model);
       return;
     }
     _changed();
-    final piece = _pieceOf(index);
-    final offset = index - _pieceOffsets![piece];
-    final added = _pieceEntries[piece];
-    if (added != null) {
-      added.insert(offset, model);
-      _pieceLengths[piece]++;
-      _length++;
-      _pieceOffsets = null;
+    final piece = _pieces.pieceOf(index);
+    final offset = _pieces.offsetIn(piece, index: index);
+    if (_pieces.entriesOf(piece) != null) {
+      _pieces.insertInto(piece, offset: offset, entry: model);
       return;
     }
-    _splitAt(piece, offset);
-    _insertPiece(offset == 0 ? piece : piece + 1, _addedHere, [model]);
+    _pieces
+      ..splitAt(piece, offset: offset)
+      ..insertAdded([model], at: offset == 0 ? piece : piece + 1);
   }
 
   /// Replaces every entry of this list by [models].
@@ -231,25 +217,16 @@ final class ListOdb<E> extends Iterable<E> {
   E removeAt(int index) {
     final entry = this[index];
     _changed();
-    final piece = _pieceOf(index);
-    final offset = index - _pieceOffsets![piece];
-    final added = _pieceEntries[piece];
-    if (added != null) {
-      added.removeAt(offset);
-      _pieceLengths[piece]--;
-      _length--;
-      _pieceOffsets = null;
-      if (_pieceLengths[piece] == 0) _removePiece(piece);
+    final piece = _pieces.pieceOf(index);
+    final offset = _pieces.offsetIn(piece, index: index);
+    if (_pieces.entriesOf(piece) != null) {
+      _pieces.removeFrom(piece, offset: offset);
       return entry;
     }
-    _reached.remove(_pieceStarts[piece] + offset);
-    _splitAt(piece, offset);
-    final at = offset == 0 ? piece : piece + 1;
-    _pieceStarts[at]++;
-    _pieceLengths[at]--;
-    _length--;
-    _pieceOffsets = null;
-    if (_pieceLengths[at] == 0) _removePiece(at);
+    _reached.remove(_pieces.startOf(piece) + offset);
+    _pieces
+      ..splitAt(piece, offset: offset)
+      ..removeFirstTaken(offset == 0 ? piece : piece + 1);
     return entry;
   }
 
@@ -257,8 +234,8 @@ final class ListOdb<E> extends Iterable<E> {
   ///
   /// Throws a [StateError] when the list is empty.
   E removeLast() {
-    if (_length == 0) throw StateError('No element');
-    return removeAt(_length - 1);
+    if (length == 0) throw StateError('No element');
+    return removeAt(length - 1);
   }
 
   /// Removes every entry [test] accepts.
@@ -271,7 +248,7 @@ final class ListOdb<E> extends Iterable<E> {
   void clear() {
     _changed();
     _reached.clear();
-    _clearPieces();
+    _pieces.clear();
   }
 
   /// Sorts the entries by [compare], or by their natural order without it.
@@ -297,8 +274,9 @@ final class ListOdb<E> extends Iterable<E> {
     _source = null;
     _take = null;
     _reached.clear();
-    _clearPieces();
-    _addPiece(_addedHere, entries);
+    _pieces
+      ..clear()
+      ..addAdded(entries);
   }
 
   /// Makes this list read the [length] entries of [source], the entries a
@@ -317,10 +295,10 @@ final class ListOdb<E> extends Iterable<E> {
     required E Function(int origin) take,
   }) {
     _reached.clear();
-    _clearPieces();
+    _pieces.clear();
     _source = source;
     _take = take;
-    if (length > 0) _addPiece(0, null, length);
+    if (length > 0) _pieces.addTaken(start: 0, length: length);
     _isChanged = false;
   }
 
@@ -331,8 +309,9 @@ final class ListOdb<E> extends Iterable<E> {
   @internal
   void readAll(List<E> entries) {
     _reached.clear();
-    _clearPieces();
-    _addPiece(_addedHere, entries);
+    _pieces
+      ..clear()
+      ..addAdded(entries);
     _source = entries;
     _take = null;
     _isChanged = false;
@@ -352,15 +331,15 @@ final class ListOdb<E> extends Iterable<E> {
   void rebase(Object source, {required E Function(int origin) take}) {
     final kept = <int, E>{};
     var offset = 0;
-    for (var piece = 0; piece < _pieceStarts.length; piece++) {
-      final length = _pieceLengths[piece];
-      final added = _pieceEntries[piece];
+    for (var piece = 0; piece < _pieces.count; piece++) {
+      final length = _pieces.lengthOf(piece);
+      final added = _pieces.entriesOf(piece);
       if (added != null) {
         for (var at = 0; at < length; at++) {
           kept[offset + at] = added[at];
         }
       } else {
-        final first = _pieceStarts[piece];
+        final first = _pieces.startOf(piece);
         for (final MapEntry(key: origin, value: entry) in _reached.entries) {
           if (origin >= first && origin < first + length) {
             kept[offset + origin - first] = entry;
@@ -372,8 +351,8 @@ final class ListOdb<E> extends Iterable<E> {
     _source = source;
     _take = take;
     _reached.clear();
-    _clearPieces();
-    if (offset > 0) _addPiece(0, null, offset);
+    _pieces.clear();
+    if (offset > 0) _pieces.addTaken(start: 0, length: offset);
     _reached.addAll(kept);
     _isChanged = false;
   }
@@ -398,8 +377,8 @@ final class ListOdb<E> extends Iterable<E> {
   @internal
   Iterable<E> get builtEntries sync* {
     yield* _reached.values;
-    for (final entries in _pieceEntries) {
-      if (entries != null) yield* entries;
+    for (var piece = 0; piece < _pieces.count; piece++) {
+      if (_pieces.entriesOf(piece) case final entries?) yield* entries;
     }
   }
 
@@ -411,21 +390,21 @@ final class ListOdb<E> extends Iterable<E> {
   /// The number of pieces: runs of entries taken from [source] in order,
   /// and entries added here.
   @internal
-  int get pieceCount => _pieceStarts.length;
+  int get pieceCount => _pieces.count;
 
   /// The origin in [source] of the first entry of the piece [piece], or -1
   /// for a piece of entries added here.
   @internal
-  int pieceStart(int piece) => _pieceStarts[piece];
+  int pieceStart(int piece) => _pieces.startOf(piece);
 
   /// The number of entries of the piece [piece].
   @internal
-  int pieceLength(int piece) => _pieceLengths[piece];
+  int pieceLength(int piece) => _pieces.lengthOf(piece);
 
   /// The entries of the piece [piece] added here, or `null` for a piece
   /// taken from [source].
   @internal
-  List<E>? pieceEntries(int piece) => _pieceEntries[piece];
+  List<E>? pieceEntries(int piece) => _pieces.entriesOf(piece);
 
   /// The entry [origin] of [source] when it was reached, or `null` for one
   /// still in [source] only, which a save writes without
@@ -448,19 +427,19 @@ final class ListOdb<E> extends Iterable<E> {
   /// still in [source] only.
   @internal
   E? reachedAt(int index) {
-    final piece = _pieceOf(index);
-    final offset = index - _pieceOffsets![piece];
-    final added = _pieceEntries[piece];
-    return added == null ? _reached[_pieceStarts[piece] + offset] : added[offset];
+    final piece = _pieces.pieceOf(index);
+    final offset = _pieces.offsetIn(piece, index: index);
+    final added = _pieces.entriesOf(piece);
+    return added == null ? _reached[_pieces.startOf(piece) + offset] : added[offset];
   }
 
   /// The index in [source] of the entry at [index], -1 for an entry added
   /// since the read.
   @internal
   int originAt(int index) {
-    final piece = _pieceOf(index);
-    final start = _pieceStarts[piece];
-    return start == _addedHere ? _addedHere : start + index - _pieceOffsets![piece];
+    final piece = _pieces.pieceOf(index);
+    final start = _pieces.startOf(piece);
+    return start == _addedHere ? _addedHere : start + _pieces.offsetIn(piece, index: index);
   }
 
   /// The entry [origin] of [_source], built the first time it is reached.
@@ -473,107 +452,20 @@ final class ListOdb<E> extends Iterable<E> {
     return entry;
   }
 
-  /// The piece that holds the entry at [index], with [_pieceOffsets] built.
-  int _pieceOf(int index) {
-    final offsets = _pieceOffsets ??= _offsets();
-    var low = 0;
-    var high = offsets.length - 1;
-    while (low < high) {
-      final middle = (low + high + 1) >> 1;
-      if (offsets[middle] <= index) {
-        low = middle;
-      } else {
-        high = middle - 1;
-      }
-    }
-    return low;
-  }
-
-  /// The offset of the first entry of each piece.
-  List<int> _offsets() {
-    final offsets = <int>[];
-    var offset = 0;
-    for (final length in _pieceLengths) {
-      offsets.add(offset);
-      offset += length;
-    }
-    return offsets;
-  }
-
-  /// Adds [entry], added here, at the end: to the last piece when it holds
-  /// entries added here, in a piece of its own otherwise.
-  void _append(E entry) {
-    final last = _pieceEntries.length - 1;
-    if (last >= 0 && _pieceEntries[last] != null) {
-      _pieceEntries[last]!.add(entry);
-      _pieceLengths[last]++;
-      _length++;
-    } else {
-      _addPiece(_addedHere, [entry]);
-    }
-  }
-
-  /// Leaves this list without a piece and without an entry, the entries of
-  /// [_reached] kept, which each caller clears or keeps.
-  void _clearPieces() {
-    _pieceStarts.clear();
-    _pieceLengths.clear();
-    _pieceEntries.clear();
-    _length = 0;
-    _pieceOffsets = null;
-  }
-
-  /// Adds a piece at the end: [entries] added here, or [length] entries of
-  /// [_source] from [start].
-  void _addPiece(int start, List<E>? entries, [int? length]) =>
-      _insertPiece(_pieceStarts.length, start, entries, length);
-
-  /// Inserts a piece at [piece], as [_addPiece] describes it.
-  void _insertPiece(int piece, int start, List<E>? entries, [int? length]) {
-    final count = entries?.length ?? length!;
-    _pieceStarts.insert(piece, start);
-    _pieceLengths.insert(piece, count);
-    _pieceEntries.insert(piece, entries);
-    _length += count;
-    _pieceOffsets = null;
-  }
-
-  /// Removes the piece [piece], which holds no entry.
-  void _removePiece(int piece) {
-    _pieceStarts.removeAt(piece);
-    _pieceLengths.removeAt(piece);
-    _pieceEntries.removeAt(piece);
-    _pieceOffsets = null;
-  }
-
-  /// Splits the piece [piece] of entries of [_source] before its entry
-  /// [offset], so that a new piece starts there; nothing happens at 0.
-  void _splitAt(int piece, int offset) {
-    if (offset == 0) return;
-    final start = _pieceStarts[piece];
-    final length = _pieceLengths[piece];
-    _pieceLengths[piece] = offset;
-    _pieceStarts.insert(piece + 1, start + offset);
-    _pieceLengths.insert(piece + 1, length - offset);
-    _pieceEntries.insert(piece + 1, null);
-    _pieceOffsets = null;
-  }
-
   /// Every entry with its origin, [_addedHere] for an entry added here, each
   /// built from [_source] when not reached yet.
-  _EntriesWithOrigins<E> _entriesWithOrigins() {
-    final all = _EntriesWithOrigins<E>();
-    for (var piece = 0; piece < _pieceStarts.length; piece++) {
-      final added = _pieceEntries[piece];
-      final length = _pieceLengths[piece];
+  EntriesWithOrigins<E> _entriesWithOrigins() {
+    final all = EntriesWithOrigins<E>();
+    for (var piece = 0; piece < _pieces.count; piece++) {
+      final added = _pieces.entriesOf(piece);
       if (added != null) {
         for (final entry in added) {
-          all.add(entry, _addedHere);
+          all.add(entry, origin: _addedHere);
         }
       } else {
-        final start = _pieceStarts[piece];
-        for (var at = 0; at < length; at++) {
-          all.add(_taken(start + at), start + at);
+        final start = _pieces.startOf(piece);
+        for (var at = 0; at < _pieces.lengthOf(piece); at++) {
+          all.add(_taken(start + at), origin: start + at);
         }
       }
     }
@@ -583,8 +475,8 @@ final class ListOdb<E> extends Iterable<E> {
   /// Makes the entries of [all] the entries of this list, in their order,
   /// each kept with its origin, those that follow each other in [_source] in one
   /// piece.
-  void _rebuild(_EntriesWithOrigins<E> all) {
-    _clearPieces();
+  void _rebuild(EntriesWithOrigins<E> all) {
+    _pieces.clear();
     final reached = <int, E>{};
     final entries = all.entries;
     final origins = all.origins;
@@ -592,17 +484,11 @@ final class ListOdb<E> extends Iterable<E> {
       final entry = entries[index];
       final origin = origins[index];
       if (origin == _addedHere || _take == null) {
-        _append(entry);
+        _pieces.append(entry);
         continue;
       }
-      final last = _pieceStarts.length - 1;
       reached[origin] = entry;
-      if (last >= 0 && _pieceEntries[last] == null && _pieceStarts[last] + _pieceLengths[last] == origin) {
-        _pieceLengths[last]++;
-        _length++;
-      } else {
-        _addPiece(origin, null, 1);
-      }
+      _pieces.appendTaken(origin);
     }
     _reached
       ..clear()
@@ -614,94 +500,6 @@ final class ListOdb<E> extends Iterable<E> {
     final all = _entriesWithOrigins();
     _changed();
     _rebuild(all.where(test));
-  }
-}
-
-/// The entries of a [ListOdb] in an order, each with its origin in the list
-/// its tree keeps, or `-1` for an entry added here, which a sort or a
-/// filter takes and gives back so that the entries still taken from that
-/// list stay in pieces.
-///
-/// The two are kept in two lists of one length, the entry at an index
-/// beside its origin at that index, so a list of a million entries costs
-/// two lists rather than an object per entry.
-///
-/// ```dart
-/// final all = _EntriesWithOrigins<String>()
-///   ..add('b', 0)
-///   ..add('a', -1);
-/// all.inOrder([1, 0]).entries; // ['a', 'b']
-/// ```
-final class _EntriesWithOrigins<E> {
-  /// The entries, in their order.
-  final entries = <E>[];
-
-  /// The origin of the entry at each index of [entries].
-  final origins = <int>[];
-
-  /// Adds [entry], whose origin is [origin], at the end.
-  void add(E entry, int origin) {
-    entries.add(entry);
-    origins.add(origin);
-  }
-
-  /// These entries with their origins, in the order of [order], the indexes
-  /// of this list each once.
-  _EntriesWithOrigins<E> inOrder(List<int> order) {
-    final ordered = _EntriesWithOrigins<E>();
-    for (final index in order) {
-      ordered.add(entries[index], origins[index]);
-    }
-    return ordered;
-  }
-
-  /// The entries [test] accepts, with their origins, in their order.
-  _EntriesWithOrigins<E> where(bool Function(E entry) test) {
-    final kept = _EntriesWithOrigins<E>();
-    for (var index = 0; index < entries.length; index++) {
-      final entry = entries[index];
-      if (test(entry)) kept.add(entry, origins[index]);
-    }
-    return kept;
-  }
-}
-
-/// The iterator of a [ListOdb], which builds each entry from the document its
-/// tree keeps as it reaches it, piece by piece.
-final class _ListOdbIterator<E> implements Iterator<E> {
-  /// The iterator of [_list].
-  _ListOdbIterator(this._list);
-
-  /// The list walked.
-  final ListOdb<E> _list;
-
-  /// The piece of the current entry.
-  int _piece = 0;
-
-  /// The offset of the current entry in its piece.
-  int _offset = -1;
-
-  /// The current entry.
-  E? _current;
-
-  @override
-  E get current => _current as E;
-
-  @override
-  bool moveNext() {
-    final list = _list;
-    _offset++;
-    while (_piece < list._pieceStarts.length && _offset >= list._pieceLengths[_piece]) {
-      _piece++;
-      _offset = 0;
-    }
-    if (_piece >= list._pieceStarts.length) {
-      _current = null;
-      return false;
-    }
-    final added = list._pieceEntries[_piece];
-    _current = added == null ? list._taken(list._pieceStarts[_piece] + _offset) : added[_offset];
-    return true;
   }
 }
 
