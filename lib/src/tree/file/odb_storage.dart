@@ -46,29 +46,65 @@ import 'package:meta/meta.dart';
 /// await theme.initialize(path: 'design.forge', storage: const OdbStorage.file(section: 'theme'));
 /// ```
 @immutable
-final class OdbStorage {
+sealed class OdbStorage {
+  /// A place a tree keeps its data in.
+  const OdbStorage();
+
   /// A tree kept in a folder of journals, at the path `initialize` gets.
-  const OdbStorage.folder() : isFile = false, section = '';
+  const factory OdbStorage.folder() = OdbFolderStorage;
 
-  /// A tree kept in one file, at the path `initialize` gets, in [section]
-  /// of it: `''`, the default, for a file of one tree, or a name of 1 to 64
-  /// lowercase letters, digits, `.`, `_` or `-`, starting with a letter or
-  /// a digit, for one tree among several.
-  const OdbStorage.file({this.section = ''}) : isFile = true;
+  /// A tree kept in one file, at the path `initialize` gets, in the section
+  /// [OdbFileStorage.section] of it: `''`, the default, for a file of one
+  /// tree, or a name of 1 to 64 lowercase letters, digits, `.`, `_` or `-`,
+  /// starting with a letter or a digit, for one tree among several.
+  const factory OdbStorage.file({String section}) = OdbFileStorage;
+}
 
-  /// Whether the tree lives in one file rather than a folder.
-  final bool isFile;
+/// A tree kept in a folder of journals, what `OdbStorage.folder()` gives.
+///
+/// ```dart
+/// const OdbStorage.folder() == const OdbFolderStorage(); // true
+/// ```
+final class OdbFolderStorage extends OdbStorage {
+  /// A tree kept in a folder of journals.
+  const OdbFolderStorage();
 
-  /// The section of the file the tree reads and writes, `''` for a folder
-  /// and for the section without a name.
+  @override
+  bool operator ==(Object other) => other is OdbFolderStorage;
+
+  @override
+  int get hashCode => (OdbFolderStorage).hashCode;
+
+  @override
+  String toString() => 'OdbStorage.folder()';
+}
+
+/// A tree kept in one file, in [section] of it, what `OdbStorage.file()`
+/// gives.
+///
+/// ```dart
+/// switch (storage) {
+///   case OdbFileStorage(:final section):
+///     print('the section $section of one file');
+///   case OdbFolderStorage():
+///     print('a folder of journals');
+/// }
+/// ```
+final class OdbFileStorage extends OdbStorage {
+  /// A tree kept in [section] of one file, `''` for the section without a
+  /// name.
+  const OdbFileStorage({this.section = ''});
+
+  /// The section of the file the tree reads and writes, `''` for the
+  /// section without a name.
   final String section;
 
   @override
-  bool operator ==(Object other) => other is OdbStorage && other.isFile == isFile && other.section == section;
+  bool operator ==(Object other) => other is OdbFileStorage && other.section == section;
 
   @override
-  int get hashCode => Object.hash(isFile, section);
+  int get hashCode => section.hashCode;
 
   @override
-  String toString() => isFile ? 'OdbStorage.file(section: $section)' : 'OdbStorage.folder()';
+  String toString() => 'OdbStorage.file(section: $section)';
 }

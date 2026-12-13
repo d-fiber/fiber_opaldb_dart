@@ -27,9 +27,7 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import '../fields/values/odb_asset.dart';
-import '../xml/reading.dart';
-import 'odb_value_codec.dart';
+part of 'odb_value_codec.dart';
 
 /// A file a model holds, kept as one text in a node and written as the
 /// attributes of its element: `<cover name="cover.png" type="image/png"

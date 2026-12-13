@@ -48,26 +48,14 @@ import 'sealed_value.dart';
 /// final book = Book()..title.set('Learning XML');
 /// book.title.value; // 'Learning XML'
 /// ```
-base class ValueOdb<T extends Object> with SealedValue<T> {
+base class ValueOdb<T extends Object> with SealedValue<T>, RequiredValue<T> {
   /// A field that holds [value], or nothing until [set] when it is `null`.
   ValueOdb([T? value]) {
     replaceWith(value);
   }
 
-  /// The value this field holds.
-  ///
-  /// Throws a [StateError] when nothing is set yet, or when the field is
-  /// sealed and its tree has no private key to open it.
-  T get value => openValue ?? (throw StateError('This field holds no value yet: set one first.'));
-
-  /// Whether this field holds a value it can give.
-  bool get hasValue => clearValue != null;
-
   /// Sets the value this field holds.
   void set(T value) => replaceWith(value);
-
-  @override
-  String toString() => describe('unset');
 }
 
 /// A field of a model that may hold no value, written only when it holds one.
@@ -81,26 +69,14 @@ base class ValueOdb<T extends Object> with SealedValue<T> {
 /// title.style.set('test');
 /// title.style.clear(); // the attribute is left out again
 /// ```
-base class OptionalOdb<T extends Object> with SealedValue<T> {
+base class OptionalOdb<T extends Object> with SealedValue<T>, OptionalValue<T> {
   /// A field that holds [value], `null` by default.
   OptionalOdb([T? value]) {
     replaceWith(value);
   }
 
-  /// The value this field holds, or `null` when it holds none.
-  ///
-  /// Throws a [StateError] when the field is sealed and its tree has no
-  /// private key to open it.
-  T? get value => openValue;
-
   /// Sets the value this field holds, `null` to hold none.
   void set(T? value) => replaceWith(value);
-
-  /// Leaves this field without a value.
-  void clear() => replaceWith(null);
-
-  @override
-  String toString() => describe('null');
 }
 
 /// A text field, written as is.

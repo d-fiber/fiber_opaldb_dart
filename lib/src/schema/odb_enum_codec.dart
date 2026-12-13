@@ -27,8 +27,7 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'odb_names.dart';
-import 'odb_value_codec.dart';
+part of 'odb_value_codec.dart';
 
 /// A value of the enum whose [values] it is given, written by its name, or
 /// by the texts its [names] give.

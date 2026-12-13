@@ -27,7 +27,6 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import '../../schema/odb_asset_codec.dart';
 import '../../schema/odb_value_codec.dart';
 import '../ops/node_value.dart';
 
@@ -41,7 +40,12 @@ import '../ops/node_value.dart';
 NodeValue nodeValueOf<T extends Object>(OdbValueCodec<T> codec, {required T value}) => switch (codec) {
   OdbIntCodec() || OdbDoubleCodec() || OdbBoolCodec() => value,
   OdbAssetCodec() => NodeAsset(codec.format(value)),
-  _ => codec.format(value),
+  OdbStringCodec() ||
+  OdbNumCodec() ||
+  OdbBigIntCodec() ||
+  OdbDateTimeCodec() ||
+  OdbUriCodec() ||
+  OdbEnumCodec<Enum>() => codec.format(value),
 };
 
 /// The value [nodeValueOf] gave for a field [name], read back through
@@ -52,14 +56,29 @@ T nodeValueRead<T extends Object>(
   OdbValueCodec<T> codec, {
   required Object value,
   required String name,
-}) => switch (value) {
-  final int number when codec is OdbIntCodec => number as T,
-  final double number when codec is OdbDoubleCodec => number as T,
-  final int number when codec is OdbDoubleCodec => number.toDouble() as T,
-  final bool flag when codec is OdbBoolCodec => flag as T,
-  final String text => codec.read(text, place: 'the field $name'),
-  NodeAsset(:final text) => codec.read(text, place: 'the field $name'),
-  _ => codec.read('$value', place: 'the field $name'),
+}) => switch (codec) {
+  OdbIntCodec() when value is int => value as T,
+  OdbDoubleCodec() when value is double => value as T,
+  OdbDoubleCodec() when value is int => value.toDouble() as T,
+  OdbBoolCodec() when value is bool => value as T,
+  OdbStringCodec() ||
+  OdbIntCodec() ||
+  OdbDoubleCodec() ||
+  OdbNumCodec() ||
+  OdbBoolCodec() ||
+  OdbBigIntCodec() ||
+  OdbDateTimeCodec() ||
+  OdbUriCodec() ||
+  OdbEnumCodec<Enum>() ||
+  OdbAssetCodec() => codec.read(_textOf(value), place: 'the field $name'),
+};
+
+/// The text a node keeps for a value that does not stay a number or a flag
+/// for its codec.
+String _textOf(Object value) => switch (value) {
+  final String text => text,
+  NodeAsset(:final text) => text,
+  _ => '$value',
 };
 
 /// The refusal of the required field [name] of [model] left without a

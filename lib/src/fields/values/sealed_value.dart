@@ -222,3 +222,58 @@ base mixin SealedValue<T extends Object> {
   @internal
   T? get clearValue => isOpen ? _value : null;
 }
+
+/// What a field that must hold a value gives beside its state: the value,
+/// which throws while nothing is set, and whether it holds one.
+///
+/// `ValueOdb` and `ObjectOdb` hold their value through it, so that a value
+/// field and a model field read alike.
+///
+/// ```dart
+/// final title = StringOdb();
+/// title.hasValue; // false
+/// title.set('Dune');
+/// title.value; // 'Dune'
+/// ```
+base mixin RequiredValue<T extends Object> on SealedValue<T> {
+  /// The value this field holds.
+  ///
+  /// Throws a [StateError] when nothing is set yet, or when the field is
+  /// sealed and its tree has no private key to open it.
+  T get value => openValue ?? (throw StateError('This field holds no $heldName yet: set one first.'));
+
+  /// Whether this field holds a value it can give.
+  bool get hasValue => clearValue != null;
+
+  /// What this field holds, as the error of [value] names it: `value`, or
+  /// `model` for a model field.
+  @protected
+  String get heldName => 'value';
+
+  @override
+  String toString() => describe('unset');
+}
+
+/// What a field that may hold no value gives beside its state: the value or
+/// `null`, and the way to leave it without one.
+///
+/// `OptionalOdb` and `OptionalObjectOdb` hold their value through it.
+///
+/// ```dart
+/// final style = StringOdb.optional('bold');
+/// style.clear();
+/// style.value; // null
+/// ```
+base mixin OptionalValue<T extends Object> on SealedValue<T> {
+  /// The value this field holds, or `null` when it holds none.
+  ///
+  /// Throws a [StateError] when the field is sealed and its tree has no
+  /// private key to open it.
+  T? get value => openValue;
+
+  /// Leaves this field without a value.
+  void clear() => replaceWith(null);
+
+  @override
+  String toString() => describe('null');
+}

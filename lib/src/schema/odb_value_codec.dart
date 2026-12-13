@@ -27,7 +27,12 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
+import '../fields/values/odb_asset.dart';
 import '../xml/reading.dart';
+import 'odb_names.dart';
+
+part 'odb_asset_codec.dart';
+part 'odb_enum_codec.dart';
 
 /// How one value is written as text and read back: the text of an
 /// attribute, of a value element, of a key or of a list entry.
@@ -39,12 +44,17 @@ import '../xml/reading.dart';
 /// `FormatException`, and [read] turns it into an [OdbReadError] that names
 /// the place, as every reader of `opaldb` does.
 ///
+/// The family is sealed: the codecs of this library are every codec there
+/// is, an enum taking an [OdbEnumCodec] of its values rather than a class of
+/// its own, so that the engine handles each kind of value by an exhaustive
+/// `switch`, which a new codec cannot slip past.
+///
 /// ```dart
 /// const OdbIntCodec().format(12); // '12'
 /// const OdbIntCodec().read('x', place: 'the attribute count of <book>');
 /// // OdbReadError: the attribute count of <book> holds "x", which is no int.
 /// ```
-abstract base class OdbValueCodec<T extends Object> {
+sealed class OdbValueCodec<T extends Object> {
   /// A codec, constant for each value type.
   const OdbValueCodec();
 

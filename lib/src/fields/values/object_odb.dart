@@ -27,6 +27,8 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
+import 'package:meta/meta.dart';
+
 import 'sealed_value.dart';
 
 /// A field that holds a model, written as the model's element under the
@@ -45,7 +47,7 @@ import 'sealed_value.dart';
 /// book.title.setModel(other.title.value);
 /// book.title.value.style.set('test');
 /// ```
-final class ObjectOdb<M extends Object> with SealedValue<M> {
+final class ObjectOdb<M extends Object> with SealedValue<M>, RequiredValue<M> {
   /// A field that holds [value], or nothing until a model is set.
   ObjectOdb([M? value]) {
     replaceWith(value);
@@ -54,20 +56,12 @@ final class ObjectOdb<M extends Object> with SealedValue<M> {
   /// A model field that may hold no model, its element then left out.
   static OptionalObjectOdb<M> optional<M extends Object>([M? value]) => OptionalObjectOdb(value);
 
-  /// The model this field holds.
-  ///
-  /// Throws a [StateError] when nothing is set yet, or when the field is
-  /// sealed and its tree has no private key to open it.
-  M get value => openValue ?? (throw StateError('This field holds no model yet: set one first.'));
-
-  /// Whether this field holds a model it can give.
-  bool get hasValue => clearValue != null;
+  @override
+  @protected
+  String get heldName => 'model';
 
   /// Sets the model this field holds.
   void setModel(M model) => replaceWith(model);
-
-  @override
-  String toString() => describe('unset');
 }
 
 /// A field that may hold a model, its element left out while it holds none.
@@ -78,26 +72,14 @@ final class ObjectOdb<M extends Object> with SealedValue<M> {
 /// shapes.badge.set(const BadgeOf(label: 'new'));
 /// shapes.badge.set(null); // the element is left out again
 /// ```
-final class OptionalObjectOdb<M extends Object> with SealedValue<M> {
+final class OptionalObjectOdb<M extends Object> with SealedValue<M>, OptionalValue<M> {
   /// A field that holds [value], `null` by default.
   OptionalObjectOdb([M? value]) {
     replaceWith(value);
   }
 
-  /// The model this field holds, or `null` when it holds none.
-  ///
-  /// Throws a [StateError] when the field is sealed and its tree has no
-  /// private key to open it.
-  M? get value => openValue;
-
   /// Sets the model this field holds, `null` to hold none.
   void setModel(M? model) => replaceWith(model);
-
-  /// Leaves this field without a model.
-  void clear() => replaceWith(null);
-
-  @override
-  String toString() => describe('null');
 }
 
 /// The `set` of a model field whose class has no description, a class

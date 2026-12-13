@@ -109,18 +109,29 @@ final class OdbTreeRoot {
   /// the tree is read from its lines of the section of [storage], and the
   /// paths of the files of the tree only name documents in it.
   OdbTreeRoot(this.folder, {this.writer, this.name = 'The tree', this.storage = const OdbStorage.folder()})
-    : store = storage.isFile
-          ? NodeStore.inFile(folder, section: storage.section, author: writer?.id ?? defaultAuthor)
-          : NodeStore.of(folder, author: writer?.id ?? defaultAuthor),
-      isExists = OdbExists(folder, isFile: storage.isFile) {
-    crypto = storage.isFile ? OdbCrypto().boundToRing(FileKeyRing(store)) : OdbCrypto().boundTo(folder);
+    : store = switch (storage) {
+        OdbFileStorage(:final section) => NodeStore.inFile(
+          folder,
+          section: section,
+          author: writer?.id ?? defaultAuthor,
+        ),
+        OdbFolderStorage() => NodeStore.of(folder, author: writer?.id ?? defaultAuthor),
+      },
+      isExists = OdbExists(folder, isFile: storage is OdbFileStorage) {
+    crypto = switch (storage) {
+      OdbFileStorage() => OdbCrypto().boundToRing(FileKeyRing(store)),
+      OdbFolderStorage() => OdbCrypto().boundTo(folder),
+    };
   }
 
   /// Where the tree keeps its data.
   final OdbStorage storage;
 
   /// Whether the tree is kept in one file.
-  bool get isFile => storage.isFile;
+  bool get isFile => switch (storage) {
+    OdbFileStorage() => true,
+    OdbFolderStorage() => false,
+  };
 
   /// The paths of the files of the tree under its folder [path] that no
   /// file of [layout] matches, as `check()` lists them: the files of the

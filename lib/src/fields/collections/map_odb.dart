@@ -29,6 +29,8 @@
 
 import 'package:meta/meta.dart';
 
+import 'entry_changes.dart';
+
 /// A field of a model that holds values or models by key, changed in place.
 ///
 /// A model sometimes holds things a person names, scores by member or loans
@@ -66,7 +68,7 @@ import 'package:meta/meta.dart';
 /// store.loans.keys; // ('ada', ...), in their order
 /// store.scores.key('ray').set(12);
 /// ```
-final class MapOdb<K, V> {
+final class MapOdb<K, V> with EntryChanges {
   /// A map holding [entries], none by default, in their order.
   MapOdb([Map<K, V> entries = const {}]) : _entries = {...entries};
 
@@ -81,21 +83,6 @@ final class MapOdb<K, V> {
   /// The index, among the keys of the document read, of the entry of each
   /// key read from it; a key set or added here has none.
   Map<K, int>? _origins;
-
-  /// Whether keys were set, added or removed since this map was read, or
-  /// since its last save; a map built here has changed.
-  bool _isChanged = true;
-
-  /// What a tree that handed this model out calls at each change the
-  /// caller makes, so that it saves the change without being asked, or
-  /// `null` for a map the caller built.
-  void Function()? _onEdited;
-
-  /// Gives this map what its tree calls at each change from now on, set
-  /// when the tree hands its model out.
-  @internal
-  // ignore: avoid_setters_without_getters
-  set onEdited(void Function()? onEdited) => _onEdited = onEdited;
 
   /// Whether a model set on a key this map holds goes after the last
   /// entry, as in a map of models read from its tree, where the model
@@ -139,7 +126,7 @@ final class MapOdb<K, V> {
   /// with descriptions calls `set` instead.
   void setModels(Map<K, V> models) {
     final kept = {...models};
-    _change();
+    noteChange();
     _isRead = false;
     _origins = null;
     _entries = kept;
@@ -151,7 +138,7 @@ final class MapOdb<K, V> {
   /// store.loans.removeWhere((key, loan) => loan.until.value == null);
   /// ```
   void removeWhere(bool Function(K key, V value) test) {
-    _change();
+    noteChange();
     _entries.removeWhere((key, value) {
       if (!test(key, value)) return false;
       _origins?.remove(key);
@@ -161,7 +148,7 @@ final class MapOdb<K, V> {
 
   /// Removes every entry.
   void clear() {
-    _change();
+    noteChange();
     _entries.clear();
     _origins?.clear();
   }
@@ -183,14 +170,8 @@ final class MapOdb<K, V> {
     _origins = {for (final key in entries.keys) key: index++};
     _entries = entries;
     _isRead = true;
-    _isChanged = false;
+    noteRead();
   }
-
-  /// Notes that this collection's entries are written, without making it a
-  /// map read from what the tree keeps, which a save merged with the changes of
-  /// another writer leaves: a next change still shows, and is refused.
-  @internal
-  void markSaved() => _isChanged = false;
 
   /// Makes this map, after a save, the map the document of its file now
   /// holds, each key at its index there.
@@ -199,23 +180,18 @@ final class MapOdb<K, V> {
     var index = 0;
     _origins = {for (final key in _entries.keys) key: index++};
     _isRead = true;
-    _isChanged = false;
+    noteRead();
   }
 
   /// Replaces every entry by [entries], a map nobody else holds, which this
   /// map keeps as it is: the tree builds the map it keeps after a save.
   @internal
   void adopt(Map<K, V> entries) {
-    _change();
+    noteChange();
     _isRead = false;
     _origins = null;
     _entries = entries;
   }
-
-  /// Whether keys were set, added or removed since this map was read or
-  /// last saved.
-  @internal
-  bool get isChanged => _isChanged;
 
   /// Whether this map was read from the document of its file or rebased on
   /// it, rather than built here.
@@ -232,7 +208,7 @@ final class MapOdb<K, V> {
   /// [_movesReplaced], in its place otherwise.
   void _set(K key, {required V model}) {
     if (_movesReplaced) _entries.remove(key);
-    _change();
+    noteChange();
     _origins?.remove(key);
     _entries[key] = model;
   }
@@ -241,15 +217,9 @@ final class MapOdb<K, V> {
   /// when this map does not hold it.
   void _remove(K key) {
     if (!_entries.containsKey(key)) return;
-    _change();
+    noteChange();
     _origins?.remove(key);
     _entries.remove(key);
-  }
-
-  /// Notes a change of the keys, and tells the tree that handed it out.
-  void _change() {
-    _isChanged = true;
-    _onEdited?.call();
   }
 
   @override

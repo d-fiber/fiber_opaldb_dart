@@ -30,6 +30,7 @@
 import 'package:meta/meta.dart';
 
 import 'entries_with_origins.dart';
+import 'entry_changes.dart';
 import 'list_pieces.dart';
 import 'list_pieces_iterator.dart';
 
@@ -64,7 +65,7 @@ import 'list_pieces_iterator.dart';
 /// reached, and only then, so reading a file of 100 000 books and changing
 /// its name builds no book. The list also knows which entries changed since
 /// its read, which lets a save write only the operations of those.
-final class ListOdb<E> extends Iterable<E> {
+final class ListOdb<E> extends Iterable<E> with EntryChanges {
   /// A list that holds [entries], none by default.
   ListOdb([Iterable<E> entries = const []]) {
     _pieces.addAdded([...entries]);
@@ -93,32 +94,6 @@ final class ListOdb<E> extends Iterable<E> {
   /// What each entry read from a source goes through the first time it is
   /// reached, before a caller sees it, or `null`.
   void Function(E entry)? _onTake;
-
-  /// Whether entries were added, removed or moved since this list was
-  /// read, or since its last save; a list built here has changed.
-  bool _isChanged = true;
-
-  /// What a tree that handed this model out calls at each change the
-  /// caller makes, so that it saves the change without being asked, or
-  /// `null` for a model the caller built.
-  void Function()? _onEdited;
-
-  /// Gives this field what its tree calls at each change from now on, set
-  /// when the tree hands its model out.
-  ///
-  /// ```dart
-  /// final store = library.bookstore.getSync(); // each field holds one
-  /// store.name.set('Downtown'); // the tree hears it, and saves
-  /// ```
-  @internal
-  // ignore: avoid_setters_without_getters
-  set onEdited(void Function()? onEdited) => _onEdited = onEdited;
-
-  /// Notes that the entries changed, and tells the tree that handed it out.
-  void _changed() {
-    _isChanged = true;
-    _onEdited?.call();
-  }
 
   @override
   Iterator<E> get iterator => ListPiecesIterator(_pieces, take: _taken);
@@ -167,7 +142,7 @@ final class ListOdb<E> extends Iterable<E> {
 
   /// Adds [model] at the end.
   void addModel(E model) {
-    _changed();
+    noteChange();
     _pieces.append(model);
   }
 
@@ -187,7 +162,7 @@ final class ListOdb<E> extends Iterable<E> {
       addModel(model);
       return;
     }
-    _changed();
+    noteChange();
     final piece = _pieces.pieceOf(index);
     final offset = _pieces.offsetIn(piece, index: index);
     if (_pieces.entriesOf(piece) != null) {
@@ -216,7 +191,7 @@ final class ListOdb<E> extends Iterable<E> {
   /// Throws a [RangeError] when [index] is outside the list.
   E removeAt(int index) {
     final entry = this[index];
-    _changed();
+    noteChange();
     final piece = _pieces.pieceOf(index);
     final offset = _pieces.offsetIn(piece, index: index);
     if (_pieces.entriesOf(piece) != null) {
@@ -246,7 +221,7 @@ final class ListOdb<E> extends Iterable<E> {
 
   /// Removes every entry.
   void clear() {
-    _changed();
+    noteChange();
     _reached.clear();
     _pieces.clear();
   }
@@ -261,7 +236,7 @@ final class ListOdb<E> extends Iterable<E> {
         final second = entries[b];
         return compare == null ? (first as Comparable<Object?>).compareTo(second) : compare(first, second);
       });
-    _changed();
+    noteChange();
     _rebuild(all.inOrder(order));
   }
 
@@ -270,7 +245,7 @@ final class ListOdb<E> extends Iterable<E> {
   /// the list of a field, then gives it.
   @internal
   void adopt(List<E> entries) {
-    _changed();
+    noteChange();
     _source = null;
     _take = null;
     _reached.clear();
@@ -299,7 +274,7 @@ final class ListOdb<E> extends Iterable<E> {
     _source = source;
     _take = take;
     if (length > 0) _pieces.addTaken(start: 0, length: length);
-    _isChanged = false;
+    noteRead();
   }
 
   /// Makes this list hold [entries], nobody else holding them, as a model
@@ -314,14 +289,8 @@ final class ListOdb<E> extends Iterable<E> {
       ..addAdded(entries);
     _source = entries;
     _take = null;
-    _isChanged = false;
+    noteRead();
   }
-
-  /// Notes that this collection's entries are written, without making it a
-  /// list read from what the tree keeps, which a save merged with the changes of
-  /// another writer leaves: a next change still shows, and is refused.
-  @internal
-  void markSaved() => _isChanged = false;
 
   /// Makes this list, after a save, a list that reads [source], the
   /// entries of the document as its view now holds them: each entry is at
@@ -354,13 +323,8 @@ final class ListOdb<E> extends Iterable<E> {
     _pieces.clear();
     if (offset > 0) _pieces.addTaken(start: 0, length: offset);
     _reached.addAll(kept);
-    _isChanged = false;
+    noteRead();
   }
-
-  /// Whether entries were added, removed or moved since this list was
-  /// read or last saved.
-  @internal
-  bool get isChanged => _isChanged;
 
   /// What each entry of [source] not reached yet goes through the first
   /// time it is reached, before a caller sees it, this save or after one,
@@ -498,7 +462,7 @@ final class ListOdb<E> extends Iterable<E> {
   /// Keeps the entries [test] accepts, with their origins.
   void _keepWhere(bool Function(E entry) test) {
     final all = _entriesWithOrigins();
-    _changed();
+    noteChange();
     _rebuild(all.where(test));
   }
 }

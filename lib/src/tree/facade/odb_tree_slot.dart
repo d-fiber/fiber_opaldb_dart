@@ -154,9 +154,9 @@ final class OdbTreeSlot {
     C Function(OdbSnapshot snapshot)? readContent,
     OdbTreeCrypto Function(OdbCrypto keys)? sealing,
   }) async {
-    if (!TreeFile.isSection(storage.section)) {
+    if (storage case OdbFileStorage(:final section) when !TreeFile.isSection(section)) {
       throw ArgumentError.value(
-        storage.section,
+        section,
         'storage',
         'names no section: 1 to 64 lowercase letters, digits, ".", "_" or "-", starting with a letter or a digit',
       );
@@ -231,13 +231,14 @@ final class OdbTreeSlot {
 /// [storage] says: a folder opened as a file, or a file as a folder.
 void _refuseOtherKind(String path, {required OdbStorage storage}) {
   final type = FileSystemEntity.typeSync(path);
-  if (storage.isFile && type == FileSystemEntityType.directory) {
-    throw StateError(
-      '$path is a folder: open it with OdbStorage.folder(), or convert it into one file with '
-      'OdbTreeFile.fromFolder.',
-    );
-  }
-  if (!storage.isFile && type == FileSystemEntityType.file) {
-    throw StateError('$path is a file: open it with OdbStorage.file().');
+  switch (storage) {
+    case OdbFileStorage() when type == FileSystemEntityType.directory:
+      throw StateError(
+        '$path is a folder: open it with OdbStorage.folder(), or convert it into one file with '
+        'OdbTreeFile.fromFolder.',
+      );
+    case OdbFolderStorage() when type == FileSystemEntityType.file:
+      throw StateError('$path is a file: open it with OdbStorage.file().');
+    case OdbFileStorage() || OdbFolderStorage():
   }
 }
