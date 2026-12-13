@@ -33,11 +33,12 @@ import 'dart:typed_data';
 import 'package:meta/meta.dart';
 import 'package:path/path.dart' as p;
 
-import '../disk/durable_temporary.dart';
-import '../disk/git_folder.dart';
-import '../disk/write_lock.dart';
-import '../media/asset_form.dart';
-import 'tree_file.dart';
+import '../../disk/durable_temporary.dart';
+import '../../disk/git_folder.dart';
+import '../../disk/write_lock.dart';
+import '../../media/asset_form.dart';
+import '../tree_file/asset_part.dart';
+import '../tree_file/tree_file.dart';
 
 /// Brings back into `.assets` of the tree in [folder] the files [sha256s]
 /// it no longer holds, from the git history of its folder, and gives the

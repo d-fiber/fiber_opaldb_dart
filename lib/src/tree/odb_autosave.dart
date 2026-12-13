@@ -31,7 +31,7 @@ import 'dart:async';
 
 import 'package:rxdart/rxdart.dart';
 
-import '../journal/node_store.dart';
+import '../journal/store/node_store.dart';
 
 /// Where the changes of a tree stand: all saved, some waiting, a save
 /// running, or the last save refused.

@@ -30,8 +30,8 @@
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:opaldb/src/journal/journal_record.dart';
-import 'package:opaldb/src/journal/writer_epoch.dart';
+import 'package:opaldb/src/journal/records/journal_record.dart';
+import 'package:opaldb/src/journal/writers/writer_epoch.dart';
 import 'package:opaldb/src/nodes/ops/node_bytes.dart';
 import 'package:path/path.dart' as p;
 

@@ -42,7 +42,7 @@ import '../disk/durable_temporary.dart';
 import '../disk/file_watch.dart';
 import '../disk/write_lock.dart';
 import '../fields/values/odb_asset.dart';
-import '../journal/node_store.dart';
+import '../journal/store/node_store.dart';
 import '../model/odb_file_codec.dart';
 import '../nodes/doc/node_doc.dart';
 import '../nodes/doc/node_source.dart';

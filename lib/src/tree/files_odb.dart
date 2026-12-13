@@ -33,8 +33,8 @@ import 'package:unorm_dart/unorm_dart.dart' as unorm;
 import 'package:xml/xml.dart';
 
 import '../crypto/odb_crypto.dart';
-import '../journal/journal_record.dart';
-import '../journal/node_store.dart';
+import '../journal/records/journal_record.dart';
+import '../journal/store/node_store.dart';
 import '../model/odb_file_codec.dart';
 import '../query/odb_query.dart';
 import '../query/odb_query_index.dart';

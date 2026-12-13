@@ -29,7 +29,7 @@
 
 import 'dart:io';
 
-import 'package:opaldb/src/journal/node_store.dart';
+import 'package:opaldb/src/journal/store/node_store.dart';
 import 'package:opaldb/src/nodes/ops/node_op.dart';
 import 'package:opaldb/src/nodes/view/node_flatten.dart';
 import 'package:test/test.dart';

@@ -31,7 +31,7 @@ import 'dart:io';
 import 'dart:math';
 
 import 'package:opaldb/opaldb.dart';
-import 'package:opaldb/src/journal/node_store.dart';
+import 'package:opaldb/src/journal/store/node_store.dart';
 import 'package:test/test.dart';
 
 import '../../../example/models/bookstore.dart';

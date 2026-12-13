@@ -27,39 +27,31 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'package:meta/meta.dart';
-import '../identity/odb_stamp.dart';
+import '../records/journal_record.dart';
+import '../records/journal_tables.dart';
+import '../records/read_tail.dart';
 
-/// A node whose removal a compaction forgot lately: the removal, and the
-/// time it was forgotten at, which every generation lists so that no
-/// reader takes an operation on that node again.
-///
-/// Without it, a writer that read a generation of another before its next
-/// one would write the forgotten node into its own compaction and bring it
-/// back for good. The time says when the node may leave the list, once it
-/// stayed there long enough and every writer at work compacted knowing the
-/// removal.
+/// What was read of one journal of a folder: how far, and the writers and
+/// paths it named so far.
 ///
 /// ```dart
-/// final recent = RecentRemoval(removal: stamp, at: 1731888000000);
-/// recent.at <= since; // true once listed long enough
+/// final read = JournalRead(isOrdered: true);
+/// OpRecord(path, op).writeTo(out, read.tables);
 /// ```
-@immutable
-final class RecentRemoval {
-  /// The node removed by [removal] and forgotten at [at].
-  const RecentRemoval({required this.removal, required this.at});
+final class JournalRead with ReadTail {
+  /// The reading of a journal from its start; [isOrdered] for one whose
+  /// operations of its writer come in the order it made them from there.
+  JournalRead({required this.isOrdered});
 
-  /// The stamp of the removal that was forgotten.
-  final OdbStamp removal;
+  /// The writers and the paths the journal named so far.
+  final tables = JournalTables();
 
-  /// The time the node was forgotten at, in milliseconds since the epoch on
-  /// the machine that forgot it, the earliest one when several journals
-  /// list it.
-  final int at;
+  /// Whether a batch was read in the journal ([BatchRecord]), after which
+  /// every record comes in one: a record outside a batch is then the tail
+  /// a crash left, or bytes changed on the disk.
+  bool isBatched = false;
 
-  @override
-  bool operator ==(Object other) => other is RecentRemoval && other.removal == removal && other.at == at;
-
-  @override
-  int get hashCode => Object.hash(removal, at);
+  /// Whether the operations of its writer read from here come in the
+  /// order it made them: past the end of its compacted part.
+  bool isOrdered;
 }

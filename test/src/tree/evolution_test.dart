@@ -30,7 +30,7 @@
 import 'dart:io';
 
 import 'package:opaldb/opaldb.dart';
-import 'package:opaldb/src/journal/node_store.dart';
+import 'package:opaldb/src/journal/store/node_store.dart';
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 

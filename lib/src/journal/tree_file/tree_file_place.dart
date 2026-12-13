@@ -34,9 +34,9 @@ import 'package:crypto/crypto.dart';
 import 'package:meta/meta.dart';
 import 'package:path/path.dart' as p;
 
-import '../disk/git_folder.dart';
-import '../disk/write_lock.dart';
-import 'writer_epoch.dart';
+import '../../disk/git_folder.dart';
+import '../../disk/write_lock.dart';
+import '../writers/writer_epoch.dart';
 
 /// Where a clone keeps what it alone needs of a tree file, and never
 /// commits: the lock every writer of the file takes, the epoch each author

@@ -31,8 +31,9 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:opaldb/src/identity/odb_stamp.dart';
-import 'package:opaldb/src/journal/journal_record.dart';
-import 'package:opaldb/src/journal/recent_removal.dart';
+import 'package:opaldb/src/journal/records/journal_record.dart';
+import 'package:opaldb/src/journal/records/journal_tables.dart';
+import 'package:opaldb/src/journal/records/recent_removal.dart';
 import 'package:opaldb/src/nodes/ops/node_bytes.dart';
 import 'package:opaldb/src/nodes/ops/node_op.dart';
 import 'package:opaldb/src/nodes/ops/node_value.dart';

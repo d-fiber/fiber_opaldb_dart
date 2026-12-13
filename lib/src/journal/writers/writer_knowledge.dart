@@ -27,8 +27,8 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import '../identity/odb_known.dart';
-import '../identity/odb_stamp.dart';
+import '../../identity/odb_known.dart';
+import '../../identity/odb_stamp.dart';
 
 /// What a store knows of the writers of its tree: what it holds of each,
 /// what each knew when it last compacted, and when each was last at work.

@@ -33,9 +33,9 @@ import 'dart:typed_data';
 
 import 'package:opaldb/opaldb.dart';
 import 'package:opaldb/src/identity/odb_stamp.dart';
-import 'package:opaldb/src/journal/asset_store.dart';
-import 'package:opaldb/src/journal/asset_sweep.dart';
-import 'package:opaldb/src/journal/node_store.dart';
+import 'package:opaldb/src/journal/assets/asset_store.dart';
+import 'package:opaldb/src/journal/assets/asset_sweep.dart';
+import 'package:opaldb/src/journal/store/node_store.dart';
 import 'package:opaldb/src/media/asset_form.dart';
 import 'package:opaldb/src/nodes/ops/node_op.dart';
 import 'package:opaldb/src/nodes/view/node_flatten.dart';

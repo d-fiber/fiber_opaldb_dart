@@ -30,7 +30,7 @@
 import 'package:meta/meta.dart';
 
 import '../crypto/odb_crypto.dart';
-import '../journal/node_store.dart';
+import '../journal/store/node_store.dart';
 
 /// The ring of a tree kept in a tree file: one line per key of its section,
 /// which git merges as it merges every other line.

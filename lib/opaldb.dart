@@ -100,7 +100,7 @@ export 'src/fields/values/odb_asset.dart';
 export 'src/fields/values/sealed_value.dart';
 export 'src/fields/values/value_odb.dart';
 export 'src/identity/odb_writer.dart';
-export 'src/journal/tree_file.dart' show OdbDamagedLine, OdbLineDamage;
+export 'src/journal/tree_file/odb_damaged_line.dart' show OdbDamagedLine, OdbLineDamage;
 export 'src/media/media_limits.dart';
 export 'src/model/odb_file_codec.dart';
 export 'src/model/xml/xml_model_reading.dart';

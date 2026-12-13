@@ -31,7 +31,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:opaldb/opaldb.dart';
-import 'package:opaldb/src/journal/journal_watch.dart';
+import 'package:opaldb/src/journal/folder/journal_watch.dart';
 import 'package:test/test.dart';
 
 import '../../../example/models/bookstore.dart';

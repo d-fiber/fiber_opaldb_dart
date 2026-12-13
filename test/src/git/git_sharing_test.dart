@@ -32,7 +32,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:opaldb/opaldb.dart';
-import 'package:opaldb/src/journal/writer_epoch.dart';
+import 'package:opaldb/src/journal/writers/writer_epoch.dart';
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 

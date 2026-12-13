@@ -31,8 +31,8 @@ import 'dart:io';
 
 import 'package:opaldb/src/identity/odb_known.dart';
 import 'package:opaldb/src/identity/odb_stamp.dart';
-import 'package:opaldb/src/journal/journal_folder.dart';
-import 'package:opaldb/src/journal/writer_knowledge.dart';
+import 'package:opaldb/src/journal/folder/journal_name.dart';
+import 'package:opaldb/src/journal/writers/writer_knowledge.dart';
 import 'package:test/test.dart';
 
 const early = OdbStamp(1000, 0, 'a');

@@ -33,7 +33,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:opaldb/opaldb.dart';
-import 'package:opaldb/src/journal/node_store.dart';
+import 'package:opaldb/src/journal/store/node_store.dart';
 import 'package:test/test.dart';
 
 import '../support/waiting.dart';

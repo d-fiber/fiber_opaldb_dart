@@ -30,7 +30,7 @@
 import 'package:meta/meta.dart';
 
 import '../disk/file_watch.dart';
-import '../journal/node_store.dart';
+import '../journal/store/node_store.dart';
 import 'odb_condition.dart';
 import 'odb_path.dart';
 import 'query_row.dart';

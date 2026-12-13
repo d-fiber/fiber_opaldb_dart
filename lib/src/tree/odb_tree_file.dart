@@ -37,11 +37,12 @@ import 'package:path/path.dart' as p;
 import '../crypto/odb_crypto.dart';
 import '../disk/durable_temporary.dart';
 import '../disk/write_lock.dart';
-import '../journal/asset_history.dart';
-import '../journal/node_store.dart';
-import '../journal/tree_file.dart';
-import '../journal/tree_file_place.dart';
-import '../journal/writer_epoch.dart';
+import '../journal/assets/asset_history.dart';
+import '../journal/store/node_store.dart';
+import '../journal/tree_file/odb_damaged_line.dart';
+import '../journal/tree_file/tree_file.dart';
+import '../journal/tree_file/tree_file_place.dart';
+import '../journal/writers/writer_epoch.dart';
 import '../media/asset_form.dart';
 
 /// What a tree file holds, as [OdbTreeFile.inspect] reads it.

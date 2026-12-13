@@ -35,8 +35,10 @@ import 'dart:typed_data';
 import 'package:meta/meta.dart';
 import 'package:path/path.dart' as p;
 
-import '../disk/disk_sync.dart';
-import '../nodes/ops/node_bytes.dart';
+import '../../disk/disk_sync.dart';
+import '../../nodes/ops/node_bytes.dart';
+import 'asset_part.dart';
+import 'odb_damaged_line.dart';
 
 /// What a line of a tree file holds, told by its first word.
 ///
@@ -86,60 +88,6 @@ enum TreeLineKind {
     }
     return null;
   }
-}
-
-/// Why a line of a tree file was left out when it was read.
-///
-/// A line is never trusted before its checksum matches, and one that does
-/// not read changes nothing: the rest of the file is read as if it were
-/// not there. `OdbTreeFile.inspect` lists them, and the repair removes
-/// them.
-enum OdbLineDamage {
-  /// The checksum of the line does not match its text: a write a crash or
-  /// a power cut cut short, a line changed by hand, or the marks of a
-  /// conflict git left in a clone that lacks the `merge=union` attribute.
-  checksum,
-
-  /// The checksum matches but the line is not one a tree file holds: too
-  /// few words, a word that is no base64url, or a part number out of range.
-  shape,
-
-  /// The checksum matches but its first word is no kind this version of
-  /// opaldb knows, a line a newer one wrote: it is kept, as it is, by
-  /// every compaction.
-  unknown,
-
-  /// The checksum matches but its records do not read as operations.
-  unreadable,
-}
-
-/// A line of a tree file that was left out, and why.
-///
-/// ```dart
-/// final report = await OdbTreeFile.inspect('design.forge');
-/// for (final damaged in report.damaged) {
-///   print('line ${damaged.line}: ${damaged.damage.name}');
-/// }
-/// ```
-@immutable
-final class OdbDamagedLine {
-  /// The line numbered [line] from 1, left out for [damage].
-  const OdbDamagedLine({required this.line, required this.damage});
-
-  /// The number of the line in the file, from 1.
-  final int line;
-
-  /// Why it was left out.
-  final OdbLineDamage damage;
-
-  @override
-  bool operator ==(Object other) => other is OdbDamagedLine && other.line == line && other.damage == damage;
-
-  @override
-  int get hashCode => Object.hash(line, damage);
-
-  @override
-  String toString() => 'line $line: ${damage.name}';
 }
 
 /// One line of a tree file, as [TreeFile.scan] read it: its words, the
@@ -563,36 +511,4 @@ final class TreeFileWritten {
 
   /// How many lines were added.
   final int lines;
-}
-
-/// Which part of an asset a line holds, `<part>/<parts>`, from 1.
-@immutable
-final class AssetPart {
-  /// The part [part] of [parts].
-  const AssetPart(this.part, {required this.parts});
-
-  /// The part read from [text], `<part>/<parts>`, or `null` for a text
-  /// that is none, a part out of range included.
-  static AssetPart? parse(String text) {
-    final slash = text.indexOf('/');
-    if (slash < 0) return null;
-    final part = int.tryParse(text.substring(0, slash));
-    final parts = int.tryParse(text.substring(slash + 1));
-    if (part == null || parts == null || part < 1 || parts < 1 || part > parts || parts > maxParts) return null;
-    if ('$part/$parts' != text) return null;
-    return AssetPart(part, parts: parts);
-  }
-
-  /// The most parts an asset is cut into, which bounds what a forged line
-  /// makes a reader wait for.
-  static const maxParts = 1 << 16;
-
-  /// This part, from 1.
-  final int part;
-
-  /// How many parts the asset has.
-  final int parts;
-
-  @override
-  String toString() => '$part/$parts';
 }

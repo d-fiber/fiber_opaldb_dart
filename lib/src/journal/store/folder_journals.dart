@@ -1,0 +1,280 @@
+// Copyright (C) 2026 Fiber
+//
+// All rights reserved. This script, including its code and logic, is the
+// exclusive property of Fiber. Redistribution, reproduction,
+// or modification of any part of this script is strictly prohibited
+// without prior written permission from Fiber.
+//
+// Conditions of use:
+// - The code may not be copied, duplicated, or used, in whole or in part,
+//   for any purpose without explicit authorization.
+// - Redistribution of this code, with or without modification, is not
+//   permitted unless expressly agreed upon by Fiber.
+// - The name "Fiber" and any associated branding, logos, or
+//   trademarks may not be used to endorse or promote derived products
+//   or services without prior written approval.
+//
+// Disclaimer:
+// THIS SCRIPT AND ITS CODE ARE PROVIDED "AS IS" WITHOUT WARRANTY OF ANY KIND,
+// EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE, OR NON-INFRINGEMENT. IN NO EVENT SHALL
+// Fiber BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL,
+// EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING BUT NOT LIMITED TO LOSS OF USE,
+// DATA, PROFITS, OR BUSINESS INTERRUPTION) ARISING OUT OF OR RELATED TO THE USE
+// OR INABILITY TO USE THIS SCRIPT, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+//
+// Unauthorized copying or reproduction of this script, in whole or in part,
+// is a violation of applicable intellectual property laws and will result
+// in legal action.
+
+part of 'node_store.dart';
+
+/// How a store reads, appends to and compacts the journals of a folder,
+/// `.nodes`, one per writer and generation.
+extension _FolderJournals on NodeStore {
+  /// Reads the records each journal of [folder] gained since the last
+  /// read, and applies their operations.
+  void _refreshFolder(_FolderMedium folder) {
+    final logs = journals.latest();
+    final now = FileStamp.of(logs);
+    if (now == _seen) return;
+    if (folder.isRewound(logs)) {
+      _restart(folder);
+      _replaced(logs, folder: folder);
+    } else if (_replaced(logs, folder: folder)) {
+      _forgetRead();
+    }
+    final reads = folder.reads;
+    if (reads.isEmpty) _retention.readHeads(JournalHeads.of(logs));
+    reads.removeWhere((path, _) => !logs.any((log) => log.path == path));
+    final absorbed = _retention.absorbed;
+    for (final log in [
+      for (final log in logs)
+        if (!absorbed.containsKey(JournalName.of(log)?.writer)) log,
+      for (final log in logs)
+        if (absorbed.containsKey(JournalName.of(log)?.writer)) log,
+    ]) {
+      _readJournal(log, folder: folder);
+    }
+    _seen = now;
+  }
+
+  /// Forgets every journal read and everything learned from them, so that
+  /// the next read starts over from what the disk holds now.
+  void _restart(_FolderMedium folder) {
+    _forgetRead();
+    _knowledge.clear();
+    folder.generations.clear();
+    _generation = null;
+    _compactedSize = 0;
+  }
+
+  /// Whether a writer of [logs] has a new latest generation since the last
+  /// read, which may leave out what an older one brought back, so that the
+  /// journals are read again from the start; keeps the new ones in
+  /// [folder].
+  ///
+  /// A new generation of this writer itself, which another program of the
+  /// same writer compacted, becomes the one [NodeStore.own] names:
+  /// appending to the older one would write where no reader reads.
+  bool _replaced(List<File> logs, {required _FolderMedium folder}) {
+    var replaced = false;
+    for (final log in logs) {
+      final named = JournalName.of(log);
+      if (named == null) continue;
+      final JournalName(:writer, :generation) = named;
+      final was = folder.generations[writer];
+      if (was != null && was != generation) replaced = true;
+      folder.generations[writer] = generation;
+      final own = _generation;
+      if (writer == replica && own != null && own != generation) {
+        _generation = generation;
+        _compactedSize = 0;
+      }
+    }
+    return replaced;
+  }
+
+  /// Reads the records [log] gained since it was last read.
+  void _readJournal(File log, {required _FolderMedium folder}) {
+    final named = JournalName.of(log);
+    final read = folder.reads[log.path] ??= JournalRead(
+      isOrdered: named?.generation == 1,
+    );
+    final startedAt = read.at;
+    final length = log.lengthSync();
+    if (length < read.at) {
+      folder.reads.remove(log.path);
+      _readJournal(log, folder: folder);
+      return;
+    }
+    if (length == read.at) return;
+    final bytes = JournalFolder.range(log, read.at, length);
+    final input = NodeReader(bytes);
+    final writer = named?.writer;
+    if (writer != null) _knowledge.meet(writer);
+    final source = p.basename(log.path);
+    while (!input.isDone) {
+      final start = input.at;
+      final body = JournalFrames.frameOf(input);
+      final isBatch = body != null && JournalFrames.isBatchHead(body);
+      if (read.isBatched && !isBatch || body == null) {
+        if (read.isBatched
+            ? !JournalFrames.hasBatchAfter(bytes, from: start + 1)
+            : JournalFrames.isTail(bytes, start: start)) {
+          break;
+        }
+        throw JournalFrames.changed(source);
+      }
+      final record = JournalFrames.recordOf(body, tables: read.tables, source: source);
+      if (record is! BatchRecord) {
+        _applyRecord(record, read: read, writer: writer);
+        read.at += input.at - start;
+        continue;
+      }
+      read.isBatched = true;
+      final from = input.at;
+      if (record.length < 0 || record.length > bytes.length - from) {
+        if (!record.isWhole && !JournalFrames.hasBatchAfter(bytes, from: start + 1)) break;
+        throw JournalFrames.changed(source);
+      }
+      final end = from + record.length;
+      if (crc32(bytes, from, end) != record.crc) {
+        if (!record.isWhole && !JournalFrames.hasBatchAfter(bytes, from: start + 1)) break;
+        throw JournalFrames.changed(source);
+      }
+      final batch = NodeReader(Uint8List.sublistView(bytes, from, end));
+      while (!batch.isDone) {
+        final held = JournalFrames.frameOf(batch);
+        if (held == null) throw JournalFrames.notRecord(source);
+        _applyRecord(
+          JournalFrames.recordOf(held, tables: read.tables, source: source),
+          read: read,
+          writer: writer,
+        );
+      }
+      input.at = end;
+      read.at += end - start;
+    }
+    if (read.at > startedAt) {
+      read.ended(Uint8List.sublistView(bytes, 0, read.at - startedAt));
+    }
+  }
+
+  /// Writes [records] as one batch to the end of the journal of this
+  /// writer in [folder], and returns the length the journal had before.
+  int _appendBatch(List<JournalRecord> records, {required _FolderMedium folder}) {
+    final journal = own;
+    final read = folder.reads[journal.path] ??= JournalRead(isOrdered: true);
+    final out = NodeWriter();
+    for (final record in records) {
+      record.writeTo(out, read.tables);
+    }
+    return _appendTo(journal, parts: JournalFrames.batched(out.written), read: read);
+  }
+
+  /// Adds [parts] to the end of [journal], and notes them as read in
+  /// [read] when nothing was left unread before them; returns where they
+  /// start.
+  ///
+  /// The bytes of the journal a read left unread are the tail a crash
+  /// left, a batch cut short or zeros ([BatchRecord]): every save holds the
+  /// lock of the tree, so no other program is writing them. They are cut
+  /// off first, since a batch appended after them would never be read.
+  int _appendTo(File journal, {required List<Uint8List> parts, required JournalRead read}) {
+    if (author == null && journal.existsSync() && journal.lengthSync() > read.at) {
+      journals.truncate(journal, read.at);
+    }
+    final from = journals.append(journal, parts);
+    _syncSoon();
+    final length = parts.fold(0, (total, part) => total + part.length);
+    final builder = BytesBuilder(copy: false);
+    parts.forEach(builder.add);
+    final end = builder.takeBytes();
+    if (read.at == from) {
+      read
+        ..at = from + length
+        ..ended(end);
+    }
+    _noteEpoch(length: from + length, end: end);
+    return from;
+  }
+
+  /// Writes the next generation of the journal of this writer, removes the
+  /// older ones, and reads every journal again ([NodeStore.compact]).
+  void _compactFolder() {
+    _ensureEpoch();
+    refresh();
+    final out = NodeWriter();
+    final tables = JournalTables();
+    final retired = {
+      ..._retention.retired,
+      for (final writer in _retention.absorbed.keys)
+        if (writer != replica) writer,
+    };
+    for (final MapEntry(key: path, value: document) in _docs.entries) {
+      document.readPagesWhere(_retention.forgetsIn);
+      final reach = _reached[path];
+      final NodeCompaction(:ops, :pages) = document.compactedInPages(
+        pageSize: NodeStore.pageSize,
+        reach: reach == null
+            ? null
+            : () {
+                if (!document.exists) return null;
+                try {
+                  return reach(document);
+                } on OdbReadError {
+                  return null;
+                }
+              },
+        forget: (removal) => _retention.isForgotten(removal, path: path),
+      );
+      for (final op in ops) {
+        OpRecord(path, op).writeTo(out, tables);
+      }
+      for (final page in pages) {
+        PageRecord(path, page).writeTo(out, tables);
+      }
+    }
+    for (final record in _ahead) {
+      record.writeTo(out, tables);
+    }
+    WritersRecord(_knowledge.writers).writeTo(out, tables);
+    if (_trash[replica] case final trashed? when trashed.isNotEmpty) {
+      TrashRecord(trashed).writeTo(out, tables);
+    }
+    KnownRecord(_knowledge.known).writeTo(out, tables);
+    final older = [...journals.ownGenerations()];
+    final next = (_generation ??= journals.latestGeneration()) + 1;
+    final head = NodeWriter();
+    _retention.pruneRecent();
+    final record = HeadRecord(
+      retired: retired,
+      known: _knowledge.known,
+      forgotten: _retention.forgotten,
+      recent: _retention.recent,
+    );
+    if (!record.isEmpty) record.writeTo(head, JournalTables());
+    final records = out.toBytes();
+    BatchRecord(
+      records.length,
+      crc32(records),
+      isWhole: true,
+    ).writeTo(head, JournalTables());
+    final bytes =
+        (BytesBuilder(copy: false)
+              ..add(head.toBytes())
+              ..add(records))
+            .takeBytes();
+    journals.replace(journals.journalOf(next), bytes);
+    _generation = next;
+    _compactedSize = bytes.length;
+    _noteEpoch(length: bytes.length, end: bytes);
+    journals.removeAll([
+      for (final generation in older) journals.journalOf(generation),
+    ]);
+    _knowledge.writers[replica] = {..._knowledge.known};
+    _forgetRead();
+    refresh();
+  }
+}
