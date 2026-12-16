@@ -1,12 +1,41 @@
-# fiber_opaldb_dart
+<h1 align="center">fiber_opaldb_dart</h1>
 
-[![CI](https://github.com/d-fiber/fiber_opaldb_dart/actions/workflows/ci.yml/badge.svg)](https://github.com/d-fiber/fiber_opaldb_dart/actions/workflows/ci.yml)
+<p align="center">
+  <strong>A local-first database for Dart: plain classes kept in a tree of files that git can share.</strong>
+</p>
 
-The API of opaldb, a local database for Dart: plain classes kept in a tree of files, read and written by code that build_runner generates.
+<p align="center">
+  <a href="https://pub.dev/packages/fiber_opaldb_dart"><img src="https://img.shields.io/pub/v/fiber_opaldb_dart.svg" alt="pub version"></a>
+  <a href="https://github.com/d-fiber/fiber_opaldb_dart/actions/workflows/ci.yml"><img src="https://github.com/d-fiber/fiber_opaldb_dart/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
+  <a href="https://pub.dev/packages/fiber_opaldb_dart/score"><img src="https://img.shields.io/pub/points/fiber_opaldb_dart" alt="pub points"></a>
+  <a href="https://github.com/d-fiber/fiber_opaldb_dart/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-proprietary-lightgrey.svg" alt="License"></a>
+</p>
 
-A tree lives in a folder. Each writer keeps its changes in a binary journal of its own, so saving one book of a million writes that book alone, and several people share the folder through git without a conflict to solve: opaldb merges the journals of every writer. XML is the readable form of a model, values can be sealed, and files such as images are stored once under their SHA-256. A tree can also live in one file of checksummed lines that git merges with `merge=union`.
+<p align="center">
+  <a href="https://pub.dev/documentation/fiber_opaldb_dart/latest/">API reference</a> |
+  <a href="https://github.com/d-fiber/fiber_opaldb_dart/blob/main/example/main.dart">Example</a> |
+  <a href="https://github.com/d-fiber/fiber_opaldb_dart/blob/main/CHANGELOG.md">Changelog</a>
+</p>
 
-This package holds the API, the types, the builder and the declarations of `dart:ffi` of the native engine, but not the engine itself: a program calls it through the code asset `package:fiber_opaldb/native`, which the package `fiber_opaldb` of the Fiber team provides with its build hook. Without it, the first call to the engine throws a `StateError` that says so. It runs on the Dart VM, not in a browser.
+You describe the model with plain classes, `build_runner` writes the code that reads and saves it, and the data lives in a folder of files. This package is the API, the types and the builder. The native engine comes from the package `fiber_opaldb` of the Fiber team, and without it the first call to the engine throws a `StateError` that says so. It runs on the Dart VM, not in a browser.
+
+## Features
+
+- **Typed models.** Fields such as `StringOdb`, `ListOdb` and `MapOdb` on plain classes, with queries typed by those fields, so a typo or a value of the wrong type does not compile.
+- **One journal per writer.** Saving one book of a million writes that book alone, and a crash or a pull sees a transaction whole or not at all.
+- **Shared through git.** Several people share the folder through git with no conflict to solve: the journals of every writer merge.
+- **Readable and sealed.** XML is the readable form of a model, values can be sealed with a key, and files such as images are stored once under their SHA-256.
+- **One file if you prefer.** A tree can also live in one file of checksummed lines that git merges with `merge=union`.
+
+## Installation
+
+```sh
+dart pub add fiber_opaldb_dart dev:build_runner
+```
+
+The program also depends on `fiber_opaldb`, which provides the native engine.
+
+## Quick start
 
 ```dart
 import 'package:fiber_opaldb_dart/fiber_opaldb_dart.dart';
@@ -29,8 +58,28 @@ abstract interface class Shop {
 }
 ```
 
-`dart run build_runner build` writes `shop.g.dart`. `books` then holds one file per book, read with `get`, followed with `stream`, written with `save` or `update`, and queried with `where`, `orderBy` and `limit`, typed by the fields of the model. `transaction` writes any number of files at once, and `exportXml` writes a tree as XML files. See [`example/main.dart`](https://github.com/d-fiber/fiber_opaldb_dart/blob/main/example/main.dart) for a library of books, members and sealed loans.
+`dart run build_runner build` writes `shop.g.dart`. Then:
 
-The builder writes the import of `package:fiber_opaldb_dart/fiber_opaldb_dart.dart` in the generated code; its option `library` names another library that exports this API.
+```dart
+final shop = Shop();
+await shop.initialize(path: 'shop.db');
+if (!shop.isExists.value) await shop.create();
+await shop.books['drift'].save(Book()..title.set('Drift')..authors.add('Ray'));
 
-The changes are in [CHANGELOG.md](https://github.com/d-fiber/fiber_opaldb_dart/blob/main/CHANGELOG.md).
+final byRay = shop.books.where((book) => book.authors.contains('Ray')).keys;
+await shop.close();
+```
+
+`books` holds one file per book: read it with `get`, follow it with `stream`, write it with `save` or `update`, and query it with `where`, `orderBy` and `limit`. The [example](https://github.com/d-fiber/fiber_opaldb_dart/blob/main/example/main.dart) keeps a library of books, members and sealed loans.
+
+## Documentation
+
+- [API reference](https://pub.dev/documentation/fiber_opaldb_dart/latest/) for every class and option.
+- [Example](https://github.com/d-fiber/fiber_opaldb_dart/blob/main/example/main.dart) for a whole tree, from its creation to its XML.
+- [Changelog](https://github.com/d-fiber/fiber_opaldb_dart/blob/main/CHANGELOG.md) for the changes of each version.
+
+The builder writes the import of `package:fiber_opaldb_dart/fiber_opaldb_dart.dart` into the generated code. Its option `library` names another library that exports this API.
+
+## License
+
+Copyright (C) 2026 Fiber. All rights reserved. The terms are in [LICENSE](https://github.com/d-fiber/fiber_opaldb_dart/blob/main/LICENSE).
