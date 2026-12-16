@@ -28,6 +28,7 @@
 // in legal action.
 
 import 'package:meta/meta.dart';
+
 import '../collections/list_odb.dart';
 import '../collections/map_odb.dart';
 import 'sealed_value.dart';

@@ -53,8 +53,8 @@ final class PagedOrder extends ListBase<NodeEntry> {
   PagedOrder(
     List<NodeEntry> decoded, {
     required List<NodePage> pages,
-    required void Function(NodePage) decode,
-  }) : _decode = decode {
+    required this._decode,
+  }) {
     var at = 0;
     for (final page in pages) {
       final start = at;

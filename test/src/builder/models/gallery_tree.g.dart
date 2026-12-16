@@ -123,11 +123,11 @@ final class $Museum implements Museum {
   $Museum();
   final _slot = OdbTreeSlot('Museum');
   OdbTreeRoot get _root => _slot.root;
-  String get _folder => _root.folder;
+  String get _place => _root.folder;
   late final OdbExists _exists = _root.isExists;
   @override
   late final FileOdb<Gallery> gallery = FileOdb(
-    _folder,
+    _place,
     path: 'gallery.xml',
     read: readGallery,
     write: (model) => model.toXml(),
@@ -140,7 +140,7 @@ final class $Museum implements Museum {
   }
 
   late final _watch = _root.watchOf<MuseumContent>(
-    () => _root.stampOf(_folder),
+    () => _root.stampOf(_place),
     build: _read,
   );
   MuseumContent _read() {
@@ -189,13 +189,13 @@ extension $MuseumTree on Museum {
   OdbLayout get layout => const OdbLayout([OdbLayoutFile('gallery.xml', model: 'Gallery')]);
   Future<void> create({required GalleryOf gallery}) => createFiles(
     (this as $Museum)._root,
-    folder: (this as $Museum)._folder,
+    folder: (this as $Museum)._place,
     files: [OdbNewFile(this.gallery, model: gallery.toModel())],
   );
   List<String> check() => [
     for (final path in (this as $Museum)._root.unknownFiles(
       layout,
-      path: (this as $Museum)._folder,
+      path: (this as $Museum)._place,
     ))
       '$path is read by no part of the tree.',
   ];

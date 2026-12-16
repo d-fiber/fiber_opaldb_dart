@@ -76,11 +76,11 @@ final class $Office implements Office {
   $Office();
   final _slot = OdbTreeSlot('Office');
   OdbTreeRoot get _root => _slot.root;
-  String get _folder => _root.folder;
+  String get _place => _root.folder;
   late final OdbExists _exists = _root.isExists;
   @override
   late final FileOdb<Desk> desk = FileOdb(
-    _folder,
+    _place,
     path: 'desk.xml',
     read: readDesk,
     write: (model) => model.toXml(),
@@ -90,7 +90,7 @@ final class $Office implements Office {
     codec: OdbFileCodec<Desk>($DeskOdb.odbType),
   );
   late final FoldersOdb<Wing> _wings = FoldersOdb(
-    _folder,
+    _place,
     path: 'wings',
     at: (path) => $Wing(_root, folder: path),
     root: _root,
@@ -112,7 +112,7 @@ final class $Office implements Office {
   }
 
   late final _watch = _root.watchOf<OfficeContent>(
-    () => _root.stampOf(_folder),
+    () => _root.stampOf(_place),
     build: _read,
   );
   OfficeContent _read() {
@@ -175,7 +175,7 @@ extension $OfficeTree on Office {
   ).reset();
   Future<void> create({required DeskOf desk, List<WingOf> wings = const []}) => createFiles(
     (this as $Office)._root,
-    folder: (this as $Office)._folder,
+    folder: (this as $Office)._place,
     files: [
       OdbNewFile(this.desk, model: desk.toModel()),
       for (final wingsEntry in wings) ...[
@@ -189,7 +189,7 @@ extension $OfficeTree on Office {
   List<String> check() => [
     for (final path in (this as $Office)._root.unknownFiles(
       layout,
-      path: (this as $Office)._folder,
+      path: (this as $Office)._place,
     ))
       '$path is read by no part of the tree.',
   ];

@@ -41,7 +41,7 @@ import '../root/odb_tree_root.dart';
 final class OdbTreeCrypto {
   /// The operations of the tree whose keys are [keys] and whose files that
   /// hold sealed fields `files` lists.
-  OdbTreeCrypto(this.keys, {required Iterable<FileOdb<Object?>> Function() files}) : _files = files;
+  OdbTreeCrypto(this.keys, {required this._files});
 
   /// The keys of the tree.
   final OdbCrypto keys;

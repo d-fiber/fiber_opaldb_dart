@@ -51,8 +51,8 @@ import '../../xml/reading.dart';
 @internal
 final class LiveRefreshes {
   /// The refreshes of the files of the tree whose journals `store` reads,
-  /// which do nothing once [isClosed] answers `true`.
-  LiveRefreshes(this._store, {required bool Function() isClosed}) : _isClosed = isClosed;
+  /// which do nothing once `isClosed` answers `true`.
+  LiveRefreshes(this._store, {required this._isClosed});
 
   /// The table of nodes of the tree, whose journals are watched.
   final NodeStore _store;

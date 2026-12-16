@@ -695,11 +695,11 @@ final class $Edges implements Edges {
   $Edges();
   final _slot = OdbTreeSlot('Edges');
   OdbTreeRoot get _root => _slot.root;
-  String get _folder => _root.folder;
+  String get _place => _root.folder;
   late final OdbExists _exists = _root.isExists;
   @override
   late final FileOdb<Words> words = FileOdb(
-    _folder,
+    _place,
     path: 'words.xml',
     read: readWords,
     write: (model) => model.toXml(),
@@ -709,7 +709,7 @@ final class $Edges implements Edges {
   );
   @override
   late final FileOdb<Node?> node = FileOdb(
-    _folder,
+    _place,
     path: 'node.xml',
     read: readNode,
     write: (model) => model!.toXml(),
@@ -719,7 +719,7 @@ final class $Edges implements Edges {
   );
   @override
   late final FileOdb<Extremes> extremes = FileOdb(
-    _folder,
+    _place,
     path: 'extremes.xml',
     read: readExtremes,
     write: (model) => model.toXml(),
@@ -730,7 +730,7 @@ final class $Edges implements Edges {
   );
   @override
   late final FilesOdb<Extremes> keyed = FilesOdb(
-    _folder,
+    _place,
     pattern: 'keyed/{key}.xml',
     read: readExtremes,
     write: (model) => model.toXml(),
@@ -755,7 +755,7 @@ final class $Edges implements Edges {
   }
 
   late final _watch = _root.watchOf<EdgesContent>(
-    () => _root.stampOf(_folder),
+    () => _root.stampOf(_place),
     build: _read,
   );
   EdgesContent _read() {
@@ -824,7 +824,7 @@ extension $EdgesTree on Edges {
     List<KeyedOf> keyed = const [],
   }) => createFiles(
     (this as $Edges)._root,
-    folder: (this as $Edges)._folder,
+    folder: (this as $Edges)._place,
     files: [
       OdbNewFile(this.words, model: words.toModel()),
       if (node case final node?) OdbNewFile(this.node, model: node.toModel()),
@@ -839,7 +839,7 @@ extension $EdgesTree on Edges {
   List<String> check() => [
     for (final path in (this as $Edges)._root.unknownFiles(
       layout,
-      path: (this as $Edges)._folder,
+      path: (this as $Edges)._place,
     ))
       '$path is read by no part of the tree.',
   ];

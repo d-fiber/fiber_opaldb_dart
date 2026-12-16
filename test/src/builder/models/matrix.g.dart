@@ -1053,11 +1053,11 @@ final class $Matrix implements Matrix {
   $Matrix();
   final _slot = OdbTreeSlot('Matrix');
   OdbTreeRoot get _root => _slot.root;
-  String get _folder => _root.folder;
+  String get _place => _root.folder;
   late final OdbExists _exists = _root.isExists;
   @override
   late final FileOdb<Values> values = FileOdb(
-    _folder,
+    _place,
     path: 'values.xml',
     read: readValues,
     write: (model) => model.toXml(),
@@ -1067,7 +1067,7 @@ final class $Matrix implements Matrix {
   );
   @override
   late final FileOdb<Shapes> shapes = FileOdb(
-    _folder,
+    _place,
     path: 'shapes.xml',
     read: readShapes,
     write: (model) => model.toXml(),
@@ -1077,7 +1077,7 @@ final class $Matrix implements Matrix {
   );
   @override
   late final FileOdb<Vault> vault = FileOdb(
-    _folder,
+    _place,
     path: 'vault.xml',
     read: readVault,
     write: (model) => model.toXml(),
@@ -1097,7 +1097,7 @@ final class $Matrix implements Matrix {
   }
 
   late final _watch = _root.watchOf<MatrixContent>(
-    () => _root.stampOf(_folder),
+    () => _root.stampOf(_place),
     build: _read,
   );
   MatrixContent _read() {
@@ -1164,7 +1164,7 @@ extension $MatrixTree on Matrix {
     required VaultOf vault,
   }) => createFiles(
     (this as $Matrix)._root,
-    folder: (this as $Matrix)._folder,
+    folder: (this as $Matrix)._place,
     files: [
       OdbNewFile(this.values, model: values.toModel()),
       OdbNewFile(this.shapes, model: shapes.toModel()),
@@ -1174,7 +1174,7 @@ extension $MatrixTree on Matrix {
   List<String> check() => [
     for (final path in (this as $Matrix)._root.unknownFiles(
       layout,
-      path: (this as $Matrix)._folder,
+      path: (this as $Matrix)._place,
     ))
       '$path is read by no part of the tree.',
   ];

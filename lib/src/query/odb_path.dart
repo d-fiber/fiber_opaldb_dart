@@ -49,8 +49,8 @@ import '../fields/values/sealed_value.dart';
 /// ```
 final class OdbPath<R extends Object, T extends Object> {
   /// The path [id], which reads its value from a model of the file by
-  /// [read].
-  const OdbPath._(this.id, {required T? Function(R model) read}) : _read = read;
+  /// `read`.
+  const OdbPath._(this.id, {required this._read});
 
   /// The path of the model of the file itself, from which [field] and
   /// [list] lead to its values.

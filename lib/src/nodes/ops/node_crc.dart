@@ -95,10 +95,9 @@ final class NativeCrc {
   /// The `crc32` of zlib, and `malloc` and `free` of the C library.
   NativeCrc._(
     this._compute, {
-    required Pointer<Uint8> Function(int) malloc,
-    required void Function(Pointer<Uint8>) free,
-  }) : _malloc = malloc,
-       _free = free;
+    required this._malloc,
+    required this._free,
+  });
 
   /// The `crc32` of zlib, or `null` where no zlib is found: on Windows, or
   /// a system without it.

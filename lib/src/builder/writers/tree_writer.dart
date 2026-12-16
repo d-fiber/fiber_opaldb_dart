@@ -58,13 +58,13 @@ String writeTree(TreeSpec tree, {required Map<String, TreeSpec> trees}) {
       tree.isRoot
           ? "$type();\nfinal _slot = OdbTreeSlot('$name');\n"
                 'OdbTreeRoot get _root => _slot.root;\n'
-                'String get _folder => _root.folder;'
-          : '$type(this._root, {required String folder}) : _folder = folder;\n'
-                'final OdbTreeRoot _root;\nfinal String _folder;',
+                'String get _place => _root.folder;'
+          : '$type(this._root, {required String folder}) : _place = folder;\n'
+                'final OdbTreeRoot _root;\nfinal String _place;',
     )
     ..writeln(
       'late final OdbExists _exists = '
-      '${tree.isRoot ? '_root.isExists' : '_root.existsOf(_folder)'};',
+      '${tree.isRoot ? '_root.isExists' : '_root.existsOf(_place)'};',
     );
   for (final part in tree.parts) {
     _writeMembers(source, part: part);
@@ -80,7 +80,7 @@ String writeTree(TreeSpec tree, {required Map<String, TreeSpec> trees}) {
   source
     ..writeln(
       'late final _watch = _root.watchOf<${name}Content>(() => '
-      '_root.stampOf(_folder), build: _read);',
+      '_root.stampOf(_place), build: _read);',
     )
     ..writeln(
       '${name}Content _read() { final snapshot = OdbSnapshot(); '
@@ -146,7 +146,7 @@ String writeTree(TreeSpec tree, {required Map<String, TreeSpec> trees}) {
     ..writeln(writeCreate(tree, self: self, trees: trees))
     ..writeln(
       'List<String> check() => [for (final path in '
-      '$self._root.unknownFiles(layout, path: $self._folder)) '
+      '$self._root.unknownFiles(layout, path: $self._place)) '
       r"'$path is read by no part of the tree.',];",
     )
     ..writeln(
@@ -223,7 +223,7 @@ void _writeMembers(StringBuffer source, {required TreePart part}) {
     case FilePart(:final isOptional):
       source.writeln(
         '@override late final FileOdb<$model${isOptional ? '?' : ''}> ${part.name} = '
-        "FileOdb(_folder, path: '${part.path}', read: ${_reader(part)}, "
+        "FileOdb(_place, path: '${part.path}', read: ${_reader(part)}, "
         'write: (model) => model${isOptional ? '!' : ''}.toXml(), '
         'empty: ${isOptional ? '() => null' : '$model.new'}'
         '${_sealing(part, isNullable: isOptional)}${_codec(part)});',
@@ -231,19 +231,19 @@ void _writeMembers(StringBuffer source, {required TreePart part}) {
     case FolderPart():
       source.writeln(
         '@override late final $model ${part.name} = '
-        "\$$model(_root, folder: folderAt(_folder, path: '${part.path}'));",
+        "\$$model(_root, folder: folderAt(_place, path: '${part.path}'));",
       );
     case FilesPart():
       source.writeln(
         '@override late final FilesOdb<$model> ${part.name} = '
-        "FilesOdb(_folder, pattern: '${part.path}', read: ${_reader(part)}, "
+        "FilesOdb(_place, pattern: '${part.path}', read: ${_reader(part)}, "
         'write: (model) => model.toXml()'
         '${_sealing(part, isNullable: false)}${_codec(part)});',
       );
     case FoldersPart(:final keysGetter):
       source.writeln(
         'late final FoldersOdb<$model> _$keysGetter = '
-        "FoldersOdb(_folder, path: '${part.path}', "
+        "FoldersOdb(_place, path: '${part.path}', "
         'at: (path) => \$$model(_root, folder: path), root: _root);\n'
         '@override $model ${part.name}(String key) => '
         '_$keysGetter[key];',

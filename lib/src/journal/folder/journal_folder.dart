@@ -90,10 +90,12 @@ final class JournalFolder {
   /// The generations of the journal of the writer [replica] on the disk.
   Iterable<int> generationsOf(String replica) sync* {
     for (final log in all()) {
-      if (JournalName.of(log) case JournalName(
-        :final writer,
-        :final generation,
-      ) when writer == replica) {
+      if (JournalName.of(log)
+          case JournalName(
+            :final writer,
+            :final generation,
+          )
+          when writer == replica) {
         yield generation;
       }
     }

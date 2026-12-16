@@ -82,7 +82,7 @@ final class OdbCrypto {
   OdbCrypto({String? privateKey}) : this._(_KeyState(privateKey), ring: null);
 
   /// The keys of [_state] whose public keys [_ring] keeps.
-  OdbCrypto._(this._state, {required OdbKeyRing? ring}) : _ring = ring;
+  OdbCrypto._(this._state, {required this._ring});
 
   /// The name of the file that held the public key of a tree made before
   /// the ring, at the root of its folder.

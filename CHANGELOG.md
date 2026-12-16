@@ -1,3 +1,8 @@
+## 1.1.0
+
+* Requires Dart 3.14, which the latest `xml` (7.2.0) asks for, and the latest `analyzer` (14.8.0, now that `build_runner` 2.17.2 runs with it), `crypto`, `dart_style`, `glob` and `xml`.
+* Generates trees that keep their folder in a field named apart from the `folder` argument of their constructor, so that the generated code analyzes without an issue under `prefer_initializing_formals` of Dart 3.14, on every language version of the package that holds it.
+
 ## 1.0.0
 
 * Adds `@OpalDB`, which declares a tree of files and folders kept in per-writer journals, and the builder that generates its code with `dart run build_runner build`; that code calls only the public API of `fiber_opaldb_dart`, so the package that holds it analyzes without a warning.

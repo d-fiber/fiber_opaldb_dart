@@ -42,9 +42,9 @@ final class OdbExists {
   OdbExists(this.folder, {bool isFile = false})
     : _check = isFile ? (() => File(folder).existsSync()) : (() => Directory(folder).existsSync());
 
-  /// Whether [folder] exists, as [check] says, for a folder of a tree file,
+  /// Whether [folder] exists, as `check` says, for a folder of a tree file,
   /// which exists while a document lies in it.
-  OdbExists.of(this.folder, {required bool Function() check}) : _check = check;
+  OdbExists.of(this.folder, {required this._check});
 
   /// The folder followed.
   final String folder;

@@ -156,9 +156,8 @@ final class OdbAsset {
        _folder = null;
 
   /// This asset, whose bytes live in [_folder].
-  OdbAsset._placed(OdbAsset asset, {required String folder})
-    : _folder = folder,
-      sha256 = asset.sha256,
+  OdbAsset._placed(OdbAsset asset, {required String this._folder})
+    : sha256 = asset.sha256,
       size = asset.size,
       name = asset.name,
       type = asset.type,

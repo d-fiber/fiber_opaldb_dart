@@ -584,11 +584,11 @@ final class $Library implements Library {
   $Library();
   final _slot = OdbTreeSlot('Library');
   OdbTreeRoot get _root => _slot.root;
-  String get _folder => _root.folder;
+  String get _place => _root.folder;
   late final OdbExists _exists = _root.isExists;
   @override
   late final FileOdb<Bookstore> bookstore = FileOdb(
-    _folder,
+    _place,
     path: 'bookstore.xml',
     read: readBookstore,
     write: (model) => model.toXml(),
@@ -598,7 +598,7 @@ final class $Library implements Library {
   );
   @override
   late final FileOdb<Settings?> settings = FileOdb(
-    _folder,
+    _place,
     path: 'settings.xml',
     read: readSettings,
     write: (model) => model!.toXml(),
@@ -609,11 +609,11 @@ final class $Library implements Library {
   @override
   late final Shelves shelves = $Shelves(
     _root,
-    folder: folderAt(_folder, path: 'shelves'),
+    folder: folderAt(_place, path: 'shelves'),
   );
   @override
   late final FilesOdb<Loan> loans = FilesOdb(
-    _folder,
+    _place,
     pattern: 'loans/{key}.xml',
     read: readLoan,
     write: (model) => model.toXml(),
@@ -622,7 +622,7 @@ final class $Library implements Library {
     codec: OdbFileCodec<Loan>($LoanOdb.odbType),
   );
   late final FoldersOdb<Member> _members = FoldersOdb(
-    _folder,
+    _place,
     path: 'members',
     at: (path) => $Member(_root, folder: path),
     root: _root,
@@ -651,7 +651,7 @@ final class $Library implements Library {
   }
 
   late final _watch = _root.watchOf<LibraryContent>(
-    () => _root.stampOf(_folder),
+    () => _root.stampOf(_place),
     build: _read,
   );
   LibraryContent _read() {
@@ -729,7 +729,7 @@ extension $LibraryTree on Library {
     List<MemberOf> members = const [],
   }) => createFiles(
     (this as $Library)._root,
-    folder: (this as $Library)._folder,
+    folder: (this as $Library)._place,
     files: [
       OdbNewFile(this.bookstore, model: bookstore.toModel()),
       if (settings case final settings?) OdbNewFile(this.settings, model: settings.toModel()),
@@ -755,7 +755,7 @@ extension $LibraryTree on Library {
   List<String> check() => [
     for (final path in (this as $Library)._root.unknownFiles(
       layout,
-      path: (this as $Library)._folder,
+      path: (this as $Library)._place,
     ))
       '$path is read by no part of the tree.',
   ];
@@ -841,13 +841,13 @@ final class LibraryContent {
 }
 
 final class $Shelves implements Shelves {
-  $Shelves(this._root, {required String folder}) : _folder = folder;
+  $Shelves(this._root, {required String folder}) : _place = folder;
   final OdbTreeRoot _root;
-  final String _folder;
-  late final OdbExists _exists = _root.existsOf(_folder);
+  final String _place;
+  late final OdbExists _exists = _root.existsOf(_place);
   @override
   late final FileOdb<Shelf> main = FileOdb(
-    _folder,
+    _place,
     path: 'main.xml',
     read: readShelf,
     write: (model) => model.toXml(),
@@ -860,7 +860,7 @@ final class $Shelves implements Shelves {
   }
 
   late final _watch = _root.watchOf<ShelvesContent>(
-    () => _root.stampOf(_folder),
+    () => _root.stampOf(_place),
     build: _read,
   );
   ShelvesContent _read() {
@@ -884,13 +884,13 @@ extension $ShelvesTree on Shelves {
   OdbLayout get layout => const OdbLayout([OdbLayoutFile('main.xml', model: 'Shelf')]);
   Future<void> create({required ShelfOf main}) => createFiles(
     (this as $Shelves)._root,
-    folder: (this as $Shelves)._folder,
+    folder: (this as $Shelves)._place,
     files: [OdbNewFile(this.main, model: main.toModel())],
   );
   List<String> check() => [
     for (final path in (this as $Shelves)._root.unknownFiles(
       layout,
-      path: (this as $Shelves)._folder,
+      path: (this as $Shelves)._place,
     ))
       '$path is read by no part of the tree.',
   ];
@@ -937,13 +937,13 @@ final class ShelvesOf {
 }
 
 final class $Member implements Member {
-  $Member(this._root, {required String folder}) : _folder = folder;
+  $Member(this._root, {required String folder}) : _place = folder;
   final OdbTreeRoot _root;
-  final String _folder;
-  late final OdbExists _exists = _root.existsOf(_folder);
+  final String _place;
+  late final OdbExists _exists = _root.existsOf(_place);
   @override
   late final FileOdb<Card> card = FileOdb(
-    _folder,
+    _place,
     path: 'card.xml',
     read: readCard,
     write: (model) => model.toXml(),
@@ -953,7 +953,7 @@ final class $Member implements Member {
   );
   @override
   late final FilesOdb<Loan> borrowed = FilesOdb(
-    _folder,
+    _place,
     pattern: 'borrowed/{key}.xml',
     read: readLoan,
     write: (model) => model.toXml(),
@@ -975,7 +975,7 @@ final class $Member implements Member {
   }
 
   late final _watch = _root.watchOf<MemberContent>(
-    () => _root.stampOf(_folder),
+    () => _root.stampOf(_place),
     build: _read,
   );
   MemberContent _read() {
@@ -1005,7 +1005,7 @@ extension $MemberTree on Member {
     List<BorrowedOf> borrowed = const [],
   }) => createFiles(
     (this as $Member)._root,
-    folder: (this as $Member)._folder,
+    folder: (this as $Member)._place,
     files: [
       OdbNewFile(this.card, model: card.toModel()),
       for (final borrowedEntry in borrowed)
@@ -1018,7 +1018,7 @@ extension $MemberTree on Member {
   List<String> check() => [
     for (final path in (this as $Member)._root.unknownFiles(
       layout,
-      path: (this as $Member)._folder,
+      path: (this as $Member)._place,
     ))
       '$path is read by no part of the tree.',
   ];

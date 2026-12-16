@@ -49,10 +49,8 @@ import '../doc_shape.dart';
 /// refused, the bytes being read in one pass.
 final class NativeNodeRead implements NodeRead {
   /// The read of the node [_id] by [shape], at [_input].
-  NativeNodeRead(this._writers, {required this.shape, required NodeReader input, required OdbStamp? id})
-    : _input = input,
-      _id = id,
-      _writer = 0,
+  NativeNodeRead(this._writers, {required this.shape, required this._input, required this._id})
+    : _writer = 0,
       _wall = 0,
       _counter = 0;
 
@@ -61,14 +59,11 @@ final class NativeNodeRead implements NodeRead {
   NativeNodeRead.at(
     this._writers, {
     required this.shape,
-    required NodeReader input,
-    required int writer,
-    required int wall,
-    required int counter,
-  }) : _input = input,
-       _writer = writer,
-       _wall = wall,
-       _counter = counter;
+    required this._input,
+    required this._writer,
+    required this._wall,
+    required this._counter,
+  });
 
   /// The writers the stamps name, by their index, as the document of the
   /// engine named them in its answers.
@@ -151,10 +146,7 @@ final class NativeNodeRead implements NodeRead {
 final class NativeWindowReads extends ListBase<NodeRead> {
   /// The entries of [_bytes], each at its offset in [_offsets], read by
   /// [_shape].
-  NativeWindowReads(this._writers, {required NodeShape shape, required Uint8List bytes, required Int32List offsets})
-    : _shape = shape,
-      _bytes = bytes,
-      _offsets = offsets;
+  NativeWindowReads(this._writers, {required this._shape, required this._bytes, required this._offsets});
 
   /// The writers the stamps name, by their index, as the document of the
   /// engine named them in its answers.

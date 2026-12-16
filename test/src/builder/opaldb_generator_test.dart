@@ -1040,14 +1040,14 @@ $members
       for (final path in [
         "'leaf.xml'",
         "'other.xml'",
-        "folderAt(_folder, path: 'branch')",
+        "folderAt(_place, path: 'branch')",
         "'leaves/{key}.xml'",
         "'twigs'",
-        "folderAt(_folder, path: 'open')",
+        "folderAt(_place, path: 'open')",
       ]) {
         expect(part, contains(path), reason: 'no part at $path');
       }
-      expect(part, holds(r"$Branch(_root, folder: folderAt(_folder, path: 'branch'))"));
+      expect(part, holds(r"$Branch(_root, folder: folderAt(_place, path: 'branch'))"));
       expect(part, contains(r'final class $Open implements Open'));
       expect(
         part,

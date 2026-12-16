@@ -150,10 +150,12 @@ abstract final class OdbPositions {
       }
     }
     if (after != null) {
-      if (PositionChain.of(after, tag: tag) case PositionChain(
-        :final stem,
-        :final whole,
-      ) when before == null || !before.startsWith(stem)) {
+      if (PositionChain.of(after, tag: tag)
+          case PositionChain(
+            :final stem,
+            :final whole,
+          )
+          when before == null || !before.startsWith(stem)) {
         final keys = <String>[];
         String? previous = whole;
         for (var index = 0; index < count && previous != null; index++) {
