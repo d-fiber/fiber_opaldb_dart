@@ -63,6 +63,7 @@ abstract interface class Shop {
 ```dart
 final shop = Shop();
 await shop.initialize(path: 'shop.db');
+if (!shop.isExists.value) await shop.create();
 await shop.books['drift'].save(Book()..title.set('Drift')..authors.add('Ray'));
 
 final byRay = shop.books.where((book) => book.authors.contains('Ray')).keys;
