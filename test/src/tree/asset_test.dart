@@ -247,6 +247,7 @@ void main() {
     await tree.gallery.save(
       Gallery()..cover.set(OdbAsset.bytes(bytesOf('far'), name: 'far.bin')),
     );
+    await tree.close();
     Directory(p.join(folder.path, '.assets')).deleteSync(recursive: true);
     final cover = (await museum()).gallery.getSync().cover.value!;
     expect(cover.isAvailable, isFalse);
