@@ -27,7 +27,7 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'package:opaldb/opaldb.dart';
+import 'package:fiber_opaldb_dart/fiber_opaldb_dart.dart';
 
 import 'desk_tree.g.dart';
 import 'matrix.dart' show Code;
@@ -41,14 +41,23 @@ final class Item {
   final name = StringOdb().attribute();
 }
 
-/// A drawer sealed whole in its desk: a label and the things in it, which
-/// have no node of their own in the file.
+/// A drawer sealed whole in its desk: a label, the things in it, its words,
+/// its counts and its boxes, which have no node of their own in the file.
 final class Drawer {
   /// The label of the drawer.
   final label = StringOdb().attribute();
 
   /// The things in the drawer, in order.
   final items = ListOdb<Item>();
+
+  /// The words written on the drawer, in order.
+  final tags = ListOdb<String>();
+
+  /// How many of each thing the drawer holds.
+  final counts = MapOdb<String, int>();
+
+  /// The things kept in each box of the drawer.
+  final boxes = MapOdb<String, Item>();
 }
 
 /// A desk that holds classes written by hand and a drawer sealed whole,
@@ -66,6 +75,12 @@ final class Desk {
 
   /// The drawer, sealed whole.
   final drawer = ObjectOdb.optional<Drawer>().sealed();
+
+  /// The things on each corner of the desk, each a node of its own.
+  final corners = MapOdb<String, Item>();
+
+  /// The height of each leg of the desk.
+  final legs = MapOdb<String, int>();
 }
 
 /// A tree of one desk.

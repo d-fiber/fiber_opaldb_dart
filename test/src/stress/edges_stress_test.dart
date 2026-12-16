@@ -29,13 +29,14 @@
 
 import 'dart:io';
 
-import 'package:opaldb/opaldb.dart';
+import 'package:fiber_opaldb_dart/fiber_opaldb_dart.dart';
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 
 import '../../../example/models/book.dart';
 import '../../../example/models/bookstore.dart';
 import '../../../example/tree/library.dart';
+import '../support/test_engine.dart';
 import '../support/waiting.dart';
 
 /// A book titled [title].
@@ -53,6 +54,7 @@ List<String> titlesOf(Library library) => [
 final isRoot = !Platform.isWindows && (Process.runSync('id', ['-u']).stdout as String).trim() == '0';
 
 void main() {
+  useTestEngine();
   late Directory folder;
 
   setUp(() => folder = Directory.systemTemp.createTempSync('opaldb_edges'));

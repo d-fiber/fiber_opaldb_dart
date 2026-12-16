@@ -29,11 +29,14 @@
 
 import 'dart:io';
 
-import 'package:opaldb/src/disk/disk_sync.dart';
+import 'package:fiber_opaldb_dart/src/disk/disk_sync.dart';
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 
+import '../support/test_engine.dart';
+
 void main() {
+  useTestEngine();
   late Directory folder;
 
   setUp(() => folder = Directory.systemTemp.createTempSync('opaldb_disk'));

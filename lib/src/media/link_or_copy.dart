@@ -29,13 +29,11 @@
 
 import 'dart:io';
 
-import 'package:ffi/ffi.dart';
 import 'package:meta/meta.dart';
 
 import '../disk/durable_temporary.dart';
+import '../engine/odb_engine.dart';
 import 'file_digest.dart';
-import 'media_call.dart';
-import 'native.dart';
 
 /// Makes [target] hold the bytes of [source]: a hard link, which costs no
 /// space and keeps them as long as either name stays, or a copy where the
@@ -44,10 +42,7 @@ import 'native.dart';
 /// Throws a [FileSystemException] for a file that does not read.
 @internal
 void linkOrCopy(File source, {required File target}) {
-  final linked = using(
-    (arena) => opaldbLink(nativePath(source.path, arena: arena), nativePath(target.path, arena: arena)) == 1,
-  );
-  if (linked) return;
+  if (OdbEngine.current.link(source: source.path, target: target.path)) return;
   final partial = DurableTemporary.beside(target.path);
   try {
     FileDigest.copy(source, to: partial);

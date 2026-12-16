@@ -29,12 +29,15 @@
 
 import 'dart:typed_data';
 
-import 'package:opaldb/src/identity/odb_stamp.dart';
-import 'package:opaldb/src/nodes/ops/node_bytes.dart';
-import 'package:opaldb/src/nodes/pages/node_id_filter.dart';
+import 'package:fiber_opaldb_dart/src/identity/odb_stamp.dart';
+import 'package:fiber_opaldb_dart/src/nodes/ops/node_bytes.dart';
+import 'package:fiber_opaldb_dart/src/nodes/pages/node_id_filter.dart';
 import 'package:test/test.dart';
 
+import '../../support/test_engine.dart';
+
 void main() {
+  useTestEngine();
   test('refuses a filter of no bytes as no filter', () {
     expect(
       () => NodeIdFilter.readFrom(NodeReader(Uint8List.fromList([0]))),

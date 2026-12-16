@@ -29,6 +29,10 @@
 
 import 'package:analyzer/dart/element/element.dart';
 
+/// The library the generated code imports the API of opaldb from, unless
+/// the option `library` of the builder names another one.
+const defaultOpaldbLibrary = 'package:fiber_opaldb_dart/fiber_opaldb_dart.dart';
+
 /// Whether [library] is a library of `opaldb` itself, whose classes the
 /// generator recognizes by name and never writes.
 ///
@@ -37,4 +41,4 @@ import 'package:analyzer/dart/element/element.dart';
 /// isOpaldbLibrary(book.library); // false
 /// ```
 bool isOpaldbLibrary(LibraryElement? library) =>
-    library != null && library.uri.toString().startsWith('package:opaldb/');
+    library != null && library.uri.toString().startsWith('package:fiber_opaldb_dart/');

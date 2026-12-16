@@ -27,13 +27,14 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'package:opaldb/opaldb.dart';
+import 'package:fiber_opaldb_dart/fiber_opaldb_dart.dart';
 import 'package:test/test.dart';
 import 'package:xml/xml.dart';
 
 import '../../../example/models/book.dart';
 import '../../../example/models/bookstore.dart';
 import '../../../example/tree/library.dart';
+import '../support/test_engine.dart';
 import 'models/matrix.dart';
 
 const bookstoreSource = '''
@@ -109,6 +110,7 @@ Matcher readError(String message) => throwsA(
 );
 
 void main() {
+  useTestEngine();
   group('the bookstore of the request', () {
     test('reads the attributes and the text element of each title', () {
       final store = readBookstore(root(bookstoreSource));

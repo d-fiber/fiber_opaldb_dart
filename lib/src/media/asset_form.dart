@@ -27,18 +27,17 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'dart:ffi';
 import 'dart:io';
+import 'dart:typed_data';
 
-import 'package:ffi/ffi.dart';
 import 'package:meta/meta.dart';
 import 'package:path/path.dart' as p;
 
+import '../engine/odb_engine.dart';
 import '../identity/hex_text.dart';
 import 'file_digest.dart';
 import 'media_call.dart';
 import 'media_limits.dart';
-import 'native.dart';
 
 /// The form the bytes of a file of a tree are kept in, in its `.assets`
 /// folder, each lossless.
@@ -141,18 +140,11 @@ final class StoredAsset {
   /// Throws a [FileSystemException] for a file that does not unpack.
   FileDigest get plainDigest {
     if (form == AssetForm.raw) return FileDigest.of(file);
-    return using((arena) {
-      final sha256 = arena<Uint8>(32);
-      final size = arena<Uint64>();
-      final code = opaldbUnpackedDigest(
-        nativePath(file.path, arena: arena),
-        form.code,
-        sha256,
-        size,
-      );
-      if (code != 0) failMedia('unpack', code: code);
-      return FileDigest(hexOf(sha256.asTypedList(32)), size: size.value);
-    });
+    final sha256 = Uint8List(32);
+    final size = Uint64List(1);
+    final code = OdbEngine.current.unpackedDigest(stored: file.path, codec: form.code, sha256: sha256, size: size);
+    if (code != 0) failMedia('unpack', code: code);
+    return FileDigest(hexOf(sha256), size: size[0]);
   }
 
   /// Writes the plain bytes this file stands for into [target], whole
@@ -166,14 +158,12 @@ final class StoredAsset {
       FileDigest.copy(file, to: target);
       return;
     }
-    using((arena) {
-      final code = opaldbUnpack(
-        nativePath(file.path, arena: arena),
-        form.code,
-        nativePath(target.path, arena: arena),
-        size ?? -1,
-      );
-      if (code != 0) failMedia('unpack', code: code);
-    });
+    final code = OdbEngine.current.unpack(
+      stored: file.path,
+      codec: form.code,
+      target: target.path,
+      expected: size ?? -1,
+    );
+    if (code != 0) failMedia('unpack', code: code);
   }
 }

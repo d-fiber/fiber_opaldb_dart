@@ -28,16 +28,14 @@
 // in legal action.
 
 import 'dart:async';
-import 'dart:ffi';
 import 'dart:io';
 import 'dart:math';
 import 'dart:typed_data';
 
-import 'package:ffi/ffi.dart';
 import 'package:path/path.dart' as p;
 
+import '../engine/odb_engine.dart';
 import 'disk_sync.dart';
-import 'native.dart';
 
 /// The lock of one file of a tree, held by one writer at a time across the
 /// isolates and the processes of the machine.
@@ -162,7 +160,7 @@ final class WriteLock {
           return await runZoned(() => Future.sync(action), zoneValues: {_heldKey: holding});
         } finally {
           holding.isHeld = false;
-          opaldbLockGiveBack(taken);
+          OdbEngine.current.giveBackLock(taken);
         }
       } finally {
         done.complete();
@@ -200,7 +198,7 @@ final class WriteLock {
     final zone = Zone.current[_heldKey];
     for (var holding = zone is _Holding ? zone : null; holding != null; holding = holding.outer) {
       if (!holding.isHeld) continue;
-      final code = opaldbLockKeep(holding.taken);
+      final code = OdbEngine.current.keepLock(holding.taken);
       if (code == 2) holding.lock._ignoreLocalFolder();
       if (code > 0) continue;
       throw FileSystemException(
@@ -224,14 +222,9 @@ final class WriteLock {
     _ignoreLocalFolder();
     var wait = const Duration(milliseconds: 1);
     while (true) {
-      final taken = using((arena) {
-        final held = arena<Uint64>();
-        final code = opaldbLockTake(
-          _path.toNativeUtf8(allocator: arena).cast(),
-          held,
-        );
-        return code == 1 ? held.value : code;
-      });
+      final held = Uint64List(1);
+      final code = OdbEngine.current.takeLock(_path, held: held);
+      final taken = code == 1 ? held[0] : code;
       if (taken > 0) return taken;
       if (taken < 0) {
         throw FileSystemException(
@@ -323,35 +316,6 @@ void writeFileAtomically(File file, {required String text}) {
 void replaceFileAtomically(File file, {required String text}) {
   file.parent.createSync(recursive: true);
   final hidden = File(p.join(file.parent.path, '.${p.basename(file.path)}.tmp'))..writeAsStringSync(text);
-  DiskSync.file(hidden);
-  hidden.renameSync(file.path);
-  DiskSync.folder(file.parent);
-}
-
-/// Writes [bytes] into [file] in one step, as [replaceBytesAtomically]
-/// does, and leaves alone a [file] that already holds [bytes].
-///
-/// It reads [file] to compare; a caller that knows the file holds other
-/// bytes calls [replaceBytesAtomically] instead.
-///
-/// ```dart
-/// writeBytesAtomically(File('my.library/bookstore.xml'), bytes: bytes);
-/// ```
-void writeBytesAtomically(File file, {required Uint8List bytes}) {
-  if (file.existsSync() && sameBytes(file.readAsBytesSync(), second: bytes)) return;
-  replaceBytesAtomically(file, bytes: bytes);
-}
-
-/// Writes [bytes] into [file] in one step, without reading it first, by a
-/// hidden file beside it renamed over it, as [replaceFileAtomically] writes
-/// a text.
-///
-/// ```dart
-/// replaceBytesAtomically(File('my.library/bookstore.xml'), bytes: bytes);
-/// ```
-void replaceBytesAtomically(File file, {required Uint8List bytes}) {
-  file.parent.createSync(recursive: true);
-  final hidden = File(p.join(file.parent.path, '.${p.basename(file.path)}.tmp'))..writeAsBytesSync(bytes);
   DiskSync.file(hidden);
   hidden.renameSync(file.path);
   DiskSync.folder(file.parent);

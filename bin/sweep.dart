@@ -28,15 +28,15 @@
 
 import 'dart:io';
 
-import 'package:opaldb/opaldb.dart';
+import 'package:fiber_opaldb_dart/fiber_opaldb_dart.dart';
 
 /// Removes from `.assets` of a tree the files no branch, tag, stash, remote
 /// ref or worktree names any more, as [OdbAssets.sweep] does, and says
 /// which; `--dry-run` only says which it would remove.
 ///
 /// ```sh
-/// dart run opaldb:sweep my.library --dry-run
-/// dart run opaldb:sweep my.library
+/// dart run fiber_opaldb_dart:sweep my.library --dry-run
+/// dart run fiber_opaldb_dart:sweep my.library
 /// ```
 Future<void> main(List<String> arguments) async {
   final isDryRun = arguments.contains('--dry-run');
@@ -45,7 +45,7 @@ Future<void> main(List<String> arguments) async {
       if (argument != '--dry-run') argument,
   ];
   if (folders.length != 1) {
-    stderr.writeln('Usage: dart run opaldb:sweep <folder of the tree> [--dry-run]');
+    stderr.writeln('Usage: dart run fiber_opaldb_dart:sweep <folder of the tree> [--dry-run]');
     exitCode = 64;
     return;
   }

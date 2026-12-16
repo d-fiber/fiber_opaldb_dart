@@ -31,20 +31,21 @@ import 'dart:convert';
 import 'dart:math';
 import 'dart:typed_data';
 
-import 'package:opaldb/opaldb.dart';
-import 'package:opaldb/src/identity/odb_clock.dart';
-import 'package:opaldb/src/model/xml/xml_model_rendering.dart';
-import 'package:opaldb/src/nodes/doc/node_doc.dart';
-import 'package:opaldb/src/nodes/ops/node_op.dart';
-import 'package:opaldb/src/nodes/view/node_flatten.dart';
-import 'package:opaldb/src/nodes/view/node_view.dart';
-import 'package:opaldb/src/schema/odb_model_cleanness.dart';
+import 'package:fiber_opaldb_dart/fiber_opaldb_dart.dart';
+import 'package:fiber_opaldb_dart/src/identity/odb_clock.dart';
+import 'package:fiber_opaldb_dart/src/model/xml/xml_model_rendering.dart';
+import 'package:fiber_opaldb_dart/src/nodes/doc/node_doc.dart';
+import 'package:fiber_opaldb_dart/src/nodes/ops/node_op.dart';
+import 'package:fiber_opaldb_dart/src/nodes/view/node_flatten.dart';
+import 'package:fiber_opaldb_dart/src/nodes/view/node_view.dart';
+import 'package:fiber_opaldb_dart/src/schema/odb_model_cleanness.dart';
 import 'package:test/test.dart';
 
 import '../../../example/models/book.dart';
 import '../../../example/models/bookstore.dart';
 import '../../../example/tree/library.dart';
 import '../builder/models/matrix.dart';
+import '../support/test_engine.dart';
 
 M readThroughNodes<M extends Object>(OdbModelType<M> type, {required M model}) {
   final clock = OdbClock('base', now: () => 1);
@@ -317,6 +318,7 @@ final class Change {
 }
 
 void main() {
+  useTestEngine();
   group('the bytes of a file', () {
     test('are the bytes xmlFileText writes, for every value', () {
       for (var seed = 0; seed < 300; seed++) {

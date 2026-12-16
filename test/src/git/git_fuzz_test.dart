@@ -30,8 +30,8 @@
 import 'dart:io';
 import 'dart:math';
 
-import 'package:opaldb/opaldb.dart';
-import 'package:opaldb/src/tree/keys/file_seals.dart' show lostKeyHint;
+import 'package:fiber_opaldb_dart/fiber_opaldb_dart.dart';
+import 'package:fiber_opaldb_dart/src/tree/keys/file_seals.dart' show lostKeyHint;
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 
@@ -41,6 +41,7 @@ import '../../../example/models/loan.dart';
 import '../../../example/tree/library.dart';
 import '../builder/models/catalog_tree.dart';
 import '../support/git_sandbox.dart';
+import '../support/test_engine.dart';
 
 /// How many seeds the fuzzer runs, each a sandbox of its own.
 const seeds = 50;
@@ -236,6 +237,7 @@ Future<Library> openTree(GitClone clone, {required OdbWriter writer}) async {
 }
 
 void main() {
+  useTestEngine();
   late final List<OdbWriter> writers;
 
   setUpAll(() async {

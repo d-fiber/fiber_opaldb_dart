@@ -38,6 +38,7 @@ import 'package:path/path.dart' as p;
 
 import '../../disk/file_watch.dart';
 import '../../disk/write_lock.dart';
+import '../../engine/odb_engine.dart';
 import '../../identity/odb_clock.dart';
 import '../../identity/odb_known.dart';
 import '../../identity/odb_stamp.dart';
@@ -734,10 +735,12 @@ final class NodeStore {
     assets.noteSweep();
     final folder = this.folder;
     final replica = this.replica;
+    final engine = OdbEngine.current;
     unawaited(
-      Isolate.run(
-        () => NodeStore(folder, replica: replica, packs: false).sweepFacts(),
-      ).then(_sweepLocked, onError: (Object _) {}),
+      Isolate.run(() {
+        OdbEngine.current = engine;
+        return NodeStore(folder, replica: replica, packs: false).sweepFacts();
+      }).then(_sweepLocked, onError: (Object _) {}),
     );
   }
 

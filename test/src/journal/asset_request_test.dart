@@ -32,15 +32,17 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:opaldb/opaldb.dart';
-import 'package:opaldb/src/journal/store/node_store.dart';
+import 'package:fiber_opaldb_dart/fiber_opaldb_dart.dart';
+import 'package:fiber_opaldb_dart/src/journal/store/node_store.dart';
 import 'package:test/test.dart';
 
+import '../support/test_engine.dart';
 import '../support/waiting.dart';
 
 OdbAsset fileOf(String text) => OdbAsset.bytes(Uint8List.fromList(utf8.encode(text)), name: '$text.bin');
 
 void main() {
+  useTestEngine();
   late Directory folder;
 
   setUp(() => folder = Directory.systemTemp.createTempSync('opaldb_request'));

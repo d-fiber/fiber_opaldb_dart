@@ -29,12 +29,13 @@
 
 import 'dart:io';
 
-import 'package:opaldb/opaldb.dart';
-import 'package:opaldb/src/journal/store/node_store.dart';
+import 'package:fiber_opaldb_dart/fiber_opaldb_dart.dart';
+import 'package:fiber_opaldb_dart/src/journal/store/node_store.dart';
 import 'package:test/test.dart';
 
 import '../builder/models/catalog_tree.dart';
 import '../support/git_sandbox.dart';
+import '../support/test_engine.dart';
 
 Novel novel(String title, {required int year}) => Novel()
   ..title.set(title)
@@ -43,6 +44,7 @@ Novel novel(String title, {required int year}) => Novel()
   ..author.setModel(Writer()..name.set('Ana'));
 
 void main() {
+  useTestEngine();
   late GitSandbox sandbox;
   late final OdbWriter ana;
   late final OdbWriter ray;

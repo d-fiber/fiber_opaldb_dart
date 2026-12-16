@@ -31,8 +31,10 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
-import 'package:opaldb/src/nodes/pages/node_page.dart';
+import 'package:fiber_opaldb_dart/src/nodes/pages/node_page.dart';
 import 'package:test/test.dart';
+
+import '../../support/test_engine.dart';
 
 final encodedBody = Uint8List.fromList([
   0x05,
@@ -382,6 +384,7 @@ Uint8List bookLines(int count) => Uint8List.fromList(
 );
 
 void main() {
+  useTestEngine();
   test('compresses the body of a page to the bytes it always gave', () {
     expect(NodePage.deflated(encodedBody), compressedBody);
     expect(NodePage.inflated(compressedBody), encodedBody);

@@ -29,16 +29,18 @@
 
 import 'dart:collection';
 
-import 'package:opaldb/src/identity/odb_stamp.dart';
-import 'package:opaldb/src/nodes/doc/doc_shape.dart';
-import 'package:opaldb/src/nodes/doc/native/native_node_doc.dart';
-import 'package:opaldb/src/nodes/doc/node_doc.dart';
-import 'package:opaldb/src/nodes/doc/node_source.dart';
-import 'package:opaldb/src/nodes/ops/node_entry.dart';
-import 'package:opaldb/src/nodes/ops/node_op.dart';
-import 'package:opaldb/src/nodes/ops/node_value.dart';
-import 'package:opaldb/src/nodes/pages/node_page.dart';
+import 'package:fiber_opaldb_dart/src/identity/odb_stamp.dart';
+import 'package:fiber_opaldb_dart/src/nodes/doc/doc_shape.dart';
+import 'package:fiber_opaldb_dart/src/nodes/doc/native/native_node_doc.dart';
+import 'package:fiber_opaldb_dart/src/nodes/doc/node_doc.dart';
+import 'package:fiber_opaldb_dart/src/nodes/doc/node_source.dart';
+import 'package:fiber_opaldb_dart/src/nodes/ops/node_entry.dart';
+import 'package:fiber_opaldb_dart/src/nodes/ops/node_op.dart';
+import 'package:fiber_opaldb_dart/src/nodes/ops/node_value.dart';
+import 'package:fiber_opaldb_dart/src/nodes/pages/node_page.dart';
 import 'package:test/test.dart';
+
+import 'test_engine.dart';
 
 /// A document held twice, by Dart ([dart]) and by the engine ([native]),
 /// which applies every operation to both and fails the test at the first
@@ -67,8 +69,10 @@ final class TwinDoc implements NodeSource {
   /// The document in Dart, whose answers the twin gives.
   final dart = NodeDoc();
 
-  /// The document in the engine, checked against [dart].
-  final native = NativeNodeDoc();
+  /// The document in the engine, checked against [dart], or a second
+  /// document in Dart when the tests run without the native library
+  /// ([isNativeEngine]), so that a test still reads every answer of Dart.
+  final NodeSource native = isNativeEngine ? NativeNodeDoc() : NodeDoc();
 
   /// Whether a page reached the two documents, from which on [length], the
   /// answer of [apply] and the entries decoded are no longer compared.

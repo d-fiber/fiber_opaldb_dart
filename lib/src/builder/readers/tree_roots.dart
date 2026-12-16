@@ -34,7 +34,7 @@ import '../../annotations/annotations.dart';
 
 /// The annotation that marks the root of a tree, matched by name in this
 /// package.
-const rootAnnotation = TypeChecker.typeNamed(OpalDB, inPackage: 'opaldb');
+const rootAnnotation = TypeChecker.typeNamed(OpalDB, inPackage: 'fiber_opaldb_dart');
 
 /// The classes of [library] marked `OpalDB`, the roots of its trees.
 List<ClassElement> rootsOf(LibraryElement library) => [

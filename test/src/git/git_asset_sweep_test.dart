@@ -30,12 +30,13 @@ import 'dart:io';
 import 'dart:math';
 import 'dart:typed_data';
 
-import 'package:opaldb/opaldb.dart';
+import 'package:fiber_opaldb_dart/fiber_opaldb_dart.dart';
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 
 import '../builder/models/gallery_tree.dart';
 import '../support/git_sandbox.dart';
+import '../support/test_engine.dart';
 
 final _random = Random(7);
 
@@ -50,6 +51,7 @@ OdbAsset fileOf(String name) => OdbAsset.bytes(
 bool holds(String folder, {required OdbAsset asset}) => File(p.join(folder, '.assets', asset.sha256)).existsSync();
 
 void main() {
+  useTestEngine();
   late GitSandbox sandbox;
   late final OdbWriter ana;
   late final OdbWriter ray;

@@ -31,21 +31,21 @@ import 'dart:convert';
 import 'dart:math';
 import 'dart:typed_data';
 
-import 'package:opaldb/opaldb.dart';
-import 'package:opaldb/src/identity/odb_clock.dart';
-import 'package:opaldb/src/identity/odb_positions.dart';
-import 'package:opaldb/src/identity/odb_stamp.dart';
-import 'package:opaldb/src/model/odb_model_rebase.dart';
-import 'package:opaldb/src/model/xml/xml_model_rendering.dart';
-import 'package:opaldb/src/nodes/doc/node_doc.dart';
-import 'package:opaldb/src/nodes/ops/node_bytes.dart';
-import 'package:opaldb/src/nodes/ops/node_op.dart';
-import 'package:opaldb/src/nodes/ops/node_writers.dart';
-import 'package:opaldb/src/nodes/pages/node_page.dart';
-import 'package:opaldb/src/nodes/view/node_diff.dart';
-import 'package:opaldb/src/nodes/view/node_flatten.dart';
-import 'package:opaldb/src/nodes/view/node_reach.dart';
-import 'package:opaldb/src/nodes/view/node_view.dart';
+import 'package:fiber_opaldb_dart/fiber_opaldb_dart.dart';
+import 'package:fiber_opaldb_dart/src/identity/odb_clock.dart';
+import 'package:fiber_opaldb_dart/src/identity/odb_positions.dart';
+import 'package:fiber_opaldb_dart/src/identity/odb_stamp.dart';
+import 'package:fiber_opaldb_dart/src/model/odb_model_rebase.dart';
+import 'package:fiber_opaldb_dart/src/model/xml/xml_model_rendering.dart';
+import 'package:fiber_opaldb_dart/src/nodes/doc/node_doc.dart';
+import 'package:fiber_opaldb_dart/src/nodes/ops/node_bytes.dart';
+import 'package:fiber_opaldb_dart/src/nodes/ops/node_op.dart';
+import 'package:fiber_opaldb_dart/src/nodes/ops/node_writers.dart';
+import 'package:fiber_opaldb_dart/src/nodes/pages/node_page.dart';
+import 'package:fiber_opaldb_dart/src/nodes/view/node_diff.dart';
+import 'package:fiber_opaldb_dart/src/nodes/view/node_flatten.dart';
+import 'package:fiber_opaldb_dart/src/nodes/view/node_reach.dart';
+import 'package:fiber_opaldb_dart/src/nodes/view/node_view.dart';
 import 'package:test/test.dart';
 
 import '../../../example/models/book.dart';
@@ -53,6 +53,7 @@ import '../../../example/models/bookstore.dart';
 import '../../../example/tree/library.dart';
 import '../builder/models/matrix.dart';
 import '../model/rendering_test.dart' show Change, Draw;
+import '../support/test_engine.dart';
 import '../support/twin_doc.dart';
 
 final class Writer<M extends Object> {
@@ -165,6 +166,7 @@ void exchange<M extends Object>(List<Writer<M>> writers, {required Random random
 }
 
 void main() {
+  useTestEngine();
   group('writers that change one document at once', () {
     test('all end with the same document, whatever the order', () {
       for (var seed = 0; seed < 200; seed++) {

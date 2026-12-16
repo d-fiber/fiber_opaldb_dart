@@ -27,13 +27,18 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-/// The build_runner builder of `opaldb`, which `build.yaml` names.
+/// The build_runner builder of opaldb, which `build.yaml` names.
 ///
-/// A package that depends on `opaldb` gets it without declaring anything: it
-/// applies to the libraries of every dependent package, and writes
-/// `<library>.g.dart` beside each library that holds an `@OpalDB` tree,
-/// a library of its own that the library of the tree imports and exports.
-/// The option `header` is the comment the generated file starts with, the
+/// A package that depends on `fiber_opaldb_dart` gets it without declaring
+/// anything: it applies to the libraries of every dependent package, and
+/// writes `<library>.g.dart` beside each library that holds an `@OpalDB`
+/// tree, a library of its own that the library of the tree imports and
+/// exports.
+///
+/// The option `library` is the library the generated code imports the API
+/// of opaldb from, `package:fiber_opaldb_dart/fiber_opaldb_dart.dart` by
+/// default: a package that exports this API, and whose dependents depend
+/// on it alone, names its own library there. The option `header` is the comment the generated file starts with, the
 /// license of a project that has one, on its first line: the output is
 /// formatted without the `// dart format width=80` line `source_gen` puts
 /// first by default, which a check of the license header would refuse.
@@ -48,11 +53,17 @@ import 'package:dart_style/dart_style.dart';
 import 'package:source_gen/source_gen.dart';
 
 import 'src/builder/generator/opaldb_generator.dart';
+import 'src/builder/support/opaldb_library.dart';
 
 /// The builder `build.yaml` creates, which writes [OpaldbGenerator]'s
 /// library under the header the option `header` gives.
 Builder opaldb(BuilderOptions options) => LibraryBuilder(
-  const OpaldbGenerator(),
+  OpaldbGenerator(
+    library: switch (options.config['library']) {
+      final String library => library,
+      _ => defaultOpaldbLibrary,
+    },
+  ),
   header: switch (options.config['header']) {
     final String header => '$header\n\n// GENERATED CODE - DO NOT MODIFY BY HAND',
     _ => null,

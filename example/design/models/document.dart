@@ -27,7 +27,7 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'package:opaldb/opaldb.dart';
+import 'package:fiber_opaldb_dart/fiber_opaldb_dart.dart';
 
 /// What describes a design file as a whole, the root of `<document>`: its
 /// name, when it was made, and the order of its pages.

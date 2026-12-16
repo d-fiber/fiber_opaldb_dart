@@ -29,17 +29,19 @@
 
 import 'dart:io';
 
-import 'package:opaldb/src/journal/store/node_store.dart';
-import 'package:opaldb/src/nodes/ops/node_op.dart';
-import 'package:opaldb/src/nodes/view/node_flatten.dart';
+import 'package:fiber_opaldb_dart/src/journal/store/node_store.dart';
+import 'package:fiber_opaldb_dart/src/nodes/ops/node_op.dart';
+import 'package:fiber_opaldb_dart/src/nodes/view/node_flatten.dart';
 import 'package:test/test.dart';
 
 import '../../../example/models/bookstore.dart';
 import '../../../example/tree/library.dart';
+import '../support/test_engine.dart';
 
 const start = 1 << 40;
 
 void main() {
+  useTestEngine();
   late Directory folder;
   var now = start;
 

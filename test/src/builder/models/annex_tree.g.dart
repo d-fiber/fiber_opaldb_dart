@@ -28,7 +28,7 @@
 // in legal action.
 
 // GENERATED CODE - DO NOT MODIFY BY HAND
-import 'package:opaldb/opaldb.dart';
+import 'package:fiber_opaldb_dart/fiber_opaldb_dart.dart';
 
 import 'annex_tree.dart';
 import 'desk_tree.dart';
@@ -64,6 +64,18 @@ final OdbModelType<Desk> _$DeskType = OdbModelType(
       isSealed: true,
       isRequired: false,
     ),
+    OdbModelMapField<Desk, String, Item>(
+      'corners',
+      holderOf: (Desk model) => model.corners,
+      keyCodec: const OdbStringCodec(),
+      kind: $ItemOdb.odbType,
+    ),
+    OdbValueMapField<Desk, String, int>(
+      'legs',
+      holderOf: (Desk model) => model.legs,
+      keyCodec: const OdbStringCodec(),
+      codec: const OdbIntCodec(),
+    ),
   ],
   rootName: 'desk',
   holdsSealed: true,
@@ -77,14 +89,26 @@ extension $DeskOdb on Desk {
 }
 
 final class DeskOf {
-  const DeskOf({this.code, this.codes = const [], this.drawer});
+  const DeskOf({
+    this.code,
+    this.codes = const [],
+    this.drawer,
+    this.corners = const {},
+    this.legs = const {},
+  });
   final Code? code;
   final List<Code> codes;
   final DrawerOf? drawer;
+  final Map<String, ItemOf> corners;
+  final Map<String, int> legs;
   Desk toModel() => Desk()
     ..code.setModel(code)
     ..codes.setModels(codes)
-    ..drawer.setModel(drawer?.toModel());
+    ..drawer.setModel(drawer?.toModel())
+    ..corners.setModels({
+      for (final entry in corners.entries) entry.key: entry.value.toModel(),
+    })
+    ..legs.setModels(legs);
 }
 
 extension $DeskOfField on ObjectOdb<Desk> {
@@ -146,6 +170,24 @@ final OdbModelType<Drawer> _$DrawerType = OdbModelType(
       entryName: 'item',
       kind: $ItemOdb.odbType,
     ),
+    OdbValueListField<Drawer, String>(
+      'tags',
+      holderOf: (Drawer model) => model.tags,
+      entryName: 'tag',
+      codec: const OdbStringCodec(),
+    ),
+    OdbValueMapField<Drawer, String, int>(
+      'counts',
+      holderOf: (Drawer model) => model.counts,
+      keyCodec: const OdbStringCodec(),
+      codec: const OdbIntCodec(),
+    ),
+    OdbModelMapField<Drawer, String, Item>(
+      'boxes',
+      holderOf: (Drawer model) => model.boxes,
+      keyCodec: const OdbStringCodec(),
+      kind: $ItemOdb.odbType,
+    ),
   ],
   rootName: 'drawer',
 );
@@ -157,12 +199,26 @@ extension $DrawerOdb on Drawer {
 }
 
 final class DrawerOf {
-  const DrawerOf({required this.label, this.items = const []});
+  const DrawerOf({
+    required this.label,
+    this.items = const [],
+    this.tags = const [],
+    this.counts = const {},
+    this.boxes = const {},
+  });
   final String label;
   final List<ItemOf> items;
+  final List<String> tags;
+  final Map<String, int> counts;
+  final Map<String, ItemOf> boxes;
   Drawer toModel() => Drawer()
     ..label.set(label)
-    ..items.setModels([for (final entry in items) entry.toModel()]);
+    ..items.setModels([for (final entry in items) entry.toModel()])
+    ..tags.setModels(tags)
+    ..counts.setModels(counts)
+    ..boxes.setModels({
+      for (final entry in boxes.entries) entry.key: entry.value.toModel(),
+    });
 }
 
 extension $DrawerOfField on ObjectOdb<Drawer> {
@@ -196,6 +252,7 @@ final class $DrawerFields<R extends Object> {
   OdbStringColumn<R> get label => OdbStringColumn<R>(
     _path.field('label', holderOf: (Drawer model) => model.label),
   );
+  OdbListColumn<R, String> get tags => OdbListColumn(_path.list('tags', holderOf: (Drawer model) => model.tags));
 }
 
 extension $DrawerQueries on FilesOdb<Drawer> {
@@ -550,8 +607,10 @@ final class WingOf {
 }
 
 const $AnnexSchema =
-    '0203084465736b086465736b030108636f646508636f64650000030a636f6465'
-    '730a636f64657308636f646500010c6472617765720c64726177657204020c44'
-    '72617765720c64726177657202000a6c6162656c0a6c6162656c0300030a6974'
-    '656d730a6974656d73086974656d03084974656d086974656d0100086e616d65'
-    '086e616d650300';
+    '0203084465736b086465736b050108636f646508636f64650000030a636f6465'
+    '730a636f64657308636f646500010c6472617765720c6472617765720402050e'
+    '636f726e6572730e636f726e657273000304086c656773086c65677300010c44'
+    '72617765720c64726177657205000a6c6162656c0a6c6162656c0300030a6974'
+    '656d730a6974656d73086974656d030208746167730874616773067461670004'
+    '0c636f756e74730c636f756e74730001050a626f7865730a626f786573000308'
+    '4974656d086974656d0100086e616d65086e616d650300';

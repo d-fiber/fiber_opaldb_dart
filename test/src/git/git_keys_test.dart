@@ -29,7 +29,7 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:opaldb/opaldb.dart';
+import 'package:fiber_opaldb_dart/fiber_opaldb_dart.dart';
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 
@@ -37,6 +37,7 @@ import '../../../example/models/book.dart';
 import '../../../example/models/loan.dart';
 import '../../../example/tree/library.dart';
 import '../support/git_sandbox.dart';
+import '../support/test_engine.dart';
 
 Loan loan(String title) => Loan()
   ..until.set(DateTime.utc(2026, 12))
@@ -53,6 +54,7 @@ String hexOf(String publicKey) => [
 ].join();
 
 void main() {
+  useTestEngine();
   late GitSandbox sandbox;
   late final OdbWriter ana;
   late final OdbWriter ray;

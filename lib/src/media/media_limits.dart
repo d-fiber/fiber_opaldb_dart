@@ -29,7 +29,7 @@
 
 import 'dart:io';
 
-import 'native.dart';
+import '../engine/odb_engine.dart';
 
 /// How much a stored file may unpack to and how many pixels a picture may
 /// hold, for the whole process, so that a small file from a peer never
@@ -79,10 +79,10 @@ final class OdbMediaLimits {
         throw ArgumentError.value(value, 'limits', 'holds a limit of zero');
       }
     }
-    opaldbSetMediaLimits(
-      limits.mostUnpacked,
-      limits.mostRatio,
-      limits.mostPixels,
+    OdbEngine.current.setMediaLimits(
+      mostUnpacked: limits.mostUnpacked,
+      mostRatio: limits.mostRatio,
+      mostPixels: limits.mostPixels,
     );
   }
 

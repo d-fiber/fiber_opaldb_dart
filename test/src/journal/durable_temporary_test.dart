@@ -32,12 +32,15 @@ import 'dart:io';
 import 'dart:isolate';
 import 'dart:typed_data';
 
-import 'package:opaldb/src/disk/durable_temporary.dart';
-import 'package:opaldb/src/media/link_or_copy.dart';
+import 'package:fiber_opaldb_dart/src/disk/durable_temporary.dart';
+import 'package:fiber_opaldb_dart/src/media/link_or_copy.dart';
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 
+import '../support/test_engine.dart';
+
 void main() {
+  useTestEngine();
   late Directory folder;
 
   setUp(() => folder = Directory.systemTemp.createTempSync('opaldb_durable'));
@@ -94,7 +97,7 @@ void main() {
     expect(temporaries(), isEmpty);
   });
 
-  test('copies one whole file when isolates link or copy one target', () async {
+  test('copies one whole file when isolates link or copy one target', tags: 'engine', () async {
     // Arrange
     final sources = [
       for (var writer = 0; writer < 6; writer++)

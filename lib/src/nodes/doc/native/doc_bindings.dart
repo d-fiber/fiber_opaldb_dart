@@ -27,17 +27,20 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
+// coverage:ignore-file
+
 /// The C functions of a document of nodes in the engine of `opaldb`, as
 /// `dart:ffi` calls them.
 ///
-/// Each function is the one of the same name in the crate `opaldb-ffi`,
-/// found in the library the build hook compiles and bundles as the code
-/// asset `package:opaldb/native`. A document is named by a handle, a
-/// number the engine checks at each call, so that one freed or made up is
-/// refused rather than read. Every operation, node and field crosses in
-/// the bytes of the operations, and every answer is written into a buffer
-/// the caller hands, its length at `written`: an answer longer than the
-/// buffer gives -5 and stays until [opaldbDocAnswer] copies it.
+/// Each function is the one of the same name in the crate `opaldb-ffi` of
+/// `fiber_opaldb_core`, found in the library that the build hook of
+/// `fiber_opaldb` hands to the Dart build as the code asset
+/// `package:fiber_opaldb/native`; this package holds no library. A document is
+/// named by a handle, a number the engine checks at each call, so that one
+/// freed or made up is refused rather than read. Every operation, node and
+/// field crosses in the bytes of the operations, and every answer is written
+/// into a buffer the caller hands, its length at `written`: an answer longer
+/// than the buffer gives -5 and stays until [opaldbDocAnswer] copies it.
 ///
 /// A call whose work is bounded, a value, a slot, a node, a lookup, is a
 /// leaf call, the cheapest `dart:ffi` makes. A call whose work grows with
@@ -48,7 +51,7 @@
 /// so that every isolate of the program would wait for an apply of a
 /// million books. Every buffer lives in native memory, which the collector
 /// never moves.
-@DefaultAsset('package:opaldb/native')
+@DefaultAsset('package:fiber_opaldb/native')
 library;
 
 import 'dart:ffi';

@@ -29,15 +29,17 @@
 
 import 'dart:io';
 
-import 'package:opaldb/opaldb.dart';
+import 'package:fiber_opaldb_dart/fiber_opaldb_dart.dart';
 import 'package:test/test.dart';
 
 import '../builder/models/annex_tree.dart';
 import '../builder/models/desk_tree.dart';
+import '../support/test_engine.dart';
 
 Desk deskLabelled(String label) => Desk()..drawer.setModel(Drawer()..label.set(label));
 
 void main() {
+  useTestEngine();
   late Directory folder;
   late Office office;
   late Annex annex;

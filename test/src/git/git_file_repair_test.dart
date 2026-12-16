@@ -28,8 +28,8 @@
 
 import 'dart:io';
 
-import 'package:opaldb/opaldb.dart';
-import 'package:opaldb/src/journal/tree_file/tree_file.dart';
+import 'package:fiber_opaldb_dart/fiber_opaldb_dart.dart';
+import 'package:fiber_opaldb_dart/src/journal/tree_file/tree_file.dart';
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 
@@ -37,6 +37,7 @@ import '../../../example/models/book.dart';
 import '../../../example/models/bookstore.dart';
 import '../../../example/tree/library.dart';
 import '../support/git_sandbox.dart';
+import '../support/test_engine.dart';
 
 Book book(String title) => Book()
   ..title.setModel(Title()..text.set(title))
@@ -55,6 +56,7 @@ Future<void> add(Library library, {required String title}) async {
 }
 
 void main() {
+  useTestEngine();
   late GitSandbox sandbox;
   late final OdbWriter ana;
   late final OdbWriter ray;

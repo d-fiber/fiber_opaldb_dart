@@ -27,10 +27,13 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'package:opaldb/src/identity/odb_stamp.dart';
+import 'package:fiber_opaldb_dart/src/identity/odb_stamp.dart';
 import 'package:test/test.dart';
 
+import '../support/test_engine.dart';
+
 void main() {
+  useTestEngine();
   test('takes two stamps of the same fields for one, whatever text holds '
       'the writer', () {
     final writer = String.fromCharCodes('abc'.codeUnits);

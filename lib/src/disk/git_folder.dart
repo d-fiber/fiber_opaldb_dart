@@ -119,9 +119,10 @@ Future<Map<String, String>> gitBlobsAt(String folder, {required String commit, r
   };
 }
 
-/// What git prints for each line of [lines] given to `git cat-file
-/// --batch-check` in [folder]: `<id> <type> <size>` for an object that
-/// [lines] names, `<line> missing` for none, one line each, in order.
+/// What git prints for each line of [lines] given to
+/// `git cat-file --batch-check` in [folder]: `<id> <type> <size>` for an
+/// object that [lines] names, `<line> missing` for none, one line each, in
+/// order.
 ///
 /// Throws a [ProcessException] when git cannot be run or fails.
 @internal

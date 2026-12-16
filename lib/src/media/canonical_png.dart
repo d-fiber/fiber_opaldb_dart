@@ -27,16 +27,15 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'dart:ffi';
 import 'dart:io';
+import 'dart:typed_data';
 
-import 'package:ffi/ffi.dart';
 import 'package:meta/meta.dart';
 
+import '../engine/odb_engine.dart';
 import '../identity/hex_text.dart';
 import 'file_digest.dart';
 import 'media_call.dart';
-import 'native.dart';
 import 'png_signature.dart';
 
 /// Writes into [target] the canonical PNG of [source], the same pixels and
@@ -49,19 +48,12 @@ import 'png_signature.dart';
 @internal
 FileDigest? writeCanonicalPng(File source, {required File target}) {
   if (!isPngFile(source)) return null;
-  return using((arena) {
-    final sha256 = arena<Uint8>(32);
-    final size = arena<Uint64>();
-    final code = opaldbCanonicalPng(
-      nativePath(source.path, arena: arena),
-      nativePath(target.path, arena: arena),
-      sha256,
-      size,
-    );
-    if (code < 0) failMedia('make a canonical PNG of', code: code, path: source.path);
-    if (code == 0) return null;
-    return FileDigest(hexOf(sha256.asTypedList(32)), size: size.value);
-  });
+  final sha256 = Uint8List(32);
+  final size = Uint64List(1);
+  final code = OdbEngine.current.canonicalPng(source: source.path, target: target.path, sha256: sha256, size: size);
+  if (code < 0) failMedia('make a canonical PNG of', code: code, path: source.path);
+  if (code == 0) return null;
+  return FileDigest(hexOf(sha256), size: size[0]);
 }
 
 /// Whether [file] starts as a PNG.

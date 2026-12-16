@@ -27,14 +27,17 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'package:opaldb/src/identity/odb_positions.dart';
+import 'package:fiber_opaldb_dart/src/identity/odb_positions.dart';
 import 'package:test/test.dart';
+
+import '../support/test_engine.dart';
 
 final lastOfTenDigits = int.parse('853058371866181865');
 const largest = 9223372036854775807;
 const writer = 'kQ3f9xYv2LmA0pZc7rT1sw';
 
 void main() {
+  useTestEngine();
   test('gives the key of every index of 64 bits', () {
     expect(OdbPositions.nth(lastOfTenDigits), 'jzzzzzzzzzz');
     expect(OdbPositions.nth(lastOfTenDigits + 1), 'k00000000000');

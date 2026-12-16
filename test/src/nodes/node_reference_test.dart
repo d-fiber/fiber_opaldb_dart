@@ -29,21 +29,22 @@
 
 import 'dart:math';
 
-import 'package:opaldb/opaldb.dart';
-import 'package:opaldb/src/identity/odb_stamp.dart';
-import 'package:opaldb/src/nodes/doc/native/native_node_doc.dart';
-import 'package:opaldb/src/nodes/doc/node_doc.dart';
-import 'package:opaldb/src/nodes/doc/node_source.dart';
-import 'package:opaldb/src/nodes/ops/node_entry.dart';
-import 'package:opaldb/src/nodes/ops/node_field.dart';
-import 'package:opaldb/src/nodes/ops/node_op.dart';
-import 'package:opaldb/src/nodes/ops/node_value.dart';
-import 'package:opaldb/src/nodes/view/node_reach.dart';
+import 'package:fiber_opaldb_dart/fiber_opaldb_dart.dart';
+import 'package:fiber_opaldb_dart/src/identity/odb_stamp.dart';
+import 'package:fiber_opaldb_dart/src/nodes/doc/native/native_node_doc.dart';
+import 'package:fiber_opaldb_dart/src/nodes/doc/node_doc.dart';
+import 'package:fiber_opaldb_dart/src/nodes/doc/node_source.dart';
+import 'package:fiber_opaldb_dart/src/nodes/ops/node_entry.dart';
+import 'package:fiber_opaldb_dart/src/nodes/ops/node_field.dart';
+import 'package:fiber_opaldb_dart/src/nodes/ops/node_op.dart';
+import 'package:fiber_opaldb_dart/src/nodes/ops/node_value.dart';
+import 'package:fiber_opaldb_dart/src/nodes/view/node_reach.dart';
 import 'package:test/test.dart';
 
 import '../../../example/tree/library.dart';
 import '../builder/models/matrix.dart';
 import '../model/rendering_test.dart' show Change, Draw;
+import '../support/test_engine.dart';
 import 'node_convergence_test.dart' show Writer, created, pageRoundTrip, roundTrip;
 
 abstract interface class Reads {
@@ -321,13 +322,15 @@ void checkAgainstReference<M extends Object>(
       expected,
       reason: 'seed $seed, every operation delivered',
     );
-    final native = NativeNodeDoc();
-    delivered.forEach(native.apply);
-    expect(
-      visible(type, reads: Subject(native)),
-      expected,
-      reason: 'seed $seed, every operation delivered to the engine',
-    );
+    if (isNativeEngine) {
+      final native = NativeNodeDoc();
+      delivered.forEach(native.apply);
+      expect(
+        visible(type, reads: Subject(native)),
+        expected,
+        reason: 'seed $seed, every operation delivered to the engine',
+      );
+    }
     final compacted = pagedAgain(type, doc: doc, pageSize: 2 + random.nextInt(4));
     expect(
       visible(type, reads: Subject(compacted)),
@@ -343,6 +346,7 @@ void checkAgainstReference<M extends Object>(
 }
 
 void main() {
+  useTestEngine();
   group('a document', () {
     test('reads as the reference reads every bookstore', () {
       checkAgainstReference(

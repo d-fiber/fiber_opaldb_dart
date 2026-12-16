@@ -29,7 +29,7 @@
 
 import 'dart:io';
 
-import 'package:opaldb/src/disk/write_lock.dart';
+import 'package:fiber_opaldb_dart/src/disk/write_lock.dart';
 
 Future<void> main(List<String> arguments) async {
   final [path, milliseconds] = arguments;

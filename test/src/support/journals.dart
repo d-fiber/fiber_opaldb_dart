@@ -30,9 +30,9 @@
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:opaldb/src/journal/records/journal_record.dart';
-import 'package:opaldb/src/journal/writers/writer_epoch.dart';
-import 'package:opaldb/src/nodes/ops/node_bytes.dart';
+import 'package:fiber_opaldb_dart/src/journal/records/journal_record.dart';
+import 'package:fiber_opaldb_dart/src/journal/writers/writer_epoch.dart';
+import 'package:fiber_opaldb_dart/src/nodes/ops/node_bytes.dart';
 import 'package:path/path.dart' as p;
 
 /// The id of the epoch [author] writes in the tree in [folder].

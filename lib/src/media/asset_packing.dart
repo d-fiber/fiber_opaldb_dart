@@ -29,15 +29,14 @@
 
 import 'dart:io';
 
-import 'package:ffi/ffi.dart';
 import 'package:meta/meta.dart';
 import 'package:path/path.dart' as p;
 
 import '../disk/durable_temporary.dart';
+import '../engine/odb_engine.dart';
 import 'asset_form.dart';
 import 'canonical_png.dart';
 import 'media_call.dart';
-import 'native.dart';
 
 /// Keeps the plain file of [sha256] in [folder] in its lightest form, the
 /// plain file removed once the form is written, and gives that form;
@@ -54,27 +53,22 @@ import 'native.dart';
 AssetForm packAsset(String folder, {required String sha256}) {
   final raw = File(p.join(folder, sha256));
   if (!raw.existsSync()) return AssetForm.raw;
-  return using((arena) {
-    final rawPath = nativePath(raw.path, arena: arena);
-    var code = 0;
-    if (isPngFile(raw)) {
-      code = opaldbPackPng(
-        rawPath,
-        nativePath('${raw.path}${AssetForm.webpPng.suffix}', arena: arena),
-      );
+  final engine = OdbEngine.current;
+  var code = 0;
+  if (isPngFile(raw)) {
+    code = engine.packPng(raw: raw.path, stored: '${raw.path}${AssetForm.webpPng.suffix}');
+  }
+  if (code == 0) {
+    final packed = DurableTemporary.beside('${raw.path}.packed');
+    code = engine.pack(raw: raw.path, stored: packed.path);
+    if (code > 0) {
+      packed.renameSync('${raw.path}${AssetForm.ofCode(code)!.suffix}');
+    } else if (packed.existsSync()) {
+      packed.deleteSync();
     }
-    if (code == 0) {
-      final packed = DurableTemporary.beside('${raw.path}.packed');
-      code = opaldbPack(rawPath, nativePath(packed.path, arena: arena));
-      if (code > 0) {
-        packed.renameSync('${raw.path}${AssetForm.ofCode(code)!.suffix}');
-      } else if (packed.existsSync()) {
-        packed.deleteSync();
-      }
-    }
-    if (code < 0) failMedia('pack', code: code);
-    final form = AssetForm.ofCode(code) ?? AssetForm.raw;
-    if (form != AssetForm.raw) raw.deleteSync();
-    return form;
-  });
+  }
+  if (code < 0) failMedia('pack', code: code);
+  final form = AssetForm.ofCode(code) ?? AssetForm.raw;
+  if (form != AssetForm.raw) raw.deleteSync();
+  return form;
 }

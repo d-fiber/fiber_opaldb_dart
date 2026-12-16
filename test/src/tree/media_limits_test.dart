@@ -31,13 +31,16 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart' as crypto;
-import 'package:opaldb/opaldb.dart';
-import 'package:opaldb/src/media/asset_form.dart';
-import 'package:opaldb/src/media/asset_packing.dart';
+import 'package:fiber_opaldb_dart/fiber_opaldb_dart.dart';
+import 'package:fiber_opaldb_dart/src/media/asset_form.dart';
+import 'package:fiber_opaldb_dart/src/media/asset_packing.dart';
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 
+import '../support/test_engine.dart';
+
 void main() {
+  useTestEngine();
   late Directory folder;
 
   setUp(() => folder = Directory.systemTemp.createTempSync('opaldb_limits'));

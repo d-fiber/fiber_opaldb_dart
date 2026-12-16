@@ -29,18 +29,18 @@
 
 import 'dart:io';
 
-import 'package:opaldb/opaldb.dart';
+import 'package:fiber_opaldb_dart/fiber_opaldb_dart.dart';
 
 /// Resolves the conflicts git left in the folder of a tree without losing a
 /// write, or finishes the revert git stopped in there, as [OdbRepair.run]
 /// does, and says what it did.
 ///
 /// ```sh
-/// dart run opaldb:repair my.library
+/// dart run fiber_opaldb_dart:repair my.library
 /// ```
 Future<void> main(List<String> arguments) async {
   if (arguments.length != 1) {
-    stderr.writeln('Usage: dart run opaldb:repair <folder of the tree>');
+    stderr.writeln('Usage: dart run fiber_opaldb_dart:repair <folder of the tree>');
     exitCode = 64;
     return;
   }

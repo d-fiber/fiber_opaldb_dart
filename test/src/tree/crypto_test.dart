@@ -31,11 +31,11 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:opaldb/opaldb.dart';
-import 'package:opaldb/src/journal/records/journal_record.dart';
-import 'package:opaldb/src/journal/store/node_store.dart';
-import 'package:opaldb/src/nodes/ops/node_bytes.dart';
-import 'package:opaldb/src/tree/keys/file_seals.dart' show lostKeyHint;
+import 'package:fiber_opaldb_dart/fiber_opaldb_dart.dart';
+import 'package:fiber_opaldb_dart/src/journal/records/journal_record.dart';
+import 'package:fiber_opaldb_dart/src/journal/store/node_store.dart';
+import 'package:fiber_opaldb_dart/src/nodes/ops/node_bytes.dart';
+import 'package:fiber_opaldb_dart/src/tree/keys/file_seals.dart' show lostKeyHint;
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 
@@ -44,6 +44,7 @@ import '../../../example/models/loan.dart';
 import '../../../example/tree/library.dart';
 import '../builder/models/safe_tree.dart';
 import '../support/journals.dart';
+import '../support/test_engine.dart';
 
 Uint8List checkedAgain(Uint8List bytes) {
   final input = NodeReader(bytes);
@@ -84,6 +85,7 @@ const bookstore = BookstoreOf(name: 'Downtown');
 const shelves = ShelvesOf(main: ShelfOf(label: 'Ground floor'));
 
 void main() {
+  useTestEngine();
   late Directory folder;
   late String key;
 

@@ -29,7 +29,7 @@
 
 import 'dart:io';
 
-import 'package:opaldb/opaldb.dart';
+import 'package:fiber_opaldb_dart/fiber_opaldb_dart.dart';
 
 import '../../../example/models/book.dart';
 import '../../../example/tree/library.dart';
@@ -38,8 +38,8 @@ import '../../../example/tree/library.dart';
 /// a library the test reads afterwards, alone or beside another one.
 ///
 /// The tests compile it once with `dart build cli` and run it as
-/// `library_child <folder> <mode> <tag> <count> [<private key of the
-/// writer>]`:
+/// `library_child <folder> <mode> <tag> <count> [<private key>]`, the
+/// private key of the writer last:
 ///
 /// - `add` adds `count` books titled `<tag>-<n>`, one save each, in a tree
 ///   that merges its writers when a private key is given;

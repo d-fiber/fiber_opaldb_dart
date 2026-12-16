@@ -1,7 +1,7 @@
-.DS_Store
 .dart_tool/
-pubspec.lock
 build/
+pubspec.lock
+.DS_Store
 coverage/
-native/target/
+doc/api/
 .claude/

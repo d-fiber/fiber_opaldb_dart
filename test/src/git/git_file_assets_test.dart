@@ -31,15 +31,16 @@ import 'dart:io';
 import 'dart:math';
 import 'dart:typed_data';
 
-import 'package:opaldb/opaldb.dart';
-import 'package:opaldb/src/journal/store/node_store.dart';
-import 'package:opaldb/src/journal/tree_file/tree_file.dart';
-import 'package:opaldb/src/journal/tree_file/tree_file_place.dart';
+import 'package:fiber_opaldb_dart/fiber_opaldb_dart.dart';
+import 'package:fiber_opaldb_dart/src/journal/store/node_store.dart';
+import 'package:fiber_opaldb_dart/src/journal/tree_file/tree_file.dart';
+import 'package:fiber_opaldb_dart/src/journal/tree_file/tree_file_place.dart';
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 
 import '../builder/models/gallery_tree.dart';
 import '../support/git_sandbox.dart';
+import '../support/test_engine.dart';
 
 final _random = Random(11);
 
@@ -52,6 +53,7 @@ List<String> assetLines(String path, {required OdbAsset asset}) =>
     File(path).readAsLinesSync().where((line) => line.startsWith('a1 ${asset.sha256} ')).toList();
 
 void main() {
+  useTestEngine();
   late GitSandbox sandbox;
   late final OdbWriter ana;
   late final OdbWriter ray;

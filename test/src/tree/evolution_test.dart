@@ -29,13 +29,14 @@
 
 import 'dart:io';
 
-import 'package:opaldb/opaldb.dart';
-import 'package:opaldb/src/journal/store/node_store.dart';
+import 'package:fiber_opaldb_dart/fiber_opaldb_dart.dart';
+import 'package:fiber_opaldb_dart/src/journal/store/node_store.dart';
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 
 import '../builder/models/evolution_v1.dart' as v1;
 import '../builder/models/evolution_v2.dart' as v2;
+import '../support/test_engine.dart';
 
 v1.Shelf firstShelf() => v1.Shelf()
   ..label.set('Ground floor')
@@ -48,6 +49,7 @@ v1.Shelf firstShelf() => v1.Shelf()
   );
 
 void main() {
+  useTestEngine();
   late Directory folder;
   final key = OdbKeyPair.generate().privateKey;
 

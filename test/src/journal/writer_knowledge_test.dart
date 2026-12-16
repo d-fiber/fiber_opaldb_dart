@@ -29,16 +29,19 @@
 
 import 'dart:io';
 
-import 'package:opaldb/src/identity/odb_known.dart';
-import 'package:opaldb/src/identity/odb_stamp.dart';
-import 'package:opaldb/src/journal/folder/journal_name.dart';
-import 'package:opaldb/src/journal/writers/writer_knowledge.dart';
+import 'package:fiber_opaldb_dart/src/identity/odb_known.dart';
+import 'package:fiber_opaldb_dart/src/identity/odb_stamp.dart';
+import 'package:fiber_opaldb_dart/src/journal/folder/journal_name.dart';
+import 'package:fiber_opaldb_dart/src/journal/writers/writer_knowledge.dart';
 import 'package:test/test.dart';
+
+import '../support/test_engine.dart';
 
 const early = OdbStamp(1000, counter: 0, replica: 'a');
 const late = OdbStamp(2000, counter: 0, replica: 'a');
 
 void main() {
+  useTestEngine();
   test('a known table covers a stamp up to the one it holds', () {
     final known = {'a': early};
     expect(known.covers(early), isTrue);

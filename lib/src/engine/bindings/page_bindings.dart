@@ -27,15 +27,19 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
+// coverage:ignore-file
+
 /// The C functions of the pages of a document in the engine of `opaldb`,
 /// as `dart:ffi` calls them.
 ///
-/// Each function is the one of the same name in the crate `opaldb-ffi`,
-/// found in the library the build hook compiles and bundles as the code
-/// asset `package:opaldb/native`. A page of a thousand books compresses in
-/// under a millisecond and calls nothing back, so each is a leaf call,
-/// which takes the bytes of a typed list where they are, without a copy.
-@DefaultAsset('package:opaldb/native')
+/// Each function is the one of the same name in the crate `opaldb-ffi` of
+/// `fiber_opaldb_core`, found in the library that the build hook of
+/// `fiber_opaldb` hands to the Dart build as the code asset
+/// `package:fiber_opaldb/native`; this package holds no library. A page of a
+/// thousand books compresses in under a millisecond and calls nothing back, so
+/// each is a leaf call, which takes the bytes of a typed list where they are,
+/// without a copy.
+@DefaultAsset('package:fiber_opaldb/native')
 library;
 
 import 'dart:ffi';

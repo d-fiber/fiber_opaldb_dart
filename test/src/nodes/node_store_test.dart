@@ -30,21 +30,22 @@
 import 'dart:io';
 import 'dart:math';
 
-import 'package:opaldb/src/identity/odb_clock.dart';
-import 'package:opaldb/src/identity/odb_positions.dart';
-import 'package:opaldb/src/identity/odb_stamp.dart';
-import 'package:opaldb/src/journal/folder/journal_folder.dart';
-import 'package:opaldb/src/journal/store/node_store.dart';
-import 'package:opaldb/src/nodes/doc/node_doc.dart';
-import 'package:opaldb/src/nodes/ops/node_op.dart';
-import 'package:opaldb/src/nodes/ops/node_value.dart';
-import 'package:opaldb/src/nodes/view/node_flatten.dart';
-import 'package:opaldb/src/nodes/view/node_reach.dart';
+import 'package:fiber_opaldb_dart/src/identity/odb_clock.dart';
+import 'package:fiber_opaldb_dart/src/identity/odb_positions.dart';
+import 'package:fiber_opaldb_dart/src/identity/odb_stamp.dart';
+import 'package:fiber_opaldb_dart/src/journal/folder/journal_folder.dart';
+import 'package:fiber_opaldb_dart/src/journal/store/node_store.dart';
+import 'package:fiber_opaldb_dart/src/nodes/doc/node_doc.dart';
+import 'package:fiber_opaldb_dart/src/nodes/ops/node_op.dart';
+import 'package:fiber_opaldb_dart/src/nodes/ops/node_value.dart';
+import 'package:fiber_opaldb_dart/src/nodes/view/node_flatten.dart';
+import 'package:fiber_opaldb_dart/src/nodes/view/node_reach.dart';
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 
 import '../../../example/models/bookstore.dart';
 import '../../../example/tree/library.dart';
+import '../support/test_engine.dart';
 import 'node_convergence_test.dart' show book;
 
 const hour = 3600 * 1000;
@@ -63,6 +64,7 @@ List<NodeOp> storeAt(int wall) {
 }
 
 void main() {
+  useTestEngine();
   late Directory folder;
   var now = start;
 

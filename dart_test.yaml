@@ -1,0 +1,10 @@
+tags:
+  performance:
+  engine:
+    skip: "needs the native engine, which the tests of fiber_opaldb run"
+
+presets:
+  native:
+    tags:
+      engine:
+        skip: false

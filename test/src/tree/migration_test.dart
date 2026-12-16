@@ -30,12 +30,13 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:opaldb/opaldb.dart';
+import 'package:fiber_opaldb_dart/fiber_opaldb_dart.dart';
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 
 import '../builder/models/evolution_v1.dart' as v1;
 import '../builder/models/evolution_v2.dart' as v2;
+import '../support/test_engine.dart';
 
 v1.Shelf firstShelf() => v1.Shelf()
   ..label.set('Ground floor')
@@ -68,6 +69,7 @@ final class Pages {
 }
 
 void main() {
+  useTestEngine();
   late Directory root;
   final key = OdbKeyPair.generate().privateKey;
 

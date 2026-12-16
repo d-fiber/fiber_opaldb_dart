@@ -33,7 +33,8 @@ import 'package:path/path.dart' as p;
 
 import '../support/opaldb_library.dart';
 
-/// The imports of the generated library of [input]: this package, each of
+/// The imports of the generated library of [input]: [library], which gives
+/// the API of opaldb, each of
 /// [libraries] outside the SDK and this package, by its `package:` URI
 /// or, for a library outside `lib/` of the package of [input], by its path
 /// from the generated file, and each generated library of [shared], which
@@ -46,8 +47,9 @@ String writeImports(
   Set<LibraryElement> libraries, {
   required Map<String, List<String>> shared,
   required AssetId input,
+  required String library,
 }) {
-  final packages = <String>{'package:opaldb/opaldb.dart'};
+  final packages = <String>{library};
   final paths = <String>{};
   void add(String uri) => (uri.startsWith('package:') ? packages : paths).add(uri);
   for (final library in libraries) {
