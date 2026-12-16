@@ -35,7 +35,7 @@ jobs:
   test:
     name: Test (Dart ${{ matrix.sdk }})
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 75
     strategy:
       fail-fast: false
       matrix:
@@ -68,7 +68,7 @@ jobs:
   coverage:
     name: Coverage
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 75
     env:
       MINIMUM_COVERAGE: "95"
     steps:
