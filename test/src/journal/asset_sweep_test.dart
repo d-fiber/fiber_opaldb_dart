@@ -31,18 +31,19 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:opaldb/opaldb.dart';
-import 'package:opaldb/src/identity/odb_stamp.dart';
-import 'package:opaldb/src/journal/assets/asset_store.dart';
-import 'package:opaldb/src/journal/assets/asset_sweep.dart';
-import 'package:opaldb/src/journal/store/node_store.dart';
-import 'package:opaldb/src/media/asset_form.dart';
-import 'package:opaldb/src/nodes/ops/node_op.dart';
-import 'package:opaldb/src/nodes/view/node_flatten.dart';
+import 'package:fiber_opaldb_dart/fiber_opaldb_dart.dart';
+import 'package:fiber_opaldb_dart/src/identity/odb_stamp.dart';
+import 'package:fiber_opaldb_dart/src/journal/assets/asset_store.dart';
+import 'package:fiber_opaldb_dart/src/journal/assets/asset_sweep.dart';
+import 'package:fiber_opaldb_dart/src/journal/store/node_store.dart';
+import 'package:fiber_opaldb_dart/src/media/asset_form.dart';
+import 'package:fiber_opaldb_dart/src/nodes/ops/node_op.dart';
+import 'package:fiber_opaldb_dart/src/nodes/view/node_flatten.dart';
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 
 import '../builder/models/gallery_tree.dart';
+import '../support/test_engine.dart';
 import '../support/waiting.dart';
 
 OdbAsset fileOf(String text) => OdbAsset.bytes(Uint8List.fromList(utf8.encode(text)), name: '$text.bin');
@@ -95,6 +96,7 @@ List<NodeOp> againOf(NodeStore store, {required OdbAsset cover}) {
 }
 
 void main() {
+  useTestEngine();
   late Directory folder;
   final grace = AssetStore.orphanGrace;
   final every = AssetStore.sweepEvery;

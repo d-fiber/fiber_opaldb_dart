@@ -31,16 +31,18 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:opaldb/opaldb.dart';
+import 'package:fiber_opaldb_dart/fiber_opaldb_dart.dart';
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 
 import '../builder/models/gallery_tree.dart';
+import '../support/test_engine.dart';
 import '../support/waiting.dart';
 
 Uint8List bytesOf(String text) => Uint8List.fromList(utf8.encode(text));
 
 void main() {
+  useTestEngine();
   late Directory folder;
 
   setUp(() => folder = Directory.systemTemp.createTempSync('opaldb_asset'));
@@ -245,6 +247,7 @@ void main() {
     await tree.gallery.save(
       Gallery()..cover.set(OdbAsset.bytes(bytesOf('far'), name: 'far.bin')),
     );
+    await tree.close();
     Directory(p.join(folder.path, '.assets')).deleteSync(recursive: true);
     final cover = (await museum()).gallery.getSync().cover.value!;
     expect(cover.isAvailable, isFalse);

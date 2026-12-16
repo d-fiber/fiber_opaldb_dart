@@ -46,7 +46,7 @@ import 'odb_repair.dart';
 /// a merge with a branch that took bytes back from a journal another branch
 /// grew, after a revert git made alone. Picking one side of such a conflict
 /// drops writes or brings back what was reverted: run [OdbRepair.run]
-/// instead, or `dart run opaldb:repair <folder>`.
+/// instead, or `dart run fiber_opaldb_dart:repair <folder>`.
 ///
 /// ```dart
 /// try {
@@ -68,7 +68,7 @@ final class OdbGitConflict implements Exception {
   @override
   String toString() =>
       'OdbGitConflict: git holds conflicts in $folder (${paths.join(', ')}): '
-      'run `dart run opaldb:repair $folder`, or OdbRepair.run, before '
+      'run `dart run fiber_opaldb_dart:repair $folder`, or OdbRepair.run, before '
       'opening the tree, then let git go on (`git commit`, or `git revert '
       '--continue`, `git rebase --continue`); never pick one side of a journal.';
 

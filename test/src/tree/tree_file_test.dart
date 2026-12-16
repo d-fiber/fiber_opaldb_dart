@@ -30,9 +30,9 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:opaldb/opaldb.dart';
-import 'package:opaldb/src/journal/tree_file/tree_file.dart';
-import 'package:opaldb/src/journal/tree_file/tree_file_place.dart';
+import 'package:fiber_opaldb_dart/fiber_opaldb_dart.dart';
+import 'package:fiber_opaldb_dart/src/journal/tree_file/tree_file.dart';
+import 'package:fiber_opaldb_dart/src/journal/tree_file/tree_file_place.dart';
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 
@@ -42,6 +42,7 @@ import '../../../example/models/loan.dart';
 import '../../../example/models/settings.dart';
 import '../../../example/tree/library.dart';
 import '../builder/models/catalog_tree.dart';
+import '../support/test_engine.dart';
 import '../support/waiting.dart';
 
 Book book(String title) => Book()
@@ -59,6 +60,7 @@ List<String> titlesOf(Library library) => [
 ];
 
 void main() {
+  useTestEngine();
   late Directory folder;
   late String path;
   late final OdbWriter ana;

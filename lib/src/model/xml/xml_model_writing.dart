@@ -98,9 +98,9 @@ XmlElement _valueElement<T extends Object>(
   required T value,
   required bool isStored,
 }) => switch (codec.attributesOf(value)) {
-  final attributes? => XmlElement(XmlName.qualified(name), [
+  final attributes? => XmlElement(XmlName.parts(name), [
     for (final MapEntry(key: attribute, value: text) in attributes.entries)
-      XmlAttribute(XmlName.qualified(attribute), text),
+      XmlAttribute(XmlName.parts(attribute), text),
   ]),
   null => textElement(name, text: codec.formatIn(value, isStored: isStored)),
 };
@@ -158,7 +158,7 @@ final class _ElementWriter<M extends Object> implements OdbFieldVisitor<M, void>
       final text = _sealedText(field, holder: holder, isRequired: field.isRequired);
       if (text == null) return;
       if (field.isAttribute) {
-        attributes.add(XmlAttribute(XmlName.qualified(name), text));
+        attributes.add(XmlAttribute(XmlName.parts(name), text));
       } else {
         children.add(textElement(name, text: text));
       }
@@ -169,7 +169,7 @@ final class _ElementWriter<M extends Object> implements OdbFieldVisitor<M, void>
     if (field.isAttribute) {
       attributes.add(
         XmlAttribute(
-          XmlName.qualified(name),
+          XmlName.parts(name),
           field.codec.formatIn(value, isStored: isStored),
         ),
       );

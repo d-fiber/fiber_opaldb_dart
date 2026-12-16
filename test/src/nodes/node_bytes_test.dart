@@ -27,8 +27,10 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'package:opaldb/src/nodes/ops/node_bytes.dart';
+import 'package:fiber_opaldb_dart/src/nodes/ops/node_bytes.dart';
 import 'package:test/test.dart';
+
+import '../support/test_engine.dart';
 
 const largest = 9223372036854775807;
 const smallest = -9223372036854775807 - 1;
@@ -36,6 +38,7 @@ const smallest = -9223372036854775807 - 1;
 int signedBack(int value) => NodeReader((NodeWriter()..sint(value)).toBytes()).sint();
 
 void main() {
+  useTestEngine();
   test('gives back every whole number of 64 bits', () {
     for (final value in [
       0,

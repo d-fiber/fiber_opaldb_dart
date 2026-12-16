@@ -32,6 +32,8 @@ import 'dart:io';
 import 'dart:isolate';
 
 import 'package:meta/meta.dart';
+
+import '../engine/odb_engine.dart';
 import 'asset_form.dart';
 import 'asset_packing.dart';
 import 'asset_preview.dart';
@@ -117,8 +119,10 @@ final class AssetPacker {
   /// is set, in a background isolate.
   Future<void> _run(String sha256, {required bool pack}) async {
     final folder = this.folder;
+    final engine = OdbEngine.current;
     try {
       final done = await Isolate.run(() {
+        OdbEngine.current = engine;
         var made = false;
         try {
           made = previewAsset(folder, sha256: sha256);

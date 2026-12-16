@@ -28,17 +28,19 @@
 // in legal action.
 
 @Timeout(Duration(minutes: 3))
+@Tags(['engine'])
 library;
 
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:opaldb/opaldb.dart';
+import 'package:fiber_opaldb_dart/fiber_opaldb_dart.dart';
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 
 import '../../../example/tree/library.dart';
+import '../support/test_engine.dart';
 import '../support/waiting.dart';
 
 /// The path of the program the processes of these tests run.
@@ -69,6 +71,7 @@ Future<List<String>> titlesIn(String folder, {OdbWriter? writer}) async {
 }
 
 void main() {
+  useTestEngine();
   late Directory folder;
   late Directory build;
 

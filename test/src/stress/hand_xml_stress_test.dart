@@ -27,11 +27,12 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'package:opaldb/opaldb.dart';
+import 'package:fiber_opaldb_dart/fiber_opaldb_dart.dart';
 import 'package:test/test.dart';
 import 'package:xml/xml.dart' show XmlException;
 
 import '../../../example/tree/library.dart';
+import '../support/test_engine.dart';
 
 /// The outcome of reading [text] as a bookstore: its XML written again,
 /// or the type of the error it threw.
@@ -47,6 +48,7 @@ String outcomeOf(String text) {
 }
 
 void main() {
+  useTestEngine();
   const book =
       '<book><title style="s"><text>One</text></title> '
       '<author>Ray</author></book>';

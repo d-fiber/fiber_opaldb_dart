@@ -30,8 +30,8 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:opaldb/opaldb.dart';
-import 'package:opaldb/src/journal/folder/journal_watch.dart';
+import 'package:fiber_opaldb_dart/fiber_opaldb_dart.dart';
+import 'package:fiber_opaldb_dart/src/journal/folder/journal_watch.dart';
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 
@@ -40,6 +40,7 @@ import '../../../example/models/card.dart';
 import '../../../example/models/loan.dart';
 import '../../../example/models/settings.dart';
 import '../../../example/tree/library.dart';
+import '../support/test_engine.dart';
 
 Book book(String title) => Book()
   ..title.setModel(Title()..text.set(title))
@@ -67,6 +68,7 @@ Future<Library> opened(String path, {String? privateKey}) async {
 }
 
 void main() {
+  useTestEngine();
   late Directory folder;
   late Library library;
   final key = OdbKeyPair.generate().privateKey;

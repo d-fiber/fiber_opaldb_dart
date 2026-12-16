@@ -27,16 +27,18 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
+// coverage:ignore-file
+
 /// The C functions of the media library of `opaldb`, as `dart:ffi` calls
 /// them.
 ///
-/// Each function is the one of the same name in the crate `opaldb-ffi`,
-/// the C interface of the workspace in `native/` of this package, found in
-/// the library the build hook compiles and bundles as the code asset
-/// `package:opaldb/native`. Every one works from
-/// file to file and may take seconds on a large file, so the packer calls
-/// them from a background isolate; none is a leaf call.
-@DefaultAsset('package:opaldb/native')
+/// Each function is the one of the same name in the crate `opaldb-ffi` of
+/// `fiber_opaldb_core`, found in the library that the build hook of
+/// `fiber_opaldb` hands to the Dart build as the code asset
+/// `package:fiber_opaldb/native`; this package holds no library. Every one
+/// works from file to file and may take seconds on a large file, so the packer
+/// calls them from a background isolate; none is a leaf call.
+@DefaultAsset('package:fiber_opaldb/native')
 library;
 
 import 'dart:ffi';

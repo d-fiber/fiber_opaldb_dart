@@ -31,8 +31,8 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:opaldb/opaldb.dart';
-import 'package:opaldb/src/journal/writers/writer_epoch.dart';
+import 'package:fiber_opaldb_dart/fiber_opaldb_dart.dart';
+import 'package:fiber_opaldb_dart/src/journal/writers/writer_epoch.dart';
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 
@@ -45,6 +45,7 @@ import '../builder/models/evolution_v2.dart' as v2;
 import '../builder/models/gallery_tree.dart';
 import '../support/git_sandbox.dart';
 import '../support/journals.dart';
+import '../support/test_engine.dart';
 import '../support/waiting.dart';
 
 Book book(String title) => Book()
@@ -64,6 +65,7 @@ Future<void> add(Library library, {required String title}) => library.bookstore.
     : library.bookstore.save(Bookstore()..books.addModel(book(title)));
 
 void main() {
+  useTestEngine();
   late GitSandbox sandbox;
   late final OdbWriter ana;
   late final OdbWriter ray;

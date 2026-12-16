@@ -30,8 +30,8 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:opaldb/opaldb.dart';
-import 'package:opaldb/src/journal/store/node_store.dart';
+import 'package:fiber_opaldb_dart/fiber_opaldb_dart.dart';
+import 'package:fiber_opaldb_dart/src/journal/store/node_store.dart';
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 
@@ -43,6 +43,7 @@ import '../../../example/models/settings.dart';
 import '../../../example/models/shelf.dart';
 import '../../../example/tree/library.dart';
 import '../support/journals.dart';
+import '../support/test_engine.dart';
 import '../support/waiting.dart';
 
 Book book(String title) => Book()
@@ -64,6 +65,7 @@ List<String> filesIn(Directory folder) => [
 ]..sort();
 
 void main() {
+  useTestEngine();
   late Directory folder;
   late final OdbWriter ray;
   late final OdbWriter ana;

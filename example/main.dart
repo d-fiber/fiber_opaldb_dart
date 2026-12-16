@@ -29,7 +29,7 @@
 
 import 'dart:io';
 
-import 'package:opaldb/opaldb.dart';
+import 'package:fiber_opaldb_dart/fiber_opaldb_dart.dart';
 import 'package:path/path.dart' as p;
 
 import 'tree/library.dart';

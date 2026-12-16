@@ -29,10 +29,11 @@
 
 import 'dart:io';
 
-import 'package:opaldb/opaldb.dart';
-import 'package:opaldb/src/xml/xml_line_ends.dart';
+import 'package:fiber_opaldb_dart/fiber_opaldb_dart.dart';
+import 'package:fiber_opaldb_dart/src/xml/xml_line_ends.dart';
 import 'package:test/test.dart';
 
+import '../support/test_engine.dart';
 import 'models/edges.dart';
 
 const awkward = '  lead\n\ttab\r\ncrlf ]]> <x/> & "q" \'a\' 😀 é trail  ';
@@ -110,6 +111,7 @@ XmlElement reparsed(XmlElement element) => XmlDocument.parse(
 ).rootElement;
 
 void main() {
+  useTestEngine();
   group('a model at its edges, written and read back', () {
     test('keeps fields named after words of the language', () {
       final words = fullWords();

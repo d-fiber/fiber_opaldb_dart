@@ -30,12 +30,13 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:opaldb/opaldb.dart';
-import 'package:opaldb/src/journal/folder/journal_watch.dart';
+import 'package:fiber_opaldb_dart/fiber_opaldb_dart.dart';
+import 'package:fiber_opaldb_dart/src/journal/folder/journal_watch.dart';
 import 'package:test/test.dart';
 
 import '../../../example/models/bookstore.dart';
 import '../../../example/tree/library.dart';
+import '../support/test_engine.dart';
 import '../support/waiting.dart';
 
 Future<Library> open(String path, {OdbWriter? writer}) async {
@@ -45,6 +46,7 @@ Future<Library> open(String path, {OdbWriter? writer}) async {
 }
 
 void main() {
+  useTestEngine();
   late Directory folder;
 
   setUp(() {

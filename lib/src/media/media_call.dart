@@ -27,20 +27,9 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'dart:ffi';
 import 'dart:io';
 
-import 'package:ffi/ffi.dart';
-
 import 'media_limits.dart';
-
-/// [path] as a text ending in a zero byte, freed with [arena], as the
-/// functions of the media library take a path.
-///
-/// ```dart
-/// using((arena) => opaldbLink(nativePath(source.path, arena: arena), nativePath(target.path, arena: arena)));
-/// ```
-Pointer<Char> nativePath(String path, {required Arena arena}) => path.toNativeUtf8(allocator: arena).cast();
 
 /// Throws the [FileSystemException] of a native [action] that failed with
 /// [code], on [path] when it names one: an [OdbMediaLimitException] for a

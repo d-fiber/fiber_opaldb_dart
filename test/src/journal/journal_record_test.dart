@@ -30,15 +30,17 @@
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:opaldb/src/identity/odb_stamp.dart';
-import 'package:opaldb/src/journal/records/journal_record.dart';
-import 'package:opaldb/src/journal/records/journal_tables.dart';
-import 'package:opaldb/src/journal/records/recent_removal.dart';
-import 'package:opaldb/src/nodes/ops/node_bytes.dart';
-import 'package:opaldb/src/nodes/ops/node_op.dart';
-import 'package:opaldb/src/nodes/ops/node_value.dart';
-import 'package:opaldb/src/nodes/pages/node_page.dart';
+import 'package:fiber_opaldb_dart/src/identity/odb_stamp.dart';
+import 'package:fiber_opaldb_dart/src/journal/records/journal_record.dart';
+import 'package:fiber_opaldb_dart/src/journal/records/journal_tables.dart';
+import 'package:fiber_opaldb_dart/src/journal/records/recent_removal.dart';
+import 'package:fiber_opaldb_dart/src/nodes/ops/node_bytes.dart';
+import 'package:fiber_opaldb_dart/src/nodes/ops/node_op.dart';
+import 'package:fiber_opaldb_dart/src/nodes/ops/node_value.dart';
+import 'package:fiber_opaldb_dart/src/nodes/pages/node_page.dart';
 import 'package:test/test.dart';
+
+import '../support/test_engine.dart';
 
 const stamp = OdbStamp(1000, counter: 2, replica: 'a');
 
@@ -53,6 +55,7 @@ JournalRecord roundTrip(JournalRecord record) {
 }
 
 void main() {
+  useTestEngine();
   test('reads back each kind of record it writes', () {
     final op = roundTrip(
       const OpRecord(

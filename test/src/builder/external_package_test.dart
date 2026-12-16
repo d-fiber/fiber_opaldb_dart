@@ -32,6 +32,8 @@ import 'dart:io';
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 
+import '../support/test_engine.dart';
+
 /// Copies every file of [source] into [target], keeping their places.
 void copyFolder(Directory source, {required Directory target}) {
   for (final entity in source.listSync(recursive: true)) {
@@ -43,6 +45,7 @@ void copyFolder(Directory source, {required Directory target}) {
 }
 
 void main() {
+  useTestEngine();
   test(
     'the generated code of a package that depends on opaldb analyzes without an issue',
     () {
@@ -62,7 +65,7 @@ void main() {
           'environment:',
           '  sdk: ^3.11.0',
           'dependencies:',
-          '  opaldb:',
+          '  fiber_opaldb_dart:',
           "    path: '$packageRoot'",
           '  path: any',
           '',

@@ -51,7 +51,7 @@ import '../specs/model_spec.dart';
 /// ]);
 /// ```
 ///
-/// The code calls what `package:opaldb/opaldb.dart` exports, and reaches it
+/// The code calls what `package:fiber_opaldb_dart/fiber_opaldb_dart.dart` exports, and reaches it
 /// through the imports of the root's library, of which the generated part
 /// is a part.
 String writeModel(ModelSpec model) {

@@ -27,15 +27,19 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
+@Tags(['engine'])
+library;
+
 import 'dart:async';
 import 'dart:io';
 import 'dart:isolate';
 
-import 'package:opaldb/opaldb.dart';
+import 'package:fiber_opaldb_dart/fiber_opaldb_dart.dart';
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 
 import '../../../example/tree/library.dart';
+import '../support/test_engine.dart';
 import '../support/waiting.dart';
 import '../tree/merge_test.dart' show book;
 
@@ -66,6 +70,7 @@ Future<void> Function() adding(String folder, {required String privateKey}) =>
     () => addBooks(folder, privateKey: privateKey, tag: 'ray', count: 150);
 
 void main() {
+  useTestEngine();
   late Directory root;
 
   setUp(() => root = Directory.systemTemp.createTempSync('opaldb_isolates'));

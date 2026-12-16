@@ -28,17 +28,19 @@
 
 import 'dart:io';
 
-import 'package:opaldb/opaldb.dart';
-import 'package:opaldb/src/journal/tree_file/tree_file_place.dart';
+import 'package:fiber_opaldb_dart/fiber_opaldb_dart.dart';
+import 'package:fiber_opaldb_dart/src/journal/tree_file/tree_file_place.dart';
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 
 import '../../../example/models/bookstore.dart';
 import '../../../example/tree/library.dart';
 import '../support/git_sandbox.dart';
+import '../support/test_engine.dart';
 import '../support/waiting.dart';
 
 void main() {
+  useTestEngine();
   late Directory folder;
 
   setUp(() => folder = Directory.systemTemp.createTempSync('opaldb_place'));

@@ -29,11 +29,12 @@
 
 import 'dart:convert';
 
-import 'package:opaldb/opaldb.dart';
+import 'package:fiber_opaldb_dart/fiber_opaldb_dart.dart';
 import 'package:test/test.dart';
 
 import '../../../example/design/tree/design_file.dart' as design;
 import '../../../example/tree/library.dart' as books;
+import '../support/test_engine.dart';
 import 'models/annex_tree.dart' as annex;
 import 'models/desk_tree.dart' as desk;
 import 'models/edges.dart' as edges;
@@ -292,6 +293,7 @@ void expectSchema(String hex, {required List<OdbModelType<Object>> files}) {
 }
 
 void main() {
+  useTestEngine();
   test('the schema of the library says what its descriptors say', () {
     expectSchema(
       books.$LibrarySchema,

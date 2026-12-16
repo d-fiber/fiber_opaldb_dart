@@ -32,14 +32,15 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart' as crypto;
+import 'package:fiber_opaldb_dart/fiber_opaldb_dart.dart';
+import 'package:fiber_opaldb_dart/src/media/asset_form.dart';
+import 'package:fiber_opaldb_dart/src/media/asset_preview.dart';
 import 'package:image/image.dart' as img;
-import 'package:opaldb/opaldb.dart';
-import 'package:opaldb/src/media/asset_form.dart';
-import 'package:opaldb/src/media/asset_preview.dart';
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 
 import '../builder/models/gallery_tree.dart';
+import '../support/test_engine.dart';
 import '../support/waiting.dart';
 
 img.Image picture(int width, {required int height}) {
@@ -61,6 +62,7 @@ String sha256Of(List<int> bytes) => crypto.sha256.convert(bytes).toString();
 Future<List<int>> streamed(OdbAsset asset) => asset.openRead().fold<List<int>>([], (all, chunk) => all..addAll(chunk));
 
 void main() {
+  useTestEngine();
   late Directory folder;
 
   setUp(() => folder = Directory.systemTemp.createTempSync('opaldb_form'));
@@ -87,7 +89,7 @@ void main() {
     }
   }
 
-  test('keeps a JPEG as Lepton and reads back its very bytes', () async {
+  test('keeps a JPEG as Lepton and reads back its very bytes', tags: 'engine', () async {
     final tree = await museum();
     final jpeg = img.encodeJpg(picture(640, height: 480), quality: 85);
     final asset = OdbAsset.bytes(jpeg, name: 'photo.jpg', type: 'image/jpeg');
@@ -122,6 +124,7 @@ void main() {
 
   test(
     'holds a PNG as its canonical form, the same pixels, kept as WebP',
+    tags: 'engine',
     () async {
       final tree = await museum();
       final source = picture(320, height: 200);
@@ -179,7 +182,7 @@ void main() {
     return preview;
   }
 
-  test('gives a picture a preview of 512 pixels once saved', () async {
+  test('gives a picture a preview of 512 pixels once saved', tags: 'engine', () async {
     final tree = await museum();
     final jpeg = img.encodeJpg(picture(1600, height: 900));
     final asset = OdbAsset.bytes(jpeg, name: 'wide.jpg', type: 'image/jpeg');

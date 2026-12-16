@@ -27,6 +27,8 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
+// coverage:ignore-file
+
 import 'dart:ffi';
 import 'dart:typed_data';
 

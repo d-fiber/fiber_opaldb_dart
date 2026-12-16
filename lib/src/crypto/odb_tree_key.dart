@@ -91,11 +91,11 @@ final class OdbTreeKey implements Comparable<OdbTreeKey> {
     XmlElement.tag(
       'crypto',
       attributes: [
-        XmlAttribute(const XmlName.qualified('publicKey'), publicKey),
+        XmlAttribute(const XmlName.parts('publicKey'), publicKey),
         if (stamp != OdbStamp.zero) ...[
-          XmlAttribute(const XmlName.qualified('wall'), '${stamp.wall}'),
-          XmlAttribute(const XmlName.qualified('counter'), '${stamp.counter}'),
-          XmlAttribute(const XmlName.qualified('writer'), stamp.replica),
+          XmlAttribute(const XmlName.parts('wall'), '${stamp.wall}'),
+          XmlAttribute(const XmlName.parts('counter'), '${stamp.counter}'),
+          XmlAttribute(const XmlName.parts('writer'), stamp.replica),
         ],
       ],
     ),

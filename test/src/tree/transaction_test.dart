@@ -30,12 +30,13 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:opaldb/opaldb.dart';
+import 'package:fiber_opaldb_dart/fiber_opaldb_dart.dart';
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 
 import '../builder/models/catalog_tree.dart';
 import '../support/journals.dart';
+import '../support/test_engine.dart';
 import '../support/waiting.dart';
 
 Novel novel(String title, {required int year}) => Novel()
@@ -45,6 +46,7 @@ Novel novel(String title, {required int year}) => Novel()
   ..author.setModel(Writer()..name.set('Ana'));
 
 void main() {
+  useTestEngine();
   late Directory folder;
   late String path;
   late final OdbWriter ana;

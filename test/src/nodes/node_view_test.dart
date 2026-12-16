@@ -27,16 +27,17 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'package:opaldb/src/identity/odb_clock.dart';
-import 'package:opaldb/src/model/odb_model_rebase.dart';
-import 'package:opaldb/src/nodes/doc/node_doc.dart';
-import 'package:opaldb/src/nodes/ops/node_op.dart';
-import 'package:opaldb/src/nodes/view/node_diff.dart';
-import 'package:opaldb/src/nodes/view/node_view.dart';
+import 'package:fiber_opaldb_dart/src/identity/odb_clock.dart';
+import 'package:fiber_opaldb_dart/src/model/odb_model_rebase.dart';
+import 'package:fiber_opaldb_dart/src/nodes/doc/node_doc.dart';
+import 'package:fiber_opaldb_dart/src/nodes/ops/node_op.dart';
+import 'package:fiber_opaldb_dart/src/nodes/view/node_diff.dart';
+import 'package:fiber_opaldb_dart/src/nodes/view/node_view.dart';
 import 'package:test/test.dart';
 
 import '../../../example/models/bookstore.dart';
 import '../../../example/tree/library.dart';
+import '../support/test_engine.dart';
 import 'node_convergence_test.dart' show created, paged, store;
 
 NodeDoc docOf(int count) {
@@ -53,6 +54,7 @@ NodeView<Bookstore> viewOf(NodeDoc doc) => NodeView.of($BookstoreOdb.odbType, do
 int builtBooks(Bookstore store) => store.books.builtEntries.length;
 
 void main() {
+  useTestEngine();
   group('a model read through a view', () {
     test('builds the one book read of a list of a million', () {
       final doc = paged(docOf(1000000), pageSize: 1000);

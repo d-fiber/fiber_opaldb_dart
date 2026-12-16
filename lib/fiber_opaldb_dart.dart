@@ -58,7 +58,7 @@
 /// names, so a model file imports this library alone.
 ///
 /// ```dart
-/// import 'package:opaldb/opaldb.dart';
+/// import 'package:fiber_opaldb_dart/fiber_opaldb_dart.dart';
 ///
 /// import 'shop.g.dart';
 ///

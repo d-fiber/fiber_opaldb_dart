@@ -30,8 +30,10 @@
 import 'dart:convert';
 
 import 'package:cryptography/cryptography.dart';
-import 'package:opaldb/opaldb.dart';
+import 'package:fiber_opaldb_dart/fiber_opaldb_dart.dart';
 import 'package:test/test.dart';
+
+import '../support/test_engine.dart';
 
 Matcher refusedAt(String binding) => throwsA(
   isA<OdbSealError>().having(
@@ -42,6 +44,7 @@ Matcher refusedAt(String binding) => throwsA(
 );
 
 void main() {
+  useTestEngine();
   final pair = OdbKeyPair.generate();
 
   test('derives the public key X25519 gives for the private key', () async {

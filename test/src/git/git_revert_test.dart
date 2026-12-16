@@ -28,7 +28,7 @@
 
 import 'dart:io';
 
-import 'package:opaldb/opaldb.dart';
+import 'package:fiber_opaldb_dart/fiber_opaldb_dart.dart';
 import 'package:test/test.dart';
 
 import '../../../example/models/book.dart';
@@ -36,6 +36,7 @@ import '../../../example/models/bookstore.dart';
 import '../../../example/models/settings.dart';
 import '../../../example/tree/library.dart';
 import '../support/git_sandbox.dart';
+import '../support/test_engine.dart';
 
 Book book(String title, {String author = 'x'}) => Book()
   ..title.setModel(Title()..text.set(title))
@@ -51,6 +52,7 @@ String authorOf(Library library, {required String title}) =>
     library.bookstore.getSync().books.firstWhere((entry) => entry.title.value.text.value == title).author.value;
 
 void main() {
+  useTestEngine();
   late GitSandbox sandbox;
   late final OdbWriter ana;
   late final OdbWriter ray;

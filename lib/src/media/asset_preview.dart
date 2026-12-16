@@ -29,13 +29,12 @@
 
 import 'dart:io';
 
-import 'package:ffi/ffi.dart';
 import 'package:meta/meta.dart';
 import 'package:path/path.dart' as p;
 
+import '../engine/odb_engine.dart';
 import 'asset_form.dart';
 import 'media_call.dart';
-import 'native.dart';
 
 /// The largest side of a preview, in pixels: the size below which a
 /// design tool keeps only one version of a picture.
@@ -54,11 +53,11 @@ File previewFile(String folder, {required String sha256}) => File(p.join(folder,
 ///
 /// Throws a [FileSystemException] for a file that does not read.
 @internal
-bool isPreview(File file) => using((arena) {
-  final code = opaldbCheckPreview(nativePath(file.path, arena: arena), previewSide);
+bool isPreview(File file) {
+  final code = OdbEngine.current.checkPreview(file.path, largestSide: previewSide);
   if (code < 0) failMedia('check the preview', code: code, path: file.path);
   return code == 1;
-});
+}
 
 /// Writes the preview of the picture of [sha256] in [folder], at most
 /// [previewSide] pixels on its longer side, unless it has one already, and
@@ -81,16 +80,9 @@ bool previewAsset(String folder, {required String sha256}) {
   final plain = scratch == null ? stored.file : File(p.join(scratch.path, sha256));
   try {
     if (stored.form != AssetForm.raw) stored.unpackTo(plain);
-    final made = using((arena) {
-      final code = opaldbPreview(
-        nativePath(plain.path, arena: arena),
-        nativePath(target.path, arena: arena),
-        previewSide,
-      );
-      if (code < 0) failMedia('make the preview of', code: code, path: stored.file.path);
-      return code == 1;
-    });
-    return made;
+    final code = OdbEngine.current.preview(source: plain.path, target: target.path, largestSide: previewSide);
+    if (code < 0) failMedia('make the preview of', code: code, path: stored.file.path);
+    return code == 1;
   } finally {
     scratch?.deleteSync(recursive: true);
   }

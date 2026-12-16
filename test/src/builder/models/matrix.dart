@@ -27,7 +27,7 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'package:opaldb/opaldb.dart';
+import 'package:fiber_opaldb_dart/fiber_opaldb_dart.dart';
 
 import 'matrix.g.dart';
 
@@ -137,7 +137,7 @@ final class Code {
   /// Writes the code as `<code value="...">`.
   XmlElement toXml() => XmlElement.tag(
     'code',
-    attributes: [XmlAttribute(const XmlName.qualified('value'), value)],
+    attributes: [XmlAttribute(const XmlName.parts('value'), value)],
   );
 }
 

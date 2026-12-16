@@ -29,12 +29,13 @@
 
 import 'dart:io';
 
-import 'package:opaldb/opaldb.dart';
-import 'package:opaldb/src/journal/store/node_store.dart';
+import 'package:fiber_opaldb_dart/fiber_opaldb_dart.dart';
+import 'package:fiber_opaldb_dart/src/journal/store/node_store.dart';
 import 'package:test/test.dart';
 
 import '../../../example/models/bookstore.dart';
 import '../../../example/tree/library.dart';
+import '../support/test_engine.dart';
 
 const twoBooks = BookstoreOf(
   name: 'Downtown',
@@ -58,6 +59,7 @@ Future<Library> opened(String path) async {
 }
 
 void main() {
+  useTestEngine();
   late Directory folder;
   late Library library;
 

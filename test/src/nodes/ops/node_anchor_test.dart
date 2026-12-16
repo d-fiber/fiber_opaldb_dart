@@ -26,13 +26,15 @@
 // Unauthorized copying or reproduction of this script, in whole or in part,
 // is a violation of applicable intellectual property laws and will result
 
-import 'package:opaldb/src/identity/odb_clock.dart';
-import 'package:opaldb/src/identity/odb_stamp.dart';
-import 'package:opaldb/src/nodes/doc/node_doc.dart';
-import 'package:opaldb/src/nodes/ops/node_anchor.dart';
-import 'package:opaldb/src/nodes/ops/node_op.dart';
-import 'package:opaldb/src/nodes/ops/node_value.dart';
+import 'package:fiber_opaldb_dart/src/identity/odb_clock.dart';
+import 'package:fiber_opaldb_dart/src/identity/odb_stamp.dart';
+import 'package:fiber_opaldb_dart/src/nodes/doc/node_doc.dart';
+import 'package:fiber_opaldb_dart/src/nodes/ops/node_anchor.dart';
+import 'package:fiber_opaldb_dart/src/nodes/ops/node_op.dart';
+import 'package:fiber_opaldb_dart/src/nodes/ops/node_value.dart';
 import 'package:test/test.dart';
+
+import '../../support/test_engine.dart';
 
 const now = 1765540000000;
 
@@ -63,6 +65,7 @@ NodeCreateOp addressed(OdbClock clock, {required Map<String, String> fields}) {
 }
 
 void main() {
+  useTestEngine();
   test('anchors the model of an object field and sets its values after those of the root', () {
     // Arrange
     final clock = OdbClock('a', now: () => now);

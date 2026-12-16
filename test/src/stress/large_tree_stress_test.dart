@@ -27,12 +27,16 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
+@Tags(['performance'])
+library;
+
 import 'dart:io';
 
-import 'package:opaldb/opaldb.dart';
+import 'package:fiber_opaldb_dart/fiber_opaldb_dart.dart';
 import 'package:test/test.dart';
 
 import '../../../example/tree/library.dart';
+import '../support/test_engine.dart';
 import '../support/waiting.dart';
 
 /// The loan of a book titled [title].
@@ -44,6 +48,7 @@ LoanOf loanOf(String title) => LoanOf(
 );
 
 void main() {
+  useTestEngine();
   late Directory folder;
   final key = OdbKeyPair.generate().privateKey;
 

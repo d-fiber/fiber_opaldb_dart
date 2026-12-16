@@ -36,6 +36,7 @@ import '../readers/tree_roots.dart';
 import '../specs/model_spec.dart';
 import '../specs/tree_part.dart';
 import '../specs/tree_spec.dart';
+import '../support/opaldb_library.dart';
 import '../writers/description_writer.dart';
 import '../writers/entry_class_writer.dart';
 import '../writers/imports_writer.dart';
@@ -72,8 +73,14 @@ import 'tree_owners.dart';
 /// class two trees share is held per key by both or by neither, since its
 /// description carries the key only when it is.
 final class OpaldbGenerator extends Generator {
-  /// The generator.
-  const OpaldbGenerator();
+  /// The generator, whose code imports the API of opaldb from [library].
+  const OpaldbGenerator({this.library = defaultOpaldbLibrary});
+
+  /// The library the generated code imports the API of opaldb from: that
+  /// of `fiber_opaldb_dart`, or that of a package which exports it and
+  /// which the project depends on instead, so that the import names a
+  /// package of the project.
+  final String library;
 
   @override
   Future<String?> generate(LibraryReader library, BuildStep buildStep) async {
@@ -132,7 +139,7 @@ final class OpaldbGenerator extends Generator {
       for (final model in models) ...model.libraries,
     };
     return [
-      writeImports(libraries, shared: shared, input: input),
+      writeImports(libraries, shared: shared, input: input, library: this.library),
       for (final model in models) ...[writeModel(model), writeBuilder(model), writeQueries(model)],
       for (final tree in written) writeTree(tree, trees: byName),
       ...writeEntryClasses(library.element, trees: written),

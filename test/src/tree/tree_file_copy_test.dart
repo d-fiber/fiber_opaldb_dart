@@ -29,8 +29,8 @@
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:opaldb/opaldb.dart';
-import 'package:opaldb/src/journal/tree_file/tree_file_place.dart';
+import 'package:fiber_opaldb_dart/fiber_opaldb_dart.dart';
+import 'package:fiber_opaldb_dart/src/journal/tree_file/tree_file_place.dart';
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 
@@ -40,6 +40,7 @@ import '../../../example/models/loan.dart';
 import '../../../example/tree/library.dart';
 import '../builder/models/gallery_tree.dart';
 import '../support/git_sandbox.dart';
+import '../support/test_engine.dart';
 import '../support/waiting.dart';
 
 Book book(String title) => Book()
@@ -76,6 +77,7 @@ Future<void> add(Library library, {required String title}) async {
 }
 
 void main() {
+  useTestEngine();
   late Directory folder;
   late final OdbWriter ana;
   late final OdbWriter ray;

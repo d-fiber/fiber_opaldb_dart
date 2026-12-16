@@ -30,13 +30,14 @@
 import 'dart:io';
 import 'dart:math';
 
-import 'package:opaldb/opaldb.dart';
-import 'package:opaldb/src/journal/store/node_store.dart';
+import 'package:fiber_opaldb_dart/fiber_opaldb_dart.dart';
+import 'package:fiber_opaldb_dart/src/journal/store/node_store.dart';
 import 'package:test/test.dart';
 
 import '../../../example/models/bookstore.dart';
 import '../../../example/tree/library.dart';
 import '../model/rendering_test.dart' show Change;
+import '../support/test_engine.dart';
 import '../support/waiting.dart';
 
 /// The XML each library gives of its bookstore, one per library.
@@ -45,6 +46,7 @@ Set<String> textsOf(Iterable<Library> libraries) => {
 };
 
 void main() {
+  useTestEngine();
   late Directory folder;
   final writers = <OdbWriter>[];
   final compactAt = NodeStore.compactAt;

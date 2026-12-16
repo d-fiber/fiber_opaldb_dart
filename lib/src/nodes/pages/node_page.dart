@@ -27,12 +27,12 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'dart:ffi';
 import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
 
+import '../../engine/odb_engine.dart';
 import '../../identity/odb_stamp.dart';
 import '../ops/node_bytes.dart';
 import '../ops/node_entry.dart';
@@ -40,7 +40,6 @@ import '../ops/node_op.dart';
 import '../ops/node_value.dart';
 import '../ops/node_writers.dart';
 import 'node_id_filter.dart';
-import 'page_bindings.dart';
 
 /// A run of consecutive entries of one list of a document, with everything
 /// they hold, kept as the bytes a compaction wrote until a read needs them.
@@ -303,17 +302,7 @@ final class NodePage {
   /// NodePage.inflated(NodePage.deflated(bytes)); // bytes
   /// ```
   static Uint8List deflated(Uint8List bytes) {
-    final output = Uint8List(opaldbPageDeflateBound(bytes.length));
-    final written = Uint64List(1);
-    final code = opaldbPageDeflate(
-      bytes.address,
-      bytes.length,
-      output.address,
-      output.length,
-      written.address,
-    );
-    if (code != 0) throw StateError('The engine compressed no page: $code');
-    return output.sublist(0, written[0]);
+    return OdbEngine.current.deflatePage(bytes);
   }
 
   /// [bytes], compressed by [deflated], as they were.

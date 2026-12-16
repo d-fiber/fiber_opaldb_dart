@@ -29,11 +29,12 @@
 
 import 'dart:io';
 
-import 'package:opaldb/opaldb.dart';
+import 'package:fiber_opaldb_dart/fiber_opaldb_dart.dart';
 import 'package:test/test.dart';
 
 import '../builder/models/desk_tree.dart';
 import '../builder/models/matrix.dart' show Code;
+import '../support/test_engine.dart';
 
 Item item(String name) => Item()..name.set(name);
 
@@ -42,6 +43,7 @@ List<String> namesIn(Desk desk) => [
 ];
 
 void main() {
+  useTestEngine();
   late Directory folder;
   late Office office;
   final key = OdbKeyPair.generate().privateKey;
@@ -66,6 +68,58 @@ void main() {
   tearDown(() => folder.deleteSync(recursive: true));
 
   group('a refresh of a live model', () {
+    test('keeps the models a caller holds under the keys of a map, and reads the values again', () async {
+      // Arrange
+      await office.desk.update(
+        (desk) => desk
+          ..corners.setModels({'left': item('lamp')})
+          ..legs.setModels({'front': 70}),
+      );
+      final held = office.desk.getSync();
+      final lamp = held.corners.key('left').value!;
+
+      // Act
+      await office.desk.update(
+        (desk) => desk
+          ..corners.setModels({'left': desk.corners.key('left').value!, 'right': item('plant')})
+          ..legs.setModels({'front': 72, 'back': 71}),
+      );
+
+      // Assert
+      expect(held.corners.key('left').value, same(lamp));
+      expect(held.corners.key('right').value!.name.value, 'plant');
+      expect(Map.fromEntries(held.legs.entries), {'front': 72, 'back': 71});
+    });
+
+    test('fills the words, the counts and the boxes of a sealed drawer in place', () async {
+      // Arrange
+      await office.desk.update(
+        (desk) => desk.drawer.value!
+          ..tags.addAll(['oak', 'old'])
+          ..counts.setModels({'pen': 2})
+          ..boxes.setModels({'left': item('stamp')}),
+      );
+      final held = office.desk.getSync();
+      final drawer = held.drawer.value!;
+      final left = drawer.boxes.key('left').value!;
+
+      // Act
+      await office.desk.update(
+        (desk) => desk.drawer.value!
+          ..tags.removeAt(1)
+          ..counts.setModels({'pen': 3, 'ink': 1})
+          ..boxes.setModels({'left': item('seal'), 'right': item('wax')}),
+      );
+
+      // Assert
+      expect(held.drawer.value, same(drawer));
+      expect(drawer.tags.toList(), ['oak']);
+      expect(Map.fromEntries(drawer.counts.entries), {'pen': 3, 'ink': 1});
+      expect(drawer.boxes.key('left').value, same(left));
+      expect(left.name.value, 'seal');
+      expect(drawer.boxes.key('right').value!.name.value, 'wax');
+    });
+
     test('keeps a class written by hand whose XML did not change', () async {
       final held = office.desk.getSync();
       final code = held.code.value;

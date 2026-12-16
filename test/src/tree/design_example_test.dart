@@ -30,8 +30,10 @@
 import 'package:test/test.dart';
 
 import '../../../example/design/main.dart' as design;
+import '../support/test_engine.dart';
 
 void main() {
+  useTestEngine();
   test('the design example ends with both designers on one file', () async {
     final lines = <String>[];
     await design.play(lines.add);

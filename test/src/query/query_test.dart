@@ -30,10 +30,11 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:opaldb/opaldb.dart';
+import 'package:fiber_opaldb_dart/fiber_opaldb_dart.dart';
 import 'package:test/test.dart';
 
 import '../builder/models/catalog_tree.dart';
+import '../support/test_engine.dart';
 import '../support/waiting.dart';
 
 Novel novel(
@@ -56,6 +57,7 @@ Novel novel(
   ..author.setModel(Writer()..name.set(author));
 
 void main() {
+  useTestEngine();
   late Directory folder;
   late Catalog catalog;
   final key = OdbKeyPair.generate().privateKey;
