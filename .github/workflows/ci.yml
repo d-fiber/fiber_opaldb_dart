@@ -82,7 +82,7 @@ jobs:
           key: pub-stable-${{ hashFiles('pubspec.yaml') }}
       - run: dart pub get
       - run: git config --global user.name ci && git config --global user.email ci@example.com
-      - run: dart test --exclude-tags performance --coverage-path=coverage/lcov.info --coverage-package=fiber_opaldb_dart
+      - run: dart test --coverage-path=coverage/lcov.info --coverage-package=fiber_opaldb_dart
       - run: bash .github/scripts/check_coverage.sh coverage/lcov.info "$MINIMUM_COVERAGE"
 
   score:
