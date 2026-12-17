@@ -1,3 +1,7 @@
+## 1.1.1
+
+* Accepts `xml` from 7.0.1 (`>=7.0.1 <8.0.0`) and not only 7.2: `vector_graphics_compiler`, which Flutter apps get through `flutter_svg`, holds `xml` at 7.0.1 or lower, so an app with both packages could not resolve 1.1.0.
+
 ## 1.1.0
 
 * Requires Dart 3.14, which the latest `xml` (7.2.0) asks for, and the latest `analyzer` (14.8.0, now that `build_runner` 2.17.2 runs with it), `crypto`, `dart_style`, `glob` and `xml`.
