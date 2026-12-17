@@ -1621,11 +1621,11 @@ final class $DesignFile implements DesignFile {
   $DesignFile();
   final _slot = OdbTreeSlot('DesignFile');
   OdbTreeRoot get _root => _slot.root;
-  String get _folder => _root.folder;
+  String get _place => _root.folder;
   late final OdbExists _exists = _root.isExists;
   @override
   late final FileOdb<Document> document = FileOdb(
-    _folder,
+    _place,
     path: 'document.xml',
     read: readDocument,
     write: (model) => model.toXml(),
@@ -1636,11 +1636,11 @@ final class $DesignFile implements DesignFile {
   @override
   late final DesignSystem system = $DesignSystem(
     _root,
-    folder: folderAt(_folder, path: 'system'),
+    folder: folderAt(_place, path: 'system'),
   );
   @override
   late final FileOdb<Sharing?> sharing = FileOdb(
-    _folder,
+    _place,
     path: 'sharing.xml',
     read: readSharing,
     write: (model) => model!.toXml(),
@@ -1650,7 +1650,7 @@ final class $DesignFile implements DesignFile {
     codec: OdbFileCodec<Sharing>($SharingOdb.odbType),
   );
   late final FoldersOdb<Page> _pages = FoldersOdb(
-    _folder,
+    _place,
     path: 'pages',
     at: (path) => $Page(_root, folder: path),
     root: _root,
@@ -1671,7 +1671,7 @@ final class $DesignFile implements DesignFile {
   }
 
   late final _watch = _root.watchOf<DesignFileContent>(
-    () => _root.stampOf(_folder),
+    () => _root.stampOf(_place),
     build: _read,
   );
   DesignFileContent _read() {
@@ -1752,7 +1752,7 @@ extension $DesignFileTree on DesignFile {
     List<PageOf> pages = const [],
   }) => createFiles(
     (this as $DesignFile)._root,
-    folder: (this as $DesignFile)._folder,
+    folder: (this as $DesignFile)._place,
     files: [
       OdbNewFile(this.document, model: document.toModel()),
       OdbNewFile(this.system.styles, model: system.styles.toModel()),
@@ -1778,7 +1778,7 @@ extension $DesignFileTree on DesignFile {
   List<String> check() => [
     for (final path in (this as $DesignFile)._root.unknownFiles(
       layout,
-      path: (this as $DesignFile)._folder,
+      path: (this as $DesignFile)._place,
     ))
       '$path is read by no part of the tree.',
   ];
@@ -1851,13 +1851,13 @@ final class DesignFileContent {
 }
 
 final class $DesignSystem implements DesignSystem {
-  $DesignSystem(this._root, {required String folder}) : _folder = folder;
+  $DesignSystem(this._root, {required String folder}) : _place = folder;
   final OdbTreeRoot _root;
-  final String _folder;
-  late final OdbExists _exists = _root.existsOf(_folder);
+  final String _place;
+  late final OdbExists _exists = _root.existsOf(_place);
   @override
   late final FileOdb<Styles> styles = FileOdb(
-    _folder,
+    _place,
     path: 'styles.xml',
     read: readStyles,
     write: (model) => model.toXml(),
@@ -1867,7 +1867,7 @@ final class $DesignSystem implements DesignSystem {
   );
   @override
   late final FilesOdb<Component> components = FilesOdb(
-    _folder,
+    _place,
     pattern: 'components/{key}.xml',
     read: readComponent,
     write: (model) => model.toXml(),
@@ -1882,7 +1882,7 @@ final class $DesignSystem implements DesignSystem {
   }
 
   late final _watch = _root.watchOf<DesignSystemContent>(
-    () => _root.stampOf(_folder),
+    () => _root.stampOf(_place),
     build: _read,
   );
   DesignSystemContent _read() {
@@ -1912,7 +1912,7 @@ extension $DesignSystemTree on DesignSystem {
     List<ComponentsOf> components = const [],
   }) => createFiles(
     (this as $DesignSystem)._root,
-    folder: (this as $DesignSystem)._folder,
+    folder: (this as $DesignSystem)._place,
     files: [
       OdbNewFile(this.styles, model: styles.toModel()),
       for (final componentsEntry in components)
@@ -1925,7 +1925,7 @@ extension $DesignSystemTree on DesignSystem {
   List<String> check() => [
     for (final path in (this as $DesignSystem)._root.unknownFiles(
       layout,
-      path: (this as $DesignSystem)._folder,
+      path: (this as $DesignSystem)._place,
     ))
       '$path is read by no part of the tree.',
   ];
@@ -1988,13 +1988,13 @@ final class DesignSystemOf {
 }
 
 final class $Page implements Page {
-  $Page(this._root, {required String folder}) : _folder = folder;
+  $Page(this._root, {required String folder}) : _place = folder;
   final OdbTreeRoot _root;
-  final String _folder;
-  late final OdbExists _exists = _root.existsOf(_folder);
+  final String _place;
+  late final OdbExists _exists = _root.existsOf(_place);
   @override
   late final FileOdb<Canvas> canvas = FileOdb(
-    _folder,
+    _place,
     path: 'canvas.xml',
     read: readCanvas,
     write: (model) => model.toXml(),
@@ -2004,7 +2004,7 @@ final class $Page implements Page {
   );
   @override
   late final FilesOdb<Comment> comments = FilesOdb(
-    _folder,
+    _place,
     pattern: 'comments/{key}.xml',
     read: readComment,
     write: (model) => model.toXml(),
@@ -2019,7 +2019,7 @@ final class $Page implements Page {
   }
 
   late final _watch = _root.watchOf<PageContent>(
-    () => _root.stampOf(_folder),
+    () => _root.stampOf(_place),
     build: _read,
   );
   PageContent _read() {
@@ -2049,7 +2049,7 @@ extension $PageTree on Page {
     List<CommentsOf> comments = const [],
   }) => createFiles(
     (this as $Page)._root,
-    folder: (this as $Page)._folder,
+    folder: (this as $Page)._place,
     files: [
       OdbNewFile(this.canvas, model: canvas.toModel()),
       for (final commentsEntry in comments)
@@ -2062,7 +2062,7 @@ extension $PageTree on Page {
   List<String> check() => [
     for (final path in (this as $Page)._root.unknownFiles(
       layout,
-      path: (this as $Page)._folder,
+      path: (this as $Page)._place,
     ))
       '$path is read by no part of the tree.',
   ];

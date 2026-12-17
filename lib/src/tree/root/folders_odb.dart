@@ -44,15 +44,14 @@ part of 'odb_tree_root.dart';
 /// await library.members.remove('ray');
 /// ```
 final class FoldersOdb<T> {
-  /// The folders at [path] in [folder], each one's tree built by [at] from
-  /// its path, in the tree of [root], whose folder must exist.
+  /// The folders at [path] in [folder], each one's tree built by `at` from
+  /// its path, in the tree of `root`, whose folder must exist.
   FoldersOdb(
     this.folder, {
     required this.path,
-    required T Function(String path) at,
-    OdbTreeRoot? root,
-  }) : _at = at,
-       _root = root;
+    required this._at,
+    this._root,
+  });
 
   /// The root of the tree, or `null` outside a tree.
   final OdbTreeRoot? _root;

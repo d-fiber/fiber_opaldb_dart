@@ -63,12 +63,11 @@ import 'odb_query_index.dart';
 /// new one, and the query asks the files each time it is read, never
 /// before.
 final class OdbQuery<M extends Object, F> {
-  /// The query of every file that its index keeps, whose model [fields]
+  /// The query of every file that its index keeps, whose model `fields`
   /// describes; the generated `where` and `orderBy` build it.
   @internal
-  OdbQuery(this._index, {required F fields})
-    : _fields = fields,
-      _conditions = const [],
+  OdbQuery(this._index, {required this._fields})
+    : _conditions = const [],
       _orders = const [],
       _offset = 0,
       _limit = null;

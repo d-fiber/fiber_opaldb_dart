@@ -50,17 +50,15 @@ import '../../xml/reading.dart';
 /// ```
 @internal
 final class FileSeals<T> {
-  /// The seals of the file at [path], opened and sealed with [crypto], whose
+  /// The seals of the file at [path], opened and sealed with `crypto`, whose
   /// models give their sealed fields by [sealed], `null` for a model that
-  /// has none, through [codec], `null` for a class written by hand.
+  /// has none, through `codec`, `null` for a class written by hand.
   FileSeals({
     required this.path,
-    required OdbCrypto crypto,
-    required List<OdbSealedPlace> Function(T model)? sealed,
-    required OdbFileCodec<Object>? codec,
-  }) : _crypto = crypto,
-       _sealed = sealed,
-       _codec = codec;
+    required this._crypto,
+    required this._sealed,
+    required this._codec,
+  });
 
   /// The path of the file in its tree, which the errors name.
   final String path;

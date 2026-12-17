@@ -200,11 +200,11 @@ final class $Vault implements Vault {
   $Vault();
   final _slot = OdbTreeSlot('Vault');
   OdbTreeRoot get _root => _slot.root;
-  String get _folder => _root.folder;
+  String get _place => _root.folder;
   late final OdbExists _exists = _root.isExists;
   @override
   late final FileOdb<Safe> safe = FileOdb(
-    _folder,
+    _place,
     path: 'safe.xml',
     read: readSafe,
     write: (model) => model.toXml(),
@@ -222,7 +222,7 @@ final class $Vault implements Vault {
   }
 
   late final _watch = _root.watchOf<VaultContent>(
-    () => _root.stampOf(_folder),
+    () => _root.stampOf(_place),
     build: _read,
   );
   VaultContent _read() {
@@ -283,13 +283,13 @@ extension $VaultTree on Vault {
   ).reset();
   Future<void> create({required SafeOf safe}) => createFiles(
     (this as $Vault)._root,
-    folder: (this as $Vault)._folder,
+    folder: (this as $Vault)._place,
     files: [OdbNewFile(this.safe, model: safe.toModel())],
   );
   List<String> check() => [
     for (final path in (this as $Vault)._root.unknownFiles(
       layout,
-      path: (this as $Vault)._folder,
+      path: (this as $Vault)._place,
     ))
       '$path is read by no part of the tree.',
   ];

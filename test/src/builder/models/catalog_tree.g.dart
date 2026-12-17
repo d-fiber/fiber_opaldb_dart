@@ -273,11 +273,11 @@ final class $Catalog implements Catalog {
   $Catalog();
   final _slot = OdbTreeSlot('Catalog');
   OdbTreeRoot get _root => _slot.root;
-  String get _folder => _root.folder;
+  String get _place => _root.folder;
   late final OdbExists _exists = _root.isExists;
   @override
   late final FilesOdb<Novel> novels = FilesOdb(
-    _folder,
+    _place,
     pattern: 'novels/{key}.xml',
     read: readNovel,
     write: (model) => model.toXml(),
@@ -298,7 +298,7 @@ final class $Catalog implements Catalog {
   }
 
   late final _watch = _root.watchOf<CatalogContent>(
-    () => _root.stampOf(_folder),
+    () => _root.stampOf(_place),
     build: _read,
   );
   CatalogContent _read() {
@@ -360,7 +360,7 @@ extension $CatalogTree on Catalog {
   ).reset();
   Future<void> create({List<NovelsOf> novels = const []}) => createFiles(
     (this as $Catalog)._root,
-    folder: (this as $Catalog)._folder,
+    folder: (this as $Catalog)._place,
     files: [
       for (final novelsEntry in novels)
         OdbNewFile(
@@ -372,7 +372,7 @@ extension $CatalogTree on Catalog {
   List<String> check() => [
     for (final path in (this as $Catalog)._root.unknownFiles(
       layout,
-      path: (this as $Catalog)._folder,
+      path: (this as $Catalog)._place,
     ))
       '$path is read by no part of the tree.',
   ];

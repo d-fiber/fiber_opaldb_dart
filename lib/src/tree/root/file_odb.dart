@@ -69,35 +69,29 @@ part of 'odb_tree_root.dart';
 /// ```
 final class FileOdb<T> {
   /// The node of the file at [path], relative to [folder] and written with
-  /// `/`, read by [read], written by [write], and read as [empty] gives when
+  /// `/`, read by `read`, written by `write`, and read as `empty` gives when
   /// the file is missing.
   ///
-  /// With [codec], the codec of the root of the file, each model is a node
+  /// With `codec`, the codec of the root of the file, each model is a node
   /// and each change a change of the nodes it touches: the tree gives one
   /// for a model the generator describes. Without it, a class written by hand, the file
-  /// is one node holding its XML, read by [read] and written by [write].
+  /// is one node holding its XML, read by `read` and written by `write`.
   ///
-  /// [beforeCreate] runs before a save creates the file, and refuses it by
+  /// `beforeCreate` runs before a save creates the file, and refuses it by
   /// throwing: a part of keys refuses there a key that another one spells
   /// otherwise.
   FileOdb(
     this.folder, {
     required this.path,
-    required T Function(XmlElement element) read,
-    required XmlElement Function(T model) write,
-    required T Function() empty,
+    required this._read,
+    required this._write,
+    required this._empty,
     OdbTreeRoot? root,
-    List<OdbSealedPlace> Function(T model)? sealed,
-    OdbFileCodec<Object>? codec,
-    void Function()? beforeCreate,
+    this._sealed,
+    this._codec,
+    this._beforeCreate,
   }) : file = File(p.joinAll([folder, ...p.posix.split(path)])),
-       _read = read,
-       _write = write,
-       _empty = empty,
-       _root = root ?? OdbTreeRoot(folder),
-       _sealed = sealed,
-       _codec = codec,
-       _beforeCreate = beforeCreate {
+       _root = root ?? OdbTreeRoot(folder) {
     _root.onClose(_release);
   }
 

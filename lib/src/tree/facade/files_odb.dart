@@ -59,25 +59,20 @@ import '../root/odb_tree_root.dart';
 /// await library.books.remove('xml');
 /// ```
 final class FilesOdb<M extends Object> {
-  /// The entries of [folder] whose paths follow [pattern], read by [read]
-  /// and written by [write], in the tree of [root], whose keys open and seal
+  /// The entries of [folder] whose paths follow [pattern], read by `read`
+  /// and written by `write`, in the tree of `root`, whose keys open and seal
   /// the fields [sealed] gives.
   ///
   /// Throws an [ArgumentError] when [pattern] holds no `{key}`.
   FilesOdb(
     this.folder, {
     required this.pattern,
-    required M Function(XmlElement element) read,
-    required XmlElement Function(M model) write,
-    OdbTreeRoot? root,
-    List<OdbSealedPlace> Function(M model)? sealed,
-    OdbFileCodec<Object>? codec,
-  }) : _read = read,
-       _write = write,
-       _root = root,
-       _sealed = sealed,
-       _codec = codec,
-       _match = _patternMatcher(pattern) {
+    required this._read,
+    required this._write,
+    this._root,
+    this._sealed,
+    this._codec,
+  }) : _match = _patternMatcher(pattern) {
     if (!pattern.contains(_key)) {
       throw ArgumentError.value(pattern, 'pattern', 'holds no $_key');
     }

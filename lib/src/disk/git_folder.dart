@@ -79,10 +79,12 @@ Future<List<GitUnmerged>> unmergedIn(String folder) async {
   final listed = await runGit(folder, arguments: ['ls-files', '-u', '-z', '--', '.']);
   return [
     for (final line in listed.split('\u0000'))
-      if (line.split('\t') case [
-        final head,
-        final path,
-      ] when head.split(' ').length == 3)
+      if (line.split('\t')
+          case [
+            final head,
+            final path,
+          ]
+          when head.split(' ').length == 3)
         GitUnmerged(
           p.joinAll(p.posix.split(path)),
           stage: int.parse(head.split(' ')[2]),

@@ -77,10 +77,10 @@ extension type const FileStamp._(String _text) implements Object {
 /// ```
 final class FileWatch<T> {
   /// A watch that compares [stamp] and builds each value by [build], and
-  /// compares nothing while [isPaused] says so: the tree pauses its watches
+  /// compares nothing while `isPaused` says so: the tree pauses its watches
   /// while the body of a transaction runs, so that no listener sees the
   /// transaction before it is written.
-  FileWatch(this.stamp, {required this.build, bool Function()? isPaused}) : _isPaused = isPaused;
+  FileWatch(this.stamp, {required this.build, this._isPaused});
 
   /// Whether the watch compares nothing now, or `null` for one never
   /// paused.

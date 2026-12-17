@@ -49,7 +49,7 @@ String writeCreate(TreeSpec tree, {required String self, required Map<String, Tr
   final arguments = _arguments(tree, trees: trees);
   final list = arguments.isEmpty ? '' : '{${arguments.map(_parameter).join()}}';
   return 'Future<void> create($list) => createFiles($self._root, '
-      'folder: $self._folder, files: [${_entries(tree, trees: trees, value: '', node: 'this.', name: '')}]);';
+      'folder: $self._place, files: [${_entries(tree, trees: trees, value: '', node: 'this.', name: '')}]);';
 }
 
 /// The class `<Folder>Of` that describes the files of the folder class

@@ -49,7 +49,7 @@ import '../ops/node_value.dart';
 /// ```
 final class ViewList {
   /// The entries of the list [_field] of [_node] of [_doc].
-  ViewList(this._doc, {required NodeId node, required String field}) : _node = node, _field = field;
+  ViewList(this._doc, {required this._node, required this._field});
 
   /// The document read.
   final NodeSource _doc;

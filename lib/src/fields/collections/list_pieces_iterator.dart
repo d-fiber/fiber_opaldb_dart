@@ -38,8 +38,8 @@ import 'list_pieces.dart';
 /// ```
 final class ListPiecesIterator<E> implements Iterator<E> {
   /// The iterator of [_pieces], whose entries taken from the document
-  /// [take] gives by origin.
-  ListPiecesIterator(this._pieces, {required E Function(int origin) take}) : _take = take;
+  /// `take` gives by origin.
+  ListPiecesIterator(this._pieces, {required this._take});
 
   /// The pieces walked.
   final ListPieces<E> _pieces;

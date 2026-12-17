@@ -28,6 +28,7 @@
 // in legal action.
 
 import 'package:meta/meta.dart';
+
 import 'node_value.dart';
 
 /// A field of a node: the node and the name of the field, as the XML

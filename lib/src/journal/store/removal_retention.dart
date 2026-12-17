@@ -52,8 +52,8 @@ import '../writers/writer_knowledge.dart';
 /// ```
 final class RemovalRetention {
   /// The retention of the store that knows [_knowledge] of the writers,
-  /// whose time, in milliseconds, [now] reads.
-  RemovalRetention(this._knowledge, {required int Function() now}) : _now = now;
+  /// whose time, in milliseconds, `now` reads.
+  RemovalRetention(this._knowledge, {required this._now});
 
   /// What the store knows of the writers of the tree, this writer
   /// included.

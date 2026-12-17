@@ -28,6 +28,7 @@
 // in legal action.
 
 import 'package:meta/meta.dart';
+
 import '../../identity/odb_stamp.dart';
 
 /// What a tree knows when it sweeps the files of its `.assets`: the files

@@ -40,7 +40,7 @@ part of 'odb_tree_root.dart';
 /// ```
 final class StoredNode {
   /// The node [_id] of [_doc].
-  StoredNode._(this._doc, {required NodeId id}) : _id = id;
+  StoredNode._(this._doc, {required this._id});
 
   /// The document the node lies in.
   final NodeSource _doc;

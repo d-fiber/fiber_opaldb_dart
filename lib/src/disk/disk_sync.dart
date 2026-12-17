@@ -114,10 +114,9 @@ final class _CLibrary {
     required this.fsync,
     required this.fcntl,
     required this.close,
-    required Pointer<Uint8> Function(int) malloc,
-    required void Function(Pointer<Uint8>) free,
-  }) : _malloc = malloc,
-       _free = free;
+    required this._malloc,
+    required this._free,
+  });
 
   /// The functions of the C library of this program, or `null` on Windows
   /// and where one is missing.

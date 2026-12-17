@@ -28,6 +28,7 @@
 // in legal action.
 
 import 'package:meta/meta.dart';
+
 import 'node_value.dart';
 
 /// A node as a field lists it: an entry of a list with its position key,

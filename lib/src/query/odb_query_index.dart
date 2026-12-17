@@ -56,24 +56,21 @@ import 'sorted_keys.dart';
 /// follow every pull and every rewind of git, which the store already does
 /// for its documents.
 final class OdbQueryIndex<M extends Object> implements OdbRows<M> {
-  /// The indexes of the files of [store] whose keys [keys] lists, the
-  /// document of each at the path [docPathOf] gives, and its model read by
-  /// [read], `null` for a missing file.
+  /// The indexes of the files of `store` whose keys `keys` lists, the
+  /// document of each at the path `docPathOf` gives, and its model read by
+  /// `read`, `null` for a missing file.
   ///
   /// [live] gives the live model of a key a query hands out, and [watchOf]
   /// the watch of the tree behind the stream of a query, which the tree
   /// ends when it closes.
   OdbQueryIndex({
-    required NodeStore store,
-    required List<String> Function() keys,
-    required String Function(String key) docPathOf,
-    required M? Function(String key) read,
+    required this._store,
+    required this._keys,
+    required this._docPathOf,
+    required this._read,
     required this.live,
     required this.watchOf,
-  }) : _store = store,
-       _keys = keys,
-       _docPathOf = docPathOf,
-       _read = read;
+  });
 
   /// The live model of the file of a key, `null` for a missing file.
   final M? Function(String key) live;

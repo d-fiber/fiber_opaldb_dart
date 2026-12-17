@@ -32,6 +32,7 @@ import 'dart:io';
 import 'dart:isolate';
 
 import 'package:meta/meta.dart';
+
 import '../../disk/file_watch.dart';
 
 /// The watch of the folders of journals of this program, which tells each

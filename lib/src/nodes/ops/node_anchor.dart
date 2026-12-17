@@ -28,6 +28,7 @@
 // in legal action.
 
 import 'package:meta/meta.dart';
+
 import '../../identity/odb_clock.dart';
 import '../../identity/odb_stamp.dart';
 import 'node_op.dart';

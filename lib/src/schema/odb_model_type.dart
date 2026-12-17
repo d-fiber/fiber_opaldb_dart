@@ -59,12 +59,11 @@ final class OdbModelType<M extends Object> extends OdbModelKind<M> {
   OdbModelType(
     this.className, {
     required this.create,
-    required List<OdbField<M>> Function() fields,
+    required this._fields,
     this.rootName,
-    String? storedName,
+    this._storedName,
     this.holdsSealed = false,
-  }) : _fields = fields,
-       _storedName = storedName;
+  });
 
   /// The name of the class, which a refusal names (`Book.title`).
   final String className;

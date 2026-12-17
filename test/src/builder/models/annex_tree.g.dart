@@ -338,11 +338,11 @@ final class $Annex implements Annex {
   $Annex();
   final _slot = OdbTreeSlot('Annex');
   OdbTreeRoot get _root => _slot.root;
-  String get _folder => _root.folder;
+  String get _place => _root.folder;
   late final OdbExists _exists = _root.isExists;
   @override
   late final FileOdb<Desk> desk = FileOdb(
-    _folder,
+    _place,
     path: 'desk.xml',
     read: readDesk,
     write: (model) => model.toXml(),
@@ -352,7 +352,7 @@ final class $Annex implements Annex {
     codec: OdbFileCodec<Desk>($DeskOdb.odbType),
   );
   late final FoldersOdb<Wing> _wings = FoldersOdb(
-    _folder,
+    _place,
     path: 'wings',
     at: (path) => $Wing(_root, folder: path),
     root: _root,
@@ -374,7 +374,7 @@ final class $Annex implements Annex {
   }
 
   late final _watch = _root.watchOf<AnnexContent>(
-    () => _root.stampOf(_folder),
+    () => _root.stampOf(_place),
     build: _read,
   );
   AnnexContent _read() {
@@ -437,7 +437,7 @@ extension $AnnexTree on Annex {
   ).reset();
   Future<void> create({required DeskOf desk, List<WingOf> wings = const []}) => createFiles(
     (this as $Annex)._root,
-    folder: (this as $Annex)._folder,
+    folder: (this as $Annex)._place,
     files: [
       OdbNewFile(this.desk, model: desk.toModel()),
       for (final wingsEntry in wings) ...[
@@ -451,7 +451,7 @@ extension $AnnexTree on Annex {
   List<String> check() => [
     for (final path in (this as $Annex)._root.unknownFiles(
       layout,
-      path: (this as $Annex)._folder,
+      path: (this as $Annex)._place,
     ))
       '$path is read by no part of the tree.',
   ];
@@ -508,13 +508,13 @@ final class AnnexContent {
 }
 
 final class $Wing implements Wing {
-  $Wing(this._root, {required String folder}) : _folder = folder;
+  $Wing(this._root, {required String folder}) : _place = folder;
   final OdbTreeRoot _root;
-  final String _folder;
-  late final OdbExists _exists = _root.existsOf(_folder);
+  final String _place;
+  late final OdbExists _exists = _root.existsOf(_place);
   @override
   late final FileOdb<Desk> desk = FileOdb(
-    _folder,
+    _place,
     path: 'desk.xml',
     read: readDesk,
     write: (model) => model.toXml(),
@@ -532,7 +532,7 @@ final class $Wing implements Wing {
   }
 
   late final _watch = _root.watchOf<WingContent>(
-    () => _root.stampOf(_folder),
+    () => _root.stampOf(_place),
     build: _read,
   );
   WingContent _read() {
@@ -556,13 +556,13 @@ extension $WingTree on Wing {
   OdbLayout get layout => const OdbLayout([OdbLayoutFile('desk.xml', model: 'Desk')]);
   Future<void> create({required DeskOf desk}) => createFiles(
     (this as $Wing)._root,
-    folder: (this as $Wing)._folder,
+    folder: (this as $Wing)._place,
     files: [OdbNewFile(this.desk, model: desk.toModel())],
   );
   List<String> check() => [
     for (final path in (this as $Wing)._root.unknownFiles(
       layout,
-      path: (this as $Wing)._folder,
+      path: (this as $Wing)._place,
     ))
       '$path is read by no part of the tree.',
   ];
