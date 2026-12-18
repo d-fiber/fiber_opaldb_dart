@@ -84,7 +84,7 @@ Map<Object, StoredNode> _paired(Map<FileOdb<Object?>, Object?> files) {
     final doc = file.storedDoc;
     final root = doc.root;
     if (type == null || model == null || root == null) continue;
-    type.withType(<X extends Object>(OdbModelType<X> type) {
+    type.withType(<X extends Object>(type) {
       _pair(
         type,
         model: model as X,

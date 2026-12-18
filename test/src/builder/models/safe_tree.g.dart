@@ -38,14 +38,14 @@ final OdbModelType<Safe> _$SafeType = OdbModelType(
   fields: () => [
     OdbValueField<Safe, String>(
       'label',
-      holderOf: (Safe model) => model.label,
+      holderOf: (model) => model.label,
       codec: const OdbStringCodec(),
       isAttribute: true,
       isRequired: false,
     ),
     OdbModelListField<Safe, Lock>(
       'locks',
-      holderOf: (Safe model) => model.locks,
+      holderOf: (model) => model.locks,
       entryName: 'lock',
       kind: $LockOdb.odbType,
     ),
@@ -99,7 +99,7 @@ final class $SafeFields<R extends Object> {
   const $SafeFields(this._path);
   final OdbPath<R, Safe> _path;
   OdbStringColumn<R> get label => OdbStringColumn<R>(
-    _path.field('label', holderOf: (Safe model) => model.label),
+    _path.field('label', holderOf: (model) => model.label),
   );
 }
 
@@ -119,13 +119,13 @@ final OdbModelType<Lock> _$LockType = OdbModelType(
   fields: () => [
     OdbValueField<Lock, String>(
       'name',
-      holderOf: (Lock model) => model.name,
+      holderOf: (model) => model.name,
       codec: const OdbStringCodec(),
       isAttribute: true,
     ),
     OdbValueField<Lock, String>(
       'pin',
-      holderOf: (Lock model) => model.pin,
+      holderOf: (model) => model.pin,
       codec: const OdbStringCodec(),
       isSealed: true,
     ),
@@ -178,12 +178,8 @@ extension $LockOfMapEntry<K> on MapOdbEntry<K, Lock> {
 final class $LockFields<R extends Object> {
   const $LockFields(this._path);
   final OdbPath<R, Lock> _path;
-  OdbStringColumn<R> get name => OdbStringColumn<R>(
-    _path.field('name', holderOf: (Lock model) => model.name),
-  );
-  OdbStringColumn<R> get pin => OdbStringColumn<R>(
-    _path.field('pin', holderOf: (Lock model) => model.pin),
-  );
+  OdbStringColumn<R> get name => OdbStringColumn<R>(_path.field('name', holderOf: (model) => model.name));
+  OdbStringColumn<R> get pin => OdbStringColumn<R>(_path.field('pin', holderOf: (model) => model.pin));
 }
 
 extension $LockQueries on FilesOdb<Lock> {

@@ -38,81 +38,81 @@ final OdbModelType<Values> _$ValuesType = OdbModelType(
   fields: () => [
     OdbValueField<Values, int>(
       'revision',
-      holderOf: (Values model) => model.revision,
+      holderOf: (model) => model.revision,
       codec: const OdbIntCodec(),
       isAttribute: true,
     ),
     OdbValueField<Values, String>(
       'text',
-      holderOf: (Values model) => model.text,
+      holderOf: (model) => model.text,
       codec: const OdbStringCodec(),
       isAttribute: true,
     ),
     OdbValueField<Values, int>(
       'whole',
-      holderOf: (Values model) => model.whole,
+      holderOf: (model) => model.whole,
       codec: const OdbIntCodec(),
       isAttribute: true,
     ),
     OdbValueField<Values, double>(
       'fraction',
-      holderOf: (Values model) => model.fraction,
+      holderOf: (model) => model.fraction,
       codec: const OdbDoubleCodec(),
       isAttribute: true,
     ),
     OdbValueField<Values, num>(
       'number',
-      holderOf: (Values model) => model.number,
+      holderOf: (model) => model.number,
       codec: const OdbNumCodec(),
       isAttribute: true,
     ),
     OdbValueField<Values, bool>(
       'flag',
-      holderOf: (Values model) => model.flag,
+      holderOf: (model) => model.flag,
       codec: const OdbBoolCodec(),
       isAttribute: true,
     ),
     OdbValueField<Values, BigInt>(
       'big',
-      holderOf: (Values model) => model.big,
+      holderOf: (model) => model.big,
       codec: const OdbBigIntCodec(),
       isAttribute: true,
     ),
     OdbValueField<Values, DateTime>(
       'moment',
-      holderOf: (Values model) => model.moment,
+      holderOf: (model) => model.moment,
       codec: const OdbDateTimeCodec(),
       isAttribute: true,
     ),
     OdbValueField<Values, Uri>(
       'link',
-      holderOf: (Values model) => model.link,
+      holderOf: (model) => model.link,
       codec: const OdbUriCodec(),
       isAttribute: true,
     ),
     OdbValueField<Values, Shade>(
       'shade',
-      holderOf: (Values model) => model.shade,
+      holderOf: (model) => model.shade,
       codec: const OdbEnumCodec<Shade>(Shade.values),
       isAttribute: true,
     ),
     OdbValueField<Values, String>(
       'maybeText',
-      holderOf: (Values model) => model.maybeText,
+      holderOf: (model) => model.maybeText,
       codec: const OdbStringCodec(),
       isAttribute: true,
       isRequired: false,
     ),
     OdbValueField<Values, int>(
       'maybeWhole',
-      holderOf: (Values model) => model.maybeWhole,
+      holderOf: (model) => model.maybeWhole,
       codec: const OdbIntCodec(),
       isAttribute: true,
       isRequired: false,
     ),
     OdbValueField<Values, Shade>(
       'maybeShade',
-      holderOf: (Values model) => model.maybeShade,
+      holderOf: (model) => model.maybeShade,
       codec: const OdbEnumCodec<Shade>(Shade.values),
       isAttribute: true,
       isRequired: false,
@@ -201,50 +201,44 @@ final class $ValuesFields<R extends Object> {
   const $ValuesFields(this._path);
   final OdbPath<R, Values> _path;
   OdbSortedColumn<R, int> get revision => OdbSortedColumn<R, int>(
-    _path.field('revision', holderOf: (Values model) => model.revision),
+    _path.field('revision', holderOf: (model) => model.revision),
     compare: Comparable.compare,
   );
-  OdbStringColumn<R> get text => OdbStringColumn<R>(
-    _path.field('text', holderOf: (Values model) => model.text),
-  );
+  OdbStringColumn<R> get text => OdbStringColumn<R>(_path.field('text', holderOf: (model) => model.text));
   OdbSortedColumn<R, int> get whole => OdbSortedColumn<R, int>(
-    _path.field('whole', holderOf: (Values model) => model.whole),
+    _path.field('whole', holderOf: (model) => model.whole),
     compare: Comparable.compare,
   );
   OdbSortedColumn<R, double> get fraction => OdbSortedColumn<R, double>(
-    _path.field('fraction', holderOf: (Values model) => model.fraction),
+    _path.field('fraction', holderOf: (model) => model.fraction),
     compare: Comparable.compare,
   );
   OdbSortedColumn<R, num> get number => OdbSortedColumn<R, num>(
-    _path.field('number', holderOf: (Values model) => model.number),
+    _path.field('number', holderOf: (model) => model.number),
     compare: Comparable.compare,
   );
-  OdbBoolColumn<R> get flag => OdbBoolColumn<R>(
-    _path.field('flag', holderOf: (Values model) => model.flag),
-  );
+  OdbBoolColumn<R> get flag => OdbBoolColumn<R>(_path.field('flag', holderOf: (model) => model.flag));
   OdbSortedColumn<R, BigInt> get big => OdbSortedColumn<R, BigInt>(
-    _path.field('big', holderOf: (Values model) => model.big),
+    _path.field('big', holderOf: (model) => model.big),
     compare: Comparable.compare,
   );
   OdbSortedColumn<R, DateTime> get moment => OdbSortedColumn<R, DateTime>(
-    _path.field('moment', holderOf: (Values model) => model.moment),
+    _path.field('moment', holderOf: (model) => model.moment),
     compare: Comparable.compare,
   );
-  OdbColumn<R, Uri> get link => OdbColumn<R, Uri>(
-    _path.field('link', holderOf: (Values model) => model.link),
-  );
+  OdbColumn<R, Uri> get link => OdbColumn<R, Uri>(_path.field('link', holderOf: (model) => model.link));
   OdbEnumColumn<R, Shade> get shade => OdbEnumColumn<R, Shade>(
-    _path.field('shade', holderOf: (Values model) => model.shade),
+    _path.field('shade', holderOf: (model) => model.shade),
   );
   OdbStringColumn<R> get maybeText => OdbStringColumn<R>(
-    _path.field('maybeText', holderOf: (Values model) => model.maybeText),
+    _path.field('maybeText', holderOf: (model) => model.maybeText),
   );
   OdbSortedColumn<R, int> get maybeWhole => OdbSortedColumn<R, int>(
-    _path.field('maybeWhole', holderOf: (Values model) => model.maybeWhole),
+    _path.field('maybeWhole', holderOf: (model) => model.maybeWhole),
     compare: Comparable.compare,
   );
   OdbEnumColumn<R, Shade> get maybeShade => OdbEnumColumn<R, Shade>(
-    _path.field('maybeShade', holderOf: (Values model) => model.maybeShade),
+    _path.field('maybeShade', holderOf: (model) => model.maybeShade),
   );
 }
 
@@ -264,109 +258,106 @@ final OdbModelType<Shapes> _$ShapesType = OdbModelType(
   fields: () => [
     OdbValueField<Shapes, String>(
       'title',
-      holderOf: (Shapes model) => model.title,
+      holderOf: (model) => model.title,
       codec: const OdbStringCodec(),
     ),
     OdbValueField<Shapes, OdbAsset>(
       'cover',
-      holderOf: (Shapes model) => model.cover,
+      holderOf: (model) => model.cover,
       codec: const OdbAssetCodec(),
       isRequired: false,
     ),
     OdbValueListField<Shapes, OdbAsset>(
       'scans',
-      holderOf: (Shapes model) => model.scans,
+      holderOf: (model) => model.scans,
       entryName: 'scan',
       codec: const OdbAssetCodec(),
     ),
     OdbValueField<Shapes, String>(
       'subtitle',
-      holderOf: (Shapes model) => model.subtitle,
+      holderOf: (model) => model.subtitle,
       codec: const OdbStringCodec(),
       isRequired: false,
     ),
     OdbObjectField<Shapes, Amount>(
       'price',
-      holderOf: (Shapes model) => model.price,
+      holderOf: (model) => model.price,
       kind: $AmountOdb.odbType,
     ),
     OdbObjectField<Shapes, Amount>(
       'backup',
-      holderOf: (Shapes model) => model.backup,
+      holderOf: (model) => model.backup,
       kind: $AmountOdb.odbType,
       isRequired: false,
     ),
     OdbObjectField<Shapes, Code>(
       'code',
-      holderOf: (Shapes model) => model.code,
-      kind: OdbHandModel<Code>(
-        Code.fromXml,
-        toXml: (Code model) => model.toXml(),
-      ),
+      holderOf: (model) => model.code,
+      kind: OdbHandModel<Code>(Code.fromXml, toXml: (model) => model.toXml()),
     ),
     OdbObjectField<Shapes, Values>(
       'values',
-      holderOf: (Shapes model) => model.values,
+      holderOf: (model) => model.values,
       kind: $ValuesOdb.odbType,
       isRequired: false,
     ),
     OdbValueListField<Shapes, String>(
       'tags',
-      holderOf: (Shapes model) => model.tags,
+      holderOf: (model) => model.tags,
       entryName: 'tag',
       codec: const OdbStringCodec(),
     ),
     OdbValueListField<Shapes, Shade>(
       'boxes',
-      holderOf: (Shapes model) => model.boxes,
+      holderOf: (model) => model.boxes,
       entryName: 'box',
       codec: const OdbEnumCodec<Shade>(Shade.values),
     ),
     OdbModelListField<Shapes, Amount>(
       'prices',
-      holderOf: (Shapes model) => model.prices,
+      holderOf: (model) => model.prices,
       entryName: 'amount',
       kind: $AmountOdb.odbType,
     ),
     OdbModelListField<Shapes, Note>(
       'notes',
-      holderOf: (Shapes model) => model.notes,
+      holderOf: (model) => model.notes,
       entryName: 'note',
       kind: $NoteOdb.odbType,
     ),
     OdbObjectField<Shapes, Badge>(
       'badge',
-      holderOf: (Shapes model) => model.badge,
+      holderOf: (model) => model.badge,
       kind: $BadgeOdb.odbType,
       isRequired: false,
     ),
     OdbObjectField<Shapes, Section>(
       'outline',
-      holderOf: (Shapes model) => model.outline,
+      holderOf: (model) => model.outline,
       kind: $SectionOdb.odbType,
       isRequired: false,
     ),
     OdbValueMapField<Shapes, String, int>(
       'scores',
-      holderOf: (Shapes model) => model.scores,
+      holderOf: (model) => model.scores,
       keyCodec: const OdbStringCodec(),
       codec: const OdbIntCodec(),
     ),
     OdbValueMapField<Shapes, Shade, DateTime>(
       'opened',
-      holderOf: (Shapes model) => model.opened,
+      holderOf: (model) => model.opened,
       keyCodec: const OdbEnumCodec<Shade>(Shade.values),
       codec: const OdbDateTimeCodec(),
     ),
     OdbModelMapField<Shapes, int, Amount>(
       'rates',
-      holderOf: (Shapes model) => model.rates,
+      holderOf: (model) => model.rates,
       keyCodec: const OdbIntCodec(),
       kind: $AmountOdb.odbType,
     ),
     OdbObjectField<Shapes, Chapter>(
       'contents',
-      holderOf: (Shapes model) => model.contents,
+      holderOf: (model) => model.contents,
       kind: $ChapterOdb.odbType,
       isRequired: false,
     ),
@@ -471,32 +462,22 @@ final class $ShapesFields<R extends Object> {
   const $ShapesFields(this._path);
   final OdbPath<R, Shapes> _path;
   OdbStringColumn<R> get title => OdbStringColumn<R>(
-    _path.field('title', holderOf: (Shapes model) => model.title),
+    _path.field('title', holderOf: (model) => model.title),
   );
   OdbStringColumn<R> get subtitle => OdbStringColumn<R>(
-    _path.field('subtitle', holderOf: (Shapes model) => model.subtitle),
+    _path.field('subtitle', holderOf: (model) => model.subtitle),
   );
-  $AmountFields<R> get price => $AmountFields(
-    _path.field('price', holderOf: (Shapes model) => model.price),
-  );
-  $AmountFields<R> get backup => $AmountFields(
-    _path.field('backup', holderOf: (Shapes model) => model.backup),
-  );
-  $ValuesFields<R> get values => $ValuesFields(
-    _path.field('values', holderOf: (Shapes model) => model.values),
-  );
-  OdbListColumn<R, String> get tags => OdbListColumn(_path.list('tags', holderOf: (Shapes model) => model.tags));
-  OdbListColumn<R, Shade> get boxes => OdbListColumn(
-    _path.list('boxes', holderOf: (Shapes model) => model.boxes),
-  );
-  $BadgeFields<R> get badge => $BadgeFields(
-    _path.field('badge', holderOf: (Shapes model) => model.badge),
-  );
+  $AmountFields<R> get price => $AmountFields(_path.field('price', holderOf: (model) => model.price));
+  $AmountFields<R> get backup => $AmountFields(_path.field('backup', holderOf: (model) => model.backup));
+  $ValuesFields<R> get values => $ValuesFields(_path.field('values', holderOf: (model) => model.values));
+  OdbListColumn<R, String> get tags => OdbListColumn(_path.list('tags', holderOf: (model) => model.tags));
+  OdbListColumn<R, Shade> get boxes => OdbListColumn(_path.list('boxes', holderOf: (model) => model.boxes));
+  $BadgeFields<R> get badge => $BadgeFields(_path.field('badge', holderOf: (model) => model.badge));
   $SectionFields<R> get outline => $SectionFields(
-    _path.field('outline', holderOf: (Shapes model) => model.outline),
+    _path.field('outline', holderOf: (model) => model.outline),
   );
   $ChapterFields<R> get contents => $ChapterFields(
-    _path.field('contents', holderOf: (Shapes model) => model.contents),
+    _path.field('contents', holderOf: (model) => model.contents),
   );
 }
 
@@ -516,12 +497,12 @@ final OdbModelType<Amount> _$AmountType = OdbModelType(
   fields: () => [
     OdbValueField<Amount, String>(
       'value',
-      holderOf: (Amount model) => model.value,
+      holderOf: (model) => model.value,
       codec: const OdbStringCodec(),
     ),
     OdbValueField<Amount, String>(
       'currency',
-      holderOf: (Amount model) => model.currency,
+      holderOf: (model) => model.currency,
       codec: const OdbStringCodec(),
       isAttribute: true,
     ),
@@ -573,10 +554,10 @@ final class $AmountFields<R extends Object> {
   const $AmountFields(this._path);
   final OdbPath<R, Amount> _path;
   OdbStringColumn<R> get value => OdbStringColumn<R>(
-    _path.field('value', holderOf: (Amount model) => model.value),
+    _path.field('value', holderOf: (model) => model.value),
   );
   OdbStringColumn<R> get currency => OdbStringColumn<R>(
-    _path.field('currency', holderOf: (Amount model) => model.currency),
+    _path.field('currency', holderOf: (model) => model.currency),
   );
 }
 
@@ -596,7 +577,7 @@ final OdbModelType<Note> _$NoteType = OdbModelType(
   fields: () => [
     OdbValueField<Note, String>(
       'text',
-      holderOf: (Note model) => model.text,
+      holderOf: (model) => model.text,
       codec: const OdbStringCodec(),
       isRequired: false,
     ),
@@ -644,9 +625,7 @@ extension $NoteOfMapEntry<K> on MapOdbEntry<K, Note> {
 final class $NoteFields<R extends Object> {
   const $NoteFields(this._path);
   final OdbPath<R, Note> _path;
-  OdbStringColumn<R> get text => OdbStringColumn<R>(
-    _path.field('text', holderOf: (Note model) => model.text),
-  );
+  OdbStringColumn<R> get text => OdbStringColumn<R>(_path.field('text', holderOf: (model) => model.text));
 }
 
 extension $NoteQueries on FilesOdb<Note> {
@@ -665,13 +644,13 @@ final OdbModelType<Badge> _$BadgeType = OdbModelType(
   fields: () => [
     OdbValueField<Badge, String>(
       'label',
-      holderOf: (Badge model) => model.label,
+      holderOf: (model) => model.label,
       codec: const OdbStringCodec(),
       isAttribute: true,
     ),
     OdbValueField<Badge, Shade>(
       'shade',
-      holderOf: (Badge model) => model.shade,
+      holderOf: (model) => model.shade,
       codec: const OdbEnumCodec<Shade>(Shade.values),
       isAttribute: true,
       isRequired: false,
@@ -724,10 +703,10 @@ final class $BadgeFields<R extends Object> {
   const $BadgeFields(this._path);
   final OdbPath<R, Badge> _path;
   OdbStringColumn<R> get label => OdbStringColumn<R>(
-    _path.field('label', holderOf: (Badge model) => model.label),
+    _path.field('label', holderOf: (model) => model.label),
   );
   OdbEnumColumn<R, Shade> get shade => OdbEnumColumn<R, Shade>(
-    _path.field('shade', holderOf: (Badge model) => model.shade),
+    _path.field('shade', holderOf: (model) => model.shade),
   );
 }
 
@@ -747,13 +726,13 @@ final OdbModelType<Section> _$SectionType = OdbModelType(
   fields: () => [
     OdbValueField<Section, String>(
       'title',
-      holderOf: (Section model) => model.title,
+      holderOf: (model) => model.title,
       codec: const OdbStringCodec(),
       isAttribute: true,
     ),
     OdbModelListField<Section, Section>(
       'sections',
-      holderOf: (Section model) => model.sections,
+      holderOf: (model) => model.sections,
       entryName: 'section',
       kind: $SectionOdb.odbType,
     ),
@@ -805,7 +784,7 @@ final class $SectionFields<R extends Object> {
   const $SectionFields(this._path);
   final OdbPath<R, Section> _path;
   OdbStringColumn<R> get title => OdbStringColumn<R>(
-    _path.field('title', holderOf: (Section model) => model.title),
+    _path.field('title', holderOf: (model) => model.title),
   );
 }
 
@@ -825,19 +804,19 @@ final OdbModelType<Chapter> _$ChapterType = OdbModelType(
   fields: () => [
     OdbValueField<Chapter, String>(
       'title',
-      holderOf: (Chapter model) => model.title,
+      holderOf: (model) => model.title,
       codec: const OdbStringCodec(),
       isAttribute: true,
     ),
     OdbObjectField<Chapter, Amount>(
       'price',
-      holderOf: (Chapter model) => model.price,
+      holderOf: (model) => model.price,
       kind: $AmountOdb.odbType,
       isRequired: false,
     ),
     OdbModelListField<Chapter, Chapter>(
       'chapters',
-      holderOf: (Chapter model) => model.chapters,
+      holderOf: (model) => model.chapters,
       entryName: 'chapter',
       kind: $ChapterOdb.odbType,
     ),
@@ -891,11 +870,9 @@ final class $ChapterFields<R extends Object> {
   const $ChapterFields(this._path);
   final OdbPath<R, Chapter> _path;
   OdbStringColumn<R> get title => OdbStringColumn<R>(
-    _path.field('title', holderOf: (Chapter model) => model.title),
+    _path.field('title', holderOf: (model) => model.title),
   );
-  $AmountFields<R> get price => $AmountFields(
-    _path.field('price', holderOf: (Chapter model) => model.price),
-  );
+  $AmountFields<R> get price => $AmountFields(_path.field('price', holderOf: (model) => model.price));
 }
 
 extension $ChapterQueries on FilesOdb<Chapter> {
@@ -914,7 +891,7 @@ final OdbModelType<Vault> _$VaultType = OdbModelType(
   fields: () => [
     OdbModelMapField<Vault, String, Secret>(
       'secrets',
-      holderOf: (Vault model) => model.secrets,
+      holderOf: (model) => model.secrets,
       keyCodec: const OdbStringCodec(),
       kind: $SecretOdb.odbType,
     ),
@@ -984,7 +961,7 @@ final OdbModelType<Secret> _$SecretType = OdbModelType(
   fields: () => [
     OdbValueField<Secret, String>(
       'pin',
-      holderOf: (Secret model) => model.pin,
+      holderOf: (model) => model.pin,
       codec: const OdbStringCodec(),
       isSealed: true,
     ),
@@ -1034,9 +1011,7 @@ extension $SecretOfMapEntry<K> on MapOdbEntry<K, Secret> {
 final class $SecretFields<R extends Object> {
   const $SecretFields(this._path);
   final OdbPath<R, Secret> _path;
-  OdbStringColumn<R> get pin => OdbStringColumn<R>(
-    _path.field('pin', holderOf: (Secret model) => model.pin),
-  );
+  OdbStringColumn<R> get pin => OdbStringColumn<R>(_path.field('pin', holderOf: (model) => model.pin));
 }
 
 extension $SecretQueries on FilesOdb<Secret> {

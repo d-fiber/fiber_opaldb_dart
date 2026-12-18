@@ -46,14 +46,14 @@ final OdbModelType<Bookstore> _$BookstoreType = OdbModelType(
   fields: () => [
     OdbValueField<Bookstore, String>(
       'name',
-      holderOf: (Bookstore model) => model.name,
+      holderOf: (model) => model.name,
       codec: const OdbStringCodec(),
       isAttribute: true,
       isRequired: false,
     ),
     OdbModelListField<Bookstore, Book>(
       'books',
-      holderOf: (Bookstore model) => model.books,
+      holderOf: (model) => model.books,
       entryName: 'book',
       kind: $BookOdb.odbType,
     ),
@@ -104,9 +104,7 @@ extension $BookstoreOfMapEntry<K> on MapOdbEntry<K, Bookstore> {
 final class $BookstoreFields<R extends Object> {
   const $BookstoreFields(this._path);
   final OdbPath<R, Bookstore> _path;
-  OdbStringColumn<R> get name => OdbStringColumn<R>(
-    _path.field('name', holderOf: (Bookstore model) => model.name),
-  );
+  OdbStringColumn<R> get name => OdbStringColumn<R>(_path.field('name', holderOf: (model) => model.name));
 }
 
 extension $BookstoreQueries on FilesOdb<Bookstore> {
@@ -125,12 +123,12 @@ final OdbModelType<Book> _$BookType = OdbModelType(
   fields: () => [
     OdbObjectField<Book, Title>(
       'title',
-      holderOf: (Book model) => model.title,
+      holderOf: (model) => model.title,
       kind: $TitleOdb.odbType,
     ),
     OdbValueField<Book, String>(
       'author',
-      holderOf: (Book model) => model.author,
+      holderOf: (model) => model.author,
       codec: const OdbStringCodec(),
     ),
   ],
@@ -180,9 +178,9 @@ extension $BookOfMapEntry<K> on MapOdbEntry<K, Book> {
 final class $BookFields<R extends Object> {
   const $BookFields(this._path);
   final OdbPath<R, Book> _path;
-  $TitleFields<R> get title => $TitleFields(_path.field('title', holderOf: (Book model) => model.title));
+  $TitleFields<R> get title => $TitleFields(_path.field('title', holderOf: (model) => model.title));
   OdbStringColumn<R> get author => OdbStringColumn<R>(
-    _path.field('author', holderOf: (Book model) => model.author),
+    _path.field('author', holderOf: (model) => model.author),
   );
 }
 
@@ -202,21 +200,21 @@ final OdbModelType<Title> _$TitleType = OdbModelType(
   fields: () => [
     OdbValueField<Title, String>(
       'style',
-      holderOf: (Title model) => model.style,
+      holderOf: (model) => model.style,
       codec: const OdbStringCodec(),
       isAttribute: true,
       isRequired: false,
     ),
     OdbValueField<Title, String>(
       'coco',
-      holderOf: (Title model) => model.coco,
+      holderOf: (model) => model.coco,
       codec: const OdbStringCodec(),
       isAttribute: true,
       isRequired: false,
     ),
     OdbValueField<Title, String>(
       'text',
-      holderOf: (Title model) => model.text,
+      holderOf: (model) => model.text,
       codec: const OdbStringCodec(),
     ),
   ],
@@ -269,14 +267,10 @@ final class $TitleFields<R extends Object> {
   const $TitleFields(this._path);
   final OdbPath<R, Title> _path;
   OdbStringColumn<R> get style => OdbStringColumn<R>(
-    _path.field('style', holderOf: (Title model) => model.style),
+    _path.field('style', holderOf: (model) => model.style),
   );
-  OdbStringColumn<R> get coco => OdbStringColumn<R>(
-    _path.field('coco', holderOf: (Title model) => model.coco),
-  );
-  OdbStringColumn<R> get text => OdbStringColumn<R>(
-    _path.field('text', holderOf: (Title model) => model.text),
-  );
+  OdbStringColumn<R> get coco => OdbStringColumn<R>(_path.field('coco', holderOf: (model) => model.coco));
+  OdbStringColumn<R> get text => OdbStringColumn<R>(_path.field('text', holderOf: (model) => model.text));
 }
 
 extension $TitleQueries on FilesOdb<Title> {
@@ -295,7 +289,7 @@ final OdbModelType<Settings> _$SettingsType = OdbModelType(
   fields: () => [
     OdbValueField<Settings, bool>(
       'lends',
-      holderOf: (Settings model) => model.lends,
+      holderOf: (model) => model.lends,
       codec: const OdbBoolCodec(),
       isAttribute: true,
       isRequired: false,
@@ -344,9 +338,7 @@ extension $SettingsOfMapEntry<K> on MapOdbEntry<K, Settings> {
 final class $SettingsFields<R extends Object> {
   const $SettingsFields(this._path);
   final OdbPath<R, Settings> _path;
-  OdbBoolColumn<R> get lends => OdbBoolColumn<R>(
-    _path.field('lends', holderOf: (Settings model) => model.lends),
-  );
+  OdbBoolColumn<R> get lends => OdbBoolColumn<R>(_path.field('lends', holderOf: (model) => model.lends));
 }
 
 extension $SettingsQueries on FilesOdb<Settings> {
@@ -365,14 +357,14 @@ final OdbModelType<Loan> _$LoanType = OdbModelType(
   fields: () => [
     OdbValueField<Loan, DateTime>(
       'until',
-      holderOf: (Loan model) => model.until,
+      holderOf: (model) => model.until,
       codec: const OdbDateTimeCodec(),
       isAttribute: true,
       isRequired: false,
     ),
     OdbObjectField<Loan, Book>(
       'book',
-      holderOf: (Loan model) => model.book,
+      holderOf: (model) => model.book,
       kind: $BookOdb.odbType,
       isSealed: true,
     ),
@@ -426,10 +418,10 @@ final class $LoanFields<R extends Object> {
   const $LoanFields(this._path);
   final OdbPath<R, Loan> _path;
   OdbSortedColumn<R, DateTime> get until => OdbSortedColumn<R, DateTime>(
-    _path.field('until', holderOf: (Loan model) => model.until),
+    _path.field('until', holderOf: (model) => model.until),
     compare: Comparable.compare,
   );
-  $BookFields<R> get book => $BookFields(_path.field('book', holderOf: (Loan model) => model.book));
+  $BookFields<R> get book => $BookFields(_path.field('book', holderOf: (model) => model.book));
 }
 
 extension $LoanQueries on FilesOdb<Loan> {
@@ -448,7 +440,7 @@ final OdbModelType<Shelf> _$ShelfType = OdbModelType(
   fields: () => [
     OdbValueField<Shelf, String>(
       'label',
-      holderOf: (Shelf model) => model.label,
+      holderOf: (model) => model.label,
       codec: const OdbStringCodec(),
       isAttribute: true,
     ),
@@ -497,7 +489,7 @@ final class $ShelfFields<R extends Object> {
   const $ShelfFields(this._path);
   final OdbPath<R, Shelf> _path;
   OdbStringColumn<R> get label => OdbStringColumn<R>(
-    _path.field('label', holderOf: (Shelf model) => model.label),
+    _path.field('label', holderOf: (model) => model.label),
   );
 }
 
@@ -517,7 +509,7 @@ final OdbModelType<Card> _$CardType = OdbModelType(
   fields: () => [
     OdbValueField<Card, String>(
       'name',
-      holderOf: (Card model) => model.name,
+      holderOf: (model) => model.name,
       codec: const OdbStringCodec(),
       isAttribute: true,
     ),
@@ -565,9 +557,7 @@ extension $CardOfMapEntry<K> on MapOdbEntry<K, Card> {
 final class $CardFields<R extends Object> {
   const $CardFields(this._path);
   final OdbPath<R, Card> _path;
-  OdbStringColumn<R> get name => OdbStringColumn<R>(
-    _path.field('name', holderOf: (Card model) => model.name),
-  );
+  OdbStringColumn<R> get name => OdbStringColumn<R>(_path.field('name', holderOf: (model) => model.name));
 }
 
 extension $CardQueries on FilesOdb<Card> {

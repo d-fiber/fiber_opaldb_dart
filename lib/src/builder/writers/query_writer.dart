@@ -60,15 +60,15 @@ import '../specs/value_codec.dart';
 /// final class $BookFields<R extends Object> {
 ///   const $BookFields(this._path);
 ///   final OdbPath<R, Book> _path;
-///   OdbStringColumn<R> get author => OdbStringColumn(_path.field('author', holderOf: (Book model) => model.author));
-///   $TitleFields<R> get title => $TitleFields(_path.field('title', holderOf: (Book model) => model.title));
+///   OdbStringColumn<R> get author => OdbStringColumn(_path.field('author', holderOf: (model) => model.author));
+///   $TitleFields<R> get title => $TitleFields(_path.field('title', holderOf: (model) => model.title));
 /// }
 /// ```
 String writeQueries(ModelSpec model) {
   final name = model.className;
   final fields = '\$${name}Fields';
   final query = 'OdbQuery<$name, $fields<$name>>';
-  final columns = [for (final field in model.fields) ?_column(field, owner: name)];
+  final columns = [for (final field in model.fields) ?_column(field)];
   return [
     'final class $fields<R extends Object> {',
     if (columns.isEmpty)
@@ -87,11 +87,11 @@ String writeQueries(ModelSpec model) {
   ].join('\n');
 }
 
-/// The getter of the column of [field] of the class [owner], or `null` for a
+/// The getter of the column of [field], or `null` for a
 /// field a query does not reach.
-String? _column(FieldSpec field, {required String owner}) {
+String? _column(FieldSpec field) {
   final name = field.name;
-  final holder = 'holderOf: ($owner model) => model.$name';
+  final holder = 'holderOf: (model) => model.$name';
   final type = field.typeName;
   switch (field.holder) {
     case Holder.map:

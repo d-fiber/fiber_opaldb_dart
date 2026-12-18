@@ -54,7 +54,7 @@ final class OdbPath<R extends Object, T extends Object> {
 
   /// The path of the model of the file itself, from which [field] and
   /// [list] lead to its values.
-  static OdbPath<M, M> of<M extends Object>() => OdbPath<M, M>._('', read: (M model) => model);
+  static OdbPath<M, M> of<M extends Object>() => OdbPath<M, M>._('', read: (model) => model);
 
   /// The names of the fields from the model of the file to this value,
   /// joined by `.`, empty for the model itself.
@@ -71,7 +71,7 @@ final class OdbPath<R extends Object, T extends Object> {
   /// to, held by what [holderOf] gives.
   OdbPath<R, C> field<C extends Object>(String name, {required SealedValue<C> Function(T model) holderOf}) => OdbPath._(
     _joined(name),
-    read: (R model) {
+    read: (model) {
       final held = _read(model);
       return held == null ? null : holderOf(held).clearValue;
     },
@@ -82,7 +82,7 @@ final class OdbPath<R extends Object, T extends Object> {
   /// own.
   OdbPath<R, List<E>> list<E>(String name, {required ListOdb<E> Function(T model) holderOf}) => OdbPath._(
     _joined(name),
-    read: (R model) {
+    read: (model) {
       final held = _read(model);
       return held == null ? null : List<E>.of(holderOf(held));
     },

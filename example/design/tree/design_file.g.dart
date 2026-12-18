@@ -47,19 +47,19 @@ final OdbModelType<Document> _$DocumentType = OdbModelType(
   fields: () => [
     OdbValueField<Document, String>(
       'name',
-      holderOf: (Document model) => model.name,
+      holderOf: (model) => model.name,
       codec: const OdbStringCodec(),
       isAttribute: true,
     ),
     OdbValueField<Document, DateTime>(
       'createdAt',
-      holderOf: (Document model) => model.createdAt,
+      holderOf: (model) => model.createdAt,
       codec: const OdbDateTimeCodec(),
       isAttribute: true,
     ),
     OdbValueListField<Document, String>(
       'pages',
-      holderOf: (Document model) => model.pages,
+      holderOf: (model) => model.pages,
       entryName: 'page',
       codec: const OdbStringCodec(),
     ),
@@ -116,16 +116,12 @@ extension $DocumentOfMapEntry<K> on MapOdbEntry<K, Document> {
 final class $DocumentFields<R extends Object> {
   const $DocumentFields(this._path);
   final OdbPath<R, Document> _path;
-  OdbStringColumn<R> get name => OdbStringColumn<R>(
-    _path.field('name', holderOf: (Document model) => model.name),
-  );
+  OdbStringColumn<R> get name => OdbStringColumn<R>(_path.field('name', holderOf: (model) => model.name));
   OdbSortedColumn<R, DateTime> get createdAt => OdbSortedColumn<R, DateTime>(
-    _path.field('createdAt', holderOf: (Document model) => model.createdAt),
+    _path.field('createdAt', holderOf: (model) => model.createdAt),
     compare: Comparable.compare,
   );
-  OdbListColumn<R, String> get pages => OdbListColumn(
-    _path.list('pages', holderOf: (Document model) => model.pages),
-  );
+  OdbListColumn<R, String> get pages => OdbListColumn(_path.list('pages', holderOf: (model) => model.pages));
 }
 
 extension $DocumentQueries on FilesOdb<Document> {
@@ -144,14 +140,14 @@ final OdbModelType<Sharing> _$SharingType = OdbModelType(
   fields: () => [
     OdbValueField<Sharing, String>(
       'link',
-      holderOf: (Sharing model) => model.link,
+      holderOf: (model) => model.link,
       codec: const OdbStringCodec(),
       isSealed: true,
       isRequired: false,
     ),
     OdbValueMapField<Sharing, String, Role>(
       'roles',
-      holderOf: (Sharing model) => model.roles,
+      holderOf: (model) => model.roles,
       keyCodec: const OdbStringCodec(),
       codec: const OdbEnumCodec<Role>(Role.values),
     ),
@@ -205,9 +201,7 @@ extension $SharingOfMapEntry<K> on MapOdbEntry<K, Sharing> {
 final class $SharingFields<R extends Object> {
   const $SharingFields(this._path);
   final OdbPath<R, Sharing> _path;
-  OdbStringColumn<R> get link => OdbStringColumn<R>(
-    _path.field('link', holderOf: (Sharing model) => model.link),
-  );
+  OdbStringColumn<R> get link => OdbStringColumn<R>(_path.field('link', holderOf: (model) => model.link));
 }
 
 extension $SharingQueries on FilesOdb<Sharing> {
@@ -226,13 +220,13 @@ final OdbModelType<Styles> _$StylesType = OdbModelType(
   fields: () => [
     OdbModelMapField<Styles, String, ColorStyle>(
       'colors',
-      holderOf: (Styles model) => model.colors,
+      holderOf: (model) => model.colors,
       keyCodec: const OdbStringCodec(),
       kind: $ColorStyleOdb.odbType,
     ),
     OdbModelMapField<Styles, String, TextStyle>(
       'texts',
-      holderOf: (Styles model) => model.texts,
+      holderOf: (model) => model.texts,
       keyCodec: const OdbStringCodec(),
       kind: $TextStyleOdb.odbType,
     ),
@@ -304,13 +298,13 @@ final OdbModelType<ColorStyle> _$ColorStyleType = OdbModelType(
   fields: () => [
     OdbValueField<ColorStyle, String>(
       'name',
-      holderOf: (ColorStyle model) => model.name,
+      holderOf: (model) => model.name,
       codec: const OdbStringCodec(),
       isAttribute: true,
     ),
     OdbValueField<ColorStyle, String>(
       'hex',
-      holderOf: (ColorStyle model) => model.hex,
+      holderOf: (model) => model.hex,
       codec: const OdbStringCodec(),
       isAttribute: true,
     ),
@@ -361,12 +355,8 @@ extension $ColorStyleOfMapEntry<K> on MapOdbEntry<K, ColorStyle> {
 final class $ColorStyleFields<R extends Object> {
   const $ColorStyleFields(this._path);
   final OdbPath<R, ColorStyle> _path;
-  OdbStringColumn<R> get name => OdbStringColumn<R>(
-    _path.field('name', holderOf: (ColorStyle model) => model.name),
-  );
-  OdbStringColumn<R> get hex => OdbStringColumn<R>(
-    _path.field('hex', holderOf: (ColorStyle model) => model.hex),
-  );
+  OdbStringColumn<R> get name => OdbStringColumn<R>(_path.field('name', holderOf: (model) => model.name));
+  OdbStringColumn<R> get hex => OdbStringColumn<R>(_path.field('hex', holderOf: (model) => model.hex));
 }
 
 extension $ColorStyleQueries on FilesOdb<ColorStyle> {
@@ -386,31 +376,31 @@ final OdbModelType<TextStyle> _$TextStyleType = OdbModelType(
   fields: () => [
     OdbValueField<TextStyle, String>(
       'name',
-      holderOf: (TextStyle model) => model.name,
+      holderOf: (model) => model.name,
       codec: const OdbStringCodec(),
       isAttribute: true,
     ),
     OdbValueField<TextStyle, String>(
       'fontFamily',
-      holderOf: (TextStyle model) => model.fontFamily,
+      holderOf: (model) => model.fontFamily,
       codec: const OdbStringCodec(),
       isAttribute: true,
     ),
     OdbValueField<TextStyle, double>(
       'fontSize',
-      holderOf: (TextStyle model) => model.fontSize,
+      holderOf: (model) => model.fontSize,
       codec: const OdbDoubleCodec(),
       isAttribute: true,
     ),
     OdbValueField<TextStyle, int>(
       'fontWeight',
-      holderOf: (TextStyle model) => model.fontWeight,
+      holderOf: (model) => model.fontWeight,
       codec: const OdbIntCodec(),
       isAttribute: true,
     ),
     OdbValueField<TextStyle, double>(
       'lineHeight',
-      holderOf: (TextStyle model) => model.lineHeight,
+      holderOf: (model) => model.lineHeight,
       codec: const OdbDoubleCodec(),
       isAttribute: true,
       isRequired: false,
@@ -474,22 +464,20 @@ extension $TextStyleOfMapEntry<K> on MapOdbEntry<K, TextStyle> {
 final class $TextStyleFields<R extends Object> {
   const $TextStyleFields(this._path);
   final OdbPath<R, TextStyle> _path;
-  OdbStringColumn<R> get name => OdbStringColumn<R>(
-    _path.field('name', holderOf: (TextStyle model) => model.name),
-  );
+  OdbStringColumn<R> get name => OdbStringColumn<R>(_path.field('name', holderOf: (model) => model.name));
   OdbStringColumn<R> get fontFamily => OdbStringColumn<R>(
-    _path.field('fontFamily', holderOf: (TextStyle model) => model.fontFamily),
+    _path.field('fontFamily', holderOf: (model) => model.fontFamily),
   );
   OdbSortedColumn<R, double> get fontSize => OdbSortedColumn<R, double>(
-    _path.field('fontSize', holderOf: (TextStyle model) => model.fontSize),
+    _path.field('fontSize', holderOf: (model) => model.fontSize),
     compare: Comparable.compare,
   );
   OdbSortedColumn<R, int> get fontWeight => OdbSortedColumn<R, int>(
-    _path.field('fontWeight', holderOf: (TextStyle model) => model.fontWeight),
+    _path.field('fontWeight', holderOf: (model) => model.fontWeight),
     compare: Comparable.compare,
   );
   OdbSortedColumn<R, double> get lineHeight => OdbSortedColumn<R, double>(
-    _path.field('lineHeight', holderOf: (TextStyle model) => model.lineHeight),
+    _path.field('lineHeight', holderOf: (model) => model.lineHeight),
     compare: Comparable.compare,
   );
 }
@@ -510,19 +498,19 @@ final OdbModelType<Component> _$ComponentType = OdbModelType(
   fields: () => [
     OdbValueField<Component, String>(
       'name',
-      holderOf: (Component model) => model.name,
+      holderOf: (model) => model.name,
       codec: const OdbStringCodec(),
       isAttribute: true,
     ),
     OdbValueField<Component, String>(
       'description',
-      holderOf: (Component model) => model.description,
+      holderOf: (model) => model.description,
       codec: const OdbStringCodec(),
       isRequired: false,
     ),
     OdbObjectField<Component, Layer>(
       'root',
-      holderOf: (Component model) => model.root,
+      holderOf: (model) => model.root,
       kind: $LayerOdb.odbType,
     ),
   ],
@@ -574,18 +562,11 @@ extension $ComponentOfMapEntry<K> on MapOdbEntry<K, Component> {
 final class $ComponentFields<R extends Object> {
   const $ComponentFields(this._path);
   final OdbPath<R, Component> _path;
-  OdbStringColumn<R> get name => OdbStringColumn<R>(
-    _path.field('name', holderOf: (Component model) => model.name),
-  );
+  OdbStringColumn<R> get name => OdbStringColumn<R>(_path.field('name', holderOf: (model) => model.name));
   OdbStringColumn<R> get description => OdbStringColumn<R>(
-    _path.field(
-      'description',
-      holderOf: (Component model) => model.description,
-    ),
+    _path.field('description', holderOf: (model) => model.description),
   );
-  $LayerFields<R> get root => $LayerFields(
-    _path.field('root', holderOf: (Component model) => model.root),
-  );
+  $LayerFields<R> get root => $LayerFields(_path.field('root', holderOf: (model) => model.root));
 }
 
 extension $ComponentQueries on FilesOdb<Component> {
@@ -604,108 +585,108 @@ final OdbModelType<Layer> _$LayerType = OdbModelType(
   fields: () => [
     OdbValueField<Layer, String>(
       'id',
-      holderOf: (Layer model) => model.id,
+      holderOf: (model) => model.id,
       codec: const OdbStringCodec(),
       isAttribute: true,
     ),
     OdbValueField<Layer, String>(
       'name',
-      holderOf: (Layer model) => model.name,
+      holderOf: (model) => model.name,
       codec: const OdbStringCodec(),
       isAttribute: true,
     ),
     OdbValueField<Layer, LayerKind>(
       'kind',
-      holderOf: (Layer model) => model.kind,
+      holderOf: (model) => model.kind,
       codec: const OdbEnumCodec<LayerKind>(LayerKind.values),
       isAttribute: true,
     ),
     OdbValueField<Layer, double>(
       'x',
-      holderOf: (Layer model) => model.x,
+      holderOf: (model) => model.x,
       codec: const OdbDoubleCodec(),
       isAttribute: true,
     ),
     OdbValueField<Layer, double>(
       'y',
-      holderOf: (Layer model) => model.y,
+      holderOf: (model) => model.y,
       codec: const OdbDoubleCodec(),
       isAttribute: true,
     ),
     OdbValueField<Layer, double>(
       'width',
-      holderOf: (Layer model) => model.width,
+      holderOf: (model) => model.width,
       codec: const OdbDoubleCodec(),
       isAttribute: true,
     ),
     OdbValueField<Layer, double>(
       'height',
-      holderOf: (Layer model) => model.height,
+      holderOf: (model) => model.height,
       codec: const OdbDoubleCodec(),
       isAttribute: true,
     ),
     OdbValueField<Layer, double>(
       'rotation',
-      holderOf: (Layer model) => model.rotation,
+      holderOf: (model) => model.rotation,
       codec: const OdbDoubleCodec(),
       isAttribute: true,
       isRequired: false,
     ),
     OdbValueField<Layer, double>(
       'opacity',
-      holderOf: (Layer model) => model.opacity,
+      holderOf: (model) => model.opacity,
       codec: const OdbDoubleCodec(),
       isAttribute: true,
       isRequired: false,
     ),
     OdbValueField<Layer, bool>(
       'hidden',
-      holderOf: (Layer model) => model.hidden,
+      holderOf: (model) => model.hidden,
       codec: const OdbBoolCodec(),
       isAttribute: true,
       isRequired: false,
     ),
     OdbValueField<Layer, bool>(
       'locked',
-      holderOf: (Layer model) => model.locked,
+      holderOf: (model) => model.locked,
       codec: const OdbBoolCodec(),
       isAttribute: true,
       isRequired: false,
     ),
     OdbValueField<Layer, String>(
       'component',
-      holderOf: (Layer model) => model.component,
+      holderOf: (model) => model.component,
       codec: const OdbStringCodec(),
       isAttribute: true,
       isRequired: false,
     ),
     OdbModelListField<Layer, Fill>(
       'fills',
-      holderOf: (Layer model) => model.fills,
+      holderOf: (model) => model.fills,
       entryName: 'fill',
       kind: $FillOdb.odbType,
     ),
     OdbObjectField<Layer, Stroke>(
       'stroke',
-      holderOf: (Layer model) => model.stroke,
+      holderOf: (model) => model.stroke,
       kind: $StrokeOdb.odbType,
       isRequired: false,
     ),
     OdbObjectField<Layer, TextContent>(
       'text',
-      holderOf: (Layer model) => model.text,
+      holderOf: (model) => model.text,
       kind: $TextContentOdb.odbType,
       isRequired: false,
     ),
     OdbObjectField<Layer, AutoLayout>(
       'layout',
-      holderOf: (Layer model) => model.layout,
+      holderOf: (model) => model.layout,
       kind: $AutoLayoutOdb.odbType,
       isRequired: false,
     ),
     OdbModelListField<Layer, Layer>(
       'children',
-      holderOf: (Layer model) => model.children,
+      holderOf: (model) => model.children,
       entryName: 'layer',
       kind: $LayerOdb.odbType,
     ),
@@ -804,56 +785,48 @@ extension $LayerOfMapEntry<K> on MapOdbEntry<K, Layer> {
 final class $LayerFields<R extends Object> {
   const $LayerFields(this._path);
   final OdbPath<R, Layer> _path;
-  OdbStringColumn<R> get id => OdbStringColumn<R>(
-    _path.field('id', holderOf: (Layer model) => model.id),
-  );
-  OdbStringColumn<R> get name => OdbStringColumn<R>(
-    _path.field('name', holderOf: (Layer model) => model.name),
-  );
+  OdbStringColumn<R> get id => OdbStringColumn<R>(_path.field('id', holderOf: (model) => model.id));
+  OdbStringColumn<R> get name => OdbStringColumn<R>(_path.field('name', holderOf: (model) => model.name));
   OdbEnumColumn<R, LayerKind> get kind => OdbEnumColumn<R, LayerKind>(
-    _path.field('kind', holderOf: (Layer model) => model.kind),
+    _path.field('kind', holderOf: (model) => model.kind),
   );
   OdbSortedColumn<R, double> get x => OdbSortedColumn<R, double>(
-    _path.field('x', holderOf: (Layer model) => model.x),
+    _path.field('x', holderOf: (model) => model.x),
     compare: Comparable.compare,
   );
   OdbSortedColumn<R, double> get y => OdbSortedColumn<R, double>(
-    _path.field('y', holderOf: (Layer model) => model.y),
+    _path.field('y', holderOf: (model) => model.y),
     compare: Comparable.compare,
   );
   OdbSortedColumn<R, double> get width => OdbSortedColumn<R, double>(
-    _path.field('width', holderOf: (Layer model) => model.width),
+    _path.field('width', holderOf: (model) => model.width),
     compare: Comparable.compare,
   );
   OdbSortedColumn<R, double> get height => OdbSortedColumn<R, double>(
-    _path.field('height', holderOf: (Layer model) => model.height),
+    _path.field('height', holderOf: (model) => model.height),
     compare: Comparable.compare,
   );
   OdbSortedColumn<R, double> get rotation => OdbSortedColumn<R, double>(
-    _path.field('rotation', holderOf: (Layer model) => model.rotation),
+    _path.field('rotation', holderOf: (model) => model.rotation),
     compare: Comparable.compare,
   );
   OdbSortedColumn<R, double> get opacity => OdbSortedColumn<R, double>(
-    _path.field('opacity', holderOf: (Layer model) => model.opacity),
+    _path.field('opacity', holderOf: (model) => model.opacity),
     compare: Comparable.compare,
   );
   OdbBoolColumn<R> get hidden => OdbBoolColumn<R>(
-    _path.field('hidden', holderOf: (Layer model) => model.hidden),
+    _path.field('hidden', holderOf: (model) => model.hidden),
   );
   OdbBoolColumn<R> get locked => OdbBoolColumn<R>(
-    _path.field('locked', holderOf: (Layer model) => model.locked),
+    _path.field('locked', holderOf: (model) => model.locked),
   );
   OdbStringColumn<R> get component => OdbStringColumn<R>(
-    _path.field('component', holderOf: (Layer model) => model.component),
+    _path.field('component', holderOf: (model) => model.component),
   );
-  $StrokeFields<R> get stroke => $StrokeFields(
-    _path.field('stroke', holderOf: (Layer model) => model.stroke),
-  );
-  $TextContentFields<R> get text => $TextContentFields(
-    _path.field('text', holderOf: (Layer model) => model.text),
-  );
+  $StrokeFields<R> get stroke => $StrokeFields(_path.field('stroke', holderOf: (model) => model.stroke));
+  $TextContentFields<R> get text => $TextContentFields(_path.field('text', holderOf: (model) => model.text));
   $AutoLayoutFields<R> get layout => $AutoLayoutFields(
-    _path.field('layout', holderOf: (Layer model) => model.layout),
+    _path.field('layout', holderOf: (model) => model.layout),
   );
 }
 
@@ -873,34 +846,34 @@ final OdbModelType<Fill> _$FillType = OdbModelType(
   fields: () => [
     OdbValueField<Fill, FillKind>(
       'kind',
-      holderOf: (Fill model) => model.kind,
+      holderOf: (model) => model.kind,
       codec: const OdbEnumCodec<FillKind>(FillKind.values),
       isAttribute: true,
     ),
     OdbValueField<Fill, String>(
       'color',
-      holderOf: (Fill model) => model.color,
+      holderOf: (model) => model.color,
       codec: const OdbStringCodec(),
       isAttribute: true,
       isRequired: false,
     ),
     OdbValueField<Fill, String>(
       'style',
-      holderOf: (Fill model) => model.style,
+      holderOf: (model) => model.style,
       codec: const OdbStringCodec(),
       isAttribute: true,
       isRequired: false,
     ),
     OdbValueField<Fill, double>(
       'opacity',
-      holderOf: (Fill model) => model.opacity,
+      holderOf: (model) => model.opacity,
       codec: const OdbDoubleCodec(),
       isAttribute: true,
       isRequired: false,
     ),
     OdbValueField<Fill, OdbAsset>(
       'image',
-      holderOf: (Fill model) => model.image,
+      holderOf: (model) => model.image,
       codec: const OdbAssetCodec(),
       isRequired: false,
     ),
@@ -964,16 +937,16 @@ final class $FillFields<R extends Object> {
   const $FillFields(this._path);
   final OdbPath<R, Fill> _path;
   OdbEnumColumn<R, FillKind> get kind => OdbEnumColumn<R, FillKind>(
-    _path.field('kind', holderOf: (Fill model) => model.kind),
+    _path.field('kind', holderOf: (model) => model.kind),
   );
   OdbStringColumn<R> get color => OdbStringColumn<R>(
-    _path.field('color', holderOf: (Fill model) => model.color),
+    _path.field('color', holderOf: (model) => model.color),
   );
   OdbStringColumn<R> get style => OdbStringColumn<R>(
-    _path.field('style', holderOf: (Fill model) => model.style),
+    _path.field('style', holderOf: (model) => model.style),
   );
   OdbSortedColumn<R, double> get opacity => OdbSortedColumn<R, double>(
-    _path.field('opacity', holderOf: (Fill model) => model.opacity),
+    _path.field('opacity', holderOf: (model) => model.opacity),
     compare: Comparable.compare,
   );
 }
@@ -994,13 +967,13 @@ final OdbModelType<Stroke> _$StrokeType = OdbModelType(
   fields: () => [
     OdbValueField<Stroke, String>(
       'color',
-      holderOf: (Stroke model) => model.color,
+      holderOf: (model) => model.color,
       codec: const OdbStringCodec(),
       isAttribute: true,
     ),
     OdbValueField<Stroke, double>(
       'weight',
-      holderOf: (Stroke model) => model.weight,
+      holderOf: (model) => model.weight,
       codec: const OdbDoubleCodec(),
       isAttribute: true,
     ),
@@ -1052,10 +1025,10 @@ final class $StrokeFields<R extends Object> {
   const $StrokeFields(this._path);
   final OdbPath<R, Stroke> _path;
   OdbStringColumn<R> get color => OdbStringColumn<R>(
-    _path.field('color', holderOf: (Stroke model) => model.color),
+    _path.field('color', holderOf: (model) => model.color),
   );
   OdbSortedColumn<R, double> get weight => OdbSortedColumn<R, double>(
-    _path.field('weight', holderOf: (Stroke model) => model.weight),
+    _path.field('weight', holderOf: (model) => model.weight),
     compare: Comparable.compare,
   );
 }
@@ -1076,26 +1049,26 @@ final OdbModelType<TextContent> _$TextContentType = OdbModelType(
   fields: () => [
     OdbValueField<TextContent, String>(
       'characters',
-      holderOf: (TextContent model) => model.characters,
+      holderOf: (model) => model.characters,
       codec: const OdbStringCodec(),
     ),
     OdbValueField<TextContent, String>(
       'style',
-      holderOf: (TextContent model) => model.style,
+      holderOf: (model) => model.style,
       codec: const OdbStringCodec(),
       isAttribute: true,
       isRequired: false,
     ),
     OdbValueField<TextContent, String>(
       'fontFamily',
-      holderOf: (TextContent model) => model.fontFamily,
+      holderOf: (model) => model.fontFamily,
       codec: const OdbStringCodec(),
       isAttribute: true,
       isRequired: false,
     ),
     OdbValueField<TextContent, double>(
       'fontSize',
-      holderOf: (TextContent model) => model.fontSize,
+      holderOf: (model) => model.fontSize,
       codec: const OdbDoubleCodec(),
       isAttribute: true,
       isRequired: false,
@@ -1157,22 +1130,16 @@ final class $TextContentFields<R extends Object> {
   const $TextContentFields(this._path);
   final OdbPath<R, TextContent> _path;
   OdbStringColumn<R> get characters => OdbStringColumn<R>(
-    _path.field(
-      'characters',
-      holderOf: (TextContent model) => model.characters,
-    ),
+    _path.field('characters', holderOf: (model) => model.characters),
   );
   OdbStringColumn<R> get style => OdbStringColumn<R>(
-    _path.field('style', holderOf: (TextContent model) => model.style),
+    _path.field('style', holderOf: (model) => model.style),
   );
   OdbStringColumn<R> get fontFamily => OdbStringColumn<R>(
-    _path.field(
-      'fontFamily',
-      holderOf: (TextContent model) => model.fontFamily,
-    ),
+    _path.field('fontFamily', holderOf: (model) => model.fontFamily),
   );
   OdbSortedColumn<R, double> get fontSize => OdbSortedColumn<R, double>(
-    _path.field('fontSize', holderOf: (TextContent model) => model.fontSize),
+    _path.field('fontSize', holderOf: (model) => model.fontSize),
     compare: Comparable.compare,
   );
 }
@@ -1194,19 +1161,19 @@ final OdbModelType<AutoLayout> _$AutoLayoutType = OdbModelType(
   fields: () => [
     OdbValueField<AutoLayout, LayoutDirection>(
       'direction',
-      holderOf: (AutoLayout model) => model.direction,
+      holderOf: (model) => model.direction,
       codec: const OdbEnumCodec<LayoutDirection>(LayoutDirection.values),
       isAttribute: true,
     ),
     OdbValueField<AutoLayout, double>(
       'gap',
-      holderOf: (AutoLayout model) => model.gap,
+      holderOf: (model) => model.gap,
       codec: const OdbDoubleCodec(),
       isAttribute: true,
     ),
     OdbValueField<AutoLayout, double>(
       'padding',
-      holderOf: (AutoLayout model) => model.padding,
+      holderOf: (model) => model.padding,
       codec: const OdbDoubleCodec(),
       isAttribute: true,
     ),
@@ -1264,17 +1231,14 @@ final class $AutoLayoutFields<R extends Object> {
   const $AutoLayoutFields(this._path);
   final OdbPath<R, AutoLayout> _path;
   OdbEnumColumn<R, LayoutDirection> get direction => OdbEnumColumn<R, LayoutDirection>(
-    _path.field(
-      'direction',
-      holderOf: (AutoLayout model) => model.direction,
-    ),
+    _path.field('direction', holderOf: (model) => model.direction),
   );
   OdbSortedColumn<R, double> get gap => OdbSortedColumn<R, double>(
-    _path.field('gap', holderOf: (AutoLayout model) => model.gap),
+    _path.field('gap', holderOf: (model) => model.gap),
     compare: Comparable.compare,
   );
   OdbSortedColumn<R, double> get padding => OdbSortedColumn<R, double>(
-    _path.field('padding', holderOf: (AutoLayout model) => model.padding),
+    _path.field('padding', holderOf: (model) => model.padding),
     compare: Comparable.compare,
   );
 }
@@ -1296,13 +1260,13 @@ final OdbModelType<Canvas> _$CanvasType = OdbModelType(
   fields: () => [
     OdbValueField<Canvas, String>(
       'background',
-      holderOf: (Canvas model) => model.background,
+      holderOf: (model) => model.background,
       codec: const OdbStringCodec(),
       isAttribute: true,
     ),
     OdbModelListField<Canvas, Layer>(
       'layers',
-      holderOf: (Canvas model) => model.layers,
+      holderOf: (model) => model.layers,
       entryName: 'layer',
       kind: $LayerOdb.odbType,
     ),
@@ -1354,7 +1318,7 @@ final class $CanvasFields<R extends Object> {
   const $CanvasFields(this._path);
   final OdbPath<R, Canvas> _path;
   OdbStringColumn<R> get background => OdbStringColumn<R>(
-    _path.field('background', holderOf: (Canvas model) => model.background),
+    _path.field('background', holderOf: (model) => model.background),
   );
 }
 
@@ -1374,50 +1338,50 @@ final OdbModelType<Comment> _$CommentType = OdbModelType(
   fields: () => [
     OdbValueField<Comment, String>(
       'author',
-      holderOf: (Comment model) => model.author,
+      holderOf: (model) => model.author,
       codec: const OdbStringCodec(),
       isAttribute: true,
     ),
     OdbValueField<Comment, DateTime>(
       'at',
-      holderOf: (Comment model) => model.at,
+      holderOf: (model) => model.at,
       codec: const OdbDateTimeCodec(),
       isAttribute: true,
     ),
     OdbValueField<Comment, double>(
       'x',
-      holderOf: (Comment model) => model.x,
+      holderOf: (model) => model.x,
       codec: const OdbDoubleCodec(),
       isAttribute: true,
     ),
     OdbValueField<Comment, double>(
       'y',
-      holderOf: (Comment model) => model.y,
+      holderOf: (model) => model.y,
       codec: const OdbDoubleCodec(),
       isAttribute: true,
     ),
     OdbValueField<Comment, String>(
       'layer',
-      holderOf: (Comment model) => model.layer,
+      holderOf: (model) => model.layer,
       codec: const OdbStringCodec(),
       isAttribute: true,
       isRequired: false,
     ),
     OdbValueField<Comment, bool>(
       'resolved',
-      holderOf: (Comment model) => model.resolved,
+      holderOf: (model) => model.resolved,
       codec: const OdbBoolCodec(),
       isAttribute: true,
       isRequired: false,
     ),
     OdbValueField<Comment, String>(
       'text',
-      holderOf: (Comment model) => model.text,
+      holderOf: (model) => model.text,
       codec: const OdbStringCodec(),
     ),
     OdbModelListField<Comment, Reply>(
       'replies',
-      holderOf: (Comment model) => model.replies,
+      holderOf: (model) => model.replies,
       entryName: 'reply',
       kind: $ReplyOdb.odbType,
     ),
@@ -1490,29 +1454,27 @@ final class $CommentFields<R extends Object> {
   const $CommentFields(this._path);
   final OdbPath<R, Comment> _path;
   OdbStringColumn<R> get author => OdbStringColumn<R>(
-    _path.field('author', holderOf: (Comment model) => model.author),
+    _path.field('author', holderOf: (model) => model.author),
   );
   OdbSortedColumn<R, DateTime> get at => OdbSortedColumn<R, DateTime>(
-    _path.field('at', holderOf: (Comment model) => model.at),
+    _path.field('at', holderOf: (model) => model.at),
     compare: Comparable.compare,
   );
   OdbSortedColumn<R, double> get x => OdbSortedColumn<R, double>(
-    _path.field('x', holderOf: (Comment model) => model.x),
+    _path.field('x', holderOf: (model) => model.x),
     compare: Comparable.compare,
   );
   OdbSortedColumn<R, double> get y => OdbSortedColumn<R, double>(
-    _path.field('y', holderOf: (Comment model) => model.y),
+    _path.field('y', holderOf: (model) => model.y),
     compare: Comparable.compare,
   );
   OdbStringColumn<R> get layer => OdbStringColumn<R>(
-    _path.field('layer', holderOf: (Comment model) => model.layer),
+    _path.field('layer', holderOf: (model) => model.layer),
   );
   OdbBoolColumn<R> get resolved => OdbBoolColumn<R>(
-    _path.field('resolved', holderOf: (Comment model) => model.resolved),
+    _path.field('resolved', holderOf: (model) => model.resolved),
   );
-  OdbStringColumn<R> get text => OdbStringColumn<R>(
-    _path.field('text', holderOf: (Comment model) => model.text),
-  );
+  OdbStringColumn<R> get text => OdbStringColumn<R>(_path.field('text', holderOf: (model) => model.text));
 }
 
 extension $CommentQueries on FilesOdb<Comment> {
@@ -1531,19 +1493,19 @@ final OdbModelType<Reply> _$ReplyType = OdbModelType(
   fields: () => [
     OdbValueField<Reply, String>(
       'author',
-      holderOf: (Reply model) => model.author,
+      holderOf: (model) => model.author,
       codec: const OdbStringCodec(),
       isAttribute: true,
     ),
     OdbValueField<Reply, DateTime>(
       'at',
-      holderOf: (Reply model) => model.at,
+      holderOf: (model) => model.at,
       codec: const OdbDateTimeCodec(),
       isAttribute: true,
     ),
     OdbValueField<Reply, String>(
       'text',
-      holderOf: (Reply model) => model.text,
+      holderOf: (model) => model.text,
       codec: const OdbStringCodec(),
     ),
   ],
@@ -1596,15 +1558,13 @@ final class $ReplyFields<R extends Object> {
   const $ReplyFields(this._path);
   final OdbPath<R, Reply> _path;
   OdbStringColumn<R> get author => OdbStringColumn<R>(
-    _path.field('author', holderOf: (Reply model) => model.author),
+    _path.field('author', holderOf: (model) => model.author),
   );
   OdbSortedColumn<R, DateTime> get at => OdbSortedColumn<R, DateTime>(
-    _path.field('at', holderOf: (Reply model) => model.at),
+    _path.field('at', holderOf: (model) => model.at),
     compare: Comparable.compare,
   );
-  OdbStringColumn<R> get text => OdbStringColumn<R>(
-    _path.field('text', holderOf: (Reply model) => model.text),
-  );
+  OdbStringColumn<R> get text => OdbStringColumn<R>(_path.field('text', holderOf: (model) => model.text));
 }
 
 extension $ReplyQueries on FilesOdb<Reply> {

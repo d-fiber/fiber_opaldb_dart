@@ -38,76 +38,76 @@ final OdbModelType<Words> _$WordsType = OdbModelType(
   fields: () => [
     OdbValueField<Words, String>(
       'id',
-      holderOf: (Words model) => model.id,
+      holderOf: (model) => model.id,
       codec: const OdbStringCodec(),
       isAttribute: true,
       isRequired: false,
     ),
     OdbValueField<Words, int>(
       'revision',
-      holderOf: (Words model) => model.revision,
+      holderOf: (model) => model.revision,
       codec: const OdbIntCodec(),
       isAttribute: true,
       isRequired: false,
     ),
     OdbValueField<Words, String>(
       'required',
-      holderOf: (Words model) => model.required,
+      holderOf: (model) => model.required,
       codec: const OdbStringCodec(),
       isRequired: false,
     ),
     OdbValueField<Words, String>(
       'get',
-      holderOf: (Words model) => model.get,
+      holderOf: (model) => model.get,
       codec: const OdbStringCodec(),
       isRequired: false,
     ),
     OdbValueField<Words, int>(
       'set',
-      holderOf: (Words model) => model.set,
+      holderOf: (model) => model.set,
       codec: const OdbIntCodec(),
       isAttribute: true,
       isRequired: false,
     ),
     OdbValueListField<Words, String>(
       'late',
-      holderOf: (Words model) => model.late,
+      holderOf: (model) => model.late,
       entryName: 'late',
       codec: const OdbStringCodec(),
     ),
     OdbValueMapField<Words, String, int>(
       'factory',
-      holderOf: (Words model) => model.factory,
+      holderOf: (model) => model.factory,
       keyCodec: const OdbStringCodec(),
       codec: const OdbIntCodec(),
     ),
     OdbValueField<Words, String>(
       'model',
-      holderOf: (Words model) => model.model,
+      holderOf: (model) => model.model,
       codec: const OdbStringCodec(),
       isRequired: false,
     ),
     OdbValueField<Words, String>(
       'element',
-      holderOf: (Words model) => model.element,
+      holderOf: (model) => model.element,
       codec: const OdbStringCodec(),
       isRequired: false,
     ),
     OdbModelListField<Words, Leaf>(
       'entry',
-      holderOf: (Words model) => model.entry,
+      holderOf: (model) => model.entry,
       entryName: 'leaf',
       kind: $LeafOdb.odbType,
     ),
     OdbModelMapField<Words, String, Leaf>(
       'entries',
-      holderOf: (Words model) => model.entries,
+      holderOf: (model) => model.entries,
       keyCodec: const OdbStringCodec(),
       kind: $LeafOdb.odbType,
     ),
     OdbValueListField<Words, int>(
       's',
-      holderOf: (Words model) => model.s,
+      holderOf: (model) => model.s,
       entryName: 's',
       codec: const OdbIntCodec(),
     ),
@@ -193,31 +193,27 @@ extension $WordsOfMapEntry<K> on MapOdbEntry<K, Words> {
 final class $WordsFields<R extends Object> {
   const $WordsFields(this._path);
   final OdbPath<R, Words> _path;
-  OdbStringColumn<R> get id => OdbStringColumn<R>(
-    _path.field('id', holderOf: (Words model) => model.id),
-  );
+  OdbStringColumn<R> get id => OdbStringColumn<R>(_path.field('id', holderOf: (model) => model.id));
   OdbSortedColumn<R, int> get revision => OdbSortedColumn<R, int>(
-    _path.field('revision', holderOf: (Words model) => model.revision),
+    _path.field('revision', holderOf: (model) => model.revision),
     compare: Comparable.compare,
   );
   OdbStringColumn<R> get required => OdbStringColumn<R>(
-    _path.field('required', holderOf: (Words model) => model.required),
+    _path.field('required', holderOf: (model) => model.required),
   );
-  OdbStringColumn<R> get get => OdbStringColumn<R>(
-    _path.field('get', holderOf: (Words model) => model.get),
-  );
+  OdbStringColumn<R> get get => OdbStringColumn<R>(_path.field('get', holderOf: (model) => model.get));
   OdbSortedColumn<R, int> get set => OdbSortedColumn<R, int>(
-    _path.field('set', holderOf: (Words model) => model.set),
+    _path.field('set', holderOf: (model) => model.set),
     compare: Comparable.compare,
   );
-  OdbListColumn<R, String> get late => OdbListColumn(_path.list('late', holderOf: (Words model) => model.late));
+  OdbListColumn<R, String> get late => OdbListColumn(_path.list('late', holderOf: (model) => model.late));
   OdbStringColumn<R> get model => OdbStringColumn<R>(
-    _path.field('model', holderOf: (Words model) => model.model),
+    _path.field('model', holderOf: (model) => model.model),
   );
   OdbStringColumn<R> get element => OdbStringColumn<R>(
-    _path.field('element', holderOf: (Words model) => model.element),
+    _path.field('element', holderOf: (model) => model.element),
   );
-  OdbListColumn<R, int> get s => OdbListColumn(_path.list('s', holderOf: (Words model) => model.s));
+  OdbListColumn<R, int> get s => OdbListColumn(_path.list('s', holderOf: (model) => model.s));
 }
 
 extension $WordsQueries on FilesOdb<Words> {
@@ -236,7 +232,7 @@ final OdbModelType<Leaf> _$LeafType = OdbModelType(
   fields: () => [
     OdbValueField<Leaf, String>(
       'text',
-      holderOf: (Leaf model) => model.text,
+      holderOf: (model) => model.text,
       codec: const OdbStringCodec(),
       isRequired: false,
     ),
@@ -284,9 +280,7 @@ extension $LeafOfMapEntry<K> on MapOdbEntry<K, Leaf> {
 final class $LeafFields<R extends Object> {
   const $LeafFields(this._path);
   final OdbPath<R, Leaf> _path;
-  OdbStringColumn<R> get text => OdbStringColumn<R>(
-    _path.field('text', holderOf: (Leaf model) => model.text),
-  );
+  OdbStringColumn<R> get text => OdbStringColumn<R>(_path.field('text', holderOf: (model) => model.text));
 }
 
 extension $LeafQueries on FilesOdb<Leaf> {
@@ -305,20 +299,20 @@ final OdbModelType<Node> _$NodeType = OdbModelType(
   fields: () => [
     OdbValueField<Node, String>(
       'name',
-      holderOf: (Node model) => model.name,
+      holderOf: (model) => model.name,
       codec: const OdbStringCodec(),
       isAttribute: true,
       isRequired: false,
     ),
     OdbModelListField<Node, Node>(
       'nodes',
-      holderOf: (Node model) => model.nodes,
+      holderOf: (model) => model.nodes,
       entryName: 'node',
       kind: $NodeOdb.odbType,
     ),
     OdbModelMapField<Node, String, Node>(
       'named',
-      holderOf: (Node model) => model.named,
+      holderOf: (model) => model.named,
       keyCodec: const OdbStringCodec(),
       kind: $NodeOdb.odbType,
     ),
@@ -373,9 +367,7 @@ extension $NodeOfMapEntry<K> on MapOdbEntry<K, Node> {
 final class $NodeFields<R extends Object> {
   const $NodeFields(this._path);
   final OdbPath<R, Node> _path;
-  OdbStringColumn<R> get name => OdbStringColumn<R>(
-    _path.field('name', holderOf: (Node model) => model.name),
-  );
+  OdbStringColumn<R> get name => OdbStringColumn<R>(_path.field('name', holderOf: (model) => model.name));
 }
 
 extension $NodeQueries on FilesOdb<Node> {
@@ -394,127 +386,127 @@ final OdbModelType<Extremes> _$ExtremesType = OdbModelType(
   fields: () => [
     OdbValueField<Extremes, String>(
       'text',
-      holderOf: (Extremes model) => model.text,
+      holderOf: (model) => model.text,
       codec: const OdbStringCodec(),
       isRequired: false,
     ),
     OdbValueField<Extremes, String>(
       'label',
-      holderOf: (Extremes model) => model.label,
+      holderOf: (model) => model.label,
       codec: const OdbStringCodec(),
       isAttribute: true,
       isRequired: false,
     ),
     OdbValueField<Extremes, int>(
       'whole',
-      holderOf: (Extremes model) => model.whole,
+      holderOf: (model) => model.whole,
       codec: const OdbIntCodec(),
       isRequired: false,
     ),
     OdbValueField<Extremes, int>(
       'count',
-      holderOf: (Extremes model) => model.count,
+      holderOf: (model) => model.count,
       codec: const OdbIntCodec(),
       isAttribute: true,
       isRequired: false,
     ),
     OdbValueField<Extremes, double>(
       'real',
-      holderOf: (Extremes model) => model.real,
+      holderOf: (model) => model.real,
       codec: const OdbDoubleCodec(),
       isRequired: false,
     ),
     OdbValueField<Extremes, double>(
       'ratio',
-      holderOf: (Extremes model) => model.ratio,
+      holderOf: (model) => model.ratio,
       codec: const OdbDoubleCodec(),
       isAttribute: true,
       isRequired: false,
     ),
     OdbValueField<Extremes, num>(
       'number',
-      holderOf: (Extremes model) => model.number,
+      holderOf: (model) => model.number,
       codec: const OdbNumCodec(),
       isRequired: false,
     ),
     OdbValueField<Extremes, BigInt>(
       'big',
-      holderOf: (Extremes model) => model.big,
+      holderOf: (model) => model.big,
       codec: const OdbBigIntCodec(),
       isRequired: false,
     ),
     OdbValueField<Extremes, DateTime>(
       'moment',
-      holderOf: (Extremes model) => model.moment,
+      holderOf: (model) => model.moment,
       codec: const OdbDateTimeCodec(),
       isRequired: false,
     ),
     OdbValueField<Extremes, DateTime>(
       'since',
-      holderOf: (Extremes model) => model.since,
+      holderOf: (model) => model.since,
       codec: const OdbDateTimeCodec(),
       isAttribute: true,
       isRequired: false,
     ),
     OdbValueField<Extremes, Uri>(
       'link',
-      holderOf: (Extremes model) => model.link,
+      holderOf: (model) => model.link,
       codec: const OdbUriCodec(),
       isAttribute: true,
       isRequired: false,
     ),
     OdbValueField<Extremes, Phase>(
       'phase',
-      holderOf: (Extremes model) => model.phase,
+      holderOf: (model) => model.phase,
       codec: const OdbEnumCodec<Phase>(Phase.values),
       isAttribute: true,
       isRequired: false,
     ),
     OdbValueListField<Extremes, String>(
       'texts',
-      holderOf: (Extremes model) => model.texts,
+      holderOf: (model) => model.texts,
       entryName: 'text',
       codec: const OdbStringCodec(),
     ),
     OdbValueListField<Extremes, double>(
       'reals',
-      holderOf: (Extremes model) => model.reals,
+      holderOf: (model) => model.reals,
       entryName: 'real',
       codec: const OdbDoubleCodec(),
     ),
     OdbValueMapField<Extremes, String, String>(
       'byText',
-      holderOf: (Extremes model) => model.byText,
+      holderOf: (model) => model.byText,
       keyCodec: const OdbStringCodec(),
       codec: const OdbStringCodec(),
     ),
     OdbValueMapField<Extremes, double, String>(
       'byReal',
-      holderOf: (Extremes model) => model.byReal,
+      holderOf: (model) => model.byReal,
       keyCodec: const OdbDoubleCodec(),
       codec: const OdbStringCodec(),
     ),
     OdbValueMapField<Extremes, int, String>(
       'byWhole',
-      holderOf: (Extremes model) => model.byWhole,
+      holderOf: (model) => model.byWhole,
       keyCodec: const OdbIntCodec(),
       codec: const OdbStringCodec(),
     ),
     OdbValueMapField<Extremes, DateTime, String>(
       'byMoment',
-      holderOf: (Extremes model) => model.byMoment,
+      holderOf: (model) => model.byMoment,
       keyCodec: const OdbDateTimeCodec(),
       codec: const OdbStringCodec(),
     ),
     OdbValueMapField<Extremes, Phase, Phase>(
       'byPhase',
-      holderOf: (Extremes model) => model.byPhase,
+      holderOf: (model) => model.byPhase,
       keyCodec: const OdbEnumCodec<Phase>(Phase.values),
       codec: const OdbEnumCodec<Phase>(Phase.values),
     ),
     OdbValueField<Extremes, String>(
       'secret',
-      holderOf: (Extremes model) => model.secret,
+      holderOf: (model) => model.secret,
       codec: const OdbStringCodec(),
       isSealed: true,
       isRequired: false,
@@ -626,58 +618,50 @@ extension $ExtremesOfMapEntry<K> on MapOdbEntry<K, Extremes> {
 final class $ExtremesFields<R extends Object> {
   const $ExtremesFields(this._path);
   final OdbPath<R, Extremes> _path;
-  OdbStringColumn<R> get text => OdbStringColumn<R>(
-    _path.field('text', holderOf: (Extremes model) => model.text),
-  );
+  OdbStringColumn<R> get text => OdbStringColumn<R>(_path.field('text', holderOf: (model) => model.text));
   OdbStringColumn<R> get label => OdbStringColumn<R>(
-    _path.field('label', holderOf: (Extremes model) => model.label),
+    _path.field('label', holderOf: (model) => model.label),
   );
   OdbSortedColumn<R, int> get whole => OdbSortedColumn<R, int>(
-    _path.field('whole', holderOf: (Extremes model) => model.whole),
+    _path.field('whole', holderOf: (model) => model.whole),
     compare: Comparable.compare,
   );
   OdbSortedColumn<R, int> get count => OdbSortedColumn<R, int>(
-    _path.field('count', holderOf: (Extremes model) => model.count),
+    _path.field('count', holderOf: (model) => model.count),
     compare: Comparable.compare,
   );
   OdbSortedColumn<R, double> get real => OdbSortedColumn<R, double>(
-    _path.field('real', holderOf: (Extremes model) => model.real),
+    _path.field('real', holderOf: (model) => model.real),
     compare: Comparable.compare,
   );
   OdbSortedColumn<R, double> get ratio => OdbSortedColumn<R, double>(
-    _path.field('ratio', holderOf: (Extremes model) => model.ratio),
+    _path.field('ratio', holderOf: (model) => model.ratio),
     compare: Comparable.compare,
   );
   OdbSortedColumn<R, num> get number => OdbSortedColumn<R, num>(
-    _path.field('number', holderOf: (Extremes model) => model.number),
+    _path.field('number', holderOf: (model) => model.number),
     compare: Comparable.compare,
   );
   OdbSortedColumn<R, BigInt> get big => OdbSortedColumn<R, BigInt>(
-    _path.field('big', holderOf: (Extremes model) => model.big),
+    _path.field('big', holderOf: (model) => model.big),
     compare: Comparable.compare,
   );
   OdbSortedColumn<R, DateTime> get moment => OdbSortedColumn<R, DateTime>(
-    _path.field('moment', holderOf: (Extremes model) => model.moment),
+    _path.field('moment', holderOf: (model) => model.moment),
     compare: Comparable.compare,
   );
   OdbSortedColumn<R, DateTime> get since => OdbSortedColumn<R, DateTime>(
-    _path.field('since', holderOf: (Extremes model) => model.since),
+    _path.field('since', holderOf: (model) => model.since),
     compare: Comparable.compare,
   );
-  OdbColumn<R, Uri> get link => OdbColumn<R, Uri>(
-    _path.field('link', holderOf: (Extremes model) => model.link),
-  );
+  OdbColumn<R, Uri> get link => OdbColumn<R, Uri>(_path.field('link', holderOf: (model) => model.link));
   OdbEnumColumn<R, Phase> get phase => OdbEnumColumn<R, Phase>(
-    _path.field('phase', holderOf: (Extremes model) => model.phase),
+    _path.field('phase', holderOf: (model) => model.phase),
   );
-  OdbListColumn<R, String> get texts => OdbListColumn(
-    _path.list('texts', holderOf: (Extremes model) => model.texts),
-  );
-  OdbListColumn<R, double> get reals => OdbListColumn(
-    _path.list('reals', holderOf: (Extremes model) => model.reals),
-  );
+  OdbListColumn<R, String> get texts => OdbListColumn(_path.list('texts', holderOf: (model) => model.texts));
+  OdbListColumn<R, double> get reals => OdbListColumn(_path.list('reals', holderOf: (model) => model.reals));
   OdbStringColumn<R> get secret => OdbStringColumn<R>(
-    _path.field('secret', holderOf: (Extremes model) => model.secret),
+    _path.field('secret', holderOf: (model) => model.secret),
   );
 }
 

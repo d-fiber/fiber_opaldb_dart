@@ -38,7 +38,7 @@ final OdbModelType<Shelf> _$ShelfType = OdbModelType(
   fields: () => [
     OdbValueField<Shelf, String>(
       'title',
-      holderOf: (Shelf model) => model.title,
+      holderOf: (model) => model.title,
       codec: const OdbStringCodec(),
       isAttribute: true,
       isRequired: false,
@@ -46,7 +46,7 @@ final OdbModelType<Shelf> _$ShelfType = OdbModelType(
     ),
     OdbModelListField<Shelf, Volume>(
       'volumes',
-      holderOf: (Shelf model) => model.volumes,
+      holderOf: (model) => model.volumes,
       entryName: 'volume',
       kind: $VolumeOdb.odbType,
       xmlName: 'books',
@@ -54,14 +54,14 @@ final OdbModelType<Shelf> _$ShelfType = OdbModelType(
     ),
     OdbObjectField<Shelf, Note>(
       'note',
-      holderOf: (Shelf model) => model.note,
+      holderOf: (model) => model.note,
       kind: $NoteOdb.odbType,
       isSealed: true,
       isRequired: false,
     ),
     OdbObjectField<Shelf, Place>(
       'place',
-      holderOf: (Shelf model) => model.place,
+      holderOf: (model) => model.place,
       kind: $PlaceOdb.odbType,
     ),
   ],
@@ -123,12 +123,10 @@ final class $ShelfFields<R extends Object> {
   const $ShelfFields(this._path);
   final OdbPath<R, Shelf> _path;
   OdbStringColumn<R> get title => OdbStringColumn<R>(
-    _path.field('title', holderOf: (Shelf model) => model.title),
+    _path.field('title', holderOf: (model) => model.title),
   );
-  $NoteFields<R> get note => $NoteFields(_path.field('note', holderOf: (Shelf model) => model.note));
-  $PlaceFields<R> get place => $PlaceFields(
-    _path.field('place', holderOf: (Shelf model) => model.place),
-  );
+  $NoteFields<R> get note => $NoteFields(_path.field('note', holderOf: (model) => model.note));
+  $PlaceFields<R> get place => $PlaceFields(_path.field('place', holderOf: (model) => model.place));
 }
 
 extension $ShelfQueries on FilesOdb<Shelf> {
@@ -147,44 +145,44 @@ final OdbModelType<Volume> _$VolumeType = OdbModelType(
   fields: () => [
     OdbValueField<Volume, String>(
       'writer',
-      holderOf: (Volume model) => model.writer,
+      holderOf: (model) => model.writer,
       codec: const OdbStringCodec(),
       earlierNames: ['author'],
     ),
     OdbValueListField<Volume, String>(
       'status',
-      holderOf: (Volume model) => model.status,
+      holderOf: (model) => model.status,
       entryName: 'status',
       codec: const OdbStringCodec(),
     ),
     OdbValueField<Volume, Tint>(
       'tint',
-      holderOf: (Volume model) => model.tint,
+      holderOf: (model) => model.tint,
       codec: const OdbEnumCodec<Tint>(Tint.values, names: Tint.names),
       isAttribute: true,
       isRequired: false,
     ),
     OdbValueListField<Volume, Tint>(
       'tints',
-      holderOf: (Volume model) => model.tints,
+      holderOf: (model) => model.tints,
       entryName: 'tint',
       codec: const OdbEnumCodec<Tint>(Tint.values, names: Tint.names),
     ),
     OdbValueField<Volume, String>(
       'code',
-      holderOf: (Volume model) => model.code,
+      holderOf: (model) => model.code,
       codec: const OdbStringCodec(),
       isSealed: true,
       isRequired: false,
     ),
     OdbValueField<Volume, int>(
       'pages',
-      holderOf: (Volume model) => model.pages,
+      holderOf: (model) => model.pages,
       codec: const OdbIntCodec(),
     ),
     OdbValueField<Volume, int>(
       'rank',
-      holderOf: (Volume model) => model.rank,
+      holderOf: (model) => model.rank,
       codec: const OdbIntCodec(),
       isRequired: false,
     ),
@@ -257,26 +255,20 @@ final class $VolumeFields<R extends Object> {
   const $VolumeFields(this._path);
   final OdbPath<R, Volume> _path;
   OdbStringColumn<R> get writer => OdbStringColumn<R>(
-    _path.field('writer', holderOf: (Volume model) => model.writer),
+    _path.field('writer', holderOf: (model) => model.writer),
   );
-  OdbListColumn<R, String> get status => OdbListColumn(
-    _path.list('status', holderOf: (Volume model) => model.status),
-  );
+  OdbListColumn<R, String> get status => OdbListColumn(_path.list('status', holderOf: (model) => model.status));
   OdbEnumColumn<R, Tint> get tint => OdbEnumColumn<R, Tint>(
-    _path.field('tint', holderOf: (Volume model) => model.tint),
+    _path.field('tint', holderOf: (model) => model.tint),
   );
-  OdbListColumn<R, Tint> get tints => OdbListColumn(
-    _path.list('tints', holderOf: (Volume model) => model.tints),
-  );
-  OdbStringColumn<R> get code => OdbStringColumn<R>(
-    _path.field('code', holderOf: (Volume model) => model.code),
-  );
+  OdbListColumn<R, Tint> get tints => OdbListColumn(_path.list('tints', holderOf: (model) => model.tints));
+  OdbStringColumn<R> get code => OdbStringColumn<R>(_path.field('code', holderOf: (model) => model.code));
   OdbSortedColumn<R, int> get pages => OdbSortedColumn<R, int>(
-    _path.field('pages', holderOf: (Volume model) => model.pages),
+    _path.field('pages', holderOf: (model) => model.pages),
     compare: Comparable.compare,
   );
   OdbSortedColumn<R, int> get rank => OdbSortedColumn<R, int>(
-    _path.field('rank', holderOf: (Volume model) => model.rank),
+    _path.field('rank', holderOf: (model) => model.rank),
     compare: Comparable.compare,
   );
 }
@@ -297,13 +289,13 @@ final OdbModelType<Note> _$NoteType = OdbModelType(
   fields: () => [
     OdbValueField<Note, String>(
       'writer',
-      holderOf: (Note model) => model.writer,
+      holderOf: (model) => model.writer,
       codec: const OdbStringCodec(),
       earlierNames: ['author'],
     ),
     OdbValueField<Note, Tint>(
       'tint',
-      holderOf: (Note model) => model.tint,
+      holderOf: (model) => model.tint,
       codec: const OdbEnumCodec<Tint>(Tint.values, names: Tint.names),
       isRequired: false,
     ),
@@ -355,10 +347,10 @@ final class $NoteFields<R extends Object> {
   const $NoteFields(this._path);
   final OdbPath<R, Note> _path;
   OdbStringColumn<R> get writer => OdbStringColumn<R>(
-    _path.field('writer', holderOf: (Note model) => model.writer),
+    _path.field('writer', holderOf: (model) => model.writer),
   );
   OdbEnumColumn<R, Tint> get tint => OdbEnumColumn<R, Tint>(
-    _path.field('tint', holderOf: (Note model) => model.tint),
+    _path.field('tint', holderOf: (model) => model.tint),
   );
 }
 
@@ -378,7 +370,7 @@ final OdbModelType<Place> _$PlaceType = OdbModelType(
   fields: () => [
     OdbValueField<Place, String>(
       'room',
-      holderOf: (Place model) => model.room,
+      holderOf: (model) => model.room,
       codec: const OdbStringCodec(),
     ),
   ],
@@ -425,9 +417,7 @@ extension $PlaceOfMapEntry<K> on MapOdbEntry<K, Place> {
 final class $PlaceFields<R extends Object> {
   const $PlaceFields(this._path);
   final OdbPath<R, Place> _path;
-  OdbStringColumn<R> get room => OdbStringColumn<R>(
-    _path.field('room', holderOf: (Place model) => model.room),
-  );
+  OdbStringColumn<R> get room => OdbStringColumn<R>(_path.field('room', holderOf: (model) => model.room));
 }
 
 extension $PlaceQueries on FilesOdb<Place> {
