@@ -41,38 +41,32 @@ final OdbModelType<Desk> _$DeskType = OdbModelType(
   fields: () => [
     OdbObjectField<Desk, Code>(
       'code',
-      holderOf: (Desk model) => model.code,
-      kind: OdbHandModel<Code>(
-        Code.fromXml,
-        toXml: (Code model) => model.toXml(),
-      ),
+      holderOf: (model) => model.code,
+      kind: OdbHandModel<Code>(Code.fromXml, toXml: (model) => model.toXml()),
       isRequired: false,
     ),
     OdbModelListField<Desk, Code>(
       'codes',
-      holderOf: (Desk model) => model.codes,
+      holderOf: (model) => model.codes,
       entryName: 'code',
-      kind: OdbHandModel<Code>(
-        Code.fromXml,
-        toXml: (Code model) => model.toXml(),
-      ),
+      kind: OdbHandModel<Code>(Code.fromXml, toXml: (model) => model.toXml()),
     ),
     OdbObjectField<Desk, Drawer>(
       'drawer',
-      holderOf: (Desk model) => model.drawer,
+      holderOf: (model) => model.drawer,
       kind: $DrawerOdb.odbType,
       isSealed: true,
       isRequired: false,
     ),
     OdbModelMapField<Desk, String, Item>(
       'corners',
-      holderOf: (Desk model) => model.corners,
+      holderOf: (model) => model.corners,
       keyCodec: const OdbStringCodec(),
       kind: $ItemOdb.odbType,
     ),
     OdbValueMapField<Desk, String, int>(
       'legs',
-      holderOf: (Desk model) => model.legs,
+      holderOf: (model) => model.legs,
       keyCodec: const OdbStringCodec(),
       codec: const OdbIntCodec(),
     ),
@@ -139,9 +133,7 @@ extension $DeskOfMapEntry<K> on MapOdbEntry<K, Desk> {
 final class $DeskFields<R extends Object> {
   const $DeskFields(this._path);
   final OdbPath<R, Desk> _path;
-  $DrawerFields<R> get drawer => $DrawerFields(
-    _path.field('drawer', holderOf: (Desk model) => model.drawer),
-  );
+  $DrawerFields<R> get drawer => $DrawerFields(_path.field('drawer', holderOf: (model) => model.drawer));
 }
 
 extension $DeskQueries on FilesOdb<Desk> {
@@ -160,31 +152,31 @@ final OdbModelType<Drawer> _$DrawerType = OdbModelType(
   fields: () => [
     OdbValueField<Drawer, String>(
       'label',
-      holderOf: (Drawer model) => model.label,
+      holderOf: (model) => model.label,
       codec: const OdbStringCodec(),
       isAttribute: true,
     ),
     OdbModelListField<Drawer, Item>(
       'items',
-      holderOf: (Drawer model) => model.items,
+      holderOf: (model) => model.items,
       entryName: 'item',
       kind: $ItemOdb.odbType,
     ),
     OdbValueListField<Drawer, String>(
       'tags',
-      holderOf: (Drawer model) => model.tags,
+      holderOf: (model) => model.tags,
       entryName: 'tag',
       codec: const OdbStringCodec(),
     ),
     OdbValueMapField<Drawer, String, int>(
       'counts',
-      holderOf: (Drawer model) => model.counts,
+      holderOf: (model) => model.counts,
       keyCodec: const OdbStringCodec(),
       codec: const OdbIntCodec(),
     ),
     OdbModelMapField<Drawer, String, Item>(
       'boxes',
-      holderOf: (Drawer model) => model.boxes,
+      holderOf: (model) => model.boxes,
       keyCodec: const OdbStringCodec(),
       kind: $ItemOdb.odbType,
     ),
@@ -250,9 +242,9 @@ final class $DrawerFields<R extends Object> {
   const $DrawerFields(this._path);
   final OdbPath<R, Drawer> _path;
   OdbStringColumn<R> get label => OdbStringColumn<R>(
-    _path.field('label', holderOf: (Drawer model) => model.label),
+    _path.field('label', holderOf: (model) => model.label),
   );
-  OdbListColumn<R, String> get tags => OdbListColumn(_path.list('tags', holderOf: (Drawer model) => model.tags));
+  OdbListColumn<R, String> get tags => OdbListColumn(_path.list('tags', holderOf: (model) => model.tags));
 }
 
 extension $DrawerQueries on FilesOdb<Drawer> {
@@ -271,7 +263,7 @@ final OdbModelType<Item> _$ItemType = OdbModelType(
   fields: () => [
     OdbValueField<Item, String>(
       'name',
-      holderOf: (Item model) => model.name,
+      holderOf: (model) => model.name,
       codec: const OdbStringCodec(),
       isAttribute: true,
     ),
@@ -319,9 +311,7 @@ extension $ItemOfMapEntry<K> on MapOdbEntry<K, Item> {
 final class $ItemFields<R extends Object> {
   const $ItemFields(this._path);
   final OdbPath<R, Item> _path;
-  OdbStringColumn<R> get name => OdbStringColumn<R>(
-    _path.field('name', holderOf: (Item model) => model.name),
-  );
+  OdbStringColumn<R> get name => OdbStringColumn<R>(_path.field('name', holderOf: (model) => model.name));
 }
 
 extension $ItemQueries on FilesOdb<Item> {

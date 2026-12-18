@@ -38,46 +38,46 @@ final OdbModelType<Novel> _$NovelType = OdbModelType(
   fields: () => [
     OdbValueField<Novel, String>(
       'title',
-      holderOf: (Novel model) => model.title,
+      holderOf: (model) => model.title,
       codec: const OdbStringCodec(),
     ),
     OdbValueField<Novel, int>(
       'year',
-      holderOf: (Novel model) => model.year,
+      holderOf: (model) => model.year,
       codec: const OdbIntCodec(),
     ),
     OdbValueField<Novel, double>(
       'rating',
-      holderOf: (Novel model) => model.rating,
+      holderOf: (model) => model.rating,
       codec: const OdbDoubleCodec(),
       isRequired: false,
     ),
     OdbValueField<Novel, bool>(
       'isLent',
-      holderOf: (Novel model) => model.isLent,
+      holderOf: (model) => model.isLent,
       codec: const OdbBoolCodec(),
       isAttribute: true,
       isRequired: false,
     ),
     OdbValueField<Novel, Genre>(
       'genre',
-      holderOf: (Novel model) => model.genre,
+      holderOf: (model) => model.genre,
       codec: const OdbEnumCodec<Genre>(Genre.values),
     ),
     OdbValueListField<Novel, String>(
       'tags',
-      holderOf: (Novel model) => model.tags,
+      holderOf: (model) => model.tags,
       entryName: 'tag',
       codec: const OdbStringCodec(),
     ),
     OdbObjectField<Novel, Writer>(
       'author',
-      holderOf: (Novel model) => model.author,
+      holderOf: (model) => model.author,
       kind: $WriterOdb.odbType,
     ),
     OdbValueField<Novel, String>(
       'note',
-      holderOf: (Novel model) => model.note,
+      holderOf: (model) => model.note,
       codec: const OdbStringCodec(),
       isSealed: true,
       isRequired: false,
@@ -153,29 +153,25 @@ final class $NovelFields<R extends Object> {
   const $NovelFields(this._path);
   final OdbPath<R, Novel> _path;
   OdbStringColumn<R> get title => OdbStringColumn<R>(
-    _path.field('title', holderOf: (Novel model) => model.title),
+    _path.field('title', holderOf: (model) => model.title),
   );
   OdbSortedColumn<R, int> get year => OdbSortedColumn<R, int>(
-    _path.field('year', holderOf: (Novel model) => model.year),
+    _path.field('year', holderOf: (model) => model.year),
     compare: Comparable.compare,
   );
   OdbSortedColumn<R, double> get rating => OdbSortedColumn<R, double>(
-    _path.field('rating', holderOf: (Novel model) => model.rating),
+    _path.field('rating', holderOf: (model) => model.rating),
     compare: Comparable.compare,
   );
   OdbBoolColumn<R> get isLent => OdbBoolColumn<R>(
-    _path.field('isLent', holderOf: (Novel model) => model.isLent),
+    _path.field('isLent', holderOf: (model) => model.isLent),
   );
   OdbEnumColumn<R, Genre> get genre => OdbEnumColumn<R, Genre>(
-    _path.field('genre', holderOf: (Novel model) => model.genre),
+    _path.field('genre', holderOf: (model) => model.genre),
   );
-  OdbListColumn<R, String> get tags => OdbListColumn(_path.list('tags', holderOf: (Novel model) => model.tags));
-  $WriterFields<R> get author => $WriterFields(
-    _path.field('author', holderOf: (Novel model) => model.author),
-  );
-  OdbStringColumn<R> get note => OdbStringColumn<R>(
-    _path.field('note', holderOf: (Novel model) => model.note),
-  );
+  OdbListColumn<R, String> get tags => OdbListColumn(_path.list('tags', holderOf: (model) => model.tags));
+  $WriterFields<R> get author => $WriterFields(_path.field('author', holderOf: (model) => model.author));
+  OdbStringColumn<R> get note => OdbStringColumn<R>(_path.field('note', holderOf: (model) => model.note));
 }
 
 extension $NovelQueries on FilesOdb<Novel> {
@@ -194,12 +190,12 @@ final OdbModelType<Writer> _$WriterType = OdbModelType(
   fields: () => [
     OdbValueField<Writer, String>(
       'name',
-      holderOf: (Writer model) => model.name,
+      holderOf: (model) => model.name,
       codec: const OdbStringCodec(),
     ),
     OdbValueField<Writer, DateTime>(
       'born',
-      holderOf: (Writer model) => model.born,
+      holderOf: (model) => model.born,
       codec: const OdbDateTimeCodec(),
       isRequired: false,
     ),
@@ -250,11 +246,9 @@ extension $WriterOfMapEntry<K> on MapOdbEntry<K, Writer> {
 final class $WriterFields<R extends Object> {
   const $WriterFields(this._path);
   final OdbPath<R, Writer> _path;
-  OdbStringColumn<R> get name => OdbStringColumn<R>(
-    _path.field('name', holderOf: (Writer model) => model.name),
-  );
+  OdbStringColumn<R> get name => OdbStringColumn<R>(_path.field('name', holderOf: (model) => model.name));
   OdbSortedColumn<R, DateTime> get born => OdbSortedColumn<R, DateTime>(
-    _path.field('born', holderOf: (Writer model) => model.born),
+    _path.field('born', holderOf: (model) => model.born),
     compare: Comparable.compare,
   );
 }

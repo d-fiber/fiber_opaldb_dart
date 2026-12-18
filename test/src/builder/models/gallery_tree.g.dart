@@ -38,20 +38,20 @@ final OdbModelType<Gallery> _$GalleryType = OdbModelType(
   fields: () => [
     OdbValueField<Gallery, String>(
       'title',
-      holderOf: (Gallery model) => model.title,
+      holderOf: (model) => model.title,
       codec: const OdbStringCodec(),
       isAttribute: true,
       isRequired: false,
     ),
     OdbValueField<Gallery, OdbAsset>(
       'cover',
-      holderOf: (Gallery model) => model.cover,
+      holderOf: (model) => model.cover,
       codec: const OdbAssetCodec(),
       isRequired: false,
     ),
     OdbValueListField<Gallery, OdbAsset>(
       'scans',
-      holderOf: (Gallery model) => model.scans,
+      holderOf: (model) => model.scans,
       entryName: 'scan',
       codec: const OdbAssetCodec(),
     ),
@@ -105,7 +105,7 @@ final class $GalleryFields<R extends Object> {
   const $GalleryFields(this._path);
   final OdbPath<R, Gallery> _path;
   OdbStringColumn<R> get title => OdbStringColumn<R>(
-    _path.field('title', holderOf: (Gallery model) => model.title),
+    _path.field('title', holderOf: (model) => model.title),
   );
 }
 

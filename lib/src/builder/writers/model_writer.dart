@@ -44,9 +44,9 @@ import '../specs/model_spec.dart';
 ///
 /// ```dart
 /// final _$BookType = OdbModelType<Book>('Book', create: Book.new, fields: () => [
-///   OdbObjectField<Book, Title>('title', holderOf: (Book model) => model.title,
+///   OdbObjectField<Book, Title>('title', holderOf: (model) => model.title,
 ///       kind: $TitleOdb.odbType),
-///   OdbValueField<Book, String>('author', holderOf: (Book model) => model.author,
+///   OdbValueField<Book, String>('author', holderOf: (model) => model.author,
 ///       codec: const OdbStringCodec()),
 /// ]);
 /// ```
@@ -94,7 +94,7 @@ String writeModel(ModelSpec model) {
 /// The descriptor of [field] of the class [owner], a case of `OdbField`.
 String _descriptor(FieldSpec field, {required String owner}) {
   final name = field.name;
-  final holder = '($owner model) => model.$name';
+  final holder = '(model) => model.$name';
   final type = field.typeName;
   final requiredArgument = field.holder == Holder.value ? '' : ', isRequired: false';
   final names = [
@@ -147,5 +147,5 @@ String _flags(Map<String, bool> flags) => [
 String _kind(ModelRef model) {
   final name = model.className;
   if (!model.hasOwnMethods) return '\$${name}Odb.odbType';
-  return 'OdbHandModel<$name>($name.fromXml, toXml: ($name model) => model.toXml())';
+  return 'OdbHandModel<$name>($name.fromXml, toXml: (model) => model.toXml())';
 }

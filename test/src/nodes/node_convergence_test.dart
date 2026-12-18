@@ -771,9 +771,8 @@ void main() {
           for (final title in titles())
             if (title.length == 2) title,
         ];
-        final forward = place == 'start'
-            ? (String name) => ['${name}3', '${name}2', '${name}1']
-            : (String name) => ['${name}1', '${name}2', '${name}3'];
+        List<String> forward(String name) =>
+            place == 'start' ? ['${name}3', '${name}2', '${name}1'] : ['${name}1', '${name}2', '${name}3'];
         expect(
           added,
           anyOf(

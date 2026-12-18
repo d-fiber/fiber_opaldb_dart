@@ -1,3 +1,7 @@
+## 1.1.2
+
+* Generates closures whose parameters are inferred, `holderOf: (model) => model.title`, so that the generated code analyzes without a warning under `avoid_types_on_closure_parameters`.
+
 ## 1.1.1
 
 * Accepts `xml` from 7.0.1 (`>=7.0.1 <8.0.0`) and not only 7.2: `vector_graphics_compiler`, which Flutter apps get through `flutter_svg`, holds `xml` at 7.0.1 or lower, so an app with both packages could not resolve 1.1.0.

@@ -136,17 +136,19 @@ abstract final class JournalWatch {
   /// or `null` when it could not start.
   static Future<SendPort?> _start() async {
     final ready = Completer<SendPort?>();
+    void received(Object? message) {
+      if (message is SendPort) {
+        ready.complete(message);
+      } else if (message is String) {
+        for (final moved in [...?_followers[message]]) {
+          moved();
+        }
+      }
+    }
+
     final events = RawReceivePort()
       ..keepIsolateAlive = false
-      ..handler = (Object? message) {
-        if (message is SendPort) {
-          ready.complete(message);
-        } else if (message is String) {
-          for (final moved in [...?_followers[message]]) {
-            moved();
-          }
-        }
-      };
+      ..handler = received;
     try {
       await Isolate.spawn(
         _watchJournals,
@@ -183,7 +185,7 @@ void _watchJournals(SendPort events) {
   }
 
   final watches = <String, _FolderWatch>{};
-  commands.handler = (Object? command) {
+  void received(Object? command) {
     if (command is _Folder) {
       watches.remove(command.path)?.stop();
       watches[command.path] = _FolderWatch(
@@ -196,7 +198,9 @@ void _watchJournals(SendPort events) {
     } else if (command is _Unwatch) {
       watches.remove(command.path)?.stop();
     }
-  };
+  }
+
+  commands.handler = received;
   events.send(commands.sendPort);
 }
 

@@ -692,8 +692,8 @@ abstract interface class Probe {
       expect(result.errors, isEmpty);
       final part = result.part.replaceAll(RegExp(r'\s+'), ' ');
       expect(part, contains("xmlName: 'class'"));
-      expect(part, contains("holderOf: (Holder model) => model.status, entryName: 'status',"));
-      expect(part, contains("holderOf: (Holder model) => model.books, entryName: 'book',"));
+      expect(part, contains("holderOf: (model) => model.status, entryName: 'status',"));
+      expect(part, contains("holderOf: (model) => model.books, entryName: 'book',"));
       expect(part, contains("rootName: 'book', storedName: 'tome'"));
       expect(part, contains("earlierNames: ['author']"));
       expect(part, contains('names: Shade.names'));
@@ -757,7 +757,7 @@ abstract interface class Probe {
 }
 ''');
       expect(errors, isEmpty);
-      expect(part, holds("'pin', holderOf: (Holder model) => model.pin"));
+      expect(part, holds("'pin', holderOf: (model) => model.pin"));
       expect(part, holds('isAttribute: true, isSealed: true'));
     });
   });
@@ -928,7 +928,7 @@ abstract interface class Probe {
         part,
         holds(
           "OdbModelMapField<Holder, String, Secret>('secrets', "
-          'holderOf: (Holder model) => model.secrets, keyCodec: const OdbStringCodec(), '
+          'holderOf: (model) => model.secrets, keyCodec: const OdbStringCodec(), '
           r'kind: $SecretOdb.odbType)',
         ),
       );
@@ -936,7 +936,7 @@ abstract interface class Probe {
       expect(
         part,
         holds(
-          "OdbValueField<Secret, String>('pin', holderOf: (Secret model) => model.pin, "
+          "OdbValueField<Secret, String>('pin', holderOf: (model) => model.pin, "
           'codec: const OdbStringCodec(), isSealed: true)',
         ),
       );
@@ -1659,7 +1659,7 @@ class Holder {
       expect(
         result.part,
         holds(
-          "OdbValueListField<Holder, String>('s', holderOf: (Holder model) => model.s, "
+          "OdbValueListField<Holder, String>('s', holderOf: (model) => model.s, "
           "entryName: 's', codec: const OdbStringCodec())",
         ),
       );
