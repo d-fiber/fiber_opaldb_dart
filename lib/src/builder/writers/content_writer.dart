@@ -174,9 +174,6 @@ void _writeWriteTo(StringBuffer source, {required TreeSpec tree}) {
 /// [tree], which hands `onEdited` to each of its parts and to each content
 /// it holds, so that a change of any of them asks the tree to save.
 void _writeLive(StringBuffer source, {required TreeSpec tree}) {
-  if (tree.parts.length == 1) {
-    source.writeln('// ignore: use_setters_to_change_properties');
-  }
   source.writeln('void _live(void Function() onEdited) {');
   for (final part in tree.parts) {
     final field = part.name;

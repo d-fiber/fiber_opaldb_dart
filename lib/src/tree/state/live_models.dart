@@ -69,7 +69,7 @@ final class LiveModels {
     }
   }
 
-  /// Lets go of every model, which a file does once its tree is closed.
+  /// Lets go of every model, which a file does once its tree is disposed.
   void clear() {
     _models.clear();
     _kept = 0;

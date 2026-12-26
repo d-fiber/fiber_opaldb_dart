@@ -207,10 +207,10 @@ bool isInRing(String file, {required String privateKey}) {
 /// Opens the library of [player] again with the first key of [keys], the
 /// latest first, the tree takes.
 Future<void> openKeyed(Player player, {required List<String> keys}) async {
-  await player.library.close();
+  await player.library.dispose();
   for (final key in keys.reversed) {
     final library = Library();
-    addTearDown(library.close);
+    addTearDown(library.dispose);
     if (!File(player.file).existsSync()) File(player.file).createSync(recursive: true);
     if (await library.initialize(path: player.file, writer: player.writer, privateKey: key, storage: librarySection)) {
       player
@@ -218,7 +218,7 @@ Future<void> openKeyed(Player player, {required List<String> keys}) async {
         ..key = key;
       return;
     }
-    await library.close();
+    await library.dispose();
   }
   fail('no key opens ${player.file}');
 }
@@ -232,7 +232,7 @@ Future<void> flush(Player player) async {
 Future<Museum> openMuseum(String file, {required OdbWriter writer}) async {
   if (!File(file).existsSync()) File(file).createSync(recursive: true);
   final museum = Museum();
-  addTearDown(museum.close);
+  addTearDown(museum.dispose);
   await museum.initialize(path: file, writer: writer, storage: museumSection);
   return museum;
 }
@@ -240,7 +240,7 @@ Future<Museum> openMuseum(String file, {required OdbWriter writer}) async {
 Future<Library> openLibrary(String file, {required OdbWriter writer}) async {
   if (!File(file).existsSync()) File(file).createSync(recursive: true);
   final library = Library();
-  addTearDown(library.close);
+  addTearDown(library.dispose);
   expect(await library.initialize(path: file, writer: writer, storage: librarySection), isTrue);
   return library;
 }
@@ -248,7 +248,7 @@ Future<Library> openLibrary(String file, {required OdbWriter writer}) async {
 Future<Catalog> openCatalog(String file, {required OdbWriter writer}) async {
   if (!File(file).existsSync()) File(file).createSync(recursive: true);
   final catalog = Catalog();
-  addTearDown(catalog.close);
+  addTearDown(catalog.dispose);
   expect(await catalog.initialize(path: file, writer: writer, storage: catalogSection), isTrue);
   return catalog;
 }
@@ -461,7 +461,7 @@ void main() {
           final file = p.join(folder, fileName);
           final other = await openLibrary(file, writer: player.writer);
           await addBook(other, title: title);
-          await other.close();
+          await other.dispose();
           GitClone(folder).commitAll('worktree');
           clone.git(['worktree', 'remove', '--force', folder]);
           await resolving(clone, arguments: ['merge', '--quiet', '--no-edit', 'w$step']);
@@ -498,7 +498,7 @@ void main() {
         } else if (roll < 97) {
           log.add('$index reopen');
           await openKeyed(player, keys: keys);
-          await player.catalog.close();
+          await player.catalog.dispose();
           player.catalog = await openCatalog(player.file, writer: player.writer);
         } else if (roll < 100) {
           log.add('$index clean $title');
@@ -517,17 +517,17 @@ void main() {
         }
         final freshMuseum = await openMuseum(player.file, writer: player.writer);
         expect(coverOf(player.museum), coverOf(freshMuseum), reason: 'step $step of seed $seed: ${log.join(', ')}');
-        await freshMuseum.close();
+        await freshMuseum.dispose();
         final fresh = await openLibrary(player.file, writer: player.writer);
         expect(stateOf(player.library), stateOf(fresh), reason: 'step $step of seed $seed: ${log.join(', ')}');
-        await fresh.close();
+        await fresh.dispose();
         final freshCatalog = await openCatalog(player.file, writer: player.writer);
         expect(
           novelsOf(player.catalog),
           novelsOf(freshCatalog),
           reason: 'step $step of seed $seed: ${log.join(', ')}',
         );
-        await freshCatalog.close();
+        await freshCatalog.dispose();
         expect(File(player.file).readAsStringSync(), isNot(contains('\r')), reason: log.join(', '));
       }
       for (final player in players) {
@@ -571,9 +571,9 @@ void main() {
       }
       for (final key in keys) {
         final library = Library();
-        addTearDown(library.close);
+        addTearDown(library.dispose);
         await library.initialize(path: late.file, writer: late.writer, privateKey: key, storage: librarySection);
-        await library.close();
+        await library.dispose();
       }
       late.library = reader;
       await openKeyed(late, keys: keys);

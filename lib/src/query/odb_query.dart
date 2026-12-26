@@ -178,11 +178,11 @@ final class OdbQuery<M extends Object, F> {
   /// them, move.
   ///
   /// The tree compares what the query finds every 250 ms while one listens,
-  /// from its indexes; the stream ends when the tree closes.
-  Stream<Map<String, M>> get stream => _watch.stream;
+  /// from its indexes; the stream ends when the tree is disposed.
+  Stream<Map<String, M>> get stream => _liveValue.stream;
 
-  /// The watch behind [stream], made at its first listener.
-  late final _watch = _index.watchOf(
+  /// The live value behind [stream], made at its first listener.
+  late final _liveValue = _index.liveOf(
     () => _index.evaluate((keys) => _index.stampOf(_found(keys)), paths: _paths),
     getSync,
   );

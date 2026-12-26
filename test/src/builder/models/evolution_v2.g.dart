@@ -28,6 +28,7 @@
 // in legal action.
 
 // GENERATED CODE - DO NOT MODIFY BY HAND
+// ignore_for_file: type=lint
 import 'package:fiber_opaldb_dart/fiber_opaldb_dart.dart';
 
 import 'evolution_v2.dart';
@@ -455,7 +456,7 @@ final class $EvolutionV2 implements EvolutionV2 {
     yield shelf;
   }
 
-  late final _watch = _root.watchOf<EvolutionV2Content>(
+  late final _live = _root.liveOf<EvolutionV2Content>(
     () => _root.stampOf(_place),
     build: _read,
   );
@@ -474,16 +475,16 @@ final class $EvolutionV2 implements EvolutionV2 {
 extension $EvolutionV2Tree on EvolutionV2 {
   EvolutionV2Content getSync() => (this as $EvolutionV2)._read();
   Future<EvolutionV2Content> get() async => getSync();
-  EvolutionV2Content get value => (this as $EvolutionV2)._watch.value;
-  Stream<EvolutionV2Content> get stream => (this as $EvolutionV2)._watch.stream;
+  EvolutionV2Content get value => (this as $EvolutionV2)._live.value;
+  Stream<EvolutionV2Content> get stream => (this as $EvolutionV2)._live.stream;
   OdbExists get isExists => (this as $EvolutionV2)._exists;
   OdbFlag get isInitialized => (this as $EvolutionV2)._slot.isInitialized;
   Stream<OdbSaveState> get saveState => (this as $EvolutionV2)._root.autosave.states;
   Future<void> flush() => (this as $EvolutionV2)._root.autosave.flush();
   Future<R> transaction<R>(Future<R> Function(EvolutionV2 tx) body) =>
       (this as $EvolutionV2)._root.transaction(() => body(this));
-  Future<void> close() => (this as $EvolutionV2)._slot.close();
-  bool get isClosed => (this as $EvolutionV2)._slot.isClosed;
+  Future<void> dispose() => (this as $EvolutionV2)._slot.dispose();
+  bool get isDisposed => (this as $EvolutionV2)._slot.isDisposed;
   Future<bool> initialize({
     required String path,
     String? privateKey,
@@ -559,7 +560,6 @@ final class EvolutionV2Content {
     write.file(tree.shelf, model: shelf.value);
   }
 
-  // ignore: use_setters_to_change_properties
   void _live(void Function() onEdited) {
     shelf.onEdited = onEdited;
   }

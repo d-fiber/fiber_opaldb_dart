@@ -285,7 +285,7 @@ void main() {
 
     Future<Edges> open() async {
       final edges = Edges();
-      addTearDown(edges.close);
+      addTearDown(edges.dispose);
       expect(
         await edges.initialize(path: folder.path, privateKey: key),
         isTrue,

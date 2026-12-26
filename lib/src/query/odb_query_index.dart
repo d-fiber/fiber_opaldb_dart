@@ -29,7 +29,7 @@
 
 import 'package:meta/meta.dart';
 
-import '../disk/file_watch.dart';
+import '../disk/live_files.dart';
 import '../journal/store/node_store.dart';
 import 'odb_condition.dart';
 import 'odb_path.dart';
@@ -60,24 +60,24 @@ final class OdbQueryIndex<M extends Object> implements OdbRows<M> {
   /// document of each at the path `docPathOf` gives, and its model read by
   /// `read`, `null` for a missing file.
   ///
-  /// [live] gives the live model of a key a query hands out, and [watchOf]
-  /// the watch of the tree behind the stream of a query, which the tree
-  /// ends when it closes.
+  /// [live] gives the live model of a key a query hands out, and [liveOf]
+  /// the live value of the tree behind the stream of a query, which the tree
+  /// ends when it is disposed.
   OdbQueryIndex({
     required this._store,
     required this._keys,
     required this._docPathOf,
     required this._read,
     required this.live,
-    required this.watchOf,
+    required this.liveOf,
   });
 
   /// The live model of the file of a key, `null` for a missing file.
   final M? Function(String key) live;
 
-  /// A watch of the tree, whose stamp tells when the value it builds
+  /// A live value of the tree, whose stamp tells when the value it builds
   /// changed.
-  final FileWatch<Map<String, M>> Function(FileStamp Function() stamp, Map<String, M> Function() build) watchOf;
+  final LiveFiles<Map<String, M>> Function(FileStamp Function() stamp, Map<String, M> Function() build) liveOf;
 
   /// The store of the tree.
   final NodeStore _store;

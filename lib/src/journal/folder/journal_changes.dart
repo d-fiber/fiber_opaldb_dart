@@ -33,7 +33,7 @@ import 'dart:isolate';
 
 import 'package:meta/meta.dart';
 
-import '../../disk/file_watch.dart';
+import '../../disk/live_files.dart';
 
 /// The watch of the folders of journals of this program, which tells each
 /// tree that follows one when another program wrote in it.
@@ -52,7 +52,7 @@ import '../../disk/file_watch.dart';
 /// system then never wait behind the work of the program, and the port
 /// that brings them back does not keep the program alive, so a program
 /// that ends while trees are watched ends. A folder the system cannot
-/// watch, or whose watch fails, is compared every [FileWatch.period]
+/// watch, or whose watch fails, is compared every [LiveFiles.period]
 /// instead; one that does not exist yet, or no longer does, is checked
 /// every two seconds until it does. A folder the system watches is
 /// compared all the same every two seconds, since the system drops events
@@ -61,9 +61,9 @@ import '../../disk/file_watch.dart';
 /// watch of the others.
 ///
 /// ```dart
-/// JournalWatch.follow('/home/ada/my.library/.nodes', moved: () => refreshAll());
+/// JournalChanges.follow('/home/ada/my.library/.nodes', moved: () => refreshAll());
 /// ```
-abstract final class JournalWatch {
+abstract final class JournalChanges {
   /// What each tree that follows a folder does once a journal of it
   /// changed, by the path of the folder.
   static final _followers = <String, List<void Function()>>{};
@@ -80,7 +80,7 @@ abstract final class JournalWatch {
 
   /// Whether the watch of a folder followed from now on drops every event
   /// of the system, `false`; a test sets it to `true` to see the comparison
-  /// of [_FolderWatch.backstop] catch what a dropped event missed.
+  /// of [_FolderChanges.backstop] catch what a dropped event missed.
   @visibleForTesting
   static bool dropsEvents = false;
 
@@ -98,15 +98,15 @@ abstract final class JournalWatch {
     }
     _followers[path] = [moved];
     unawaited(
-      _watch(_Folder(path, bySystem: bySystem, dropsEvents: dropsEvents)),
+      _follow(_Folder(path, bySystem: bySystem, dropsEvents: dropsEvents)),
     );
   }
 
   /// Stops [moved] from running at the changes of the folder at [path],
-  /// which a tree calls once it is closed, and stops the watch of the folder
+  /// which a tree calls once it is disposed, and stops the watch of the folder
   /// once nothing follows it any more: the system's watch, its comparisons
   /// and the timers of a folder that went, so that a program that opens and
-  /// closes trees holds the watch of none it closed.
+  /// disposes of trees holds the watch of none it disposed of.
   ///
   /// A [moved] that does not follow the folder changes nothing.
   static void unfollow(String path, {required void Function() moved}) {
@@ -114,7 +114,7 @@ abstract final class JournalWatch {
     if (followers == null || !followers.remove(moved)) return;
     if (followers.isNotEmpty) return;
     _followers.remove(path);
-    unawaited(_send(_Unwatch(path)));
+    unawaited(_send(_Unfollow(path)));
   }
 
   /// The number of folders followed now, which a test reads to see that a
@@ -123,7 +123,7 @@ abstract final class JournalWatch {
   static int get followed => _followers.length;
 
   /// Asks the watching isolate, started first, to watch [folder].
-  static Future<void> _watch(_Folder folder) => _send(folder);
+  static Future<void> _follow(_Folder folder) => _send(folder);
 
   /// Sends [command] to the watching isolate, started first, after every
   /// command sent before it.
@@ -151,7 +151,7 @@ abstract final class JournalWatch {
       ..handler = received;
     try {
       await Isolate.spawn(
-        _watchJournals,
+        _followJournals,
         events.sendPort,
         errorsAreFatal: false,
       );
@@ -169,11 +169,11 @@ abstract final class JournalWatch {
 ///
 /// It also sends the path of each folder once its watch started: the
 /// watch takes the stamp of the folder as it is then, so a write made
-/// between [JournalWatch.follow] and that moment, which starting the
+/// between [JournalChanges.follow] and that moment, which starting the
 /// isolate may stretch to seconds on a loaded machine, would show in no
 /// event and in no comparison; the follower reads its journals again and
 /// finds it.
-void _watchJournals(SendPort events) {
+void _followJournals(SendPort events) {
   final commands = RawReceivePort();
   final pending = <String>{};
   void moved(String path) {
@@ -184,19 +184,19 @@ void _watchJournals(SendPort events) {
     });
   }
 
-  final watches = <String, _FolderWatch>{};
+  final folders = <String, _FolderChanges>{};
   void received(Object? command) {
     if (command is _Folder) {
-      watches.remove(command.path)?.stop();
-      watches[command.path] = _FolderWatch(
+      folders.remove(command.path)?.stop();
+      folders[command.path] = _FolderChanges(
         command.path,
         moved: moved,
         bySystem: command.bySystem,
         dropsEvents: command.dropsEvents,
       )..start();
       moved(command.path);
-    } else if (command is _Unwatch) {
-      watches.remove(command.path)?.stop();
+    } else if (command is _Unfollow) {
+      folders.remove(command.path)?.stop();
     }
   }
 
@@ -217,18 +217,18 @@ final class _Folder {
   /// The path of the folder.
   final String path;
 
-  /// Whether the system watches it when it can ([JournalWatch.bySystem]).
+  /// Whether the system watches it when it can ([JournalChanges.bySystem]).
   final bool bySystem;
 
-  /// Whether its events are dropped ([JournalWatch.dropsEvents]).
+  /// Whether its events are dropped ([JournalChanges.dropsEvents]).
   final bool dropsEvents;
 }
 
 /// A folder the watching isolate stops watching, nothing following it any
 /// more.
-final class _Unwatch {
+final class _Unfollow {
   /// The command to stop watching the folder at [path].
-  const _Unwatch(this.path);
+  const _Unfollow(this.path);
 
   /// The path of the folder.
   final String path;
@@ -236,10 +236,10 @@ final class _Unwatch {
 
 /// The watch of one folder of journals, by the system when it can, by a
 /// comparison of the stamps of its files otherwise.
-final class _FolderWatch {
+final class _FolderChanges {
   /// The watch of the folder at [path], which calls [moved] with it, by
   /// the system only when [bySystem].
-  _FolderWatch(
+  _FolderChanges(
     this.path, {
     required this.moved,
     required this.bySystem,
@@ -288,11 +288,11 @@ final class _FolderWatch {
   }
 
   /// Watches the folder by the system when it exists and the system can,
-  /// compares it every [FileWatch.period] when the system cannot, and waits
+  /// compares it every [LiveFiles.period] when the system cannot, and waits
   /// for a folder that does not exist, or no longer does, to exist.
   void start() {
     if (_isStopped) return;
-    if (!_systemWatches) {
+    if (!_isBySystem) {
       _compare();
       return;
     }
@@ -353,7 +353,7 @@ final class _FolderWatch {
   }
 
   /// Stops the comparison of [backstop] once the watch of the system ended:
-  /// compares every [FileWatch.period] instead when it failed on a folder
+  /// compares every [LiveFiles.period] instead when it failed on a folder
   /// still there, and waits for a folder removed meanwhile to exist again.
   void _fallBack() {
     _events = null;
@@ -368,15 +368,15 @@ final class _FolderWatch {
   }
 
   /// Compares the stamp of the files of the folder every
-  /// [FileWatch.period], for a folder the system does not watch.
+  /// [LiveFiles.period], for a folder the system does not watch.
   void _compare() {
     if (_timer != null) return;
     _seen = _stampNow();
-    _timer = Timer.periodic(FileWatch.period, (_) => _checkStamp());
+    _timer = Timer.periodic(LiveFiles.period, (_) => _checkStamp());
   }
 
   /// Whether the system watches the folder.
-  bool get _systemWatches => bySystem && FileSystemEntity.isWatchSupported;
+  bool get _isBySystem => bySystem && FileSystemEntity.isWatchSupported;
 
   /// The stamp of the files of the folder now, [FileStamp.missing] for a
   /// folder that does not exist, one removed while it is listed included:

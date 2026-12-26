@@ -46,7 +46,7 @@ void main() {
   test('an export of a tree kept in one file needs a path', () async {
     // Arrange
     final library = Library();
-    addTearDown(library.close);
+    addTearDown(library.dispose);
     await library.initialize(path: p.join(folder.path, 'library.design'), storage: const OdbStorage.file());
     await library.create(
       bookstore: const BookstoreOf(name: 'Downtown'),
@@ -64,7 +64,7 @@ void main() {
   test('an export of a file the tree does not hold removes the file exported before', () async {
     // Arrange
     final library = Library();
-    addTearDown(library.close);
+    addTearDown(library.dispose);
     await library.initialize(path: p.join(folder.path, 'my.library'));
     await library.create(
       bookstore: const BookstoreOf(name: 'Downtown'),

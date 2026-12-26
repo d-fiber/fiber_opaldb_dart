@@ -66,7 +66,7 @@ void main() {
 
   Future<Catalog> open({String? at, OdbWriter? writer}) async {
     final catalog = Catalog();
-    addTearDown(catalog.close);
+    addTearDown(catalog.dispose);
     expect(await catalog.initialize(path: at ?? path, writer: writer), isTrue);
     return catalog;
   }
@@ -289,7 +289,7 @@ void main() {
         await tx.novels['drift'].save(novel('Drift', year: 2012));
         await tx.novels['dune'].update((novel) => novel!.year.set(1966));
       });
-      await catalog.close();
+      await catalog.dispose();
       final full = journal.readAsBytesSync();
       final cuts = [before + 1, before + 4, (before + full.length) ~/ 2, full.length - 1, full.length];
 

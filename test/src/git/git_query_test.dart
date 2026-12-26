@@ -64,7 +64,7 @@ void main() {
   Future<Catalog> open(GitClone clone, {required OdbWriter writer}) async {
     Directory(clone.tree).createSync(recursive: true);
     final catalog = Catalog();
-    addTearDown(catalog.close);
+    addTearDown(catalog.dispose);
     expect(await catalog.initialize(path: clone.tree, writer: writer), isTrue);
     return catalog;
   }

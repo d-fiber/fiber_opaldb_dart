@@ -28,6 +28,7 @@
 // in legal action.
 
 // GENERATED CODE - DO NOT MODIFY BY HAND
+// ignore_for_file: type=lint
 import 'package:fiber_opaldb_dart/fiber_opaldb_dart.dart';
 
 import 'gallery_tree.dart';
@@ -139,7 +140,7 @@ final class $Museum implements Museum {
     yield gallery;
   }
 
-  late final _watch = _root.watchOf<MuseumContent>(
+  late final _live = _root.liveOf<MuseumContent>(
     () => _root.stampOf(_place),
     build: _read,
   );
@@ -158,15 +159,15 @@ final class $Museum implements Museum {
 extension $MuseumTree on Museum {
   MuseumContent getSync() => (this as $Museum)._read();
   Future<MuseumContent> get() async => getSync();
-  MuseumContent get value => (this as $Museum)._watch.value;
-  Stream<MuseumContent> get stream => (this as $Museum)._watch.stream;
+  MuseumContent get value => (this as $Museum)._live.value;
+  Stream<MuseumContent> get stream => (this as $Museum)._live.stream;
   OdbExists get isExists => (this as $Museum)._exists;
   OdbFlag get isInitialized => (this as $Museum)._slot.isInitialized;
   Stream<OdbSaveState> get saveState => (this as $Museum)._root.autosave.states;
   Future<void> flush() => (this as $Museum)._root.autosave.flush();
   Future<R> transaction<R>(Future<R> Function(Museum tx) body) => (this as $Museum)._root.transaction(() => body(this));
-  Future<void> close() => (this as $Museum)._slot.close();
-  bool get isClosed => (this as $Museum)._slot.isClosed;
+  Future<void> dispose() => (this as $Museum)._slot.dispose();
+  bool get isDisposed => (this as $Museum)._slot.isDisposed;
   Future<bool> initialize({
     required String path,
     String? privateKey,
@@ -227,7 +228,6 @@ final class MuseumContent {
     write.file(tree.gallery, model: gallery.value);
   }
 
-  // ignore: use_setters_to_change_properties
   void _live(void Function() onEdited) {
     gallery.onEdited = onEdited;
   }

@@ -53,7 +53,7 @@ const twoBooks = BookstoreOf(
 
 Future<Library> opened(String path) async {
   final library = Library();
-  addTearDown(library.close);
+  addTearDown(library.dispose);
   expect(await library.initialize(path: path), isTrue);
   return library;
 }

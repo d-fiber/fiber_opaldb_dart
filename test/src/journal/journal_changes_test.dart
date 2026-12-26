@@ -29,7 +29,7 @@
 
 import 'dart:io';
 
-import 'package:fiber_opaldb_dart/src/journal/folder/journal_watch.dart';
+import 'package:fiber_opaldb_dart/src/journal/folder/journal_changes.dart';
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 
@@ -40,30 +40,30 @@ void main() {
   useTestEngine();
   late Directory folder;
 
-  setUp(() => folder = Directory.systemTemp.createTempSync('opaldb_watch'));
+  setUp(() => folder = Directory.systemTemp.createTempSync('opaldb_follow'));
   tearDown(() => removeFolder(folder));
 
   test(
-    'tells of a write made before the watch of its folder started',
+    'tells of a write made before the following of its folder started',
     () async {
       final nodes = Directory(p.join(folder.path, '.nodes'))..createSync();
       var moves = 0;
-      JournalWatch.follow(nodes.path, moved: () => moves++);
+      JournalChanges.follow(nodes.path, moved: () => moves++);
       File(p.join(nodes.path, 'other.1.log')).writeAsStringSync('a write');
       await eventually(() => moves > 0);
     },
   );
 
-  test('tells a follower that joins a watch of a write made before', () async {
+  test('tells a follower that joins the followers of a write made before', () async {
     final nodes = Directory(p.join(folder.path, '.nodes'))..createSync();
     var first = 0;
-    JournalWatch.follow(nodes.path, moved: () => first++);
+    JournalChanges.follow(nodes.path, moved: () => first++);
     await eventually(() => first > 0);
     final before = first;
     File(p.join(nodes.path, 'other.1.log')).writeAsStringSync('a write');
     await eventually(() => first > before);
     var second = 0;
-    JournalWatch.follow(nodes.path, moved: () => second++);
+    JournalChanges.follow(nodes.path, moved: () => second++);
     await eventually(() => second > 0);
   });
 }

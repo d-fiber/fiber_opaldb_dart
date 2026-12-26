@@ -79,14 +79,14 @@ final class OdbAutosave {
   /// Where the changes stand now.
   OdbSaveState get state => _state.value;
 
-  /// What a change of a live model throws once [close] ran, `null` before.
+  /// What a change of a live model throws once [dispose] ran, `null` before.
   Error Function()? _refusal;
 
   /// Hears that [model] changed, which [save] writes, and starts a run of
   /// saves unless one is going on.
   ///
-  /// Throws the error [close] was given once it ran: a change of a live
-  /// model of a closed tree would never be saved.
+  /// Throws the error [dispose] was given once it ran: a change of a live
+  /// model of a disposed tree would never be saved.
   ///
   /// A change made by the body of a transaction, in its zone, is saved into
   /// the transaction instead ([beginTransaction]): at the end of the turn
@@ -241,8 +241,8 @@ final class OdbAutosave {
 
   /// Saves what waits, as [flush] does, then ends the stream of [states]
   /// and refuses every later change with what [refusal] builds, which the
-  /// tree calls once it is closed.
-  Future<void> close(Error Function() refusal) async {
+  /// tree calls once it is disposed.
+  Future<void> dispose(Error Function() refusal) async {
     await flush();
     _refusal ??= refusal;
     unawaited(_state.close());

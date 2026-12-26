@@ -28,6 +28,7 @@
 // in legal action.
 
 // GENERATED CODE - DO NOT MODIFY BY HAND
+// ignore_for_file: type=lint
 import 'package:fiber_opaldb_dart/fiber_opaldb_dart.dart';
 
 import 'edges.dart';
@@ -738,7 +739,7 @@ final class $Edges implements Edges {
     }
   }
 
-  late final _watch = _root.watchOf<EdgesContent>(
+  late final _live = _root.liveOf<EdgesContent>(
     () => _root.stampOf(_place),
     build: _read,
   );
@@ -757,15 +758,15 @@ final class $Edges implements Edges {
 extension $EdgesTree on Edges {
   EdgesContent getSync() => (this as $Edges)._read();
   Future<EdgesContent> get() async => getSync();
-  EdgesContent get value => (this as $Edges)._watch.value;
-  Stream<EdgesContent> get stream => (this as $Edges)._watch.stream;
+  EdgesContent get value => (this as $Edges)._live.value;
+  Stream<EdgesContent> get stream => (this as $Edges)._live.stream;
   OdbExists get isExists => (this as $Edges)._exists;
   OdbFlag get isInitialized => (this as $Edges)._slot.isInitialized;
   Stream<OdbSaveState> get saveState => (this as $Edges)._root.autosave.states;
   Future<void> flush() => (this as $Edges)._root.autosave.flush();
   Future<R> transaction<R>(Future<R> Function(Edges tx) body) => (this as $Edges)._root.transaction(() => body(this));
-  Future<void> close() => (this as $Edges)._slot.close();
-  bool get isClosed => (this as $Edges)._slot.isClosed;
+  Future<void> dispose() => (this as $Edges)._slot.dispose();
+  bool get isDisposed => (this as $Edges)._slot.isDisposed;
   Future<bool> initialize({
     required String path,
     String? privateKey,

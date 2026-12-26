@@ -65,9 +65,14 @@ Builder opaldb(BuilderOptions options) => LibraryBuilder(
     },
   ),
   header: switch (options.config['header']) {
-    final String header => '$header\n\n// GENERATED CODE - DO NOT MODIFY BY HAND',
-    _ => null,
+    final String header => '$header\n\n$_generatedHeader',
+    _ => _generatedHeader,
   },
   writeDescriptions: false,
   formatOutput: (code, version) => DartFormatter(languageVersion: version).format(code),
 );
+
+/// The lines every generated library starts with, after the license of the
+/// option `header`: the mark of generated code, and the one directive that
+/// leaves the lints of the project out of it.
+const _generatedHeader = '// GENERATED CODE - DO NOT MODIFY BY HAND\n// ignore_for_file: type=lint';

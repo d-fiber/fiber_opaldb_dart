@@ -68,7 +68,7 @@ void main() {
   Future<Library> open(GitClone clone, {required OdbWriter writer}) async {
     Directory(clone.tree).createSync(recursive: true);
     final library = Library();
-    addTearDown(library.close);
+    addTearDown(library.dispose);
     expect(await library.initialize(path: clone.tree, writer: writer), isTrue);
     return library;
   }
@@ -100,7 +100,7 @@ void main() {
     // Act
     a.git(['revert', '--no-edit', named], isChecked: false);
     final refused = Library();
-    addTearDown(refused.close);
+    addTearDown(refused.dispose);
     final opening = refused.initialize(path: a.tree, writer: ana);
     await expectLater(opening, throwsA(isA<OdbGitConflict>()));
     final repair = await OdbRepair.run(a.tree);

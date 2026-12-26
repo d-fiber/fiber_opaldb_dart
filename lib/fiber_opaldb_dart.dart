@@ -90,7 +90,7 @@ export 'package:xml/xml.dart' show XmlAttribute, XmlDocument, XmlElement, XmlNam
 export 'src/annotations/annotations.dart';
 export 'src/crypto/odb_crypto.dart' hide OdbCryptoRotation, OdbFolderRing, OdbKeyRing, OdbTreeKey;
 export 'src/crypto/odb_seal.dart' hide hexOfKey;
-export 'src/disk/file_watch.dart';
+export 'src/disk/live_files.dart';
 export 'src/fields/collections/entry_changes.dart';
 export 'src/fields/collections/list_odb.dart';
 export 'src/fields/collections/map_odb.dart';
@@ -139,8 +139,8 @@ export 'src/tree/layout/odb_layout.dart';
 export 'src/tree/layout/tree_key.dart';
 export 'src/tree/root/odb_tree_root.dart';
 export 'src/tree/state/odb_autosave.dart';
-export 'src/tree/state/odb_closed_error.dart';
 export 'src/tree/state/odb_conflict.dart';
+export 'src/tree/state/odb_disposed_error.dart';
 export 'src/tree/state/odb_exists.dart';
 export 'src/tree/state/odb_flag.dart';
 export 'src/tree/state/odb_save_state.dart';

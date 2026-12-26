@@ -61,7 +61,7 @@ Future<void> addBooks(
       (store) => store.books.addModel(book('$tag-$index')),
     );
   }
-  await library.close();
+  await library.dispose();
 }
 
 /// The adding of 150 books titled `ray-<n>` that another isolate runs,
@@ -83,15 +83,15 @@ void main() {
     final ana = await OdbWriter.generate();
     final folder = p.join(root.path, 'ray');
     final first = Library();
-    addTearDown(first.close);
+    addTearDown(first.dispose);
     await first.initialize(path: folder, writer: ray);
     Directory(folder).createSync();
     await first.bookstore.save(first.bookstore.getSync()..name.set('shop'));
     final listening = Library();
-    addTearDown(listening.close);
+    addTearDown(listening.dispose);
     await listening.initialize(path: folder, writer: ray);
     final other = Library();
-    addTearDown(other.close);
+    addTearDown(other.dispose);
     await other.initialize(path: folder, writer: ana);
     await eventually(() => other.bookstore.getSync().name.value == 'shop');
 
@@ -110,7 +110,7 @@ void main() {
 
     // Assert
     final read = Library();
-    addTearDown(read.close);
+    addTearDown(read.dispose);
     await read.initialize(path: folder, writer: await OdbWriter.generate());
     final titles = [
       for (final entry in read.bookstore.getSync().books) entry.title.value.text.value,

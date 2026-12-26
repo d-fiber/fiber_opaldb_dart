@@ -67,7 +67,7 @@ void main() {
   Future<Museum> open(GitClone clone, {required OdbWriter writer}) async {
     Directory(clone.tree).createSync(recursive: true);
     final museum = Museum();
-    addTearDown(museum.close);
+    addTearDown(museum.dispose);
     expect(await museum.initialize(path: clone.tree, writer: writer), isTrue);
     return museum;
   }
@@ -203,7 +203,7 @@ void main() {
     await OdbAssets.sweep(a.tree);
     a.sync('sweep');
     await cover(theirs, asset: first);
-    await theirs.close();
+    await theirs.dispose();
     b
       ..commitAll('first again')
       ..pull()
@@ -231,7 +231,7 @@ void main() {
     final tree = p.join(folder.path, 'library');
     Directory(tree).createSync();
     final museum = Museum();
-    addTearDown(museum.close);
+    addTearDown(museum.dispose);
     await museum.initialize(path: tree, writer: ana);
     final old = fileOf('old');
     final recent = fileOf('recent');

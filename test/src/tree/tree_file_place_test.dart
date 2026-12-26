@@ -57,7 +57,7 @@ void main() {
     File(path).createSync(recursive: true);
     OdbTreeFile.stateRoot = root;
     final library = Library();
-    addTearDown(library.close);
+    addTearDown(library.dispose);
 
     // Act
     await library.initialize(path: path, storage: const OdbStorage.file());

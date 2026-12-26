@@ -67,7 +67,7 @@ void main() {
 
   Future<Library> open(String path, {OdbWriter? writer}) async {
     final library = Library();
-    addTearDown(library.close);
+    addTearDown(library.dispose);
     expect(await library.initialize(path: path, writer: writer), isTrue);
     return library;
   }
@@ -75,7 +75,7 @@ void main() {
   test('a tree read before initialize refuses with a StateError', () {
     // Arrange
     final library = Library();
-    addTearDown(library.close);
+    addTearDown(library.dispose);
 
     // Act / Assert
     expect(() => library.bookstore.getSync(), throwsStateError);

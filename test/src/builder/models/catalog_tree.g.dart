@@ -28,6 +28,7 @@
 // in legal action.
 
 // GENERATED CODE - DO NOT MODIFY BY HAND
+// ignore_for_file: type=lint
 import 'package:fiber_opaldb_dart/fiber_opaldb_dart.dart';
 
 import 'catalog_tree.dart';
@@ -291,7 +292,7 @@ final class $Catalog implements Catalog {
     }
   }
 
-  late final _watch = _root.watchOf<CatalogContent>(
+  late final _live = _root.liveOf<CatalogContent>(
     () => _root.stampOf(_place),
     build: _read,
   );
@@ -310,16 +311,16 @@ final class $Catalog implements Catalog {
 extension $CatalogTree on Catalog {
   CatalogContent getSync() => (this as $Catalog)._read();
   Future<CatalogContent> get() async => getSync();
-  CatalogContent get value => (this as $Catalog)._watch.value;
-  Stream<CatalogContent> get stream => (this as $Catalog)._watch.stream;
+  CatalogContent get value => (this as $Catalog)._live.value;
+  Stream<CatalogContent> get stream => (this as $Catalog)._live.stream;
   OdbExists get isExists => (this as $Catalog)._exists;
   OdbFlag get isInitialized => (this as $Catalog)._slot.isInitialized;
   Stream<OdbSaveState> get saveState => (this as $Catalog)._root.autosave.states;
   Future<void> flush() => (this as $Catalog)._root.autosave.flush();
   Future<R> transaction<R>(Future<R> Function(Catalog tx) body) =>
       (this as $Catalog)._root.transaction(() => body(this));
-  Future<void> close() => (this as $Catalog)._slot.close();
-  bool get isClosed => (this as $Catalog)._slot.isClosed;
+  Future<void> dispose() => (this as $Catalog)._slot.dispose();
+  bool get isDisposed => (this as $Catalog)._slot.isDisposed;
   Future<bool> initialize({
     required String path,
     String? privateKey,
@@ -408,7 +409,6 @@ final class CatalogContent {
     }
   }
 
-  // ignore: use_setters_to_change_properties
   void _live(void Function() onEdited) {
     _novels.onEdited = onEdited;
   }

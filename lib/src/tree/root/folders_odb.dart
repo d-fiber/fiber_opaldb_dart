@@ -68,8 +68,8 @@ final class FoldersOdb<T> {
   /// The tree of each key asked for, kept so that a key has one tree.
   final _trees = <String, T>{};
 
-  /// The watch behind [stream].
-  late final _watch = _tree.watchOf<List<String>>(
+  /// The live value behind [stream].
+  late final _liveValue = _tree.liveOf<List<String>>(
     () => _tree.store.stamp,
     build: () => keys,
   );
@@ -116,11 +116,11 @@ final class FoldersOdb<T> {
 
   /// The keys of the folders that hold a file, as [keys] gives them, the
   /// value [stream] follows.
-  List<String> get value => _watch.value;
+  List<String> get value => _liveValue.value;
 
   /// The keys: all of them as soon as a listener listens, then all again
   /// each time a folder is added or removed.
-  Stream<List<String>> get stream => _watch.stream;
+  Stream<List<String>> get stream => _liveValue.stream;
 
   /// Removes the folder [key] with everything in it: a removal of each of
   /// its files in the journal of this writer.
@@ -152,6 +152,6 @@ final class FoldersOdb<T> {
     checkTreeKey(key);
     _tree.requireWritable();
     _tree.store.removeUnder('$_journalFolder/$key');
-    _watch.compare();
+    _liveValue.compare();
   }
 }

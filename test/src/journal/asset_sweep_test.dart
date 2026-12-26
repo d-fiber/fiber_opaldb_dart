@@ -371,7 +371,7 @@ void main() {
       'may still name', () async {
     Future<Museum> museum() async {
       final tree = Museum();
-      addTearDown(tree.close);
+      addTearDown(tree.dispose);
       expect(await tree.initialize(path: folder.path), isTrue);
       return tree;
     }

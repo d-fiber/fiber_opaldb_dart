@@ -27,6 +27,7 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
+import 'package:analyzer/dart/element/element.dart';
 import 'package:build/build.dart';
 import 'package:source_gen/source_gen.dart';
 
@@ -139,7 +140,13 @@ final class OpaldbGenerator extends Generator {
       for (final model in models) ...model.libraries,
     };
     return [
-      writeImports(libraries, shared: shared, input: input, library: this.library),
+      writeImports(
+        libraries,
+        shared: shared,
+        isReexported: _isReexported(library.element, input: input),
+        input: input,
+        library: this.library,
+      ),
       for (final model in models) ...[writeModel(model), writeBuilder(model), writeQueries(model)],
       for (final tree in written) writeTree(tree, trees: byName),
       ...writeEntryClasses(library.element, trees: written),
@@ -147,4 +154,17 @@ final class OpaldbGenerator extends Generator {
         if (tree.isRoot) writeSchema(tree, trees: byName, models: reached),
     ].join('\n\n');
   }
+}
+
+/// Whether [library], the library of the trees of [input], exports the
+/// library generated for it, which then gives the generated library back
+/// every name it exports.
+bool _isReexported(LibraryElement library, {required AssetId input}) {
+  final generated = input.changeExtension('.g.dart').uri;
+  return library.firstFragment.libraryExports.any(
+    (export) => switch (export.uri) {
+      DirectiveUriWithRelativeUriString(:final relativeUriString) => input.uri.resolve(relativeUriString) == generated,
+      _ => false,
+    },
+  );
 }

@@ -85,7 +85,7 @@ void main() {
   Future<Library> open({OdbWriter? writer, String section = '', String? privateKey}) async {
     if (!File(path).existsSync()) File(path).createSync(recursive: true);
     final library = Library();
-    addTearDown(library.close);
+    addTearDown(library.dispose);
     expect(
       await library.initialize(
         path: path,
@@ -128,7 +128,7 @@ void main() {
     expect(lines.skip(1).every((line) => line.startsWith('j1 - ')), isTrue);
     expect(folder.listSync().map((entity) => p.basename(entity.path)).toList()..sort(), ['shop.library', 'state']);
     final again = Library();
-    addTearDown(again.close);
+    addTearDown(again.dispose);
     await again.initialize(path: path, storage: const OdbStorage.file());
     expect(titlesOf(again), ['one', 'two']);
     expect(again.shelves.main.getSync().label.value, 'Ground');
@@ -151,7 +151,7 @@ void main() {
 
     // Assert
     final again = Library();
-    addTearDown(again.close);
+    addTearDown(again.dispose);
     await again.initialize(path: path, storage: const OdbStorage.file());
     expect(titlesOf(again), ['one', 'three', 'four']);
     expect(again.settings.getSync()!.lends.value, isTrue);
@@ -187,7 +187,7 @@ void main() {
     // Arrange
     final shop = await open(writer: ana, section: 'shop');
     final catalog = Catalog();
-    addTearDown(catalog.close);
+    addTearDown(catalog.dispose);
     await catalog.initialize(
       path: path,
       writer: ana,
@@ -241,7 +241,7 @@ void main() {
     expect(reader.loans['l1'].getSync()!.book.value.title.value.text.value, 'lent');
     expect(File(path).readAsStringSync(), isNot(contains('lent')));
     final wrong = Library();
-    addTearDown(wrong.close);
+    addTearDown(wrong.dispose);
     expect(
       await wrong.initialize(
         path: path,
@@ -296,7 +296,7 @@ void main() {
   test('answers queries over a tree file', () async {
     // Arrange
     final catalog = Catalog();
-    addTearDown(catalog.close);
+    addTearDown(catalog.dispose);
     await catalog.initialize(path: path, writer: ana, storage: const OdbStorage.file());
     await catalog.create();
     expect(File(path).readAsStringSync(), startsWith(TreeFile.header));

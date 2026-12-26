@@ -63,7 +63,7 @@ Future<void> runChild(List<String> arguments) async {
 /// its own, or by the one writer of a tree that does not merge.
 Future<List<String>> titlesIn(String folder, {OdbWriter? writer}) async {
   final library = Library();
-  addTearDown(library.close);
+  addTearDown(library.dispose);
   expect(await library.initialize(path: folder, writer: writer), isTrue);
   return [
     for (final book in library.bookstore.getSync().books) book.title.value.text.value,
@@ -103,7 +103,7 @@ void main() {
       final ray = await OdbWriter.generate();
       final ana = await OdbWriter.generate();
       final first = Library();
-      addTearDown(first.close);
+      addTearDown(first.dispose);
       await first.initialize(path: folder.path, writer: ray);
       await first.bookstore.save(first.bookstore.getSync()..name.set('shop'));
 
@@ -160,7 +160,7 @@ void main() {
 
       // Assert
       final library = Library();
-      addTearDown(library.close);
+      addTearDown(library.dispose);
       expect(await library.initialize(path: folder.path), isTrue);
       expect(library.bookstore.getSync().name.value, '80');
     },

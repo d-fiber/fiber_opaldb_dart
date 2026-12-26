@@ -124,7 +124,7 @@ void main() {
 
   Future<Library> opened(Directory tree) async {
     final library = Library();
-    addTearDown(library.close);
+    addTearDown(library.dispose);
     expect(
       await library.initialize(path: tree.path, privateKey: key),
       isTrue,

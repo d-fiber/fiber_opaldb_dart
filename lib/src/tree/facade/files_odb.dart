@@ -107,8 +107,8 @@ final class FilesOdb<M extends Object> {
   /// The node of each key asked for, kept so that a key has one node.
   final _nodes = <String, FileOdb<M?>>{};
 
-  /// The watch behind [stream].
-  late final _watch = _tree.watchOf<Map<String, M>>(
+  /// The live value behind [stream].
+  late final _liveValue = _tree.liveOf<Map<String, M>>(
     () => _store.stamp,
     build: getSync,
   );
@@ -185,11 +185,11 @@ final class FilesOdb<M extends Object> {
   /// ```dart
   /// library.loans.value['ray']?.until.value;
   /// ```
-  Map<String, M> get value => _watch.value;
+  Map<String, M> get value => _liveValue.value;
 
   /// The entries: every one as soon as a listener listens, then all again
   /// each time one is added, changed or removed.
-  Stream<Map<String, M>> get stream => _watch.stream;
+  Stream<Map<String, M>> get stream => _liveValue.stream;
 
   /// A query of every entry, whose conditions and orders are built from
   /// [fields], the fields of the model as a query names them.
@@ -216,7 +216,7 @@ final class FilesOdb<M extends Object> {
     docPathOf: (key) => this[key].docPath,
     read: (key) => this[key].readQueried(),
     live: (key) => this[key].getSync(),
-    watchOf: (stamp, build) => _tree.watchOf(stamp, build: build),
+    liveOf: (stamp, build) => _tree.liveOf(stamp, build: build),
   );
 
   /// Removes the file of [key], and the folders it leaves empty.

@@ -98,7 +98,7 @@ void main() {
 
   Future<Library> open([String? privateKey]) async {
     final library = Library();
-    addTearDown(library.close);
+    addTearDown(library.dispose);
     expect(
       await library.initialize(path: folder.path, privateKey: privateKey),
       isTrue,
@@ -260,7 +260,7 @@ void main() {
     'refuses to create a sealed value without a key, writing nothing',
     () async {
       final library = Library();
-      addTearDown(library.close);
+      addTearDown(library.dispose);
       await library.initialize(path: p.join(folder.path, 'new'));
       await expectLater(
         library.create(
@@ -291,7 +291,7 @@ void main() {
     () async {
       await (await open(key)).loans['ray'].save(loan('first'));
       final library = Library();
-      addTearDown(library.close);
+      addTearDown(library.dispose);
       expect(
         await library.initialize(
           path: folder.path,
@@ -387,7 +387,7 @@ void main() {
     expect(titleOf(again.loans['ray'].getSync()!), 'first');
     expect(titleOf(again.member('zoe').borrowed['xml'].getSync()!), 'second');
     final refused = Library();
-    addTearDown(refused.close);
+    addTearDown(refused.dispose);
     expect(
       await refused.initialize(path: folder.path, privateKey: key),
       isFalse,
@@ -454,7 +454,7 @@ void main() {
 
     Future<Vault> vaultWith(String privateKey) async {
       final vault = Vault();
-      addTearDown(vault.close);
+      addTearDown(vault.dispose);
       expect(
         await vault.initialize(path: folder.path, privateKey: privateKey),
         isTrue,

@@ -1,3 +1,27 @@
+## 2.0.0
+
+* Renames the members and types named after a watch or a close, as the naming rules of Fiber ask: a value that follows files is live (`liveOf`, `LiveFiles`), and the teardown of a tree is `dispose`, so it pairs with `initialize`. `initialize` keeps its shape: it returns `Future<bool>`, `false` for a private key the ring of the tree does not hold, and `isInitialized` stays an `OdbFlag`. A disposed tree cannot be initialized again, and its `initialize` throws an `OdbDisposedError`.
+* The generated library starts with `// GENERATED CODE - DO NOT MODIFY BY HAND` and `// ignore_for_file: type=lint`, after the license of the option `header`, and holds no other `ignore`. The content of a tree with one part no longer carries `// ignore: use_setters_to_change_properties`, and a tree library that exports its generated library no longer gets the import of the generated library of another tree, which it gave back already (`// ignore: unnecessary_import` before).
+* The generated tree keeps its live value in `_live`, read through `liveOf`, and its extension gives `dispose()` and `isDisposed` in place of `close()` and `isClosed`. A member of a tree can no longer be named `dispose`, and can now be named `close`.
+* A test checks that the code the builder writes for the tests and the example holds no word of the watch family, no `close`, no `open` of setup and no member named after its scope, and no `ignore` but the one of its header.
+* `xml` is written `^7.0.1`, the same versions as `>=7.0.1 <8.0.0`.
+
+| Removed | Replacement |
+| --- | --- |
+| `OdbTreeRoot.watchOf(stamp, build:)` | `OdbTreeRoot.liveOf(stamp, build:)` |
+| `FileWatch` (`package:fiber_opaldb_dart/fiber_opaldb_dart.dart`) | `LiveFiles` |
+| `FileWatch.close(refusal)`, `FileWatch.isClosed` | `LiveFiles.dispose(refusal)`, `LiveFiles.isDisposed` |
+| `OdbTreeRoot.close()`, `OdbTreeRoot.isClosed` | `OdbTreeRoot.dispose()`, `OdbTreeRoot.isDisposed` |
+| `OdbTreeRoot.onClose(release)` | `OdbTreeRoot.onDispose(release)` |
+| `OdbTreeRoot.requireOpen()` | `OdbTreeRoot.requireNotDisposed()` |
+| `OdbTreeSlot.close()`, `OdbTreeSlot.isClosed` | `OdbTreeSlot.dispose()`, `OdbTreeSlot.isDisposed` |
+| `OdbFlag.close()` | `OdbFlag.dispose()` |
+| `OdbExists.close(refusal)` | `OdbExists.dispose(refusal)` |
+| `OdbAutosave.close(refusal)` | `OdbAutosave.dispose(refusal)` |
+| `OdbClosedError` | `OdbDisposedError` |
+| generated `<Tree>.close()`, `<Tree>.isClosed` | generated `<Tree>.dispose()`, `<Tree>.isDisposed` |
+| generated private `_watch` of a tree | generated private `_live` |
+
 ## 1.1.2
 
 * Generates closures whose parameters are inferred, `holderOf: (model) => model.title`, so that the generated code analyzes without a warning under `avoid_types_on_closure_parameters`.

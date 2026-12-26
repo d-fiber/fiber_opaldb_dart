@@ -57,7 +57,7 @@ void main() {
 
   Future<Library> open() async {
     final library = Library();
-    addTearDown(library.close);
+    addTearDown(library.dispose);
     expect(
       await library.initialize(path: folder.path, privateKey: key),
       isTrue,
@@ -117,13 +117,13 @@ void main() {
         ],
       );
       final reader = await open();
-      final watch = Stopwatch()..start();
+      final clock = Stopwatch()..start();
 
       // Act
       await reader.get();
 
       // Assert
-      expect(watch.elapsed, lessThan(const Duration(seconds: 30)));
+      expect(clock.elapsed, lessThan(const Duration(seconds: 30)));
       expect(reader.member('m3999').borrowed.keys, ['b']);
     },
     timeout: const Timeout(Duration(minutes: 3)),

@@ -50,7 +50,7 @@ void main() {
 
   Future<Museum> museum() async {
     final tree = Museum();
-    addTearDown(tree.close);
+    addTearDown(tree.dispose);
     expect(await tree.initialize(path: folder.path), isTrue);
     return tree;
   }
@@ -247,7 +247,7 @@ void main() {
     await tree.gallery.save(
       Gallery()..cover.set(OdbAsset.bytes(bytesOf('far'), name: 'far.bin')),
     );
-    await tree.close();
+    await tree.dispose();
     Directory(p.join(folder.path, '.assets')).deleteSync(recursive: true);
     final cover = (await museum()).gallery.getSync().cover.value!;
     expect(cover.isAvailable, isFalse);

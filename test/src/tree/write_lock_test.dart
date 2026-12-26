@@ -284,7 +284,7 @@ void main() {
       final tree = p.join(folder.path, 'my.library');
       Directory(tree).createSync();
       final library = Library();
-      addTearDown(library.close);
+      addTearDown(library.dispose);
       await library.initialize(path: tree, writer: await OdbWriter.generate());
       await library.bookstore.save(Bookstore()..name.set('Before'));
       await library.flush();
