@@ -1,3 +1,7 @@
+## 2.1.0
+
+* A tree can declare a folder per key by a getter, `FoldersOdb<Wing> get wings`, as well as by a method, `Wing wing(String key)`. The getter reaches a folder with `wings['east']` and lists them with `wings.keys`; both forms keep the folders at `wings/<key>/` with the same files and the same layout, and read what the other wrote, so a tree moves from one to the other with no migration. The name of the getter ends with `s`, and each folder is named by the name without it, `{wing}` in the layout.
+
 ## 2.0.0
 
 * Renames the members and types named after a watch or a close, as the naming rules of Fiber ask: a value that follows files is live (`liveOf`, `LiveFiles`), and the teardown of a tree is `dispose`, so it pairs with `initialize`. `initialize` keeps its shape: it returns `Future<bool>`, `false` for a private key the ring of the tree does not hold, and `isInitialized` stays an `OdbFlag`. A disposed tree cannot be initialized again, and its `initialize` throws an `OdbDisposedError`.

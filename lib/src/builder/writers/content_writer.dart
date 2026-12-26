@@ -125,7 +125,7 @@ void _writeReadFrom(StringBuffer source, {required TreeSpec tree}) {
         source.writeln(
           'for (final key in snapshot.keysOf(tree.$keysGetter, keys: tree.$keysGetter.keys)) '
           '{ content._$field.put(key, '
-          'content: ${part.typeName}Content.readFrom(tree.$field(key), snapshot: snapshot)); }',
+          'content: ${part.typeName}Content.readFrom(tree.${part.folderAt('key')}, snapshot: snapshot)); }',
         );
       case FilePart() || FolderPart():
     }
@@ -162,7 +162,7 @@ void _writeWriteTo(StringBuffer source, {required TreeSpec tree}) {
         source.writeln(
           'for (final key in write.keys(tree.$keysGetter, now: _$field.keys)) { '
           'if (_$field.contentOf(key) case final folder?) '
-          '{ writeContent(folder, tree: tree.$field(key), write: write); } else '
+          '{ writeContent(folder, tree: tree.${part.folderAt('key')}, write: write); } else '
           '{ write.removed(tree.$keysGetter, key: key); } }',
         );
     }

@@ -208,7 +208,8 @@ String _entries(
         );
       case FoldersPart():
         final folder = trees[part.typeName]!;
-        final reached = '${node == 'this.' ? '' : node}${part.name}(${bound}Entry.key).';
+        final prefix = node == 'this.' && !part.isGetter ? '' : node;
+        final reached = '$prefix${part.folderAt('${bound}Entry.key')}.';
         entries.write(
           'for (final ${bound}Entry in $given) '
           '...[${_entries(folder, trees: trees, value: '${bound}Entry.', node: reached, name: bound)}],',
