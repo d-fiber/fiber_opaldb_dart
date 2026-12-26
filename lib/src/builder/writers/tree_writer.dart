@@ -93,7 +93,7 @@ String writeTree(TreeSpec tree, {required Map<String, TreeSpec> trees}) {
     ..writeln()
     ..writeln('extension \$${name}Tree on $name {');
   for (final part in tree.parts) {
-    if (part case FoldersPart(:final keysGetter)) {
+    if (part case FoldersPart(:final keysGetter, isGetter: false)) {
       source.writeln(
         'FoldersOdb<${part.typeName}> get $keysGetter => '
         '$self._$keysGetter;',
@@ -245,8 +245,7 @@ void _writeMembers(StringBuffer source, {required TreePart part}) {
         'late final FoldersOdb<$model> _$keysGetter = '
         "FoldersOdb(_place, path: '${part.path}', "
         'at: (path) => \$$model(_root, folder: path), root: _root);\n'
-        '@override $model ${part.name}(String key) => '
-        '_$keysGetter[key];',
+        '${part.isGetter ? '@override FoldersOdb<$model> get $keysGetter => _$keysGetter;' : '@override $model ${part.name}(String key) => _$keysGetter[key];'}',
       );
   }
 }

@@ -169,20 +169,33 @@ final class FolderPart extends SubtreePart {
   String get path => name;
 }
 
-/// One folder per key, each with a tree of its own, a method that takes the
-/// key.
+/// One folder per key, each with a tree of its own: a method that takes the
+/// key, `Wing wing(String key)`, or a getter of the folders,
+/// `FoldersOdb<Wing> get wings`. Both forms keep the folders at the same
+/// paths, `wings/<key>/`, so a tree can move from one to the other with no
+/// migration.
 final class FoldersPart extends SubtreePart {
-  /// The folders of the method [name].
+  /// The folders of the method [name], or of the getter named [name]
+  /// followed by `s` when [isGetter].
   const FoldersPart({
     required super.name,
     required super.typeName,
     required super.hasSealedFields,
     required super.tree,
+    this.isGetter = false,
   });
 
-  /// The name of the getter the extension adds for a folder per key, the
-  /// method's name followed by `s`.
+  /// Whether the tree declares the folders by a getter, `wings`, rather than
+  /// by a method, `wing(key)`.
+  final bool isGetter;
+
+  /// The name of the getter of the folders: the method's name followed by
+  /// `s`, which the extension adds, or the getter the tree declares.
   String get keysGetter => '${name}s';
+
+  /// The code that reaches the folder of [key] on a tree, by the method or
+  /// by the getter the tree declares.
+  String folderAt(String key) => isGetter ? '$keysGetter[$key]' : '$name($key)';
 
   @override
   String get path => keysGetter;

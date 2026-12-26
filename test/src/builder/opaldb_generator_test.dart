@@ -1325,6 +1325,32 @@ abstract interface class Tree {
       );
     });
 
+    test('takes folders per key declared by a getter, at the path of the method form', () async {
+      // Arrange
+      final source = tree('FoldersOdb<Branch> get twigs;');
+
+      // Act
+      final BuildResult(:errors, :part) = await build(source);
+
+      // Assert
+      expect(errors, isEmpty);
+      expect(part, contains("path: 'twigs'"));
+      expect(part, holds('@override FoldersOdb<Branch> get twigs => _twigs;'));
+      expect(part, isNot(contains('Branch twig(String key)')));
+      expect(part, contains("'twigs/{twig}/"));
+    });
+
+    test('refuses folders per key by a getter whose name does not end with s, or of no folder', () async {
+      await expectTreeRefusal(
+        'FoldersOdb<Branch> get grove;',
+        sentence: '`Tree.grove` names folders per key without a final `s`',
+      );
+      await expectTreeRefusal(
+        'FoldersOdb<Leaf> get leaves;',
+        sentence: '`Tree.leaves` gives folders of `Leaf`: a FoldersOdb holds the abstract class of a folder',
+      );
+    });
+
     test('refuses a getter of a type no part has', () async {
       await expectTreeRefusal(
         'String get name;',

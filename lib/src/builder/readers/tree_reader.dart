@@ -163,6 +163,9 @@ final class _TreeReader {
     if (_argumentOf(type, className: 'FilesOdb') case final model?) {
       return _filesPart(getter, model: model);
     }
+    if (_argumentOf(type, className: 'FoldersOdb') case final folder?) {
+      return _foldersGetterPart(getter, folder: folder);
+    }
     if (_folderOf(type) case final tree?) {
       final isSealing = _readSubtree(getter, tree: tree);
       return FolderPart(name: name, typeName: tree.name!, hasSealedFields: isSealing, tree: tree);
@@ -171,7 +174,7 @@ final class _TreeReader {
       getter,
       reason:
           'gives a `${type.getDisplayString()}`: a getter of a tree gives a '
-          'FileOdb, a FilesOdb, or the abstract class of a folder',
+          'FileOdb, a FilesOdb, a FoldersOdb, or the abstract class of a folder',
     );
   }
 
@@ -198,6 +201,37 @@ final class _TreeReader {
     }
     final isSealing = _readSubtree(method, tree: tree);
     return FoldersPart(name: name, typeName: tree.name!, hasSealedFields: isSealing, tree: tree);
+  }
+
+  /// The part a `FoldersOdb<Folder> get wings` getter names, a folder per
+  /// key, the same part as a method `Folder wing(String key)`: the folders
+  /// sit at `wings/<key>/` either way.
+  TreePart _foldersGetterPart(GetterElement getter, {required DartType folder}) {
+    final name = getter.name!;
+    final tree = _folderOf(folder);
+    if (tree == null) {
+      refuse(
+        getter,
+        reason:
+            'gives folders of `${folder.getDisplayString()}`: a FoldersOdb holds '
+            'the abstract class of a folder',
+      );
+    }
+    if (name.length < 2 || !name.endsWith('s')) {
+      refuse(
+        getter,
+        reason:
+            'names folders per key without a final `s`: the folders sit at '
+            '`<name>/<key>/`, and each one is named by the name without its `s`, '
+            'as for a method `Folder $name(String key)` at `${name}s/`',
+      );
+    }
+    final single = name.substring(0, name.length - 1);
+    if (single == 'key') {
+      refuse(getter, reason: 'names its key `{key}`, which a file per key uses');
+    }
+    final isSealing = _readSubtree(getter, tree: tree);
+    return FoldersPart(name: single, typeName: tree.name!, hasSealedFields: isSealing, tree: tree, isGetter: true);
   }
 
   /// Reads the folder class [tree] that [member] holds, a folder or a folder

@@ -72,6 +72,8 @@ await shop.dispose();
 
 `books` holds one file per book: read it with `get`, follow it with `stream`, write it with `save` or `update`, and query it with `where`, `orderBy` and `limit`. The [example](https://github.com/d-fiber/fiber_opaldb_dart/blob/main/example/main.dart) keeps a library of books, members and sealed loans.
 
+A folder per key, each with a tree of its own, is declared by a getter `FoldersOdb<Member> get members`, reached with `members['ana']` and listed with `members.keys`, or by a method `Member member(String key)`. Both keep the folders at `members/<key>/`, so a tree moves from one form to the other with no migration.
+
 ## Documentation
 
 - [API reference](https://pub.dev/documentation/fiber_opaldb_dart/latest/) for every class and option.
