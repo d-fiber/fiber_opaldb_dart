@@ -55,12 +55,12 @@ final class OdbFlag {
   }
 
   /// The value: once as soon as a listener listens, then at each change,
-  /// until the tree is closed.
+  /// until the tree is disposed.
   Stream<bool> get stream => _subject.stream;
 
   /// Sets the value to `false`, its last, and ends the stream, which a tree
-  /// does once it is closed.
-  void close() {
+  /// does once it is disposed.
+  void dispose() {
     value = false;
     unawaited(_subject.close());
   }

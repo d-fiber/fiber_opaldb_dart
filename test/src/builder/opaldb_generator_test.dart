@@ -778,7 +778,7 @@ abstract interface class Probe {
         expect(first, contains(r'final OdbModelType<Book> _$BookType'));
         expect(second, isNot(contains('OdbModelType<Shop>')));
         expect(second, isNot(contains('OdbModelType<Book>')));
-        expect(second, contains("import 'package:probe/a.g.dart';"));
+        expect(second, isNot(contains("import 'package:probe/a.g.dart';")));
         expect(
           second,
           holds(
@@ -805,7 +805,21 @@ abstract interface class Probe {
       expect(outputs.of('probe|lib/z.g.dart'), contains('OdbModelType<Shop>'));
       final example = outputs.of('probe|example/a.g.dart');
       expect(example, isNot(contains('OdbModelType<Shop>')));
-      expect(example, contains("import 'package:probe/z.g.dart';"));
+      expect(example, isNot(contains("import 'package:probe/z.g.dart';")));
+      expect(example, contains("export 'package:probe/z.g.dart'"));
+    });
+
+    test('is imported by a tree whose library does not export its generated library', () async {
+      final outputs = await buildAll({
+        'probe|lib/shop.dart': shopLibrary,
+        'probe|lib/a.dart': shopTree('a'),
+        'probe|lib/b.dart': shopTree('b').replaceAll("export 'b.g.dart';", ''),
+      });
+      expect(outputs.errors, isEmpty);
+      final second = outputs.of('probe|lib/b.g.dart');
+      expect(second, contains("import 'package:probe/a.g.dart';"));
+      expect(second, contains("export 'package:probe/a.g.dart'"));
+      expect(second, isNot(contains('// ignore:')));
     });
 
     test('shares the class of a folder both trees hold', () async {
@@ -877,7 +891,7 @@ import 'package:shared/shop.dart';'''),
       expect(outputs.errors, isEmpty);
       final second = outputs.of('probe|lib/b.g.dart');
       expect(second, isNot(contains('OdbModelType<Shop>')));
-      expect(second, holds("export 'package:shared/a.g.dart' show"));
+      expect(second, holds("export 'package:shared/a.g.dart'"));
     });
   });
 

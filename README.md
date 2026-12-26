@@ -67,7 +67,7 @@ if (!shop.isExists.value) await shop.create();
 await shop.books['drift'].save(Book()..title.set('Drift')..authors.add('Ray'));
 
 final byRay = shop.books.where((book) => book.authors.contains('Ray')).keys;
-await shop.close();
+await shop.dispose();
 ```
 
 `books` holds one file per book: read it with `get`, follow it with `stream`, write it with `save` or `update`, and query it with `where`, `orderBy` and `limit`. The [example](https://github.com/d-fiber/fiber_opaldb_dart/blob/main/example/main.dart) keeps a library of books, members and sealed loans.

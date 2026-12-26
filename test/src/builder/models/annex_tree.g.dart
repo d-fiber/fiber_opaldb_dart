@@ -28,6 +28,7 @@
 // in legal action.
 
 // GENERATED CODE - DO NOT MODIFY BY HAND
+// ignore_for_file: type=lint
 import 'package:fiber_opaldb_dart/fiber_opaldb_dart.dart';
 
 import 'annex_tree.dart';
@@ -363,7 +364,7 @@ final class $Annex implements Annex {
     }
   }
 
-  late final _watch = _root.watchOf<AnnexContent>(
+  late final _live = _root.liveOf<AnnexContent>(
     () => _root.stampOf(_place),
     build: _read,
   );
@@ -383,15 +384,15 @@ extension $AnnexTree on Annex {
   FoldersOdb<Wing> get wings => (this as $Annex)._wings;
   AnnexContent getSync() => (this as $Annex)._read();
   Future<AnnexContent> get() async => getSync();
-  AnnexContent get value => (this as $Annex)._watch.value;
-  Stream<AnnexContent> get stream => (this as $Annex)._watch.stream;
+  AnnexContent get value => (this as $Annex)._live.value;
+  Stream<AnnexContent> get stream => (this as $Annex)._live.stream;
   OdbExists get isExists => (this as $Annex)._exists;
   OdbFlag get isInitialized => (this as $Annex)._slot.isInitialized;
   Stream<OdbSaveState> get saveState => (this as $Annex)._root.autosave.states;
   Future<void> flush() => (this as $Annex)._root.autosave.flush();
   Future<R> transaction<R>(Future<R> Function(Annex tx) body) => (this as $Annex)._root.transaction(() => body(this));
-  Future<void> close() => (this as $Annex)._slot.close();
-  bool get isClosed => (this as $Annex)._slot.isClosed;
+  Future<void> dispose() => (this as $Annex)._slot.dispose();
+  bool get isDisposed => (this as $Annex)._slot.isDisposed;
   Future<bool> initialize({
     required String path,
     String? privateKey,
@@ -521,7 +522,7 @@ final class $Wing implements Wing {
     yield desk;
   }
 
-  late final _watch = _root.watchOf<WingContent>(
+  late final _live = _root.liveOf<WingContent>(
     () => _root.stampOf(_place),
     build: _read,
   );
@@ -540,8 +541,8 @@ final class $Wing implements Wing {
 extension $WingTree on Wing {
   WingContent getSync() => (this as $Wing)._read();
   Future<WingContent> get() async => getSync();
-  WingContent get value => (this as $Wing)._watch.value;
-  Stream<WingContent> get stream => (this as $Wing)._watch.stream;
+  WingContent get value => (this as $Wing)._live.value;
+  Stream<WingContent> get stream => (this as $Wing)._live.stream;
   OdbExists get isExists => (this as $Wing)._exists;
   OdbLayout get layout => const OdbLayout([OdbLayoutFile('desk.xml', model: 'Desk')]);
   Future<void> create({required DeskOf desk}) => createFiles(
@@ -584,7 +585,6 @@ final class WingContent {
     write.file(tree.desk, model: desk.value);
   }
 
-  // ignore: use_setters_to_change_properties
   void _live(void Function() onEdited) {
     desk.onEdited = onEdited;
   }

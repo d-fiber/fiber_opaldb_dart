@@ -58,7 +58,7 @@ extension type const FileStamp._(String _text) implements Object {
   static const missing = FileStamp._('');
 }
 
-/// One watch shared by every listener of a stream that follows files.
+/// One live value shared by every listener of a stream that follows files.
 ///
 /// A `BehaviorSubject` keeps the stamp of the files the listeners were last
 /// told, so a listener gets a value as soon as it listens, then one each time
@@ -71,18 +71,18 @@ extension type const FileStamp._(String _text) implements Object {
 /// again, and the stream goes on.
 ///
 /// ```dart
-/// final watch = FileWatch(() => FileStamp.of([file]), build: file.readAsStringSync);
-/// watch.stream.listen(print); // the text now, then at each change
-/// watch.value; // the text now
+/// final live = LiveFiles(() => FileStamp.of([file]), build: file.readAsStringSync);
+/// live.stream.listen(print); // the text now, then at each change
+/// live.value; // the text now
 /// ```
-final class FileWatch<T> {
-  /// A watch that compares [stamp] and builds each value by [build], and
-  /// compares nothing while `isPaused` says so: the tree pauses its watches
+final class LiveFiles<T> {
+  /// A live value that compares [stamp] and builds each value by [build], and
+  /// compares nothing while `isPaused` says so: the tree pauses its live values
   /// while the body of a transaction runs, so that no listener sees the
   /// transaction before it is written.
-  FileWatch(this.stamp, {required this.build, this._isPaused});
+  LiveFiles(this.stamp, {required this.build, this._isPaused});
 
-  /// Whether the watch compares nothing now, or `null` for one never
+  /// Whether the live value compares nothing now, or `null` for one never
   /// paused.
   final bool Function()? _isPaused;
 
@@ -109,15 +109,15 @@ final class FileWatch<T> {
   /// The timer of the comparisons, running while there are listeners.
   Timer? _timer;
 
-  /// What a use of the watch throws once [close] ran, `null` before.
+  /// What a use of the live value throws once [dispose] ran, `null` before.
   Error Function()? _refusal;
 
-  /// Whether [close] ran.
-  bool get isClosed => _refusal != null;
+  /// Whether [dispose] ran.
+  bool get isDisposed => _refusal != null;
 
   /// A value built from the files as they are now, of its own.
   ///
-  /// Throws what [build] throws, and the error [close] was given once it
+  /// Throws what [build] throws, and the error [dispose] was given once it
   /// ran.
   T get value {
     _refuseClosed();
@@ -128,8 +128,8 @@ final class FileWatch<T> {
   ///
   /// The stamp is compared before each listener listens, so the first value
   /// it gets is the files as they are, never as a listener long gone saw
-  /// them. The stream ends once the watch is closed; asked for after, it
-  /// throws the error [close] was given, and a stream taken before and
+  /// them. The stream ends once the live value is disposed; asked for after, it
+  /// throws the error [dispose] was given, and a stream taken before and
   /// listened to after gives that error.
   Stream<T> get stream {
     _refuseClosed();
@@ -148,11 +148,11 @@ final class FileWatch<T> {
   }
 
   /// Stops the comparisons and ends the stream of every listener, so that
-  /// nothing of the watch runs or holds the files any more; each later use
+  /// nothing of the live value runs or holds the files any more; each later use
   /// throws what [refusal] builds.
   ///
-  /// A watch closed already stays as it is.
-  void close(Error Function() refusal) {
+  /// A live value disposed already stays as it is.
+  void dispose(Error Function() refusal) {
     if (_refusal != null) return;
     _refusal = refusal;
     _timer?.cancel();
@@ -160,7 +160,7 @@ final class FileWatch<T> {
     unawaited(_seen.close());
   }
 
-  /// Throws what [close] was given once it ran.
+  /// Throws what [dispose] was given once it ran.
   void _refuseClosed() {
     if (_refusal case final refusal?) throw refusal();
   }

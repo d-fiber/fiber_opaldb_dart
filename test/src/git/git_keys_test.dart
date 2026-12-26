@@ -70,14 +70,14 @@ void main() {
   Future<Library> open(GitClone clone, {required OdbWriter writer, required String key}) async {
     Directory(clone.tree).createSync(recursive: true);
     final library = Library();
-    addTearDown(library.close);
+    addTearDown(library.dispose);
     expect(await library.initialize(path: clone.tree, writer: writer, privateKey: key), isTrue);
     return library;
   }
 
   Future<bool> initialize(GitClone clone, {required OdbWriter writer, required String key}) async {
     final library = Library();
-    addTearDown(library.close);
+    addTearDown(library.dispose);
     return library.initialize(path: clone.tree, writer: writer, privateKey: key);
   }
 
@@ -170,7 +170,7 @@ void main() {
     final a = sandbox.clone('a');
     final library = await open(a, writer: ana, key: first);
     await library.loans['ray'].save(loan('first'));
-    await library.close();
+    await library.dispose();
     final ring = Directory(p.join(a.tree, '.opaldb', 'keys'));
     final text = (ring.listSync().single as File).readAsStringSync();
     ring.deleteSync(recursive: true);
@@ -206,7 +206,7 @@ void main() {
     await library.loans['max'].save(loan('later'));
     await library.flush();
     a.commitAll('later');
-    await library.close();
+    await library.dispose();
 
     // Act
     a.git(['revert', '--no-edit', rotation], isChecked: false);
@@ -236,7 +236,7 @@ void main() {
     await library.rotateKey(privateKey: next);
     await library.loans['max'].save(loan('later'));
     await sync(library, clone: a, message: 'rotated');
-    await library.close();
+    await library.dispose();
     final lost = File(p.join(a.tree, '.opaldb', 'keys', '${hexOf(OdbKeyPair.of(next).publicKey)}.xml'))..deleteSync();
     a.commitAll('lost');
 

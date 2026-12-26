@@ -31,7 +31,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:fiber_opaldb_dart/fiber_opaldb_dart.dart';
-import 'package:fiber_opaldb_dart/src/journal/folder/journal_watch.dart';
+import 'package:fiber_opaldb_dart/src/journal/folder/journal_changes.dart';
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 
@@ -59,7 +59,7 @@ String titleOf(Loan loan) => loan.book.value.title.value.text.value;
 
 Future<Library> opened(String path, {String? privateKey}) async {
   final library = Library();
-  addTearDown(library.close);
+  addTearDown(library.dispose);
   expect(
     await library.initialize(path: path, privateKey: privateKey),
     isTrue,
@@ -86,11 +86,11 @@ void main() {
   }
 
   Future<void> openedWithoutEvents() async {
-    JournalWatch.dropsEvents = true;
-    addTearDown(() => JournalWatch.dropsEvents = false);
-    final watched = folder;
-    addTearDown(() => watched.deleteSync(recursive: true));
-    folder = Directory.systemTemp.createTempSync('opaldb_unwatched');
+    JournalChanges.dropsEvents = true;
+    addTearDown(() => JournalChanges.dropsEvents = false);
+    final followed = folder;
+    addTearDown(() => followed.deleteSync(recursive: true));
+    folder = Directory.systemTemp.createTempSync('opaldb_unfollowed');
     library = await opened(folder.path, privateKey: key);
   }
 

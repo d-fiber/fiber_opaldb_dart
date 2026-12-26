@@ -28,10 +28,9 @@
 // in legal action.
 
 // GENERATED CODE - DO NOT MODIFY BY HAND
+// ignore_for_file: type=lint
 import 'package:fiber_opaldb_dart/fiber_opaldb_dart.dart';
 
-// ignore: unnecessary_import
-import 'annex_tree.g.dart';
 import 'desk_tree.dart';
 import 'wing.dart';
 
@@ -111,7 +110,7 @@ final class $Office implements Office {
     }
   }
 
-  late final _watch = _root.watchOf<OfficeContent>(
+  late final _live = _root.liveOf<OfficeContent>(
     () => _root.stampOf(_place),
     build: _read,
   );
@@ -131,15 +130,15 @@ extension $OfficeTree on Office {
   FoldersOdb<Wing> get wings => (this as $Office)._wings;
   OfficeContent getSync() => (this as $Office)._read();
   Future<OfficeContent> get() async => getSync();
-  OfficeContent get value => (this as $Office)._watch.value;
-  Stream<OfficeContent> get stream => (this as $Office)._watch.stream;
+  OfficeContent get value => (this as $Office)._live.value;
+  Stream<OfficeContent> get stream => (this as $Office)._live.stream;
   OdbExists get isExists => (this as $Office)._exists;
   OdbFlag get isInitialized => (this as $Office)._slot.isInitialized;
   Stream<OdbSaveState> get saveState => (this as $Office)._root.autosave.states;
   Future<void> flush() => (this as $Office)._root.autosave.flush();
   Future<R> transaction<R>(Future<R> Function(Office tx) body) => (this as $Office)._root.transaction(() => body(this));
-  Future<void> close() => (this as $Office)._slot.close();
-  bool get isClosed => (this as $Office)._slot.isClosed;
+  Future<void> dispose() => (this as $Office)._slot.dispose();
+  bool get isDisposed => (this as $Office)._slot.isDisposed;
   Future<bool> initialize({
     required String path,
     String? privateKey,

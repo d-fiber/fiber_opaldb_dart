@@ -28,6 +28,7 @@
 // in legal action.
 
 // GENERATED CODE - DO NOT MODIFY BY HAND
+// ignore_for_file: type=lint
 import 'package:fiber_opaldb_dart/fiber_opaldb_dart.dart';
 
 import '../models/canvas.dart';
@@ -1630,7 +1631,7 @@ final class $DesignFile implements DesignFile {
     }
   }
 
-  late final _watch = _root.watchOf<DesignFileContent>(
+  late final _live = _root.liveOf<DesignFileContent>(
     () => _root.stampOf(_place),
     build: _read,
   );
@@ -1650,16 +1651,16 @@ extension $DesignFileTree on DesignFile {
   FoldersOdb<Page> get pages => (this as $DesignFile)._pages;
   DesignFileContent getSync() => (this as $DesignFile)._read();
   Future<DesignFileContent> get() async => getSync();
-  DesignFileContent get value => (this as $DesignFile)._watch.value;
-  Stream<DesignFileContent> get stream => (this as $DesignFile)._watch.stream;
+  DesignFileContent get value => (this as $DesignFile)._live.value;
+  Stream<DesignFileContent> get stream => (this as $DesignFile)._live.stream;
   OdbExists get isExists => (this as $DesignFile)._exists;
   OdbFlag get isInitialized => (this as $DesignFile)._slot.isInitialized;
   Stream<OdbSaveState> get saveState => (this as $DesignFile)._root.autosave.states;
   Future<void> flush() => (this as $DesignFile)._root.autosave.flush();
   Future<R> transaction<R>(Future<R> Function(DesignFile tx) body) =>
       (this as $DesignFile)._root.transaction(() => body(this));
-  Future<void> close() => (this as $DesignFile)._slot.close();
-  bool get isClosed => (this as $DesignFile)._slot.isClosed;
+  Future<void> dispose() => (this as $DesignFile)._slot.dispose();
+  bool get isDisposed => (this as $DesignFile)._slot.isDisposed;
   Future<bool> initialize({
     required String path,
     String? privateKey,
@@ -1841,7 +1842,7 @@ final class $DesignSystem implements DesignSystem {
     }
   }
 
-  late final _watch = _root.watchOf<DesignSystemContent>(
+  late final _live = _root.liveOf<DesignSystemContent>(
     () => _root.stampOf(_place),
     build: _read,
   );
@@ -1860,8 +1861,8 @@ final class $DesignSystem implements DesignSystem {
 extension $DesignSystemTree on DesignSystem {
   DesignSystemContent getSync() => (this as $DesignSystem)._read();
   Future<DesignSystemContent> get() async => getSync();
-  DesignSystemContent get value => (this as $DesignSystem)._watch.value;
-  Stream<DesignSystemContent> get stream => (this as $DesignSystem)._watch.stream;
+  DesignSystemContent get value => (this as $DesignSystem)._live.value;
+  Stream<DesignSystemContent> get stream => (this as $DesignSystem)._live.stream;
   OdbExists get isExists => (this as $DesignSystem)._exists;
   OdbLayout get layout => const OdbLayout([
     OdbLayoutFile('styles.xml', model: 'Styles'),
@@ -1978,7 +1979,7 @@ final class $Page implements Page {
     }
   }
 
-  late final _watch = _root.watchOf<PageContent>(
+  late final _live = _root.liveOf<PageContent>(
     () => _root.stampOf(_place),
     build: _read,
   );
@@ -1997,8 +1998,8 @@ final class $Page implements Page {
 extension $PageTree on Page {
   PageContent getSync() => (this as $Page)._read();
   Future<PageContent> get() async => getSync();
-  PageContent get value => (this as $Page)._watch.value;
-  Stream<PageContent> get stream => (this as $Page)._watch.stream;
+  PageContent get value => (this as $Page)._live.value;
+  Stream<PageContent> get stream => (this as $Page)._live.stream;
   OdbExists get isExists => (this as $Page)._exists;
   OdbLayout get layout => const OdbLayout([
     OdbLayoutFile('canvas.xml', model: 'Canvas'),

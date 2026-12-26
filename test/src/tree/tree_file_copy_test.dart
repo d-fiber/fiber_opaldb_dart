@@ -56,7 +56,7 @@ Future<Library> openLibrary(String path, {OdbWriter? writer, String? privateKey,
   if (storage != null && !File(path).existsSync()) File(path).createSync(recursive: true);
   if (storage == null) Directory(path).createSync(recursive: true);
   final library = Library();
-  addTearDown(library.close);
+  addTearDown(library.dispose);
   expect(
     await library.initialize(
       path: path,
@@ -112,13 +112,13 @@ void main() {
         ..until.set(DateTime.utc(2026, 12))
         ..book.setModel(book('lent')),
     );
-    await library.close();
+    await library.dispose();
     Directory(museumFolder).createSync();
     final museum = Museum();
     await museum.initialize(path: museumFolder, writer: ana);
     final cover = OdbAsset.bytes(Uint8List.fromList(List<int>.generate(70000, (index) => index % 251)), name: 'c.bin');
     await museum.gallery.save(Gallery()..cover.set(cover));
-    await museum.close();
+    await museum.dispose();
 
     // Act
     final copied = await OdbTreeFile.fromFolder(shop, file: file, section: 'shop');
@@ -131,7 +131,7 @@ void main() {
       storage: const OdbStorage.file(section: 'shop'),
     );
     final shown = Museum();
-    addTearDown(shown.close);
+    addTearDown(shown.dispose);
     await shown.initialize(
       path: file,
       writer: ray,
@@ -173,16 +173,16 @@ void main() {
     final a = sandbox.clone('a');
     final shared = await openLibrary(a.tree, writer: ana);
     await add(shared, title: 'one');
-    await shared.close();
+    await shared.dispose();
     a.sync('folder');
     final b = sandbox.clone('b')..pull();
     final other = await openLibrary(b.tree, writer: ray);
     await add(other, title: 'ray');
-    await other.close();
+    await other.dispose();
     b.commitAll('ray');
     final first = await openLibrary(a.tree, writer: ana);
     await add(first, title: 'ana');
-    await first.close();
+    await first.dispose();
 
     // Act
     for (final clone in [a, b]) {

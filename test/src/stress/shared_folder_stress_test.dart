@@ -65,7 +65,7 @@ void main() {
 
   Future<Library> open(String path, {required OdbWriter writer}) async {
     final library = Library();
-    addTearDown(library.close);
+    addTearDown(library.dispose);
     expect(await library.initialize(path: path, writer: writer), isTrue);
     return library;
   }

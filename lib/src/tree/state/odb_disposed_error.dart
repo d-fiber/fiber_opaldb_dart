@@ -27,10 +27,10 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-/// The error of a tree used after `close`: a read, a write, a stream or a
+/// The error of a tree used after `dispose`: a read, a write, a stream or a
 /// flush of the tree, of one of its files, or of one of its folders.
 ///
-/// A closed tree has let go of everything it held: the watch of its
+/// A disposed tree has let go of everything it held: the following of its
 /// journals, the streams its callers listened to, which ended, and the
 /// documents it read. Using it then is a mistake of the program, as using a
 /// closed sink is, so it throws this error rather than reading the folder
@@ -38,14 +38,14 @@
 /// builds a new tree and initializes it.
 ///
 /// ```dart
-/// await library.close();
-/// library.bookstore.getSync(); // throws an OdbClosedError
+/// await library.dispose();
+/// library.bookstore.getSync(); // throws an OdbDisposedError
 /// ```
-final class OdbClosedError extends StateError {
+final class OdbDisposedError extends StateError {
   /// The error of the tree class [tree], whose folder was [folder].
-  OdbClosedError(this.tree, {required this.folder})
+  OdbDisposedError(this.tree, {required this.folder})
     : super(
-        '$tree at $folder is closed: build a new $tree and initialize it to '
+        '$tree at $folder is disposed: build a new $tree and initialize it to '
         'use the folder again.',
       );
 

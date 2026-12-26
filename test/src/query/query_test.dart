@@ -71,7 +71,7 @@ void main() {
   setUp(() async {
     folder = Directory.systemTemp.createTempSync('opaldb_query');
     catalog = Catalog();
-    addTearDown(catalog.close);
+    addTearDown(catalog.dispose);
     expect(await catalog.initialize(path: folder.path, privateKey: key), isTrue);
     await catalog.create();
     await add({
@@ -201,7 +201,7 @@ void main() {
     test('follows the files an other program adds and removes', () async {
       // Arrange
       final other = Catalog();
-      addTearDown(other.close);
+      addTearDown(other.dispose);
       expect(await other.initialize(path: folder.path, privateKey: key), isTrue);
       final query = catalog.novels.where((novel) => novel.author.name.isEqualTo('Ray'));
       expect(query.keys, ['drift', 'odes']);
@@ -217,7 +217,7 @@ void main() {
     test('reads a sealed value only with the key of the tree', () async {
       // Arrange
       final closed = Catalog();
-      addTearDown(closed.close);
+      addTearDown(closed.dispose);
       expect(await closed.initialize(path: folder.path), isTrue);
 
       // Act
@@ -253,17 +253,17 @@ void main() {
       ]);
     });
 
-    test('ends its stream when the tree closes', () async {
+    test('ends its stream when the tree is disposed', () async {
       // Arrange
       final done = Completer<void>();
       catalog.novels.query.stream.listen(null, onDone: done.complete);
 
       // Act
-      await catalog.close();
+      await catalog.dispose();
 
       // Assert
       await done.future.timeout(const Duration(seconds: 5));
-      expect(() => catalog.novels.query.keys, throwsA(isA<OdbClosedError>()));
+      expect(() => catalog.novels.query.keys, throwsA(isA<OdbDisposedError>()));
     });
   });
 }

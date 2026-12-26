@@ -36,7 +36,7 @@ import 'dart:typed_data';
 import 'package:meta/meta.dart';
 import 'package:path/path.dart' as p;
 
-import '../../disk/file_watch.dart';
+import '../../disk/live_files.dart';
 import '../../disk/write_lock.dart';
 import '../../engine/odb_engine.dart';
 import '../../identity/odb_clock.dart';
@@ -231,7 +231,7 @@ final class NodeStore {
 
   /// The folder whose changes tell that the journals moved: `.nodes` of a
   /// folder, or the folder that holds a tree file.
-  String get watchedFolder => switch (_medium) {
+  String get followedFolder => switch (_medium) {
     _TreeFileMedium(:final tree) => tree.file.parent.path,
     _FolderMedium() => journals.directory.path,
   };
@@ -340,10 +340,10 @@ final class NodeStore {
   }
 
   /// Lets go of everything the store read, its documents first, and of the
-  /// timer of the next sync, which the tree calls once it is closed, after
+  /// timer of the next sync, which the tree calls once it is disposed, after
   /// it flushed: a tree a program dropped holds no memory, and one the
   /// program still holds holds no document.
-  void close() {
+  void dispose() {
     _syncTimer?.cancel();
     _syncTimer = null;
     _forgetRead();

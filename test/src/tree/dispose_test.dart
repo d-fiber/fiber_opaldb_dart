@@ -31,7 +31,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:fiber_opaldb_dart/fiber_opaldb_dart.dart';
-import 'package:fiber_opaldb_dart/src/journal/folder/journal_watch.dart';
+import 'package:fiber_opaldb_dart/src/journal/folder/journal_changes.dart';
 import 'package:test/test.dart';
 
 import '../../../example/models/bookstore.dart';
@@ -50,24 +50,24 @@ void main() {
   late Directory folder;
 
   setUp(() {
-    folder = Directory.systemTemp.createTempSync('opaldb_close');
+    folder = Directory.systemTemp.createTempSync('opaldb_dispose');
   });
 
   tearDown(() => folder.deleteSync(recursive: true));
 
-  test('saves the change a live model holds before it closes', () async {
+  test('saves the change a live model holds before it is disposed', () async {
     // Arrange
     final library = await open(folder.path);
     await library.bookstore.save(Bookstore()..name.set('Start'));
     library.bookstore.getSync().name.set('Downtown');
 
     // Act
-    await library.close();
+    await library.dispose();
 
     // Assert
     final again = await open(folder.path);
     expect(again.bookstore.getSync().name.value, 'Downtown');
-    await again.close();
+    await again.dispose();
   });
 
   test(
@@ -96,7 +96,7 @@ void main() {
       await pumpEventQueue();
 
       // Act
-      await library.close();
+      await library.dispose();
       await pumpEventQueue();
 
       // Assert
@@ -113,7 +113,7 @@ void main() {
           'initialized',
         ]),
       );
-      expect(library.isClosed, isTrue);
+      expect(library.isDisposed, isTrue);
       expect(library.isInitialized.value, isFalse);
       for (final subscription in subscriptions) {
         await subscription.cancel();
@@ -122,10 +122,10 @@ void main() {
   );
 
   test(
-    'stops the watch of its journals, which a tree of the same folder keeps',
+    'stops following its journals, which a tree of the same folder keeps',
     () async {
       // Arrange
-      final before = JournalWatch.followed;
+      final before = JournalChanges.followed;
       final first = await open(folder.path);
       await first.bookstore.save(Bookstore()..name.set('Start'));
       first.bookstore.getSync();
@@ -133,22 +133,22 @@ void main() {
       final held = second.bookstore.getSync();
 
       // Act
-      await first.close();
-      final whileSecondOpen = JournalWatch.followed;
+      await first.dispose();
+      final whileSecondOpen = JournalChanges.followed;
       final writer = await open(folder.path);
       await writer.bookstore.update((store) => store.name.set('Moved'));
-      await writer.close();
+      await writer.dispose();
       await eventually(() => held.name.value == 'Moved');
-      await second.close();
+      await second.dispose();
 
       // Assert
       expect(whileSecondOpen, before + 1);
       expect(held.name.value, 'Moved');
-      expect(JournalWatch.followed, before);
+      expect(JournalChanges.followed, before);
     },
   );
 
-  test('refuses every use after it closed with an OdbClosedError', () async {
+  test('refuses every use after it was disposed, with an OdbDisposedError', () async {
     // Arrange
     final library = await open(folder.path);
     await library.bookstore.save(Bookstore()..name.set('Start'));
@@ -157,45 +157,45 @@ void main() {
     final loans = library.loans;
 
     // Act
-    await library.close();
+    await library.dispose();
 
     // Assert
-    final closed = throwsA(isA<OdbClosedError>());
-    expect(library.getSync, closed);
-    expect(() => library.value, closed);
-    expect(() => library.stream, closed);
-    expect(library.flush, closed);
-    expect(bookstore.getSync, closed);
-    expect(() => bookstore.value, closed);
-    expect(() => bookstore.stream, closed);
-    expect(() => bookstore.save(Bookstore()), closed);
-    expect(() => bookstore.update((store) {}), closed);
-    expect(() => bookstore.exportXml(path: '${folder.path}/x.xml'), closed);
-    expect(() => loans.keys, closed);
-    expect(() => loans.stream, closed);
-    expect(() => library.isExists.value, closed);
-    expect(() => live.name.set('Late'), closed);
-    expect(() => library.initialize(path: folder.path), closed);
+    final disposed = throwsA(isA<OdbDisposedError>());
+    expect(library.getSync, disposed);
+    expect(() => library.value, disposed);
+    expect(() => library.stream, disposed);
+    expect(library.flush, disposed);
+    expect(bookstore.getSync, disposed);
+    expect(() => bookstore.value, disposed);
+    expect(() => bookstore.stream, disposed);
+    expect(() => bookstore.save(Bookstore()), disposed);
+    expect(() => bookstore.update((store) {}), disposed);
+    expect(() => bookstore.exportXml(path: '${folder.path}/x.xml'), disposed);
+    expect(() => loans.keys, disposed);
+    expect(() => loans.stream, disposed);
+    expect(() => library.isExists.value, disposed);
+    expect(() => live.name.set('Late'), disposed);
+    expect(() => library.initialize(path: folder.path), disposed);
   });
 
   test(
-    'closes twice, and a tree never initialized, without an error',
+    'disposes twice, and a tree never initialized, without an error',
     () async {
       // Arrange
       final library = await open(folder.path);
       final never = Library();
 
       // Act
-      await library.close();
-      await library.close();
-      await never.close();
+      await library.dispose();
+      await library.dispose();
+      await never.dispose();
 
       // Assert
-      expect(library.isClosed, isTrue);
-      expect(never.isClosed, isTrue);
+      expect(library.isDisposed, isTrue);
+      expect(never.isDisposed, isTrue);
       expect(
         () => never.initialize(path: folder.path),
-        throwsA(isA<OdbClosedError>()),
+        throwsA(isA<OdbDisposedError>()),
       );
     },
   );
@@ -205,13 +205,13 @@ void main() {
     final library = await open(folder.path);
 
     // Act
-    await library.close();
+    await library.dispose();
 
     // Assert
     expect(
       library.getSync,
       throwsA(
-        isA<OdbClosedError>()
+        isA<OdbDisposedError>()
             .having((error) => error.tree, 'tree', 'Library')
             .having((error) => error.folder, 'folder', folder.path),
       ),

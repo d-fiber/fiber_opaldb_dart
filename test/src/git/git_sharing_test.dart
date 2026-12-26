@@ -83,7 +83,7 @@ void main() {
   Future<Library> open(GitClone clone, {required OdbWriter writer}) async {
     Directory(clone.tree).createSync(recursive: true);
     final library = Library();
-    addTearDown(library.close);
+    addTearDown(library.dispose);
     expect(
       await library.initialize(path: clone.tree, writer: writer),
       isTrue,
@@ -107,7 +107,7 @@ void main() {
     await library.bookstore.save(Bookstore()..books.addModel(book('one')));
     final museumFolder = Directory(p.join(a.path, 'museum'))..createSync();
     final museum = Museum();
-    addTearDown(museum.close);
+    addTearDown(museum.dispose);
     expect(await museum.initialize(path: museumFolder.path), isTrue);
     await museum.gallery.save(
       Gallery()
@@ -475,7 +475,7 @@ void main() {
     final b = sandbox.clone('b');
     Directory(a.tree).createSync(recursive: true);
     final older = v1.EvolutionV1();
-    addTearDown(older.close);
+    addTearDown(older.dispose);
     expect(
       await older.initialize(path: a.tree, privateKey: key, writer: ana),
       isTrue,
@@ -493,7 +493,7 @@ void main() {
     a.sync('v1');
     b.pull();
     final newer = v2.EvolutionV2();
-    addTearDown(newer.close);
+    addTearDown(newer.dispose);
     expect(
       await newer.initialize(
         path: b.tree,
@@ -523,7 +523,7 @@ void main() {
     );
     expect(older.shelf.getSync().label.value, 'Ground floor');
     final fresh = v2.EvolutionV2();
-    addTearDown(fresh.close);
+    addTearDown(fresh.dispose);
     expect(
       await fresh.initialize(path: a.tree, privateKey: key, writer: ana),
       isTrue,

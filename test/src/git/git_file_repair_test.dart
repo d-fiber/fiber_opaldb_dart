@@ -75,7 +75,7 @@ void main() {
     final path = fileOf(clone);
     if (!File(path).existsSync()) File(path).createSync(recursive: true);
     final library = Library();
-    addTearDown(library.close);
+    addTearDown(library.dispose);
     expect(await library.initialize(path: path, writer: writer, storage: const OdbStorage.file()), isTrue);
     return library;
   }

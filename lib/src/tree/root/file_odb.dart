@@ -92,7 +92,7 @@ final class FileOdb<T> {
     this._beforeCreate,
   }) : file = File(p.joinAll([folder, ...p.posix.split(path)])),
        _root = root ?? OdbTreeRoot(folder) {
-    _root.onClose(_release);
+    _root.onDispose(_release);
   }
 
   /// The folder of the tree.
@@ -170,11 +170,11 @@ final class FileOdb<T> {
   /// under it, which the first live model asks.
   var _isFollowed = false;
 
-  /// The watch behind [stream].
-  late final _watch = _root.watchOf<T>(() => stampNow, build: getSync);
+  /// The live value behind [stream].
+  late final _liveValue = _root.liveOf<T>(() => stampNow, build: getSync);
 
   /// Lets go of the view read last and of the live models handed out,
-  /// which the tree calls once it is closed.
+  /// which the tree calls once it is disposed.
   void _release() {
     _view = null;
     _live.clear();
@@ -239,11 +239,11 @@ final class FileOdb<T> {
   Future<T> get() async => getSync();
 
   /// The model of the file as it is now, the value [stream] follows.
-  T get value => _watch.value;
+  T get value => _liveValue.value;
 
   /// The model: once as soon as a listener listens, then once more each
   /// time the file changes.
-  Stream<T> get stream => _watch.stream;
+  Stream<T> get stream => _liveValue.stream;
 
   /// Writes [model], read from this node or built, or removes the file for
   /// `null` in a tree that may lack it; the file is created when it is
@@ -601,7 +601,7 @@ final class FileOdb<T> {
       }
     }
     _refreshLive();
-    _watch.compare();
+    _liveValue.compare();
   }
 
   /// Gives each live model of this file that holds no change unsaved the

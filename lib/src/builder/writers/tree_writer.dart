@@ -79,7 +79,7 @@ String writeTree(TreeSpec tree, {required Map<String, TreeSpec> trees}) {
   _writeFileList(source, method: 'treeFiles', parts: tree.parts);
   source
     ..writeln(
-      'late final _watch = _root.watchOf<${name}Content>(() => '
+      'late final _live = _root.liveOf<${name}Content>(() => '
       '_root.stampOf(_place), build: _read);',
     )
     ..writeln(
@@ -103,8 +103,8 @@ String writeTree(TreeSpec tree, {required Map<String, TreeSpec> trees}) {
   source
     ..writeln('${name}Content getSync() => $self._read();')
     ..writeln('Future<${name}Content> get() async => getSync();')
-    ..writeln('${name}Content get value => $self._watch.value;')
-    ..writeln('Stream<${name}Content> get stream => $self._watch.stream;')
+    ..writeln('${name}Content get value => $self._live.value;')
+    ..writeln('Stream<${name}Content> get stream => $self._live.stream;')
     ..writeln('OdbExists get isExists => $self._exists;');
   if (tree.isRoot) {
     source
@@ -118,8 +118,8 @@ String writeTree(TreeSpec tree, {required Map<String, TreeSpec> trees}) {
         'Future<R> transaction<R>(Future<R> Function($name tx) body) => '
         '$self._root.transaction(() => body(this));',
       )
-      ..writeln('Future<void> close() => $self._slot.close();')
-      ..writeln('bool get isClosed => $self._slot.isClosed;')
+      ..writeln('Future<void> dispose() => $self._slot.dispose();')
+      ..writeln('bool get isDisposed => $self._slot.isDisposed;')
       ..writeln(
         'Future<bool> initialize({required String path, String? privateKey, '
         'OdbWriter? writer, OdbStorage storage = const OdbStorage.folder(), '

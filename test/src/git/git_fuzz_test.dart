@@ -199,17 +199,17 @@ bool isInRing(GitClone clone, {required String privateKey}) {
 /// under the current one and is refused, and a key the ring lost comes
 /// back when it opens a value.
 Future<void> openKeyed(Player player, {required OdbWriter writer, required List<String> keys}) async {
-  await player.library.close();
+  await player.library.dispose();
   for (final key in keys.reversed) {
     final library = Library();
-    addTearDown(library.close);
+    addTearDown(library.dispose);
     if (await library.initialize(path: player.clone.tree, writer: writer, privateKey: key)) {
       player
         ..library = library
         ..key = key;
       return;
     }
-    await library.close();
+    await library.dispose();
   }
   fail('no key opens ${player.clone.tree}');
 }
@@ -223,7 +223,7 @@ Future<void> flush(Player player) async {
 Future<Catalog> openCatalog(GitClone clone, {required OdbWriter writer}) async {
   Directory(catalogOf(clone)).createSync(recursive: true);
   final catalog = Catalog();
-  addTearDown(catalog.close);
+  addTearDown(catalog.dispose);
   expect(await catalog.initialize(path: catalogOf(clone), writer: writer), isTrue);
   return catalog;
 }
@@ -231,7 +231,7 @@ Future<Catalog> openCatalog(GitClone clone, {required OdbWriter writer}) async {
 Future<Library> openTree(GitClone clone, {required OdbWriter writer}) async {
   Directory(clone.tree).createSync(recursive: true);
   final library = Library();
-  addTearDown(library.close);
+  addTearDown(library.dispose);
   expect(await library.initialize(path: clone.tree, writer: writer), isTrue);
   return library;
 }
@@ -473,14 +473,14 @@ void main() {
           stateOf(fresh),
           reason: 'step $step of seed $seed: ${log.join(', ')}',
         );
-        await fresh.close();
+        await fresh.dispose();
         final freshCatalog = await openCatalog(player.clone, writer: writers[index]);
         expect(
           novelsOf(player.catalog),
           novelsOf(freshCatalog),
           reason: 'step $step of seed $seed: ${log.join(', ')}',
         );
-        await freshCatalog.close();
+        await freshCatalog.dispose();
       }
       for (final player in players) {
         if (player.isStashed) {
@@ -521,9 +521,9 @@ void main() {
       final writer = await OdbWriter.generate();
       for (final key in keys) {
         final library = Library();
-        addTearDown(library.close);
+        addTearDown(library.dispose);
         await library.initialize(path: late.tree, writer: writer, privateKey: key);
-        await library.close();
+        await library.dispose();
       }
       await openKeyed(keeper, writer: writer, keys: keys);
       for (final id in keeper.library.loans.keys) {

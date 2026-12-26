@@ -51,7 +51,7 @@ void main() {
   setUp(() async {
     folder = Directory.systemTemp.createTempSync('opaldb_refresh');
     office = Office();
-    addTearDown(office.close);
+    addTearDown(office.dispose);
     expect(await office.initialize(path: folder.path, privateKey: key), isTrue);
     await office.desk.save(
       Desk()

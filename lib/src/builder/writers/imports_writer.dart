@@ -39,13 +39,15 @@ import '../support/opaldb_library.dart';
 /// or, for a library outside `lib/` of the package of [input], by its path
 /// from the generated file, and each generated library of [shared], which
 /// it also exports with the names it shows; the `package:` ones first, each
-/// group sorted, as the analysis of a project orders them. The import of a
-/// library of [shared] is kept beside its export although the library of
-/// the tree may already give its names, by exporting this generated
-/// library: a tree library that only imports it would not.
+/// group sorted, as the analysis of a project orders them. A library of
+/// [shared] is imported beside its export only when [isReexported] is
+/// `false`: a tree library that exports this generated library already
+/// gives its names back to it, so the import would be unnecessary, and a
+/// tree library that only imports it would not.
 String writeImports(
   Set<LibraryElement> libraries, {
   required Map<String, List<String>> shared,
+  required bool isReexported,
   required AssetId input,
   required String library,
 }) {
@@ -64,14 +66,12 @@ String writeImports(
       add(p.url.relative(path, from: p.url.dirname(input.path)));
     }
   }
-  shared.keys.forEach(add);
+  if (!isReexported) shared.keys.forEach(add);
   final exports = [...shared.keys]..sort(_directiveOrder);
-  String import(String uri) =>
-      shared.containsKey(uri) ? "// ignore: unnecessary_import\nimport '$uri';" : "import '$uri';";
   return [
-    for (final uri in [...packages]..sort()) import(uri),
+    for (final uri in [...packages]..sort()) "import '$uri';",
     if (paths.isNotEmpty) '',
-    for (final path in [...paths]..sort()) import(path),
+    for (final path in [...paths]..sort()) "import '$path';",
     if (exports.isNotEmpty) '',
     for (final uri in exports) "export '$uri' show ${(shared[uri]!.toSet().toList()..sort()).join(', ')};",
   ].join('\n');

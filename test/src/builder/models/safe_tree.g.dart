@@ -28,6 +28,7 @@
 // in legal action.
 
 // GENERATED CODE - DO NOT MODIFY BY HAND
+// ignore_for_file: type=lint
 import 'package:fiber_opaldb_dart/fiber_opaldb_dart.dart';
 
 import 'safe_tree.dart';
@@ -217,7 +218,7 @@ final class $Vault implements Vault {
     yield safe;
   }
 
-  late final _watch = _root.watchOf<VaultContent>(
+  late final _live = _root.liveOf<VaultContent>(
     () => _root.stampOf(_place),
     build: _read,
   );
@@ -236,15 +237,15 @@ final class $Vault implements Vault {
 extension $VaultTree on Vault {
   VaultContent getSync() => (this as $Vault)._read();
   Future<VaultContent> get() async => getSync();
-  VaultContent get value => (this as $Vault)._watch.value;
-  Stream<VaultContent> get stream => (this as $Vault)._watch.stream;
+  VaultContent get value => (this as $Vault)._live.value;
+  Stream<VaultContent> get stream => (this as $Vault)._live.stream;
   OdbExists get isExists => (this as $Vault)._exists;
   OdbFlag get isInitialized => (this as $Vault)._slot.isInitialized;
   Stream<OdbSaveState> get saveState => (this as $Vault)._root.autosave.states;
   Future<void> flush() => (this as $Vault)._root.autosave.flush();
   Future<R> transaction<R>(Future<R> Function(Vault tx) body) => (this as $Vault)._root.transaction(() => body(this));
-  Future<void> close() => (this as $Vault)._slot.close();
-  bool get isClosed => (this as $Vault)._slot.isClosed;
+  Future<void> dispose() => (this as $Vault)._slot.dispose();
+  bool get isDisposed => (this as $Vault)._slot.isDisposed;
   Future<bool> initialize({
     required String path,
     String? privateKey,
@@ -317,7 +318,6 @@ final class VaultContent {
     write.file(tree.safe, model: safe.value);
   }
 
-  // ignore: use_setters_to_change_properties
   void _live(void Function() onEdited) {
     safe.onEdited = onEdited;
   }

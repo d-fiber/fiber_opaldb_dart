@@ -72,7 +72,7 @@ void main() {
     final path = fileOf(clone);
     if (!File(path).existsSync()) File(path).createSync(recursive: true);
     final museum = Museum();
-    addTearDown(museum.close);
+    addTearDown(museum.dispose);
     await museum.initialize(path: path, writer: writer, storage: const OdbStorage.file());
     return museum;
   }

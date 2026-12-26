@@ -28,6 +28,7 @@
 // in legal action.
 
 // GENERATED CODE - DO NOT MODIFY BY HAND
+// ignore_for_file: type=lint
 import 'package:fiber_opaldb_dart/fiber_opaldb_dart.dart';
 
 import 'matrix.dart';
@@ -1071,7 +1072,7 @@ final class $Matrix implements Matrix {
     yield vault;
   }
 
-  late final _watch = _root.watchOf<MatrixContent>(
+  late final _live = _root.liveOf<MatrixContent>(
     () => _root.stampOf(_place),
     build: _read,
   );
@@ -1090,15 +1091,15 @@ final class $Matrix implements Matrix {
 extension $MatrixTree on Matrix {
   MatrixContent getSync() => (this as $Matrix)._read();
   Future<MatrixContent> get() async => getSync();
-  MatrixContent get value => (this as $Matrix)._watch.value;
-  Stream<MatrixContent> get stream => (this as $Matrix)._watch.stream;
+  MatrixContent get value => (this as $Matrix)._live.value;
+  Stream<MatrixContent> get stream => (this as $Matrix)._live.stream;
   OdbExists get isExists => (this as $Matrix)._exists;
   OdbFlag get isInitialized => (this as $Matrix)._slot.isInitialized;
   Stream<OdbSaveState> get saveState => (this as $Matrix)._root.autosave.states;
   Future<void> flush() => (this as $Matrix)._root.autosave.flush();
   Future<R> transaction<R>(Future<R> Function(Matrix tx) body) => (this as $Matrix)._root.transaction(() => body(this));
-  Future<void> close() => (this as $Matrix)._slot.close();
-  bool get isClosed => (this as $Matrix)._slot.isClosed;
+  Future<void> dispose() => (this as $Matrix)._slot.dispose();
+  bool get isDisposed => (this as $Matrix)._slot.isDisposed;
   Future<bool> initialize({
     required String path,
     String? privateKey,

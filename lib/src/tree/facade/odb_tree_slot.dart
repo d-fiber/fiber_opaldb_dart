@@ -38,7 +38,7 @@ import '../../journal/tree_file/tree_file.dart';
 import '../file/odb_storage.dart';
 import '../git/odb_git_conflict.dart';
 import '../root/odb_tree_root.dart';
-import '../state/odb_closed_error.dart';
+import '../state/odb_disposed_error.dart';
 import '../state/odb_flag.dart';
 import 'odb_tree_crypto.dart';
 
@@ -74,7 +74,7 @@ final class OdbTreeSlot {
   /// The root of the tree.
   ///
   /// Throws a [StateError] before [initialize] succeeded, and an
-  /// [OdbClosedError] once [close] ran.
+  /// [OdbDisposedError] once [dispose] ran.
   OdbTreeRoot get root {
     final root = _root;
     if (root == null) {
@@ -82,31 +82,32 @@ final class OdbTreeSlot {
         '$name is not initialized: call initialize(path: ...) first.',
       );
     }
-    return root..requireOpen();
+    return root..requireNotDisposed();
   }
 
-  /// Whether [close] ran.
-  bool get isClosed => _root?.isClosed ?? _isClosed;
+  /// Whether [dispose] ran.
+  bool get isDisposed => _root?.isDisposed ?? _isDisposed;
 
-  /// Whether [close] ran before [initialize] ever succeeded.
-  var _isClosed = false;
+  /// Whether [dispose] ran before [initialize] ever succeeded.
+  var _isDisposed = false;
 
   /// Saves what waits and forces it to the disk, then lets go of everything
-  /// the tree holds, as [OdbTreeRoot.close] does: the watch of its journals
-  /// ends, and so does every stream of the tree, of its files and of its
-  /// folders. [isInitialized] then holds `false`.
+  /// the tree holds, as [OdbTreeRoot.dispose] does: the following of its
+  /// journals ends, and so does every stream of the tree, of its files and
+  /// of its folders. [isInitialized] then holds `false`.
   ///
-  /// Every later use of the tree throws an [OdbClosedError]; a program that
-  /// needs the folder again builds a new tree. Closing a closed tree, or one
+  /// Every later use of the tree throws an [OdbDisposedError], and a
+  /// disposed tree cannot be initialized again: a program that needs the
+  /// folder again builds a new tree. Disposing of a disposed tree, or of one
   /// never initialized, changes nothing more.
   ///
   /// ```dart
-  /// await library.close();
+  /// await library.dispose();
   /// ```
-  Future<void> close() async {
-    _isClosed = true;
-    await _root?.close();
-    isInitialized.close();
+  Future<void> dispose() async {
+    _isDisposed = true;
+    await _root?.dispose();
+    isInitialized.dispose();
   }
 
   /// Gives the tree the folder at [path], which may not exist yet, and the
@@ -141,8 +142,10 @@ final class OdbTreeSlot {
   /// under the lock of the journals; a folder that does not exist yet is
   /// given the version of the last one when it is created.
   ///
-  /// Throws a [StateError] for another folder than the one the tree was
-  /// initialized with, since its files are built on that one, and for
+  /// Throws an [OdbDisposedError] once [dispose] ran, since a disposed tree
+  /// cannot be initialized again, a [StateError] for another folder than
+  /// the one the tree was initialized with, since its files are built on
+  /// that one, and for
   /// another writer than the one it was given, and an [ArgumentError] for
   /// two migrations of one version or one below 1.
   Future<bool> initialize<C>({
@@ -174,7 +177,7 @@ final class OdbTreeSlot {
       }
     }
     final held = _root;
-    if (held?.isClosed ?? _isClosed) throw OdbClosedError(name, folder: path);
+    if (held?.isDisposed ?? _isDisposed) throw OdbDisposedError(name, folder: path);
     if (held != null && !p.equals(held.folder, path)) {
       throw StateError(
         '$name is initialized at ${held.folder}: a tree keeps the folder it '

@@ -89,7 +89,7 @@ void main() {
     final path = fileOf(clone);
     if (!File(path).existsSync()) File(path).createSync(recursive: true);
     final library = Library();
-    addTearDown(library.close);
+    addTearDown(library.dispose);
     await library.initialize(
       path: path,
       writer: writer,
@@ -120,7 +120,7 @@ void main() {
     expect(titlesOf(library), ['title 399']);
     expect(titlesOf(other), ['kept']);
     final again = Library();
-    addTearDown(again.close);
+    addTearDown(again.dispose);
     await again.initialize(path: fileOf(a), writer: ray, storage: const OdbStorage.file());
     expect(titlesOf(again), ['title 399']);
   });

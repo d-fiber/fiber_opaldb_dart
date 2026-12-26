@@ -31,7 +31,7 @@ import 'dart:async';
 
 import 'package:meta/meta.dart';
 
-import '../../journal/folder/journal_watch.dart';
+import '../../journal/folder/journal_changes.dart';
 import '../../journal/store/node_store.dart';
 import '../../xml/reading.dart';
 
@@ -39,26 +39,26 @@ import '../../xml/reading.dart';
 /// those of other writers, which the journals bring, and the reread of
 /// every live model after a transaction that failed.
 ///
-/// The first file that follows its document starts the watch of the
-/// journals of the tree, so that a tree without live models watches
+/// The first file that follows its document starts the following of the
+/// journals of the tree, so that a tree without live models follows
 /// nothing.
 ///
 /// ```dart
-/// final refreshes = LiveRefreshes(store, isClosed: () => false)
+/// final refreshes = LiveRefreshes(store, isDisposed: () => false)
 ///   ..onReceived('bookstore.xml', refresh: bookstore.refreshLive);
 /// refreshes.journalsMoved(); // each live bookstore holds the file as it is now
 /// ```
 @internal
 final class LiveRefreshes {
   /// The refreshes of the files of the tree whose journals `store` reads,
-  /// which do nothing once `isClosed` answers `true`.
-  LiveRefreshes(this._store, {required this._isClosed});
+  /// which do nothing once `isDisposed` answers `true`.
+  LiveRefreshes(this._store, {required this._isDisposed});
 
-  /// The table of nodes of the tree, whose journals are watched.
+  /// The table of nodes of the tree, whose journals are followed.
   final NodeStore _store;
 
-  /// Whether the tree is closed, which stops every refresh.
-  final bool Function() _isClosed;
+  /// Whether the tree is disposed, which stops every refresh.
+  final bool Function() _isDisposed;
 
   /// What each file with live models does once changes of other writers
   /// reached it, by the path of its document in [_store].
@@ -71,11 +71,11 @@ final class LiveRefreshes {
 
   /// Makes [refresh] run each time changes of other writers reach the
   /// document at [docPath]: those another program or git writes into the
-  /// journals, once the system tells it ([JournalWatch]). The first one
-  /// starts the watch of the journals.
+  /// journals, once the system tells it ([JournalChanges]). The first one
+  /// starts the following of the journals.
   void onReceived(String docPath, {required void Function() refresh}) {
     if (_refreshes.isEmpty) {
-      JournalWatch.follow(_store.watchedFolder, moved: journalsMoved);
+      JournalChanges.follow(_store.followedFolder, moved: journalsMoved);
     }
     (_refreshes[docPath] ??= []).add(refresh);
   }
@@ -99,16 +99,16 @@ final class LiveRefreshes {
   /// models of every file followed; a file whose document did not change
   /// costs a comparison of its view.
   void journalsMoved() {
-    if (_isClosed()) return;
+    if (_isDisposed()) return;
     for (final docPath in [..._refreshes.keys]) {
       _received(docPath);
     }
   }
 
-  /// Ends the watch of the journals, which the tree does once it is closed.
-  void close() {
+  /// Ends the following of the journals, which the tree does once it is disposed.
+  void dispose() {
     if (_refreshes.isEmpty) return;
-    JournalWatch.unfollow(_store.watchedFolder, moved: journalsMoved);
+    JournalChanges.unfollow(_store.followedFolder, moved: journalsMoved);
     _refreshes.clear();
   }
 
@@ -129,7 +129,7 @@ final class LiveRefreshes {
       } on FormatException {
         if (tries >= _keyRereads) continue;
         Timer(_rereadAfter, () {
-          if (!_isClosed()) _received(docPath, tries: tries + 1);
+          if (!_isDisposed()) _received(docPath, tries: tries + 1);
         });
         return;
       }

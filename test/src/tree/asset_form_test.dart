@@ -70,7 +70,7 @@ void main() {
 
   Future<Museum> museum() async {
     final tree = Museum();
-    addTearDown(tree.close);
+    addTearDown(tree.dispose);
     expect(await tree.initialize(path: folder.path), isTrue);
     return tree;
   }

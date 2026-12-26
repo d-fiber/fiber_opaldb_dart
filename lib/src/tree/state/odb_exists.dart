@@ -29,7 +29,7 @@
 
 import 'dart:io';
 
-import '../../disk/file_watch.dart';
+import '../../disk/live_files.dart';
 
 /// Whether a folder exists: [value] now, and [stream] as it changes.
 ///
@@ -52,18 +52,18 @@ final class OdbExists {
   /// Asks whether [folder] exists now.
   final bool Function() _check;
 
-  /// The watch behind [stream].
-  late final _watch = FileWatch<bool>(
+  /// The live value behind [stream].
+  late final _liveValue = LiveFiles<bool>(
     () => FileStamp.ofNames([if (_exists) folder]),
     build: () => _exists,
   );
 
-  /// What [value] throws once [close] ran, `null` before.
+  /// What [value] throws once [dispose] ran, `null` before.
   Error Function()? _refusal;
 
   /// Whether the folder exists now.
   ///
-  /// Throws the error [close] was given once it ran.
+  /// Throws the error [dispose] was given once it ran.
   bool get value {
     if (_refusal case final refusal?) throw refusal();
     return _exists;
@@ -74,17 +74,17 @@ final class OdbExists {
 
   /// Whether the folder exists: once as soon as a listener listens, then at
   /// each change, compared every 250 ms while one listens, until the tree
-  /// is closed.
-  Stream<bool> get stream => _watch.stream;
+  /// is disposed.
+  Stream<bool> get stream => _liveValue.stream;
 
   /// Tells the listeners of [stream] at once when the folder appeared or
   /// went, which a create calls after it made the folder.
-  void compare() => _watch.compare();
+  void compare() => _liveValue.compare();
 
   /// Ends [stream] and makes every later use throw what [refusal] builds,
-  /// which the tree calls once it is closed.
-  void close(Error Function() refusal) {
+  /// which the tree calls once it is disposed.
+  void dispose(Error Function() refusal) {
     _refusal ??= refusal;
-    _watch.close(refusal);
+    _liveValue.dispose(refusal);
   }
 }

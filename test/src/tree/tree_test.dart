@@ -32,7 +32,7 @@ import 'dart:io';
 import 'dart:math';
 
 import 'package:fiber_opaldb_dart/fiber_opaldb_dart.dart';
-import 'package:fiber_opaldb_dart/src/journal/folder/journal_watch.dart';
+import 'package:fiber_opaldb_dart/src/journal/folder/journal_changes.dart';
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 
@@ -59,7 +59,7 @@ List<String> titles(Bookstore store) => [
 
 Future<Library> opened(String path, {String? privateKey}) async {
   final library = Library();
-  addTearDown(library.close);
+  addTearDown(library.dispose);
   expect(
     await library.initialize(path: path, privateKey: privateKey),
     isTrue,
@@ -250,7 +250,7 @@ void main() {
     );
 
     test(
-      'keeps watching other trees while the folders of others go',
+      'keeps following other trees while the folders of others go',
       () async {
         final kept = Directory.systemTemp.createTempSync('opaldb_kept');
         addTearDown(() => kept.deleteSync(recursive: true));
@@ -279,19 +279,19 @@ void main() {
       'gives a live model the save of another program whose event the '
       'system dropped',
       () async {
-        JournalWatch.dropsEvents = true;
-        addTearDown(() => JournalWatch.dropsEvents = false);
+        JournalChanges.dropsEvents = true;
+        addTearDown(() => JournalChanges.dropsEvents = false);
         final dropped = Directory.systemTemp.createTempSync('opaldb_dropped');
         addTearDown(() => dropped.deleteSync(recursive: true));
         final reader = await opened(dropped.path, privateKey: key);
         await reader.bookstore.save(Bookstore()..name.set('Downtown'));
         final held = reader.bookstore.getSync();
         final writer = await opened(dropped.path, privateKey: key);
-        final watch = Stopwatch()..start();
+        final clock = Stopwatch()..start();
         await writer.bookstore.update((store) => store.name.set('Uptown'));
         await eventually(() => held.name.value == 'Uptown');
         expect(
-          watch.elapsed,
+          clock.elapsed,
           lessThan(const Duration(seconds: 4)),
           reason: 'the comparison of every two seconds caught it',
         );
@@ -301,8 +301,8 @@ void main() {
     test(
       'gives a live model the save of another program by comparing stamps',
       () async {
-        JournalWatch.bySystem = false;
-        addTearDown(() => JournalWatch.bySystem = true);
+        JournalChanges.bySystem = false;
+        addTearDown(() => JournalChanges.bySystem = true);
         final compared = Directory.systemTemp.createTempSync('opaldb_compared');
         addTearDown(() => compared.deleteSync(recursive: true));
         final reader = await opened(compared.path, privateKey: key);
@@ -361,7 +361,7 @@ void main() {
       final name = p.basename(journalOf(folder.path).path);
       breakJournal();
       final fresh = Library();
-      addTearDown(fresh.close);
+      addTearDown(fresh.dispose);
       await fresh.initialize(path: folder.path, privateKey: key);
       expect(
         fresh.bookstore.getSync,
@@ -536,7 +536,7 @@ void main() {
         final listening = library.bookstore.stream.listen(
           (store) => seen.add(titles(store)),
         );
-        await Future<void>.delayed(FileWatch.period * 3);
+        await Future<void>.delayed(LiveFiles.period * 3);
         await listening.cancel();
         expect(seen, [
           ['b'],
@@ -946,7 +946,7 @@ members/{member}/borrowed/{key}.xml (optional)''');
   group('a tree before initialize', () {
     test('refuses every read, write and create', () async {
       final fresh = Library();
-      addTearDown(fresh.close);
+      addTearDown(fresh.dispose);
       Matcher refusal() => throwsA(
         isA<StateError>().having(
           (error) => error.message,
@@ -969,7 +969,7 @@ members/{member}/borrowed/{key}.xml (optional)''');
 
     test('tells it is initialized as a value and as a stream', () async {
       final fresh = Library();
-      addTearDown(fresh.close);
+      addTearDown(fresh.dispose);
       final seen = StreamIterator(fresh.isInitialized.stream);
       expect(await seen.moveNext(), isTrue);
       expect(seen.current, isFalse);

@@ -61,7 +61,7 @@ void main() {
   Future<Catalog> open(GitClone clone, {required OdbWriter writer}) async {
     Directory(clone.tree).createSync(recursive: true);
     final catalog = Catalog();
-    addTearDown(catalog.close);
+    addTearDown(catalog.dispose);
     expect(await catalog.initialize(path: clone.tree, writer: writer), isTrue);
     return catalog;
   }
@@ -111,7 +111,7 @@ void main() {
     final journal = journalOf(a.tree, author: ana.id);
     final before = journal.lengthSync();
     await threeNovels(first);
-    await first.close();
+    await first.dispose();
     final full = journal.readAsBytesSync();
     journal.writeAsBytesSync(full.sublist(0, (before + full.length) ~/ 2));
     a.sync('half a transaction');

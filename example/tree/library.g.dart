@@ -28,6 +28,7 @@
 // in legal action.
 
 // GENERATED CODE - DO NOT MODIFY BY HAND
+// ignore_for_file: type=lint
 import 'package:fiber_opaldb_dart/fiber_opaldb_dart.dart';
 
 import '../models/book.dart';
@@ -640,7 +641,7 @@ final class $Library implements Library {
     }
   }
 
-  late final _watch = _root.watchOf<LibraryContent>(
+  late final _live = _root.liveOf<LibraryContent>(
     () => _root.stampOf(_place),
     build: _read,
   );
@@ -660,16 +661,16 @@ extension $LibraryTree on Library {
   FoldersOdb<Member> get members => (this as $Library)._members;
   LibraryContent getSync() => (this as $Library)._read();
   Future<LibraryContent> get() async => getSync();
-  LibraryContent get value => (this as $Library)._watch.value;
-  Stream<LibraryContent> get stream => (this as $Library)._watch.stream;
+  LibraryContent get value => (this as $Library)._live.value;
+  Stream<LibraryContent> get stream => (this as $Library)._live.stream;
   OdbExists get isExists => (this as $Library)._exists;
   OdbFlag get isInitialized => (this as $Library)._slot.isInitialized;
   Stream<OdbSaveState> get saveState => (this as $Library)._root.autosave.states;
   Future<void> flush() => (this as $Library)._root.autosave.flush();
   Future<R> transaction<R>(Future<R> Function(Library tx) body) =>
       (this as $Library)._root.transaction(() => body(this));
-  Future<void> close() => (this as $Library)._slot.close();
-  bool get isClosed => (this as $Library)._slot.isClosed;
+  Future<void> dispose() => (this as $Library)._slot.dispose();
+  bool get isDisposed => (this as $Library)._slot.isDisposed;
   Future<bool> initialize({
     required String path,
     String? privateKey,
@@ -849,7 +850,7 @@ final class $Shelves implements Shelves {
     yield main;
   }
 
-  late final _watch = _root.watchOf<ShelvesContent>(
+  late final _live = _root.liveOf<ShelvesContent>(
     () => _root.stampOf(_place),
     build: _read,
   );
@@ -868,8 +869,8 @@ final class $Shelves implements Shelves {
 extension $ShelvesTree on Shelves {
   ShelvesContent getSync() => (this as $Shelves)._read();
   Future<ShelvesContent> get() async => getSync();
-  ShelvesContent get value => (this as $Shelves)._watch.value;
-  Stream<ShelvesContent> get stream => (this as $Shelves)._watch.stream;
+  ShelvesContent get value => (this as $Shelves)._live.value;
+  Stream<ShelvesContent> get stream => (this as $Shelves)._live.stream;
   OdbExists get isExists => (this as $Shelves)._exists;
   OdbLayout get layout => const OdbLayout([OdbLayoutFile('main.xml', model: 'Shelf')]);
   Future<void> create({required ShelfOf main}) => createFiles(
@@ -915,7 +916,6 @@ final class ShelvesContent {
     write.file(tree.main, model: main.value);
   }
 
-  // ignore: use_setters_to_change_properties
   void _live(void Function() onEdited) {
     main.onEdited = onEdited;
   }
@@ -964,7 +964,7 @@ final class $Member implements Member {
     }
   }
 
-  late final _watch = _root.watchOf<MemberContent>(
+  late final _live = _root.liveOf<MemberContent>(
     () => _root.stampOf(_place),
     build: _read,
   );
@@ -983,8 +983,8 @@ final class $Member implements Member {
 extension $MemberTree on Member {
   MemberContent getSync() => (this as $Member)._read();
   Future<MemberContent> get() async => getSync();
-  MemberContent get value => (this as $Member)._watch.value;
-  Stream<MemberContent> get stream => (this as $Member)._watch.stream;
+  MemberContent get value => (this as $Member)._live.value;
+  Stream<MemberContent> get stream => (this as $Member)._live.stream;
   OdbExists get isExists => (this as $Member)._exists;
   OdbLayout get layout => const OdbLayout([
     OdbLayoutFile('card.xml', model: 'Card'),
