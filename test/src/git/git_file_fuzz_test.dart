@@ -93,7 +93,7 @@ String novelsOf(Catalog catalog) {
 
 /// The novels of [catalog] by their keys, each as [novelOf] writes it.
 Map<String, String> novelMapOf(Catalog catalog) => {
-  for (final key in catalog.novels.keys) key: novelOf(catalog.novels[key].getSync()!),
+  for (final key in catalog.novels.all.keys) key: novelOf(catalog.novels.key(key).getSync()!),
 };
 
 /// The SHA-256 of the cover of [museum], `-` without one.
@@ -206,7 +206,7 @@ bool isInRing(String file, {required String privateKey}) {
 
 /// Opens the library of [player] again with the first key of [keys], the
 /// latest first, the tree takes.
-Future<void> openKeyed(Player player, {required List<String> keys}) async {
+Future<void> initializeKeyed(Player player, {required List<String> keys}) async {
   await player.library.dispose();
   for (final key in keys.reversed) {
     final library = Library();
@@ -229,7 +229,7 @@ Future<void> flush(Player player) async {
   await player.museum.flush();
 }
 
-Future<Museum> openMuseum(String file, {required OdbWriter writer}) async {
+Future<Museum> createMuseum(String file, {required OdbWriter writer}) async {
   if (!File(file).existsSync()) File(file).createSync(recursive: true);
   final museum = Museum();
   addTearDown(museum.dispose);
@@ -237,7 +237,7 @@ Future<Museum> openMuseum(String file, {required OdbWriter writer}) async {
   return museum;
 }
 
-Future<Library> openLibrary(String file, {required OdbWriter writer}) async {
+Future<Library> createLibrary(String file, {required OdbWriter writer}) async {
   if (!File(file).existsSync()) File(file).createSync(recursive: true);
   final library = Library();
   addTearDown(library.dispose);
@@ -245,7 +245,7 @@ Future<Library> openLibrary(String file, {required OdbWriter writer}) async {
   return library;
 }
 
-Future<Catalog> openCatalog(String file, {required OdbWriter writer}) async {
+Future<Catalog> createCatalog(String file, {required OdbWriter writer}) async {
   if (!File(file).existsSync()) File(file).createSync(recursive: true);
   final catalog = Catalog();
   addTearDown(catalog.dispose);
@@ -323,11 +323,11 @@ void main() {
       }
 
       for (final player in players) {
-        player.library = await openLibrary(player.file, writer: player.writer);
-        player.catalog = await openCatalog(player.file, writer: player.writer);
-        player.museum = await openMuseum(player.file, writer: player.writer);
+        player.library = await createLibrary(player.file, writer: player.writer);
+        player.catalog = await createCatalog(player.file, writer: player.writer);
+        player.museum = await createMuseum(player.file, writer: player.writer);
         await player.library.bookstore.save(Bookstore()..name.set('Start ${player.clone.path}'));
-        await openKeyed(player, keys: keys);
+        await initializeKeyed(player, keys: keys);
         await flush(player);
       }
       for (var round = 0; round < 2; round++) {
@@ -352,14 +352,16 @@ void main() {
         } else if (roll < 20) {
           final key = 'n${random.nextInt(3)}';
           log.add('$index novel $key');
-          if (player.catalog.novels[key].getSync() != null) continue;
-          await player.catalog.novels[key].save(
-            Novel()
-              ..title.set(key)
-              ..year.set(step)
-              ..genre.set(Genre.novel)
-              ..author.setModel(Writer()..name.set('p$index-$step')),
-          );
+          if (player.catalog.novels.key(key).getSync() != null) continue;
+          await player.catalog.novels
+              .key(key)
+              .save(
+                Novel()
+                  ..title.set(key)
+                  ..year.set(step)
+                  ..genre.set(Genre.novel)
+                  ..author.setModel(Writer()..name.set('p$index-$step')),
+              );
         } else if (roll < 25) {
           log.add('$index name');
           if (!library.bookstore.exists) continue;
@@ -459,7 +461,7 @@ void main() {
           final folder = p.join(sandbox.root.path, 'w$seed-$step');
           clone.git(['worktree', 'add', '--quiet', '-b', 'w$step', folder]);
           final file = p.join(folder, fileName);
-          final other = await openLibrary(file, writer: player.writer);
+          final other = await createLibrary(file, writer: player.writer);
           await addBook(other, title: title);
           await other.dispose();
           GitClone(folder).commitAll('worktree');
@@ -475,13 +477,13 @@ void main() {
           clone.git(['checkout', '--quiet', 'HEAD~1']);
           expect(
             stateOf(library),
-            stateOf(await openLibrary(player.file, writer: player.writer)),
+            stateOf(await createLibrary(player.file, writer: player.writer)),
             reason: log.join(', '),
           );
           clone.git(['checkout', '--quiet', 'main']);
         } else if (roll < 90) {
           log.add('$index rotate');
-          if (!isInRing(player.file, privateKey: player.key)) await openKeyed(player, keys: keys);
+          if (!isInRing(player.file, privateKey: player.key)) await initializeKeyed(player, keys: keys);
           final next = OdbKeyPair.generate().privateKey;
           try {
             await player.library.rotateKey(privateKey: next);
@@ -493,13 +495,13 @@ void main() {
           }
         } else if (roll < 94) {
           log.add('$index loan $title');
-          if (!isInRing(player.file, privateKey: player.key)) await openKeyed(player, keys: keys);
-          await player.library.loans[title].save(loan(title));
+          if (!isInRing(player.file, privateKey: player.key)) await initializeKeyed(player, keys: keys);
+          await player.library.loans.key(title).save(loan(title));
         } else if (roll < 97) {
           log.add('$index reopen');
-          await openKeyed(player, keys: keys);
+          await initializeKeyed(player, keys: keys);
           await player.catalog.dispose();
-          player.catalog = await openCatalog(player.file, writer: player.writer);
+          player.catalog = await createCatalog(player.file, writer: player.writer);
         } else if (roll < 100) {
           log.add('$index clean $title');
           await commit(player);
@@ -515,13 +517,13 @@ void main() {
           log.add('$index cover $size');
           await player.museum.gallery.save(Gallery()..cover.set(assetOf(random, size: size, name: title)));
         }
-        final freshMuseum = await openMuseum(player.file, writer: player.writer);
+        final freshMuseum = await createMuseum(player.file, writer: player.writer);
         expect(coverOf(player.museum), coverOf(freshMuseum), reason: 'step $step of seed $seed: ${log.join(', ')}');
         await freshMuseum.dispose();
-        final fresh = await openLibrary(player.file, writer: player.writer);
+        final fresh = await createLibrary(player.file, writer: player.writer);
         expect(stateOf(player.library), stateOf(fresh), reason: 'step $step of seed $seed: ${log.join(', ')}');
         await fresh.dispose();
-        final freshCatalog = await openCatalog(player.file, writer: player.writer);
+        final freshCatalog = await createCatalog(player.file, writer: player.writer);
         expect(
           novelsOf(player.catalog),
           novelsOf(freshCatalog),
@@ -545,14 +547,14 @@ void main() {
       final states = {for (final player in players) stateOf(player.library)};
       expect(states, hasLength(1), reason: log.join(', '));
       final late = Player(sandbox.clone('late'), writer: await OdbWriter.generate());
-      final reader = await openLibrary(late.file, writer: late.writer);
+      final reader = await createLibrary(late.file, writer: late.writer);
       expect(stateOf(reader), states.single, reason: log.join(', '));
       final titles = titlesOf(reader).toSet();
       expect(pushed.difference(removed).difference(titles), isEmpty, reason: log.join(', '));
       expect(titles.difference(added), isEmpty, reason: log.join(', '));
       final covers = {for (final player in players) coverOf(player.museum)};
       expect(covers, hasLength(1), reason: log.join(', '));
-      final lateMuseum = await openMuseum(late.file, writer: late.writer);
+      final lateMuseum = await createMuseum(late.file, writer: late.writer);
       expect(coverOf(lateMuseum), covers.single, reason: log.join(', '));
       if (lateMuseum.gallery.exists) {
         final cover = lateMuseum.gallery.getSync().cover.value;
@@ -563,7 +565,7 @@ void main() {
       }
       final novels = {for (final player in players) novelsOf(player.catalog)};
       expect(novels, hasLength(1), reason: log.join(', '));
-      expect(novelsOf(await openCatalog(late.file, writer: late.writer)), novels.single, reason: log.join(', '));
+      expect(novelsOf(await createCatalog(late.file, writer: late.writer)), novels.single, reason: log.join(', '));
       for (final player in players) {
         final report = await OdbTreeFile.inspect(player.file);
         expect(report.damaged, isEmpty, reason: log.join(', '));
@@ -576,10 +578,10 @@ void main() {
         await library.dispose();
       }
       late.library = reader;
-      await openKeyed(late, keys: keys);
-      for (final id in late.library.loans.keys) {
-        final read = late.library.loans[id].getSync()!;
-        expect(read.book.isOpen, isTrue, reason: 'loan $id: ${log.join(', ')}');
+      await initializeKeyed(late, keys: keys);
+      for (final id in late.library.loans.all.keys) {
+        final read = late.library.loans.key(id).getSync()!;
+        expect(read.book.isUnsealed, isTrue, reason: 'loan $id: ${log.join(', ')}');
         expect(read.book.value.title.value.text.value, id, reason: log.join(', '));
       }
     }, timeout: const Timeout(Duration(minutes: 3)));

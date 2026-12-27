@@ -209,7 +209,7 @@ final class FileOdb<T> {
     _root.requireExists();
     late final T model;
     return model = _copy(
-      open: true,
+      isUnsealed: true,
       onEdited: () => _root.autosave.edited(model as Object, save: () => save(model)),
     );
   }
@@ -222,7 +222,7 @@ final class FileOdb<T> {
   @internal
   T readLive(void Function() onEdited) {
     _root.requireExists();
-    return _copy(open: true, onEdited: onEdited);
+    return _copy(isUnsealed: true, onEdited: onEdited);
   }
 
   /// Makes [model], which the write of a whole tree is about to save, call
@@ -272,7 +272,7 @@ final class FileOdb<T> {
     _root.requireExists();
     return WriteLock(_store.lockPath).hold(() async {
       _root.requireExists();
-      final model = _copy(open: true);
+      final model = _copy(isUnsealed: true);
       await change(model);
       if (needsSeal(model)) await _crypto.ensurePublicKey();
       await _put(model, refuse: false);
@@ -307,7 +307,7 @@ final class FileOdb<T> {
       throw ArgumentError.notNull('path: a tree kept in one file has no folder to export into');
     }
     final target = File(path ?? file.path);
-    final model = _copy(open: false);
+    final model = _copy(isUnsealed: false);
     if (model == null) {
       if (target.existsSync()) target.deleteSync();
       return;
@@ -414,14 +414,14 @@ final class FileOdb<T> {
   ///
   /// Throws as [getSync] does.
   @internal
-  T readQueried() => _copy(open: true);
+  T readQueried() => _copy(isUnsealed: true);
 
   /// A model of the file whose sealed fields stay closed, which a reset of
   /// the tree reads without any key.
   @internal
-  T getUnopened() {
+  T getSealed() {
     _root.requireExists();
-    return _copy(open: false);
+    return _copy(isUnsealed: false);
   }
 
   /// The view of the document of the file as it is now, built again only
@@ -471,14 +471,14 @@ final class FileOdb<T> {
 
   /// A model of the file for a caller, of its own, a view on the
   /// document of the file ([NodeView.read]), or the empty model for a
-  /// missing file; a sealed field stays closed unless [open], and each
+  /// missing file; a sealed field stays sealed unless [isUnsealed], and each
   /// field of a model of a file of nodes calls [onEdited] at a change.
-  T _copy({required bool open, void Function()? onEdited}) {
+  T _copy({required bool isUnsealed, void Function()? onEdited}) {
     final codec = _codec;
     final stamp = stampNow;
     if (codec == null) {
       final model = _handModel();
-      if (open) _seals.open(model);
+      if (isUnsealed) _seals.unseal(model);
       if (model != null) _readAt[model] = stamp;
       return model;
     }
@@ -493,7 +493,7 @@ final class FileOdb<T> {
       _onEditedOf[model as Object] = onEdited;
       _keepLive(model);
     }
-    if (open) _seals.open(model);
+    if (isUnsealed) _seals.unseal(model);
     _viewOf[model as Object] = view;
     _readAt[model] = stamp;
     return model;
@@ -653,7 +653,7 @@ final class FileOdb<T> {
   /// file now.
   void _refresh(Object model, {required NodeView<Object> view}) {
     _codec!.refresh(model, view: view, onEdited: _onEditedOf[model]);
-    _seals.open(model as T);
+    _seals.unseal(model as T);
     _viewOf[model] = view;
     _readAt[model] = stampNow;
   }

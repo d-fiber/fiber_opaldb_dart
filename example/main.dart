@@ -152,9 +152,9 @@ Future<void> main() async {
     );
     final keyless = Library();
     await keyless.initialize(path: _path);
-    final sealed = keyless.member('ray').borrowed['learning-xml'].getSync()!;
+    final sealed = keyless.member('ray').borrowed.key('learning-xml').getSync()!;
     stdout.writeln(
-      'without the key, the book is open: ${sealed.book.isOpen}, '
+      'without the key, the book is open: ${sealed.book.isUnsealed}, '
       'and the loan runs until ${sealed.until.value}',
     );
   } finally {

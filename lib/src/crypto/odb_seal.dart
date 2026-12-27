@@ -103,7 +103,7 @@ const sealedPrefix = 'opaldb:v1:';
 ///
 /// ```dart
 /// final text = sealText('secret', publicKey: pair.publicKey, binding: 'loan/book');
-/// openText(text, privateKey: pair.privateKey, binding: 'loan/book'); // 'secret'
+/// unsealText(text, privateKey: pair.privateKey, binding: 'loan/book'); // 'secret'
 /// ```
 String sealText(
   String clear, {
@@ -131,7 +131,7 @@ String sealText(
 ///
 /// Throws an [OdbSealError] naming [binding] when the text is not sealed by
 /// this scheme, was sealed for another key or another place, or was changed.
-String openText(
+String unsealText(
   String sealed, {
   required String privateKey,
   required String binding,

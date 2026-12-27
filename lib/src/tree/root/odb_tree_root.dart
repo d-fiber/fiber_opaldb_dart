@@ -423,7 +423,7 @@ final class OdbTreeRoot {
   ///
   /// ```dart
   /// await root.transaction(() async {
-  ///   await library.loans['ray'].save(loan);
+  ///   await library.loans.key('ray').save(loan);
   ///   library.bookstore.getSync().books.removeAt(0); // saved within, at the end of this turn
   /// });
   /// ```

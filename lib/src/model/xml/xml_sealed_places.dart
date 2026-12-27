@@ -36,7 +36,7 @@ import '../../xml/reading.dart';
 import '../../xml/xml_line_ends.dart';
 import 'xml_model_reading.dart';
 import 'xml_model_writing.dart';
-import 'xml_opened_models.dart';
+import 'xml_unsealed_models.dart';
 
 /// The sealed fields of [model], of [type], and of the models it holds,
 /// each bound to its place from [path]: `loan/book`, `loan@token`, or
@@ -54,28 +54,28 @@ List<OdbSealedPlace> xmlSealedPlaces<M extends Object>(
   return places.places;
 }
 
-/// Opens, by [open], the sealed places of [model], of [type], at [path],
+/// Opens, by [unseal], the sealed places of [model], of [type], at [path],
 /// as [xmlSealedPlaces] finds them, those of an entry of a list the model
 /// did not build yet once a caller reaches it.
 ///
 /// A read of a file of a million books with a sealed field each opens the
-/// books it reaches, and decodes no other page of the file. [open] is
+/// books it reaches, and decodes no other page of the file. [unseal] is
 /// called once for [model], with the places it holds now, then once for
-/// each entry as it is reached; a refusal of [open] for an entry surfaces
+/// each entry as it is reached; a refusal of [unseal] for an entry surfaces
 /// where the caller reaches it.
 ///
 /// ```dart
-/// openSealedPlaces(type, model: copy, path: 'library', open: (places) => places.forEach(open));
+/// unsealPlacesOf(type, model: copy, path: 'library', open: (places) => places.forEach(open));
 /// ```
-void openSealedPlaces<M extends Object>(
+void unsealPlacesOf<M extends Object>(
   OdbModelType<M> type, {
   required M model,
   required String path,
-  required void Function(List<OdbSealedPlace> places) open,
+  required void Function(List<OdbSealedPlace> places) unseal,
 }) {
-  final places = _SealedPlaces(type, model: model, path: path, open: open);
+  final places = _SealedPlaces(type, model: model, path: path, unseal: unseal);
   type.visitFields(places);
-  open(places.places);
+  unseal(places.places);
 }
 
 /// The sealed places of [model], of [kind], at [path]; none for a class
@@ -91,9 +91,9 @@ List<OdbSealedPlace> sealedPlacesOfKind<C extends Object>(
 
 /// Collects the sealed places of [model] and of the models it holds.
 final class _SealedPlaces<M extends Object> implements OdbFieldVisitor<M, void> {
-  /// The places of [model], of [type], at [path]; with [open], those of an
-  /// entry of a list not built yet go to [open] once it is reached.
-  _SealedPlaces(this.type, {required this.model, required this.path, this.open});
+  /// The places of [model], of [type], at [path]; with [unseal], those of an
+  /// entry of a list not built yet go to [unseal] once it is reached.
+  _SealedPlaces(this.type, {required this.model, required this.path, this.unseal});
 
   /// The type of [model].
   final OdbModelType<M> type;
@@ -106,13 +106,13 @@ final class _SealedPlaces<M extends Object> implements OdbFieldVisitor<M, void> 
 
   /// Where the places of an entry reached later go, or `null` to find
   /// every place now.
-  final void Function(List<OdbSealedPlace> places)? open;
+  final void Function(List<OdbSealedPlace> places)? unseal;
 
   /// The places found, in the order of the fields.
   final places = <OdbSealedPlace>[];
 
   /// The places of [held], of [kind], at [at], found as this walk finds
-  /// them: those of an entry it holds go to [open] too once reached.
+  /// them: those of an entry it holds go to [unseal] too once reached.
   List<OdbSealedPlace> _of<C extends Object>(
     OdbModelKind<C> kind, {
     required C held,
@@ -120,7 +120,7 @@ final class _SealedPlaces<M extends Object> implements OdbFieldVisitor<M, void> 
   }) {
     final type = kind.asType;
     if (type == null || !type.holdsSealed) return const [];
-    final inner = _SealedPlaces(type, model: held, path: at, open: open);
+    final inner = _SealedPlaces(type, model: held, path: at, unseal: unseal);
     type.visitFields(inner);
     return inner.places;
   }
@@ -135,7 +135,7 @@ final class _SealedPlaces<M extends Object> implements OdbFieldVisitor<M, void> 
         holder,
         binding: field.bindingIn(path),
         clear: () => field.clearTextOf(model),
-        open: (clear) => openSealed(holder, value: field.codec.read(clear, place: place)),
+        unseal: (clear) => unsealField(holder, value: field.codec.read(clear, place: place)),
       ),
     );
   }
@@ -158,8 +158,8 @@ final class _SealedPlaces<M extends Object> implements OdbFieldVisitor<M, void> 
             ).toXmlString(entityMapping: odbEntityMapping),
             null => null,
           },
-          open: (clear) {
-            final opened = reuseOpened(
+          unseal: (clear) {
+            final unsealed = reuseUnsealed(
               field.kind,
               holder: holder,
               fresh: readKind(
@@ -167,8 +167,8 @@ final class _SealedPlaces<M extends Object> implements OdbFieldVisitor<M, void> 
                 element: XmlDocument.parse(xmlLineEnds(clear)).rootElement,
               ),
             );
-            openSealed(holder, value: opened);
-            followOpened(field.kind, holder: holder, model: opened);
+            unsealField(holder, value: unsealed);
+            followUnsealed(field.kind, holder: holder, model: unsealed);
           },
         ),
       );
@@ -187,12 +187,12 @@ final class _SealedPlaces<M extends Object> implements OdbFieldVisitor<M, void> 
     if (!field.kind.holdsSealed) return;
     final at = field.entryBindingIn(path);
     final list = field.holderOf(model);
-    final open = this.open;
-    if (open != null && list.source != null) {
+    final unseal = this.unseal;
+    if (unseal != null && list.source != null) {
       for (final entry in list.builtEntries) {
         places.addAll(_of(field.kind, held: entry, at: at));
       }
-      list.onTake = (entry) => open(_of(field.kind, held: entry, at: at));
+      list.onTake = (entry) => unseal(_of(field.kind, held: entry, at: at));
       return;
     }
     for (final entry in list) {

@@ -1,3 +1,36 @@
+## 3.0.0
+
+The API follows the naming guide of Fiber: a collection of a tree is read and written through a selector and an operation, and what decrypts a sealed value is named `unseal`.
+
+### Breaking changes
+
+* `FilesOdb` and `FoldersOdb` select what they work on. `key(k)` gives one entry: the `FileOdb` of a file, or the tree of a folder. `all` and `keys([...])` give a `FileSelection` or a `FolderSelection`, which reads with `get()` (and `getSync()` for files), follows with `value` and `stream`, and removes with `delete()`. A selection of keys keeps the order of the list and leaves out the keys with nothing on disk. The files on disk, their paths and their bytes do not change, and a folder declared by a method, `Member member(String key)`, is still the tree `members.key(key)` gives.
+  *Migration:* rename the calls as the table says.
+* What decrypts a sealed value is named `unseal`, as the rule `no_open_word` of fiber_lint asks. The generated code calls the new names.
+  *Migration:* rename the calls as the table says, then run `dart run build_runner build` so the generated code follows. The members of the engine behind them, which no caller reaches, are renamed the same way.
+
+| Before | After |
+| --- | --- |
+| `files[key]` (`FilesOdb`) | `files.key(key)` |
+| `files.keys` | `files.all.keys` |
+| `files.getSync()`, `files.get()` | `files.all.getSync()`, `files.all.get()` |
+| `files.value`, `files.stream` | `files.all.value`, `files.all.stream` |
+| `files.remove(key)` | `files.keys([key]).delete()` |
+| none | `files.all.delete()`, `files.keys([...]).getSync()` and the other operations of a `FileSelection` |
+| `folders[key]` (`FoldersOdb`) | `folders.key(key)` |
+| `folders.keys` | `folders.all.get()` |
+| `folders.value`, `folders.stream` | `folders.all.value`, `folders.all.stream` |
+| `folders.remove(key)` | `folders.keys([key]).delete()` |
+| none | `folders.all.delete()`, `folders.keys([...]).get()` |
+| `openText(sealed, privateKey:, binding:)` | `unsealText(sealed, privateKey:, binding:)` |
+| `openSealed(field, value:)` (generated code) | `unsealField(field, value:)` |
+| `OdbFileCodec.openSealed(model, open:)` | `OdbFileCodec.unsealPlaces(model, unseal:)` |
+| `openSealedPlaces(type, model:, path:, open:)` | `unsealPlacesOf(type, model:, path:, unseal:)` |
+| `OdbSealedPlace.open`, its argument `open:` | `OdbSealedPlace.unseal`, `unseal:` |
+| `SealedValue.openWith(value)` | `SealedValue.unsealWith(value)` |
+| `SealedValue.isOpen` | `SealedValue.isUnsealed` |
+| `SealedValue.openValue` | `SealedValue.unsealedValue` |
+
 ## 2.1.0
 
 * A tree can declare a folder per key by a getter, `FoldersOdb<Wing> get wings`, as well as by a method, `Wing wing(String key)`. The getter reaches a folder with `wings['east']` and lists them with `wings.keys`; both forms keep the folders at `wings/<key>/` with the same files and the same layout, and read what the other wrote, so a tree moves from one to the other with no migration. The name of the getter ends with `s`, and each folder is named by the name without it, `{wing}` in the layout.

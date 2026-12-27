@@ -31,7 +31,7 @@ import '../nodes/ops/node_value.dart';
 import '../nodes/view/model_node_ids.dart';
 import '../nodes/view/node_view.dart';
 import '../schema/odb_schema.dart';
-import 'xml/xml_opened_models.dart';
+import 'xml/xml_unsealed_models.dart';
 
 /// Makes [model], of [type], a model read from [view] in place: the
 /// changes another writer made since [model] was read appear in it, and
@@ -51,7 +51,7 @@ import 'xml/xml_opened_models.dart';
 /// builds it. A field sealed whole whose sealed text did not change keeps
 /// its model untouched, none opened again; one another writer changed is
 /// closed, and the tree opens its new text into the model it held
-/// ([keepOpened]).
+/// ([keepUnsealed]).
 ///
 /// [model] must hold no change of its own that is not saved: the refresh
 /// makes each field what its node holds, and marks it unchanged. Sealed
@@ -131,14 +131,14 @@ final class _Refresher<M extends Object> implements OdbFieldVisitor<M, void> {
       final stored = view.doc.valueOf(id, field: field.storedName);
       final text = stored is NodeSealed && stored.text.isNotEmpty ? stored.text : null;
       if (to.sealedText == null || to.sealedText != text) {
-        keepOpened(to);
+        keepUnsealed(to);
         to.readSealed(text ?? '', onEdited: onEdited);
       } else {
         to
           ..markSaved()
           ..onEdited = onEdited;
       }
-      if (to.clearValue case final held?) followOpened(field.kind, holder: to, model: held);
+      if (to.clearValue case final held?) followUnsealed(field.kind, holder: to, model: held);
       return;
     }
     final child = view.childOf(id, field: field.storedName);

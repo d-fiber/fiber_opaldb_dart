@@ -31,7 +31,7 @@ import '../nodes/ops/node_value.dart';
 import '../nodes/view/node_view.dart';
 import '../nodes/view/view_list.dart';
 import '../schema/odb_schema.dart';
-import 'xml/xml_opened_models.dart';
+import 'xml/xml_unsealed_models.dart';
 
 /// Makes [model], of [type], saved, a model read from [view], the view of
 /// the document after its save: each field holds what the document now
@@ -42,7 +42,7 @@ import 'xml/xml_opened_models.dart';
 /// caller added since the read included, calls it at the next change, so
 /// that an entry added and then changed is saved again too. The model a
 /// field sealed whole holds, the caller's own included, tells its field
-/// each change made inside it ([followOpened]), so that the next save
+/// each change made inside it ([followUnsealed]), so that the next save
 /// seals it again.
 ///
 /// The node of a model held by an object field or by a list is found only
@@ -103,7 +103,7 @@ final class _Rebaser<M extends Object> implements OdbFieldVisitor<M, void> {
     if (onEdited case final onEdited?) holder.onEdited = onEdited;
     final held = holder.clearValue;
     if (field.isSealed) {
-      if (held != null) followOpened(field.kind, holder: holder, model: held);
+      if (held != null) followUnsealed(field.kind, holder: holder, model: held);
       return;
     }
     final type = field.kind.asType;

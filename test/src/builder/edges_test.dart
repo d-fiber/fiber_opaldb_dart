@@ -299,7 +299,7 @@ void main() {
       await first.node.save(chain(100));
       await first.extremes.save(fullExtremes()..secret.set(awkward));
       for (final name in ['plain', ' a', 'CONSOLE', '😀', 'é']) {
-        await first.keyed[name].save(Extremes()..text.set(name));
+        await first.keyed.key(name).save(Extremes()..text.set(name));
       }
       await first.flush();
 
@@ -319,8 +319,8 @@ void main() {
       expect(extremes.real.value!.isNaN, isTrue);
       expect(extremes.ratio.value!.isNegative, isTrue);
       expect(extremes.byText.keys, keys);
-      expect(second.keyed.keys, [' a', 'CONSOLE', 'é', 'plain', '😀']);
-      expect(second.keyed['😀'].getSync()!.text.value, '😀');
+      expect(second.keyed.all.keys, [' a', 'CONSOLE', 'é', 'plain', '😀']);
+      expect(second.keyed.key('😀').getSync()!.text.value, '😀');
     });
 
     test(
@@ -360,7 +360,7 @@ void main() {
         'x' * 256,
       ]) {
         expect(
-          () => edges.keyed[name],
+          () => edges.keyed.key(name),
           throwsArgumentError,
           reason: 'the key "$name"',
         );

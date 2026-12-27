@@ -619,13 +619,13 @@ final class $Library implements Library {
     root: _root,
   );
   @override
-  Member member(String key) => _members[key];
+  Member member(String key) => _members.key(key);
   Iterable<FileOdb<Object?>> treeSealedFiles() sync* {
-    for (final key in loans.keys) {
-      yield loans[key];
+    for (final key in loans.all.keys) {
+      yield loans.key(key);
     }
-    for (final key in _members.keys) {
-      yield* (_members[key] as $Member).treeSealedFiles();
+    for (final key in _members.all.get()) {
+      yield* (_members.key(key) as $Member).treeSealedFiles();
     }
   }
 
@@ -633,11 +633,11 @@ final class $Library implements Library {
     yield bookstore;
     yield settings;
     yield* (shelves as $Shelves).treeFiles();
-    for (final key in loans.keys) {
-      yield loans[key];
+    for (final key in loans.all.keys) {
+      yield loans.key(key);
     }
-    for (final key in _members.keys) {
-      yield* (_members[key] as $Member).treeFiles();
+    for (final key in _members.all.get()) {
+      yield* (_members.key(key) as $Member).treeFiles();
     }
   }
 
@@ -727,7 +727,7 @@ extension $LibraryTree on Library {
       OdbNewFile(this.shelves.main, model: shelves.main.toModel()),
       for (final loansEntry in loans)
         OdbNewFile(
-          this.loans[loansEntry.key],
+          this.loans.key(loansEntry.key),
           model: loansEntry.value.toModel(),
         ),
       for (final membersEntry in members) ...[
@@ -737,7 +737,7 @@ extension $LibraryTree on Library {
         ),
         for (final membersBorrowedEntry in membersEntry.borrowed)
           OdbNewFile(
-            member(membersEntry.key).borrowed[membersBorrowedEntry.key],
+            member(membersEntry.key).borrowed.key(membersBorrowedEntry.key),
             model: membersBorrowedEntry.value.toModel(),
           ),
       ],
@@ -773,12 +773,15 @@ final class LibraryContent {
       ..bookstore.setModel(snapshot.read(tree.bookstore))
       ..settings.setModel(snapshot.read(tree.settings))
       ..shelves = ShelvesContent.readFrom(tree.shelves, snapshot: snapshot);
-    for (final key in snapshot.keysOf(tree.loans, keys: tree.loans.keys)) {
-      if (snapshot.read(tree.loans[key]) case final model?) {
+    for (final key in snapshot.keysOf(tree.loans, keys: tree.loans.all.keys)) {
+      if (snapshot.read(tree.loans.key(key)) case final model?) {
         content._loans.put(key, model: model);
       }
     }
-    for (final key in snapshot.keysOf(tree.members, keys: tree.members.keys)) {
+    for (final key in snapshot.keysOf(
+      tree.members,
+      keys: tree.members.all.get(),
+    )) {
       content._member.put(
         key,
         content: MemberContent.readFrom(tree.member(key), snapshot: snapshot),
@@ -808,7 +811,7 @@ final class LibraryContent {
       ..file(tree.settings, model: settings.value);
     writeContent(shelves, tree: tree.shelves, write: write);
     for (final key in write.keys(tree.loans, now: _loans.keys)) {
-      write.file(tree.loans[key], model: _loans.modelOf(key));
+      write.file(tree.loans.key(key), model: _loans.modelOf(key));
     }
     for (final key in write.keys(tree.members, now: _member.keys)) {
       if (_member.contentOf(key) case final folder?) {
@@ -952,15 +955,15 @@ final class $Member implements Member {
     codec: OdbFileCodec<Loan>($LoanOdb.odbType),
   );
   Iterable<FileOdb<Object?>> treeSealedFiles() sync* {
-    for (final key in borrowed.keys) {
-      yield borrowed[key];
+    for (final key in borrowed.all.keys) {
+      yield borrowed.key(key);
     }
   }
 
   Iterable<FileOdb<Object?>> treeFiles() sync* {
     yield card;
-    for (final key in borrowed.keys) {
-      yield borrowed[key];
+    for (final key in borrowed.all.keys) {
+      yield borrowed.key(key);
     }
   }
 
@@ -1000,7 +1003,7 @@ extension $MemberTree on Member {
       OdbNewFile(this.card, model: card.toModel()),
       for (final borrowedEntry in borrowed)
         OdbNewFile(
-          this.borrowed[borrowedEntry.key],
+          this.borrowed.key(borrowedEntry.key),
           model: borrowedEntry.value.toModel(),
         ),
     ],
@@ -1031,9 +1034,9 @@ final class MemberContent {
     final content = MemberContent()..card.setModel(snapshot.read(tree.card));
     for (final key in snapshot.keysOf(
       tree.borrowed,
-      keys: tree.borrowed.keys,
+      keys: tree.borrowed.all.keys,
     )) {
-      if (snapshot.read(tree.borrowed[key]) case final model?) {
+      if (snapshot.read(tree.borrowed.key(key)) case final model?) {
         content._borrowed.put(key, model: model);
       }
     }
@@ -1051,7 +1054,7 @@ final class MemberContent {
   void _writeTo(Member tree, {required OdbTreeWrite write}) {
     write.file(tree.card, model: card.value);
     for (final key in write.keys(tree.borrowed, now: _borrowed.keys)) {
-      write.file(tree.borrowed[key], model: _borrowed.modelOf(key));
+      write.file(tree.borrowed.key(key), model: _borrowed.modelOf(key));
     }
   }
 

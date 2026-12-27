@@ -57,7 +57,7 @@ LoanOf loanOf(String title) => LoanOf(
 
 String titleOf(Loan loan) => loan.book.value.title.value.text.value;
 
-Future<Library> opened(String path, {String? privateKey}) async {
+Future<Library> createLibrary(String path, {String? privateKey}) async {
   final library = Library();
   addTearDown(library.dispose);
   expect(
@@ -75,7 +75,7 @@ void main() {
 
   setUp(() async {
     folder = Directory.systemTemp.createTempSync('opaldb_content');
-    library = await opened(folder.path, privateKey: key);
+    library = await createLibrary(folder.path, privateKey: key);
   });
 
   tearDown(() => folder.deleteSync(recursive: true));
@@ -85,13 +85,13 @@ void main() {
     return library.saveState.first;
   }
 
-  Future<void> openedWithoutEvents() async {
+  Future<void> createWithoutEvents() async {
     JournalChanges.dropsEvents = true;
     addTearDown(() => JournalChanges.dropsEvents = false);
     final followed = folder;
     addTearDown(() => followed.deleteSync(recursive: true));
     folder = Directory.systemTemp.createTempSync('opaldb_unfollowed');
-    library = await opened(folder.path, privateKey: key);
+    library = await createLibrary(folder.path, privateKey: key);
   }
 
   int journalBytes() => [
@@ -111,9 +111,9 @@ void main() {
       shelves: const ShelvesOf(main: ShelfOf(label: 'A')),
     );
     await library.settings.save(Settings()..lends.set(true));
-    await library.loans['a'].save(loan('first'));
+    await library.loans.key('a').save(loan('first'));
     await library.member('ray').card.save(Card()..name.set('Ray'));
-    await library.member('ray').borrowed['b'].save(loan('second'));
+    await library.member('ray').borrowed.key('b').save(loan('second'));
   }
 
   group('a read of the whole tree', () {
@@ -239,23 +239,23 @@ void main() {
         ..member('ray').remove()
         ..member('ada').card.set(const CardOf(name: 'Ada'));
       expect(await saved(), isA<OdbSaved>());
-      expect(await exported(library.loans['c']), contains('opaldb:v1:'));
-      expect(library.members.keys, ['ada']);
+      expect(await exported(library.loans.key('c')), contains('opaldb:v1:'));
+      expect(library.members.all.get(), ['ada']);
       final read = library.getSync();
       expect(read.settings.value, isNull);
       expect(read.loans('a').value, isNull);
       expect(titleOf(read.loans('c').value!), 'third');
-      expect(library.members.keys, ['ada']);
+      expect(library.members.all.get(), ['ada']);
       expect(read.member('ada').card.value.name.value, 'Ada');
     });
 
     test(
       'refuses, writing nothing, a changed file that moved on disk',
       () async {
-        await openedWithoutEvents();
+        await createWithoutEvents();
         await fill();
         final content = await library.get();
-        await (await opened(
+        await (await createLibrary(
           folder.path,
         )).bookstore.update(
           (store) => store.name.set('Elsewhere, much longer'),
@@ -279,10 +279,10 @@ void main() {
     );
 
     test('refuses a removed folder whose file moved on disk', () async {
-      await openedWithoutEvents();
+      await createWithoutEvents();
       await fill();
       final content = await library.get();
-      final other = await opened(folder.path, privateKey: key);
+      final other = await createLibrary(folder.path, privateKey: key);
       await other
           .member('ray')
           .card
@@ -344,7 +344,7 @@ void main() {
       content.loans('d').remove();
       expect(await saved(), isA<OdbSaved>());
       expect(library.bookstore.getSync().name.value, 'Two, a longer name');
-      expect(library.loans.keys, ['a']);
+      expect(library.loans.all.keys, ['a']);
     });
 
     test('of a folder read alone writes that folder', () async {
@@ -361,7 +361,7 @@ void main() {
       final content = await library.get();
       expect(content.member('ghost').borrowed('b').value, isNull);
       expect(await saved(), isA<OdbSaved>());
-      expect(library.members.keys, ['ray']);
+      expect(library.members.all.get(), ['ray']);
     });
 
     test('refuses to remove the root of a tree', () {

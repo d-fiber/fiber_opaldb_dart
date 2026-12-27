@@ -158,13 +158,13 @@ T Function(String text) enumParser<T extends Enum>(List<T> values) =>
 ///
 /// ```dart
 /// readSealed(loan.book, text: 'opaldb:v1:...');
-/// loan.book.isOpen; // false
+/// loan.book.isUnsealed; // false
 /// ```
 void readSealed(SealedValue<Object> field, {required String text}) => field.keepSealed(text);
 
 /// Gives [field] its [value], opened from its sealed text, which the engine
 /// calls when the tree opens it.
-void openSealed<T extends Object>(SealedValue<T> field, {required T? value}) => field.openWith(value);
+void unsealField<T extends Object>(SealedValue<T> field, {required T? value}) => field.unsealWith(value);
 
 /// The value [field] holds in the clear, or `null` when it holds none or is
 /// not open, which the engine seals.

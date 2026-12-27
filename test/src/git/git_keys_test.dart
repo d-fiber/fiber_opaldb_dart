@@ -98,22 +98,22 @@ void main() {
     final ofB = OdbKeyPair.generate().privateKey;
     final a = sandbox.clone('a');
     final libraryOfA = await open(a, writer: ana, key: first);
-    await libraryOfA.loans['ray'].save(loan('first'));
+    await libraryOfA.loans.key('ray').save(loan('first'));
     await sync(libraryOfA, clone: a, message: 'first');
     final b = sandbox.clone('b');
     final libraryOfB = await open(b, writer: ray, key: first);
     await libraryOfA.rotateKey(privateKey: ofA);
-    await libraryOfA.loans['max'].save(loan('of a'));
+    await libraryOfA.loans.key('max').save(loan('of a'));
     await Future<void>.delayed(const Duration(milliseconds: 5));
     await libraryOfB.rotateKey(privateKey: ofB);
-    await libraryOfB.loans['zoe'].save(loan('of b'));
+    await libraryOfB.loans.key('zoe').save(loan('of b'));
 
     // Act
     await sync(libraryOfA, clone: a, message: 'rotated on a');
     await sync(libraryOfB, clone: b, message: 'rotated on b');
     a.pull();
     final merged = await open(b, writer: ray, key: ofB);
-    final before = merged.loans['max'].getSync()!;
+    final before = merged.loans.key('max').getSync()!;
     final isTakenByA = await initialize(a, writer: ana, key: ofA);
     a.sync('sealed again');
     b.pull();
@@ -122,11 +122,11 @@ void main() {
     // Assert
     expect(ringOf(a), hasLength(3));
     expect(ringOf(b), ringOf(a));
-    expect(before.book.isOpen, isFalse);
+    expect(before.book.isUnsealed, isFalse);
     expect(isTakenByA, isFalse);
-    expect(titleOf(after.loans['ray'].getSync()!), 'first');
-    expect(titleOf(after.loans['max'].getSync()!), 'of a');
-    expect(titleOf(after.loans['zoe'].getSync()!), 'of b');
+    expect(titleOf(after.loans.key('ray').getSync()!), 'first');
+    expect(titleOf(after.loans.key('max').getSync()!), 'of a');
+    expect(titleOf(after.loans.key('zoe').getSync()!), 'of b');
     expect(await initialize(b, writer: ray, key: first), isFalse);
   });
 
@@ -141,8 +141,8 @@ void main() {
     final b = sandbox.clone('b');
     final libraryOfA = await open(a, writer: ana, key: ofA);
     final libraryOfB = await open(b, writer: ray, key: ofB);
-    await libraryOfA.loans['ray'].save(loan('of a'));
-    await libraryOfB.loans['zoe'].save(loan('of b'));
+    await libraryOfA.loans.key('ray').save(loan('of a'));
+    await libraryOfB.loans.key('zoe').save(loan('of b'));
 
     // Act
     await sync(libraryOfA, clone: a, message: 'a');
@@ -158,8 +158,8 @@ void main() {
     // Assert
     expect(ringOf(a), hasLength(2));
     expect(isOtherTaken, isFalse);
-    expect(titleOf(read.loans['ray'].getSync()!), 'of a');
-    expect(titleOf(read.loans['zoe'].getSync()!), 'of b');
+    expect(titleOf(read.loans.key('ray').getSync()!), 'of a');
+    expect(titleOf(read.loans.key('zoe').getSync()!), 'of b');
   });
 
   test('a tree whose key lies in crypto.xml reads it as the first key of the '
@@ -169,7 +169,7 @@ void main() {
     final next = OdbKeyPair.generate().privateKey;
     final a = sandbox.clone('a');
     final library = await open(a, writer: ana, key: first);
-    await library.loans['ray'].save(loan('first'));
+    await library.loans.key('ray').save(loan('first'));
     await library.dispose();
     final ring = Directory(p.join(a.tree, '.opaldb', 'keys'));
     final text = (ring.listSync().single as File).readAsStringSync();
@@ -178,7 +178,7 @@ void main() {
 
     // Act
     final legacy = await open(a, writer: ana, key: first);
-    final title = titleOf(legacy.loans['ray'].getSync()!);
+    final title = titleOf(legacy.loans.key('ray').getSync()!);
     await legacy.rotateKey(privateKey: next);
     final rotated = await open(a, writer: ana, key: next);
 
@@ -186,7 +186,7 @@ void main() {
     expect(title, 'first');
     expect(File(p.join(a.tree, 'crypto.xml')).existsSync(), isTrue);
     expect(ringOf(a), hasLength(1));
-    expect(titleOf(rotated.loans['ray'].getSync()!), 'first');
+    expect(titleOf(rotated.loans.key('ray').getSync()!), 'first');
     expect(await initialize(a, writer: ana, key: first), isFalse);
   });
 
@@ -197,13 +197,13 @@ void main() {
     final next = OdbKeyPair.generate().privateKey;
     final a = sandbox.clone('a');
     final library = await open(a, writer: ana, key: first);
-    await library.loans['ray'].save(loan('first'));
+    await library.loans.key('ray').save(loan('first'));
     await sync(library, clone: a, message: 'first');
     await library.rotateKey(privateKey: next);
     await library.flush();
     a.commitAll('rotated');
     final rotation = a.git(['rev-parse', 'HEAD']).trim();
-    await library.loans['max'].save(loan('later'));
+    await library.loans.key('max').save(loan('later'));
     await library.flush();
     a.commitAll('later');
     await library.dispose();
@@ -219,10 +219,10 @@ void main() {
     // Assert
     expect(repair.reverted, rotation);
     expect(ringOf(a), hasLength(2));
-    expect(titleOf(held.loans['max'].getSync()!), 'later');
+    expect(titleOf(held.loans.key('max').getSync()!), 'later');
     expect(isFirstTaken, isFalse);
-    expect(titleOf(read.loans['ray'].getSync()!), 'first');
-    expect(titleOf(read.loans['max'].getSync()!), 'later');
+    expect(titleOf(read.loans.key('ray').getSync()!), 'first');
+    expect(titleOf(read.loans.key('max').getSync()!), 'later');
   });
 
   test('a key the ring lost comes back when a value of the tree opens with '
@@ -232,9 +232,9 @@ void main() {
     final next = OdbKeyPair.generate().privateKey;
     final a = sandbox.clone('a');
     final library = await open(a, writer: ana, key: first);
-    await library.loans['ray'].save(loan('first'));
+    await library.loans.key('ray').save(loan('first'));
     await library.rotateKey(privateKey: next);
-    await library.loans['max'].save(loan('later'));
+    await library.loans.key('max').save(loan('later'));
     await sync(library, clone: a, message: 'rotated');
     await library.dispose();
     final lost = File(p.join(a.tree, '.opaldb', 'keys', '${hexOf(OdbKeyPair.of(next).publicKey)}.xml'))..deleteSync();
@@ -254,7 +254,7 @@ void main() {
     expect(lost.existsSync(), isTrue);
     expect(ringOf(a), hasLength(2));
     expect(isNextTaken || isFirstTaken, isTrue);
-    expect(titleOf(read.loans['ray'].getSync()!), 'first');
-    expect(titleOf(read.loans['max'].getSync()!), 'later');
+    expect(titleOf(read.loans.key('ray').getSync()!), 'first');
+    expect(titleOf(read.loans.key('max').getSync()!), 'later');
   });
 }

@@ -82,16 +82,16 @@ void main() {
     final a = sandbox.clone('a');
     final b = sandbox.clone('b');
     final first = await open(a, writer: ana);
-    await first.novels['dune'].save(novel('Dune', year: 1965));
-    await first.novels['drift'].save(novel('Drift', year: 2012));
+    await first.novels.key('dune').save(novel('Dune', year: 1965));
+    await first.novels.key('drift').save(novel('Drift', year: 2012));
     await sync(first, clone: a);
     b.pull();
     final second = await open(b, writer: ray);
-    await second.novels['essays'].save(novel('Essays', year: 2001));
+    await second.novels.key('essays').save(novel('Essays', year: 2001));
     expect(recentIn(second), ['essays', 'drift']);
     final index = second.novels.queryIndex;
     final builds = index.builds;
-    await first.novels['tide'].save(novel('Tide', year: 2020));
+    await first.novels.key('tide').save(novel('Tide', year: 2020));
     await sync(first, clone: a);
 
     // Act
@@ -108,13 +108,13 @@ void main() {
     final a = sandbox.clone('a');
     final b = sandbox.clone('b');
     final first = await open(a, writer: ana);
-    await first.novels['drift'].save(novel('Drift', year: 2012));
+    await first.novels.key('drift').save(novel('Drift', year: 2012));
     await sync(first, clone: a);
     b.pull();
     final second = await open(b, writer: ray);
     expect(recentIn(second), ['drift']);
-    await first.novels['tide'].save(novel('Tide', year: 2020));
-    await first.novels['drift'].update((novel) => novel!.year.set(1999));
+    await first.novels.key('tide').save(novel('Tide', year: 2020));
+    await first.novels.key('drift').update((novel) => novel!.year.set(1999));
     await sync(first, clone: a);
     b.pull();
     expect(recentIn(second), ['tide']);
@@ -134,7 +134,7 @@ void main() {
     final a = sandbox.clone('a');
     final b = sandbox.clone('b');
     final first = await open(a, writer: ana);
-    await first.novels['drift'].save(novel('Drift', year: 2012));
+    await first.novels.key('drift').save(novel('Drift', year: 2012));
     await sync(first, clone: a);
     b.pull();
     final second = await open(b, writer: ray);
@@ -143,9 +143,9 @@ void main() {
     final builds = index.builds;
     NodeStore.compactAt = 1;
     for (var year = 2001; year < 2006; year++) {
-      await first.novels['year$year'].save(novel('Year $year', year: year));
+      await first.novels.key('year$year').save(novel('Year $year', year: year));
     }
-    await first.novels['drift'].update((novel) => novel!.year.set(1999));
+    await first.novels.key('drift').update((novel) => novel!.year.set(1999));
     await sync(first, clone: a);
 
     // Act
@@ -164,22 +164,24 @@ void main() {
       final b = sandbox.clone('b');
       final first = await open(a, writer: ana);
       final second = await open(b, writer: ray);
-      await second.novels['dune'].save(
-        novel('Dune', year: 1965)
-          ..author.setModel(
-            Writer()
-              ..name.set('Ray')
-              ..born.set(DateTime.utc(1920, 10, 8)),
-          ),
-      );
-      await first.novels['dune'].save(novel('Dune', year: 1966)..author.setModel(Writer()..name.set('Frank')));
+      await second.novels
+          .key('dune')
+          .save(
+            novel('Dune', year: 1965)
+              ..author.setModel(
+                Writer()
+                  ..name.set('Ray')
+                  ..born.set(DateTime.utc(1920, 10, 8)),
+              ),
+          );
+      await first.novels.key('dune').save(novel('Dune', year: 1966)..author.setModel(Writer()..name.set('Frank')));
 
       // Act
       await sync(second, clone: b);
       await sync(first, clone: a);
       await sync(second, clone: b);
-      final merged = first.novels['dune'].getSync()!;
-      final there = second.novels['dune'].getSync()!;
+      final merged = first.novels.key('dune').getSync()!;
+      final there = second.novels.key('dune').getSync()!;
 
       // Assert
       expect(merged.year.value, 1966);

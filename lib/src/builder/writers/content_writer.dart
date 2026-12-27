@@ -117,13 +117,13 @@ void _writeReadFrom(StringBuffer source, {required TreeSpec tree}) {
     switch (part) {
       case FilesPart():
         source.writeln(
-          'for (final key in snapshot.keysOf(tree.$field, keys: tree.$field.keys)) '
-          '{ if (snapshot.read(tree.$field[key]) case final model?) '
+          'for (final key in snapshot.keysOf(tree.$field, keys: tree.$field.all.keys)) '
+          '{ if (snapshot.read(tree.$field.key(key)) case final model?) '
           '{ content._$field.put(key, model: model); } }',
         );
       case FoldersPart(:final keysGetter):
         source.writeln(
-          'for (final key in snapshot.keysOf(tree.$keysGetter, keys: tree.$keysGetter.keys)) '
+          'for (final key in snapshot.keysOf(tree.$keysGetter, keys: tree.$keysGetter.all.get())) '
           '{ content._$field.put(key, '
           'content: ${part.typeName}Content.readFrom(tree.${part.folderAt('key')}, snapshot: snapshot)); }',
         );
@@ -156,7 +156,7 @@ void _writeWriteTo(StringBuffer source, {required TreeSpec tree}) {
       case FilesPart():
         source.writeln(
           'for (final key in write.keys(tree.$field, now: _$field.keys)) '
-          '{ write.file(tree.$field[key], model: _$field.modelOf(key)); }',
+          '{ write.file(tree.$field.key(key), model: _$field.modelOf(key)); }',
         );
       case FoldersPart(:final keysGetter):
         source.writeln(

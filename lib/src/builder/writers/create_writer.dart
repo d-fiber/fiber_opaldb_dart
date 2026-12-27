@@ -203,7 +203,7 @@ String _entries(
       case FilesPart():
         entries.write(
           'for (final ${bound}Entry in $given) '
-          'OdbNewFile($node${part.name}[${bound}Entry.key], '
+          'OdbNewFile($node${part.name}.key(${bound}Entry.key), '
           'model: ${_toModel('${bound}Entry.value', part: part)}),',
         );
       case FoldersPart():

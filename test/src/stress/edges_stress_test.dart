@@ -79,7 +79,7 @@ void main() {
 
     // Act / Assert
     expect(() => library.bookstore.getSync(), throwsStateError);
-    expect(() => library.loans.keys, throwsStateError);
+    expect(() => library.loans.all.keys, throwsStateError);
   });
 
   test('a tree initialized twice at its folder stays initialized, and '

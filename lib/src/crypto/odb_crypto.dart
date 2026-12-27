@@ -185,7 +185,7 @@ final class OdbCrypto {
   /// Throws an [OdbSealError] when the key held is no key of the ring of
   /// this tree.
   @internal
-  String? get openingKey {
+  String? get unsealingKey {
     final key = privateKey;
     if (key == null) return null;
     final ring = keys;

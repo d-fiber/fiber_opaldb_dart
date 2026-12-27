@@ -72,9 +72,9 @@ void main() {
   }
 
   Future<void> threeNovels(Catalog catalog) => catalog.transaction((tx) async {
-    await tx.novels['odes'].save(novel('Odes', year: 1990));
-    await tx.novels['drift'].save(novel('Drift', year: 2012));
-    await tx.novels['dune'].update((novel) => novel!.year.set(1966));
+    await tx.novels.key('odes').save(novel('Odes', year: 1990));
+    await tx.novels.key('drift').save(novel('Drift', year: 2012));
+    await tx.novels.key('dune').update((novel) => novel!.year.set(1966));
   });
 
   test('a pull brings the files of a transaction all at once', () async {
@@ -82,11 +82,11 @@ void main() {
     final a = sandbox.clone('a');
     final b = sandbox.clone('b');
     final first = await open(a, writer: ana);
-    await first.novels['dune'].save(novel('Dune', year: 1965));
+    await first.novels.key('dune').save(novel('Dune', year: 1965));
     await sync(first, clone: a);
     b.pull();
     final second = await open(b, writer: ray);
-    final dune = second.novels['dune'].getSync()!;
+    final dune = second.novels.key('dune').getSync()!;
     await threeNovels(first);
     await sync(first, clone: a);
 
@@ -94,7 +94,7 @@ void main() {
     b.pull();
 
     // Assert
-    expect(second.novels.keys, ['drift', 'dune', 'odes']);
+    expect(second.novels.all.keys, ['drift', 'dune', 'odes']);
     expect(second.novels.where((novel) => novel.year.isAtLeast(1966)).keys, ['drift', 'dune', 'odes']);
     await eventually(() => dune.year.value == 1966);
   });
@@ -104,7 +104,7 @@ void main() {
     final a = sandbox.clone('a');
     final b = sandbox.clone('b');
     final first = await open(a, writer: ana);
-    await first.novels['dune'].save(novel('Dune', year: 1965));
+    await first.novels.key('dune').save(novel('Dune', year: 1965));
     await sync(first, clone: a);
     b.pull();
     final second = await open(b, writer: ray);
@@ -118,16 +118,16 @@ void main() {
 
     // Act
     b.pull();
-    final half = second.novels.keys;
+    final half = second.novels.all.keys;
     journal.writeAsBytesSync(full);
     a.sync('the rest');
     b.pull();
-    final whole = second.novels.keys;
+    final whole = second.novels.all.keys;
 
     // Assert
     expect(half, ['dune']);
     expect(whole, ['drift', 'dune', 'odes']);
-    expect(second.novels['dune'].getSync()!.year.value, 1966);
+    expect(second.novels.key('dune').getSync()!.year.value, 1966);
   });
 
   test('a pull during the body of a transaction is read right after it, and both reach the other clone', () async {
@@ -135,27 +135,27 @@ void main() {
     final a = sandbox.clone('a');
     final b = sandbox.clone('b');
     final first = await open(a, writer: ana);
-    await first.novels['dune'].save(novel('Dune', year: 1965));
+    await first.novels.key('dune').save(novel('Dune', year: 1965));
     await sync(first, clone: a);
     b.pull();
     final second = await open(b, writer: ray);
-    await first.novels['tide'].save(novel('Tide', year: 2020));
+    await first.novels.key('tide').save(novel('Tide', year: 2020));
     await sync(first, clone: a);
     late List<String> during;
 
     // Act
     await second.transaction((tx) async {
-      await tx.novels['odes'].save(novel('Odes', year: 1990));
+      await tx.novels.key('odes').save(novel('Odes', year: 1990));
       b.pull();
-      during = tx.novels.keys;
+      during = tx.novels.all.keys;
     });
-    final after = second.novels.keys;
+    final after = second.novels.all.keys;
     await sync(second, clone: b);
     a.pull();
 
     // Assert
     expect(during, ['dune', 'odes']);
     expect(after, ['dune', 'odes', 'tide']);
-    expect(first.novels.keys, ['dune', 'odes', 'tide']);
+    expect(first.novels.all.keys, ['dune', 'odes', 'tide']);
   });
 }

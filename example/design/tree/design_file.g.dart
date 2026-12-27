@@ -1617,7 +1617,7 @@ final class $DesignFile implements DesignFile {
     root: _root,
   );
   @override
-  Page page(String key) => _pages[key];
+  Page page(String key) => _pages.key(key);
   Iterable<FileOdb<Object?>> treeSealedFiles() sync* {
     yield sharing;
   }
@@ -1626,8 +1626,8 @@ final class $DesignFile implements DesignFile {
     yield document;
     yield* (system as $DesignSystem).treeFiles();
     yield sharing;
-    for (final key in _pages.keys) {
-      yield* (_pages[key] as $Page).treeFiles();
+    for (final key in _pages.all.get()) {
+      yield* (_pages.key(key) as $Page).treeFiles();
     }
   }
 
@@ -1719,7 +1719,7 @@ extension $DesignFileTree on DesignFile {
       OdbNewFile(this.system.styles, model: system.styles.toModel()),
       for (final systemComponentsEntry in system.components)
         OdbNewFile(
-          this.system.components[systemComponentsEntry.key],
+          this.system.components.key(systemComponentsEntry.key),
           model: systemComponentsEntry.value.toModel(),
         ),
       if (sharing case final sharing?) OdbNewFile(this.sharing, model: sharing.toModel()),
@@ -1730,7 +1730,7 @@ extension $DesignFileTree on DesignFile {
         ),
         for (final pagesCommentsEntry in pagesEntry.comments)
           OdbNewFile(
-            page(pagesEntry.key).comments[pagesCommentsEntry.key],
+            page(pagesEntry.key).comments.key(pagesCommentsEntry.key),
             model: pagesCommentsEntry.value.toModel(),
           ),
       ],
@@ -1766,7 +1766,7 @@ final class DesignFileContent {
       ..document.setModel(snapshot.read(tree.document))
       ..system = DesignSystemContent.readFrom(tree.system, snapshot: snapshot)
       ..sharing.setModel(snapshot.read(tree.sharing));
-    for (final key in snapshot.keysOf(tree.pages, keys: tree.pages.keys)) {
+    for (final key in snapshot.keysOf(tree.pages, keys: tree.pages.all.get())) {
       content._page.put(
         key,
         content: PageContent.readFrom(tree.page(key), snapshot: snapshot),
@@ -1837,8 +1837,8 @@ final class $DesignSystem implements DesignSystem {
   );
   Iterable<FileOdb<Object?>> treeFiles() sync* {
     yield styles;
-    for (final key in components.keys) {
-      yield components[key];
+    for (final key in components.all.keys) {
+      yield components.key(key);
     }
   }
 
@@ -1878,7 +1878,7 @@ extension $DesignSystemTree on DesignSystem {
       OdbNewFile(this.styles, model: styles.toModel()),
       for (final componentsEntry in components)
         OdbNewFile(
-          this.components[componentsEntry.key],
+          this.components.key(componentsEntry.key),
           model: componentsEntry.value.toModel(),
         ),
     ],
@@ -1912,9 +1912,9 @@ final class DesignSystemContent {
     final content = DesignSystemContent()..styles.setModel(snapshot.read(tree.styles));
     for (final key in snapshot.keysOf(
       tree.components,
-      keys: tree.components.keys,
+      keys: tree.components.all.keys,
     )) {
-      if (snapshot.read(tree.components[key]) case final model?) {
+      if (snapshot.read(tree.components.key(key)) case final model?) {
         content._components.put(key, model: model);
       }
     }
@@ -1932,7 +1932,7 @@ final class DesignSystemContent {
   void _writeTo(DesignSystem tree, {required OdbTreeWrite write}) {
     write.file(tree.styles, model: styles.value);
     for (final key in write.keys(tree.components, now: _components.keys)) {
-      write.file(tree.components[key], model: _components.modelOf(key));
+      write.file(tree.components.key(key), model: _components.modelOf(key));
     }
   }
 
@@ -1974,8 +1974,8 @@ final class $Page implements Page {
   );
   Iterable<FileOdb<Object?>> treeFiles() sync* {
     yield canvas;
-    for (final key in comments.keys) {
-      yield comments[key];
+    for (final key in comments.all.keys) {
+      yield comments.key(key);
     }
   }
 
@@ -2015,7 +2015,7 @@ extension $PageTree on Page {
       OdbNewFile(this.canvas, model: canvas.toModel()),
       for (final commentsEntry in comments)
         OdbNewFile(
-          this.comments[commentsEntry.key],
+          this.comments.key(commentsEntry.key),
           model: commentsEntry.value.toModel(),
         ),
     ],
@@ -2046,9 +2046,9 @@ final class PageContent {
     final content = PageContent()..canvas.setModel(snapshot.read(tree.canvas));
     for (final key in snapshot.keysOf(
       tree.comments,
-      keys: tree.comments.keys,
+      keys: tree.comments.all.keys,
     )) {
-      if (snapshot.read(tree.comments[key]) case final model?) {
+      if (snapshot.read(tree.comments.key(key)) case final model?) {
         content._comments.put(key, model: model);
       }
     }
@@ -2066,7 +2066,7 @@ final class PageContent {
   void _writeTo(Page tree, {required OdbTreeWrite write}) {
     write.file(tree.canvas, model: canvas.value);
     for (final key in write.keys(tree.comments, now: _comments.keys)) {
-      write.file(tree.comments[key], model: _comments.modelOf(key));
+      write.file(tree.comments.key(key), model: _comments.modelOf(key));
     }
   }
 

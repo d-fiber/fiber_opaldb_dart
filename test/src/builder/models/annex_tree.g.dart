@@ -349,18 +349,18 @@ final class $Annex implements Annex {
     root: _root,
   );
   @override
-  Wing wing(String key) => _wings[key];
+  Wing wing(String key) => _wings.key(key);
   Iterable<FileOdb<Object?>> treeSealedFiles() sync* {
     yield desk;
-    for (final key in _wings.keys) {
-      yield* (_wings[key] as $Wing).treeSealedFiles();
+    for (final key in _wings.all.get()) {
+      yield* (_wings.key(key) as $Wing).treeSealedFiles();
     }
   }
 
   Iterable<FileOdb<Object?>> treeFiles() sync* {
     yield desk;
-    for (final key in _wings.keys) {
-      yield* (_wings[key] as $Wing).treeFiles();
+    for (final key in _wings.all.get()) {
+      yield* (_wings.key(key) as $Wing).treeFiles();
     }
   }
 
@@ -463,7 +463,7 @@ final class AnnexContent {
   }
   factory AnnexContent.readFrom(Annex tree, {required OdbSnapshot snapshot}) {
     final content = AnnexContent()..desk.setModel(snapshot.read(tree.desk));
-    for (final key in snapshot.keysOf(tree.wings, keys: tree.wings.keys)) {
+    for (final key in snapshot.keysOf(tree.wings, keys: tree.wings.all.get())) {
       content._wing.put(
         key,
         content: WingContent.readFrom(tree.wing(key), snapshot: snapshot),

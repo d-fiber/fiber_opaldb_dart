@@ -99,15 +99,15 @@ final class $Hall implements Hall {
   FoldersOdb<Wing> get wings => _wings;
   Iterable<FileOdb<Object?>> treeSealedFiles() sync* {
     yield desk;
-    for (final key in _wings.keys) {
-      yield* (_wings[key] as $Wing).treeSealedFiles();
+    for (final key in _wings.all.get()) {
+      yield* (_wings.key(key) as $Wing).treeSealedFiles();
     }
   }
 
   Iterable<FileOdb<Object?>> treeFiles() sync* {
     yield desk;
-    for (final key in _wings.keys) {
-      yield* (_wings[key] as $Wing).treeFiles();
+    for (final key in _wings.all.get()) {
+      yield* (_wings.key(key) as $Wing).treeFiles();
     }
   }
 
@@ -179,7 +179,7 @@ extension $HallTree on Hall {
       OdbNewFile(this.desk, model: desk.toModel()),
       for (final wingsEntry in wings) ...[
         OdbNewFile(
-          this.wings[wingsEntry.key].desk,
+          this.wings.key(wingsEntry.key).desk,
           model: wingsEntry.desk.toModel(),
         ),
       ],
@@ -209,10 +209,10 @@ final class HallContent {
   }
   factory HallContent.readFrom(Hall tree, {required OdbSnapshot snapshot}) {
     final content = HallContent()..desk.setModel(snapshot.read(tree.desk));
-    for (final key in snapshot.keysOf(tree.wings, keys: tree.wings.keys)) {
+    for (final key in snapshot.keysOf(tree.wings, keys: tree.wings.all.get())) {
       content._wing.put(
         key,
-        content: WingContent.readFrom(tree.wings[key], snapshot: snapshot),
+        content: WingContent.readFrom(tree.wings.key(key), snapshot: snapshot),
       );
     }
     return content;
@@ -228,7 +228,7 @@ final class HallContent {
     write.file(tree.desk, model: desk.value);
     for (final key in write.keys(tree.wings, now: _wing.keys)) {
       if (_wing.contentOf(key) case final folder?) {
-        writeContent(folder, tree: tree.wings[key], write: write);
+        writeContent(folder, tree: tree.wings.key(key), write: write);
       } else {
         write.removed(tree.wings, key: key);
       }

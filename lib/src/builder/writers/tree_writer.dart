@@ -172,11 +172,11 @@ void _writeFileList(StringBuffer source, {required String method, required Itera
   for (final part in parts) {
     source.writeln(switch (part) {
       FilePart() => 'yield ${part.name};',
-      FilesPart() => 'for (final key in ${part.name}.keys) { yield ${part.name}[key]; }',
+      FilesPart() => 'for (final key in ${part.name}.all.keys) { yield ${part.name}.key(key); }',
       FolderPart() => 'yield* (${part.name} as \$${part.typeName}).$method();',
       FoldersPart(:final keysGetter) =>
-        'for (final key in _$keysGetter.keys) { yield* '
-            '(_$keysGetter[key] as \$${part.typeName}).$method(); }',
+        'for (final key in _$keysGetter.all.get()) { yield* '
+            '(_$keysGetter.key(key) as \$${part.typeName}).$method(); }',
     });
   }
   source.writeln('}');
@@ -245,7 +245,7 @@ void _writeMembers(StringBuffer source, {required TreePart part}) {
         'late final FoldersOdb<$model> _$keysGetter = '
         "FoldersOdb(_place, path: '${part.path}', "
         'at: (path) => \$$model(_root, folder: path), root: _root);\n'
-        '${part.isGetter ? '@override FoldersOdb<$model> get $keysGetter => _$keysGetter;' : '@override $model ${part.name}(String key) => _$keysGetter[key];'}',
+        '${part.isGetter ? '@override FoldersOdb<$model> get $keysGetter => _$keysGetter;' : '@override $model ${part.name}(String key) => _$keysGetter.key(key);'}',
       );
   }
 }

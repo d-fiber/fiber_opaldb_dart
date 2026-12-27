@@ -64,7 +64,7 @@ void main() {
 
   Future<void> add(Map<String, Novel> novels) async {
     for (final MapEntry(:key, :value) in novels.entries) {
-      await catalog.novels[key].save(value);
+      await catalog.novels.key(key).save(value);
     }
   }
 
@@ -175,7 +175,7 @@ void main() {
 
       // Assert
       expect(found.keys, ['dune']);
-      expect(catalog.novels['dune'].getSync()!.year.value, 1966);
+      expect(catalog.novels.key('dune').getSync()!.year.value, 1966);
       expect(catalog.novels.where((novel) => novel.year.isEqualTo(1965)).keys, isEmpty);
     });
 
@@ -188,7 +188,7 @@ void main() {
 
       // Act
       final again = query.keys;
-      await catalog.novels['odes'].update((novel) => novel!.year.set(2020));
+      await catalog.novels.key('odes').update((novel) => novel!.year.set(2020));
       final after = query.keys;
 
       // Assert
@@ -207,8 +207,8 @@ void main() {
       expect(query.keys, ['drift', 'odes']);
 
       // Act
-      await other.novels['tide'].save(novel('Tide', year: 2020, author: 'Ray'));
-      await other.novels.remove('odes');
+      await other.novels.key('tide').save(novel('Tide', year: 2020, author: 'Ray'));
+      await other.novels.keys(['odes']).delete();
 
       // Assert
       expect(query.keys, ['drift', 'tide']);
@@ -241,9 +241,9 @@ void main() {
       await eventually(() => seen.length == 1);
 
       // Act
-      await catalog.novels['dune'].update((novel) => novel!.title.set('Dune again'));
+      await catalog.novels.key('dune').update((novel) => novel!.title.set('Dune again'));
       await Future<void>.delayed(const Duration(milliseconds: 600));
-      await catalog.novels['tide'].save(novel('Tide', year: 2005));
+      await catalog.novels.key('tide').save(novel('Tide', year: 2005));
       await eventually(() => seen.length == 2);
 
       // Assert

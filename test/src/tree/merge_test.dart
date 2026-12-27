@@ -188,18 +188,18 @@ void main() {
 
     final a = await sealing(ray);
     final b = await sealing(ana);
-    await a.loans['l1'].save(Loan()..book.setModel(book('one')));
-    await b.loans['l2'].save(Loan()..book.setModel(book('two')));
-    expect(a.loans.keys, ['l1', 'l2']);
-    expect(b.loans.getSync()['l1']?.book.value.title.value.text.value, 'one');
+    await a.loans.key('l1').save(Loan()..book.setModel(book('one')));
+    await b.loans.key('l2').save(Loan()..book.setModel(book('two')));
+    expect(a.loans.all.keys, ['l1', 'l2']);
+    expect(b.loans.all.getSync()['l1']?.book.value.title.value.text.value, 'one');
     expect(
       latin1.decode(
         journalOf(folder.path, author: ray.id).readAsBytesSync(),
       ),
       isNot(contains('one')),
     );
-    await b.loans.remove('l1');
-    expect(a.loans.keys, ['l2']);
+    await b.loans.keys(['l1']).delete();
+    expect(a.loans.all.keys, ['l2']);
   });
 
   test('a file in the folder of a key reaches the other writer', () async {
@@ -217,11 +217,11 @@ void main() {
       final b = await writer(ana);
       await a.member('ray').card.save(Card()..name.set('Ray'));
       await b.member('ana').card.save(Card()..name.set('Ana'));
-      expect(a.members.keys, ['ana', 'ray']);
-      await b.members.remove('ray');
-      expect(a.members.keys, ['ana']);
-      await b.members.remove('ana');
-      expect(a.members.keys, isEmpty);
+      expect(a.members.all.get(), ['ana', 'ray']);
+      await b.members.keys(['ray']).delete();
+      expect(a.members.all.get(), ['ana']);
+      await b.members.keys(['ana']).delete();
+      expect(a.members.all.get(), isEmpty);
     },
   );
 

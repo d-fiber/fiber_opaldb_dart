@@ -74,7 +74,7 @@ void main() {
 
     test('share the folder class both hold per key', () async {
       await office.wing('east').desk.save(deskLabelled('east'));
-      expect(annex.wings.keys, ['east']);
+      expect(annex.wings.all.get(), ['east']);
       final read = annex.wing('east').desk.getSync();
       expect(read.drawer.value!.label.value, 'east');
       expect(annex.wing('east'), isA<$Wing>());

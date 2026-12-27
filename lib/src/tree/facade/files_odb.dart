@@ -49,14 +49,15 @@ import '../root/odb_tree_root.dart';
 /// entry.
 ///
 /// Each entry is an [FileOdb] that reads `null` while its file is missing, so
-/// it is created, changed and removed the way any file is, and the whole set
-/// is read and followed as a map from key to model.
+/// it is created, changed and removed the way any file is: [key] gives it.
+/// [all] and [keys] select entries to read and follow as a map from key to
+/// model, or to delete.
 ///
 /// ```dart
-/// await library.books['xml'].save(Book()..title.set('Learning XML'));
-/// library.books.keys; // ['xml']
-/// final all = await library.books.get(); // {'xml': Book}
-/// await library.books.remove('xml');
+/// await library.books.key('xml').save(Book()..title.set('Learning XML'));
+/// library.books.all.keys; // ['xml']
+/// final all = await library.books.all.get(); // {'xml': Book}
+/// await library.books.keys(['xml']).delete();
 /// ```
 final class FilesOdb<M extends Object> {
   /// The entries of [folder] whose paths follow [pattern], read by `read`
@@ -107,10 +108,11 @@ final class FilesOdb<M extends Object> {
   /// The node of each key asked for, kept so that a key has one node.
   final _nodes = <String, FileOdb<M?>>{};
 
-  /// The live value behind [stream].
+  /// The live models behind [FileSelection.value] and
+  /// [FileSelection.stream].
   late final _liveValue = _tree.liveOf<Map<String, M>>(
     () => _store.stamp,
-    build: getSync,
+    build: () => all.getSync(),
   );
 
   /// The store of the tree, which keeps the files of the entries.
@@ -129,7 +131,7 @@ final class FilesOdb<M extends Object> {
   /// minutes.
   ///
   /// Throws a [StateError] while the folder of the tree does not exist.
-  List<String> get keys {
+  List<String> get _keysOnDisk {
     _root?.requireExists();
     final store = _store..refresh();
     final from = p.posix.joinAll(
@@ -148,7 +150,7 @@ final class FilesOdb<M extends Object> {
   /// The node of the file of [key], which may not exist yet.
   ///
   /// Throws an [ArgumentError] when [key] is no plain name.
-  FileOdb<M?> operator [](String key) {
+  FileOdb<M?> key(String key) {
     checkTreeKey(key);
     return _nodes.putIfAbsent(
       key,
@@ -161,35 +163,25 @@ final class FilesOdb<M extends Object> {
         root: _root,
         sealed: _sealed == null ? null : (model) => model == null ? const [] : _sealed(model),
         codec: _codec,
-        beforeCreate: () => checkNewTreeKey(key, existing: keys),
+        beforeCreate: () => checkNewTreeKey(key, existing: _keysOnDisk),
       ),
     );
   }
 
-  /// A model of every entry on disk, by key, each one of its own.
-  ///
-  /// Throws an `OdbReadError` naming the first file that does not read.
-  Map<String, M> getSync() => {
-    for (final key in keys)
-      if (this[key].getSync() case final model?) key: model,
-  };
-
-  /// A model of every entry on disk, by key, read without blocking.
-  Future<Map<String, M>> get() async => {
-    for (final key in keys)
-      if (await this[key].get() case final model?) key: model,
-  };
-
-  /// A model of every entry on disk, by key, as [getSync] gives them.
+  /// Every entry on disk.
   ///
   /// ```dart
-  /// library.loans.value['ray']?.until.value;
+  /// library.loans.all.value['ray']?.until.value;
   /// ```
-  Map<String, M> get value => _liveValue.value;
+  FileSelection<M> get all => FileSelection._(this);
 
-  /// The entries: every one as soon as a listener listens, then all again
-  /// each time one is added, changed or removed.
-  Stream<Map<String, M>> get stream => _liveValue.stream;
+  /// The entries of [keys], in the order of the list.
+  ///
+  /// Throws an [ArgumentError] when a key is no plain name.
+  FileSelection<M> keys(List<String> keys) {
+    keys.forEach(checkTreeKey);
+    return FileSelection._(this, keys: List.unmodifiable(keys));
+  }
 
   /// A query of every entry, whose conditions and orders are built from
   /// [fields], the fields of the model as a query names them.
@@ -212,15 +204,12 @@ final class FilesOdb<M extends Object> {
   /// read of each file until it changes.
   late final _index = OdbQueryIndex<M>(
     store: _store,
-    keys: () => keys,
-    docPathOf: (key) => this[key].docPath,
-    read: (key) => this[key].readQueried(),
-    live: (key) => this[key].getSync(),
+    keys: () => _keysOnDisk,
+    docPathOf: (key) => this.key(key).docPath,
+    read: (key) => this.key(key).readQueried(),
+    live: (key) => this.key(key).getSync(),
     liveOf: (stamp, build) => _tree.liveOf(stamp, build: build),
   );
-
-  /// Removes the file of [key], and the folders it leaves empty.
-  Future<void> remove(String key) => this[key].save(null);
 
   /// The placeholder of the key in a pattern.
   static const _key = '{key}';
@@ -237,4 +226,77 @@ final class FilesOdb<M extends Object> {
     }
     return RegExp('$source\$');
   }
+}
+
+/// Entries of a [FilesOdb] to read, follow or delete: every entry, as
+/// [FilesOdb.all] selects them, or those of some keys, as [FilesOdb.keys]
+/// does. Building one reads nothing; each operation reads the files as they
+/// are then.
+///
+/// ```dart
+/// library.books.all.keys; // ['xml']
+/// final books = await library.books.keys(['xml', 'dart']).get(); // {'xml': Book}
+/// await library.books.all.delete();
+/// ```
+final class FileSelection<M extends Object> {
+  const FileSelection._(this._files, {this._keys});
+
+  /// The entries the selection is made in.
+  final FilesOdb<M> _files;
+
+  /// The keys selected, or `null` for every entry.
+  final List<String>? _keys;
+
+  /// The keys of the selected entries whose file exists: every one, sorted,
+  /// hidden ones left out, or the keys selected that have one, in their
+  /// order. It reads no file.
+  ///
+  /// Throws a [StateError] while the folder of the tree does not exist.
+  List<String> get keys => _selected(_files._keysOnDisk);
+
+  /// A model of each selected entry on disk, by key, each one of its own.
+  ///
+  /// Throws an `OdbReadError` naming the first file that does not read.
+  Map<String, M> getSync() => {
+    for (final key in keys)
+      if (_files.key(key).getSync() case final model?) key: model,
+  };
+
+  /// A model of each selected entry on disk, by key, read without blocking.
+  Future<Map<String, M>> get() async => {
+    for (final key in keys)
+      if (await _files.key(key).get() case final model?) key: model,
+  };
+
+  /// The models [getSync] gives, kept up to date while [stream] has a
+  /// listener.
+  Map<String, M> get value => _selectedModels(_files._liveValue.value);
+
+  /// The models [getSync] gives: as soon as a listener listens, then again
+  /// each time an entry is added, changed or removed.
+  Stream<Map<String, M>> get stream => _files._liveValue.stream.map(_selectedModels);
+
+  /// Removes the file of each selected entry, and the folders it leaves
+  /// empty. A key with no file removes nothing.
+  Future<void> delete() async {
+    for (final key in _keys ?? _files._keysOnDisk) {
+      await _files.key(key).save(null);
+    }
+  }
+
+  List<String> _selected(List<String> onDisk) => switch (_keys) {
+    null => onDisk,
+    final keys => [
+      for (final key in keys)
+        if (onDisk.contains(key)) key,
+    ],
+  };
+
+  Map<String, M> _selectedModels(Map<String, M> models) => switch (_keys) {
+    null => models,
+    final keys => {
+      for (final key in keys)
+        if (models[key] case final model?) key: model,
+    },
+  };
 }

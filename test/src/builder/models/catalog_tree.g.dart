@@ -281,14 +281,14 @@ final class $Catalog implements Catalog {
     codec: OdbFileCodec<Novel>($NovelOdb.odbType),
   );
   Iterable<FileOdb<Object?>> treeSealedFiles() sync* {
-    for (final key in novels.keys) {
-      yield novels[key];
+    for (final key in novels.all.keys) {
+      yield novels.key(key);
     }
   }
 
   Iterable<FileOdb<Object?>> treeFiles() sync* {
-    for (final key in novels.keys) {
-      yield novels[key];
+    for (final key in novels.all.keys) {
+      yield novels.key(key);
     }
   }
 
@@ -359,7 +359,7 @@ extension $CatalogTree on Catalog {
     files: [
       for (final novelsEntry in novels)
         OdbNewFile(
-          this.novels[novelsEntry.key],
+          this.novels.key(novelsEntry.key),
           model: novelsEntry.value.toModel(),
         ),
     ],
@@ -391,8 +391,11 @@ final class CatalogContent {
     required OdbSnapshot snapshot,
   }) {
     final content = CatalogContent();
-    for (final key in snapshot.keysOf(tree.novels, keys: tree.novels.keys)) {
-      if (snapshot.read(tree.novels[key]) case final model?) {
+    for (final key in snapshot.keysOf(
+      tree.novels,
+      keys: tree.novels.all.keys,
+    )) {
+      if (snapshot.read(tree.novels.key(key)) case final model?) {
         content._novels.put(key, model: model);
       }
     }
@@ -405,7 +408,7 @@ final class CatalogContent {
   void remove() => OdbFolders.remove(this);
   void _writeTo(Catalog tree, {required OdbTreeWrite write}) {
     for (final key in write.keys(tree.novels, now: _novels.keys)) {
-      write.file(tree.novels[key], model: _novels.modelOf(key));
+      write.file(tree.novels.key(key), model: _novels.modelOf(key));
     }
   }
 

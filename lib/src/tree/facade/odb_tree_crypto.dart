@@ -115,7 +115,7 @@ final class OdbTreeCrypto {
       if (model == null) continue;
       var isChanged = false;
       for (final place in file.sealedPlacesOf(model)) {
-        if (!place.field.isSealed || !place.field.isOpen) continue;
+        if (!place.field.isSealed || !place.field.isUnsealed) continue;
         final clear = place.clear();
         if (clear == null) continue;
         place.field.sealedAs(sealText(clear, publicKey: current, binding: place.binding));
@@ -145,13 +145,13 @@ final class OdbTreeCrypto {
       return false;
     }
     for (final file in _files()) {
-      final model = file.getUnopened();
+      final model = file.getSealed();
       if (model == null) continue;
       for (final place in file.sealedPlacesOf(model)) {
         final sealed = place.field.sealedText;
         if (sealed == null) continue;
         try {
-          openText(sealed, privateKey: privateKey, binding: place.binding);
+          unsealText(sealed, privateKey: privateKey, binding: place.binding);
         } on OdbSealError {
           continue;
         }
@@ -172,7 +172,7 @@ final class OdbTreeCrypto {
   Future<int> reset() async {
     var dropped = 0;
     for (final file in _files()) {
-      final model = file.getUnopened();
+      final model = file.getSealed();
       if (model == null) continue;
       for (final place in file.sealedPlacesOf(model)) {
         if (place.field.isSealed || place.field.clearValue != null) {

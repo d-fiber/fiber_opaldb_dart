@@ -92,8 +92,8 @@ void main() {
       await annex.wing('east').desk.save(deskWithFront(70));
       await annex.wing('west').desk.save(deskWithFront(80));
       await hall.desk.save(deskWithFront(90));
-      await hall.wings['east'].desk.save(deskWithFront(70));
-      await hall.wings['west'].desk.save(deskWithFront(80));
+      await hall.wings.key('east').desk.save(deskWithFront(70));
+      await hall.wings.key('west').desk.save(deskWithFront(80));
       await annex.exportXml(path: p.join(folder.path, 'annex_xml'));
       await hall.exportXml(path: p.join(folder.path, 'hall_xml'));
 
@@ -102,7 +102,7 @@ void main() {
       final hallXml = filesUnder(p.join(folder.path, 'hall_xml'));
       expect(annexXml.keys, unorderedEquals(['desk.xml', 'wings/east/desk.xml', 'wings/west/desk.xml']));
       expect(hallXml, annexXml);
-      expect(hall.wings.keys, annex.wings.keys);
+      expect(hall.wings.all.get(), annex.wings.all.get());
     });
 
     test('read the folders the other form wrote', () async {
@@ -116,13 +116,13 @@ void main() {
 
       // Act
       await annex.wing('east').desk.save(deskWithFront(70));
-      await hall.wings['west'].desk.save(deskWithFront(80));
+      await hall.wings.key('west').desk.save(deskWithFront(80));
 
       // Assert
-      expect(frontOf(hall.wings['east'].desk.getSync()), 70);
+      expect(frontOf(hall.wings.key('east').desk.getSync()), 70);
       expect(frontOf(annex.wing('west').desk.getSync()), 80);
-      expect(hall.wings.keys, unorderedEquals(['east', 'west']));
-      expect(annex.wings.keys, unorderedEquals(['east', 'west']));
+      expect(hall.wings.all.get(), unorderedEquals(['east', 'west']));
+      expect(annex.wings.all.get(), unorderedEquals(['east', 'west']));
     });
   });
 }

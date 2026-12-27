@@ -195,7 +195,7 @@ final class FoldersPart extends SubtreePart {
 
   /// The code that reaches the folder of [key] on a tree, by the method or
   /// by the getter the tree declares.
-  String folderAt(String key) => isGetter ? '$keysGetter[$key]' : '$name($key)';
+  String folderAt(String key) => isGetter ? '$keysGetter.key($key)' : '$name($key)';
 
   @override
   String get path => keysGetter;

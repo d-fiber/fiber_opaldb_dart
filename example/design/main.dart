@@ -167,7 +167,7 @@ Future<void> play(void Function(String line) say, {bool keep = false}) async {
     say('Both edit the frame at once, merge through git, and both see:');
     _outline(anaHome).forEach(say);
 
-    ray.page('home').comments['c1'].getSync()!
+    ray.page('home').comments.key('c1').getSync()!
       ..resolved.set(true)
       ..replies.add(
         ReplyOf(
@@ -181,14 +181,14 @@ Future<void> play(void Function(String line) say, {bool keep = false}) async {
     await Future.wait([ana.flush(), ray.flush()]);
     say(
       'Ray resolves the comment on his branch; Ana sees it resolved yet: '
-      '${ana.page('home').comments['c1'].getSync()!.resolved.value ?? false}',
+      '${ana.page('home').comments.key('c1').getSync()!.resolved.value ?? false}',
     );
 
     await _commitAndPush(ana, clone: anaClone, message: 'Change the brand colour');
     await _commitAndPush(ray, clone: rayClone, message: 'Resolve the comment');
     await _pull(anaClone);
     final rayStyles = ray.system.styles.getSync();
-    final anaThread = ana.page('home').comments['c1'].getSync()!;
+    final anaThread = ana.page('home').comments.key('c1').getSync()!;
     await _until(
       () => rayStyles.colors.key('brand').value!.hex.value == '#5B3DF5' && (anaThread.resolved.value ?? false),
     );
@@ -198,7 +198,7 @@ Future<void> play(void Function(String line) say, {bool keep = false}) async {
       '"${anaThread.replies.single.text.value}"',
     );
 
-    final rayButton = ray.system.components['button'].getSync()!.root.value;
+    final rayButton = ray.system.components.key('button').getSync()!.root.value;
     final rayPictures = [
       for (final layer in [
         ..._every(rayHome.layers),
@@ -223,7 +223,7 @@ Future<void> play(void Function(String line) say, {bool keep = false}) async {
     final rayLink = ray.sharing.getSync()!.link;
     say(
       'Ana reads the invitation link: ${ana.sharing.getSync()!.link.value}; '
-      'Ray, without the key, can open it: ${rayLink.isOpen}',
+      'Ray, without the key, can open it: ${rayLink.isUnsealed}',
     );
     say('Both designers see the same file: ${_same(anaHome, b: rayHome)}');
 

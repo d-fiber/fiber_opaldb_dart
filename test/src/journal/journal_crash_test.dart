@@ -122,7 +122,7 @@ void main() {
       ? journalOf(tree.path)
       : File(p.join(tree.path, '.nodes', 'planted.1.log'));
 
-  Future<Library> opened(Directory tree) async {
+  Future<Library> createLibrary(Directory tree) async {
     final library = Library();
     addTearDown(library.dispose);
     expect(
@@ -152,7 +152,7 @@ void main() {
 
   Future<Directory> twoSaves() async {
     final tree = Directory(p.join(folder.path, 'tree'))..createSync();
-    final library = await opened(tree);
+    final library = await createLibrary(tree);
     await library.bookstore.save(
       Bookstore()
         ..name.set('Downtown')
@@ -162,7 +162,7 @@ void main() {
   }
 
   Future<int> lengthAfterSecondSave(Directory tree) async {
-    final library = await opened(tree);
+    final library = await createLibrary(tree);
     await library.bookstore.update(
       (store) => store
         ..name.set('Uptown')
@@ -180,7 +180,7 @@ void main() {
         journalIn(tree)
           ..parent.createSync(recursive: true)
           ..writeAsBytesSync(deeplyNestedJournal(1000000));
-        final library = await opened(tree);
+        final library = await createLibrary(tree);
         expect(library.bookstore.getSync, throwsA(isA<OdbReadError>()));
       },
     );
@@ -190,7 +190,7 @@ void main() {
       journalIn(tree)
         ..parent.createSync(recursive: true)
         ..writeAsBytesSync(Uint8List(16));
-      final library = await opened(tree);
+      final library = await createLibrary(tree);
       expect(library.bookstore.exists, isFalse);
     });
 
@@ -202,12 +202,12 @@ void main() {
       for (var cut = before; cut < after; cut++) {
         final crashed = copyOf(tree, name: 'cut$cut');
         journalIn(crashed).writeAsBytesSync(full.sublist(0, cut));
-        final reopened = await opened(crashed);
+        final reopened = await createLibrary(crashed);
         final read = reopened.bookstore.getSync();
         expect(read.name.value, 'Downtown', reason: 'cut at byte $cut');
         expect(titlesOf(read), ['one'], reason: 'cut at byte $cut');
         await reopened.bookstore.update((store) => store.name.set('Again'));
-        final fresh = (await opened(crashed)).bookstore.getSync();
+        final fresh = (await createLibrary(crashed)).bookstore.getSync();
         expect(fresh.name.value, 'Again', reason: 'cut at byte $cut');
         expect(titlesOf(fresh), ['one'], reason: 'cut at byte $cut');
         crashed.deleteSync(recursive: true);
@@ -223,11 +223,11 @@ void main() {
           journalIn(
             crashed,
           ).writeAsBytesSync(Uint8List(count), mode: FileMode.append);
-          final reopened = await opened(crashed);
+          final reopened = await createLibrary(crashed);
           expect(reopened.bookstore.getSync().name.value, 'Downtown');
           await reopened.bookstore.update((store) => store.name.set('Again'));
           expect(
-            (await opened(crashed)).bookstore.getSync().name.value,
+            (await createLibrary(crashed)).bookstore.getSync().name.value,
             'Again',
             reason: '$count zeros',
           );
@@ -244,7 +244,7 @@ void main() {
         journalIn(crashed).writeAsBytesSync([
           for (var at = random.nextInt(300) + 1; at > 0; at--) random.nextInt(256),
         ], mode: FileMode.append);
-        final reopened = await opened(crashed);
+        final reopened = await createLibrary(crashed);
         expect(
           titlesOf(reopened.bookstore.getSync()),
           ['one'],
@@ -254,7 +254,7 @@ void main() {
           (store) => store.books.addModel(book('after')),
         );
         expect(
-          titlesOf((await opened(crashed)).bookstore.getSync()),
+          titlesOf((await createLibrary(crashed)).bookstore.getSync()),
           ['one', 'after'],
           reason: 'seed $seed',
         );
@@ -271,10 +271,10 @@ void main() {
       final size = head.uint();
       bytes.fillRange(head.at + size, after, 0);
       journalIn(tree).writeAsBytesSync(bytes);
-      final reopened = await opened(tree);
+      final reopened = await createLibrary(tree);
       expect(reopened.bookstore.getSync().name.value, 'Downtown');
       await reopened.bookstore.update((store) => store.name.set('Again'));
-      expect((await opened(tree)).bookstore.getSync().name.value, 'Again');
+      expect((await createLibrary(tree)).bookstore.getSync().name.value, 'Again');
     });
 
     test('refuses a journal changed in the middle, naming it', () async {
@@ -287,7 +287,7 @@ void main() {
         final bytes = Uint8List.fromList(full);
         bytes[at] ^= 0x20;
         final journal = journalIn(changed)..writeAsBytesSync(bytes);
-        final reopened = await opened(changed);
+        final reopened = await createLibrary(changed);
         expect(
           reopened.bookstore.getSync,
           throwsA(
@@ -307,10 +307,10 @@ void main() {
       'applies a batch another program is writing only once whole',
       () async {
         final tree = await twoSaves();
-        final reader = await opened(tree);
+        final reader = await createLibrary(tree);
         expect(reader.bookstore.getSync().name.value, 'Downtown');
         final copy = copyOf(tree, name: 'writer');
-        final writer = await opened(copy);
+        final writer = await createLibrary(copy);
         await writer.bookstore.update((store) => store.name.set('Uptown'));
         final source = journalIn(copy);
         final written = source.readAsBytesSync();
@@ -350,7 +350,7 @@ void main() {
         final changed = copyOf(tree, name: 'fuzz$seed');
         File(p.join(changed.path, '.nodes', name)).writeAsBytesSync(bytes);
         try {
-          final read = (await opened(changed)).bookstore.getSync();
+          final read = (await createLibrary(changed)).bookstore.getSync();
           for (final entry in read.books) {
             entry.title.value.text.value;
           }
@@ -369,7 +369,7 @@ void main() {
       'reads or refuses a compacted one, never failing any other way',
       () async {
         final tree = Directory(p.join(folder.path, 'compacted'))..createSync();
-        final library = await opened(tree);
+        final library = await createLibrary(tree);
         final pageSize = NodeStore.pageSize;
         final compactAt = NodeStore.compactAt;
         addTearDown(() {
@@ -402,7 +402,7 @@ void main() {
   group('a journal from before batches', () {
     test('reads its records, and takes batches after them', () async {
       final tree = Directory(p.join(folder.path, 'old'))..createSync();
-      await opened(tree);
+      await createLibrary(tree);
       final clock = OdbClock('local');
       final ops = flattenNodes(
         $BookstoreOdb.odbType,
@@ -423,29 +423,29 @@ void main() {
       journalIn(tree)
         ..parent.createSync(recursive: true)
         ..writeAsBytesSync(out.toBytes());
-      final library = await opened(tree);
+      final library = await createLibrary(tree);
       expect(library.bookstore.getSync().name.value, 'Old');
       await library.bookstore.update(
         (store) => store.books.addModel(book('new')),
       );
       expect(
-        titlesOf((await opened(tree)).bookstore.getSync()),
+        titlesOf((await createLibrary(tree)).bookstore.getSync()),
         ['kept', 'new'],
       );
     });
 
     test('reads past zeros at its end', () async {
       final tree = await twoSaves();
-      final library = await opened(tree);
+      final library = await createLibrary(tree);
       expect(library.bookstore.getSync().name.value, 'Downtown');
       journalIn(tree).writeAsBytesSync(Uint8List(64), mode: FileMode.append);
-      expect((await opened(tree)).bookstore.getSync().name.value, 'Downtown');
+      expect((await createLibrary(tree)).bookstore.getSync().name.value, 'Downtown');
     });
   });
 
   group('a compacted generation', () {
     Future<File> compacted(Directory tree) async {
-      final library = await opened(tree);
+      final library = await createLibrary(tree);
       final compactAt = NodeStore.compactAt;
       addTearDown(() => NodeStore.compactAt = compactAt);
       NodeStore.compactAt = 1;
@@ -469,7 +469,7 @@ void main() {
           p.join(changed.path, '.nodes', p.basename(journal.path)),
         ).writeAsBytesSync(bytes);
         expect(
-          (await opened(changed)).bookstore.getSync,
+          (await createLibrary(changed)).bookstore.getSync,
           throwsA(isA<OdbReadError>()),
           reason: 'byte $at changed',
         );
@@ -484,7 +484,7 @@ void main() {
         journal.readAsBytesSync().sublist(0, journal.lengthSync() - 10),
       );
       expect(
-        (await opened(tree)).bookstore.getSync,
+        (await createLibrary(tree)).bookstore.getSync,
         throwsA(isA<OdbReadError>()),
       );
     });
@@ -495,7 +495,7 @@ void main() {
       'reads the newest generation when the old one was not removed',
       () async {
         final tree = Directory(p.join(folder.path, 'gens'))..createSync();
-        final library = await opened(tree);
+        final library = await createLibrary(tree);
         await library.bookstore.save(
           Bookstore()
             ..name.set('Downtown')
@@ -518,7 +518,7 @@ void main() {
         File(
           p.join(nodes.path, '.$epoch.3.log.tmp'),
         ).writeAsBytesSync([1, 2, 3]);
-        final read = (await opened(tree)).bookstore.getSync();
+        final read = (await createLibrary(tree)).bookstore.getSync();
         expect(read.name.value, 'Uptown');
         expect(read.books, hasLength(40));
       },

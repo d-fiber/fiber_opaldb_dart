@@ -127,12 +127,12 @@ final class OdbFileCodec<M extends Object> {
   /// The bytes of the file of [model] as XML, which an export writes.
   Uint8List render(Object model) => renderXmlFile<M>(type, model: model as M);
 
-  /// Opens, by [open], the sealed fields of [model], a model read, those of an
-  /// entry of a list once a caller reaches it ([openSealedPlaces]).
-  void openSealed(
+  /// Opens, by [unseal], the sealed fields of [model], a model read, those of an
+  /// entry of a list once a caller reaches it ([unsealPlacesOf]).
+  void unsealPlaces(
     Object model, {
-    required void Function(List<OdbSealedPlace> places) open,
-  }) => openSealedPlaces<M>(type, model: model as M, path: type.storedName!, open: open);
+    required void Function(List<OdbSealedPlace> places) unseal,
+  }) => unsealPlacesOf<M>(type, model: model as M, path: type.storedName!, unseal: unseal);
 
   /// The files of [model] made here, whose bytes a save writes into the
   /// tree first ([newAssets]).

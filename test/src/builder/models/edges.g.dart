@@ -725,8 +725,8 @@ final class $Edges implements Edges {
   );
   Iterable<FileOdb<Object?>> treeSealedFiles() sync* {
     yield extremes;
-    for (final key in keyed.keys) {
-      yield keyed[key];
+    for (final key in keyed.all.keys) {
+      yield keyed.key(key);
     }
   }
 
@@ -734,8 +734,8 @@ final class $Edges implements Edges {
     yield words;
     yield node;
     yield extremes;
-    for (final key in keyed.keys) {
-      yield keyed[key];
+    for (final key in keyed.all.keys) {
+      yield keyed.key(key);
     }
   }
 
@@ -816,7 +816,7 @@ extension $EdgesTree on Edges {
       OdbNewFile(this.extremes, model: extremes.toModel()),
       for (final keyedEntry in keyed)
         OdbNewFile(
-          this.keyed[keyedEntry.key],
+          this.keyed.key(keyedEntry.key),
           model: keyedEntry.value.toModel(),
         ),
     ],
@@ -848,8 +848,8 @@ final class EdgesContent {
       ..words.setModel(snapshot.read(tree.words))
       ..node.setModel(snapshot.read(tree.node))
       ..extremes.setModel(snapshot.read(tree.extremes));
-    for (final key in snapshot.keysOf(tree.keyed, keys: tree.keyed.keys)) {
-      if (snapshot.read(tree.keyed[key]) case final model?) {
+    for (final key in snapshot.keysOf(tree.keyed, keys: tree.keyed.all.keys)) {
+      if (snapshot.read(tree.keyed.key(key)) case final model?) {
         content._keyed.put(key, model: model);
       }
     }
@@ -878,7 +878,7 @@ final class EdgesContent {
       ..file(tree.node, model: node.value)
       ..file(tree.extremes, model: extremes.value);
     for (final key in write.keys(tree.keyed, now: _keyed.keys)) {
-      write.file(tree.keyed[key], model: _keyed.modelOf(key));
+      write.file(tree.keyed.key(key), model: _keyed.modelOf(key));
     }
   }
 

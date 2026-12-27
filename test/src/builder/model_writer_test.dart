@@ -565,7 +565,7 @@ void main() {
         'vault/secrets/entry/value/pin',
       ]);
       expect(places.single.clear(), '1');
-      places.single.open('2');
+      places.single.unseal('2');
       expect(vault.secrets.key('ray').value?.pin.value, '2');
     });
 

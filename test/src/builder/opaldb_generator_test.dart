@@ -1184,7 +1184,7 @@ abstract interface class Tree {
         part,
         holds(
           'for (final leavesEntry in leaves) '
-          'OdbNewFile(this.leaves[leavesEntry.key], model: leavesEntry.value.toModel())',
+          'OdbNewFile(this.leaves.key(leavesEntry.key), model: leavesEntry.value.toModel())',
         ),
       );
       expect(

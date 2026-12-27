@@ -57,7 +57,7 @@ List<String> titles(Bookstore store) => [
   for (final book in store.books) book.title.value.text.value,
 ];
 
-Future<Library> opened(String path, {String? privateKey}) async {
+Future<Library> createLibrary(String path, {String? privateKey}) async {
   final library = Library();
   addTearDown(library.dispose);
   expect(
@@ -75,7 +75,7 @@ void main() {
 
   setUp(() async {
     folder = Directory.systemTemp.createTempSync('opaldb_tree');
-    library = await opened(folder.path, privateKey: key);
+    library = await createLibrary(folder.path, privateKey: key);
   });
 
   tearDown(() => folder.deleteSync(recursive: true));
@@ -150,14 +150,14 @@ void main() {
           ..name.set('Down  town')
           ..books.addAllModels([book('  two  spaces  '), book('line\nbreak')]);
         await library.bookstore.save(store);
-        final fresh = await opened(folder.path, privateKey: key);
+        final fresh = await createLibrary(folder.path, privateKey: key);
         expect(
           library.bookstore.getSync().toXml().toXmlString(),
           fresh.bookstore.getSync().toXml().toXmlString(),
         );
-        await library.loans['ray'].save(loan('Learning XML'));
-        final saved = library.loans['ray'].getSync()!;
-        final read = fresh.loans['ray'].getSync()!;
+        await library.loans.key('ray').save(loan('Learning XML'));
+        final saved = library.loans.key('ray').getSync()!;
+        final read = fresh.loans.key('ray').getSync()!;
         expect(saved.book.sealedText, read.book.sealedText);
         expect(
           saved.book.value.title.value.text.value,
@@ -179,7 +179,7 @@ void main() {
       () async {
         await library.bookstore.save(Bookstore()..books.addModel(book('a')));
         final stale = library.bookstore.getSync();
-        final other = await opened(folder.path, privateKey: key);
+        final other = await createLibrary(folder.path, privateKey: key);
         await other.bookstore.save(
           other.bookstore.getSync()..books.addModel(book('b')),
         );
@@ -233,7 +233,7 @@ void main() {
         );
         final held = library.bookstore.getSync();
         final second = held.books[1];
-        final other = await opened(folder.path, privateKey: key);
+        final other = await createLibrary(folder.path, privateKey: key);
         await other.bookstore.update(
           (store) => store
             ..name.set('Uptown')
@@ -254,12 +254,12 @@ void main() {
       () async {
         final kept = Directory.systemTemp.createTempSync('opaldb_kept');
         addTearDown(() => kept.deleteSync(recursive: true));
-        final reader = await opened(kept.path, privateKey: key);
+        final reader = await createLibrary(kept.path, privateKey: key);
         await reader.bookstore.save(Bookstore()..name.set('Downtown'));
         final held = reader.bookstore.getSync();
         for (var round = 0; round < 20; round++) {
           final gone = Directory.systemTemp.createTempSync('opaldb_gone');
-          final vanishing = await opened(gone.path, privateKey: key);
+          final vanishing = await createLibrary(gone.path, privateKey: key);
           await vanishing.bookstore.save(Bookstore()..name.set('Gone'));
           for (var index = 0; index < 3000; index++) {
             File(p.join(gone.path, '.nodes', 'f$index')).writeAsBytesSync([0]);
@@ -268,7 +268,7 @@ void main() {
           await Future<void>.delayed(Duration(milliseconds: round % 4));
           gone.deleteSync(recursive: true);
         }
-        final writer = await opened(kept.path, privateKey: key);
+        final writer = await createLibrary(kept.path, privateKey: key);
         await writer.bookstore.update((store) => store.name.set('Uptown'));
         await eventually(() => held.name.value == 'Uptown');
       },
@@ -283,10 +283,10 @@ void main() {
         addTearDown(() => JournalChanges.dropsEvents = false);
         final dropped = Directory.systemTemp.createTempSync('opaldb_dropped');
         addTearDown(() => dropped.deleteSync(recursive: true));
-        final reader = await opened(dropped.path, privateKey: key);
+        final reader = await createLibrary(dropped.path, privateKey: key);
         await reader.bookstore.save(Bookstore()..name.set('Downtown'));
         final held = reader.bookstore.getSync();
-        final writer = await opened(dropped.path, privateKey: key);
+        final writer = await createLibrary(dropped.path, privateKey: key);
         final clock = Stopwatch()..start();
         await writer.bookstore.update((store) => store.name.set('Uptown'));
         await eventually(() => held.name.value == 'Uptown');
@@ -305,10 +305,10 @@ void main() {
         addTearDown(() => JournalChanges.bySystem = true);
         final compared = Directory.systemTemp.createTempSync('opaldb_compared');
         addTearDown(() => compared.deleteSync(recursive: true));
-        final reader = await opened(compared.path, privateKey: key);
+        final reader = await createLibrary(compared.path, privateKey: key);
         await reader.bookstore.save(Bookstore()..name.set('Downtown'));
         final held = reader.bookstore.getSync();
-        final writer = await opened(compared.path, privateKey: key);
+        final writer = await createLibrary(compared.path, privateKey: key);
         await writer.bookstore.update((store) => store.name.set('Uptown'));
         await eventually(() => held.name.value == 'Uptown');
       },
@@ -336,8 +336,8 @@ void main() {
 
     test('sees a change written by another program', () async {
       await library.bookstore.save(Bookstore()..books.addModel(book('a')));
-      final stale = library.bookstore.getUnopened();
-      final other = await opened(folder.path, privateKey: key);
+      final stale = library.bookstore.getSealed();
+      final other = await createLibrary(folder.path, privateKey: key);
       await other.bookstore.update((store) => store.name.set('outside'));
       expect(library.bookstore.getSync().name.value, 'outside');
       await expectLater(
@@ -382,18 +382,18 @@ void main() {
       expect(await library.settings.get(), isNull);
       await library.settings.save(Settings()..lends.set(true));
       expect(library.settings.getSync()?.lends.value, isTrue);
-      final fresh = await opened(folder.path, privateKey: key);
+      final fresh = await createLibrary(folder.path, privateKey: key);
       expect(fresh.settings.getSync()?.lends.value, isTrue);
     });
 
     test('is removed by a save of null', () async {
       await library.settings.save(Settings());
       await library.settings.save(null);
-      await library.loans['a'].save(loan('first'));
-      await library.loans.remove('a');
-      final fresh = await opened(folder.path, privateKey: key);
+      await library.loans.key('a').save(loan('first'));
+      await library.loans.keys(['a']).delete();
+      final fresh = await createLibrary(folder.path, privateKey: key);
       expect(fresh.settings.getSync(), isNull);
-      expect(fresh.loans.keys, isEmpty);
+      expect(fresh.loans.all.keys, isEmpty);
       expect(folder.existsSync(), isTrue);
     });
   });
@@ -438,7 +438,7 @@ void main() {
             );
         }
         await library.bookstore.save(store);
-        final fresh = await opened(folder.path, privateKey: key);
+        final fresh = await createLibrary(folder.path, privateKey: key);
         expect(
           expected(fresh.bookstore.getSync()),
           expected(store),
@@ -493,7 +493,7 @@ void main() {
       await told.moveNext();
       await library.bookstore.save(Bookstore()..books.addModel(book('a')));
       await told.moveNext();
-      final other = await opened(folder.path, privateKey: key);
+      final other = await createLibrary(folder.path, privateKey: key);
       await other.bookstore.update(
         (store) => store.books.first.title.value.text.set('b'),
       );
@@ -528,7 +528,7 @@ void main() {
       () async {
         await library.bookstore.save(Bookstore()..books.addModel(book('a')));
         expect(titles(await library.bookstore.stream.first), ['a']);
-        final other = await opened(folder.path, privateKey: key);
+        final other = await createLibrary(folder.path, privateKey: key);
         await other.bookstore.update(
           (store) => store.books.first.title.value.text.set('b'),
         );
@@ -563,11 +563,11 @@ void main() {
     });
 
     test('gives the entries, the keys and the whole tree', () async {
-      await library.loans['c'].save(loan('Learning XML'));
+      await library.loans.key('c').save(loan('Learning XML'));
       await library.member('ray').card.save(Card()..name.set('Ray'));
-      expect(library.loans.value.keys, ['c']);
-      expect(library.members.value, ['ray']);
-      expect(library.value.loans('c').value?.book.isOpen, isTrue);
+      expect(library.loans.all.value.keys, ['c']);
+      expect(library.members.all.value, ['ray']);
+      expect(library.value.loans('c').value?.book.isUnsealed, isTrue);
       expect(library.value.member('ray').card.value.name.value, 'Ray');
     });
 
@@ -579,33 +579,33 @@ void main() {
 
   group('one file per key', () {
     test('creates, lists, reads and removes its entries', () async {
-      await library.loans['b'].save(loan('second'));
-      await library.loans['a'].save(loan('first'));
-      expect(library.loans.keys, ['a', 'b']);
-      expect((await opened(folder.path, privateKey: key)).loans.keys, ['a', 'b']);
-      final all = await library.loans.get();
+      await library.loans.key('b').save(loan('second'));
+      await library.loans.key('a').save(loan('first'));
+      expect(library.loans.all.keys, ['a', 'b']);
+      expect((await createLibrary(folder.path, privateKey: key)).loans.all.keys, ['a', 'b']);
+      final all = await library.loans.all.get();
       expect(all.keys, ['a', 'b']);
       expect(all['a']!.book.value.title.value.text.value, 'first');
-      await library.loans.remove('a');
-      await library.loans.remove('b');
-      expect(library.loans.keys, isEmpty);
-      expect((await opened(folder.path, privateKey: key)).loans.keys, isEmpty);
+      await library.loans.keys(['a']).delete();
+      await library.loans.keys(['b']).delete();
+      expect(library.loans.all.keys, isEmpty);
+      expect((await createLibrary(folder.path, privateKey: key)).loans.all.keys, isEmpty);
     });
 
     test('lists no file outside its pattern', () async {
-      await library.loans['a'].save(loan('first'));
-      await library.member('ray').borrowed['b'].save(loan('second'));
+      await library.loans.key('a').save(loan('first'));
+      await library.member('ray').borrowed.key('b').save(loan('second'));
       fileAt('loans/c.xml')
         ..createSync(recursive: true)
         ..writeAsStringSync('<loan/>');
-      expect(library.loans.keys, ['a']);
-      expect(library.member('ray').borrowed.keys, ['b']);
+      expect(library.loans.all.keys, ['a']);
+      expect(library.member('ray').borrowed.all.keys, ['b']);
     });
 
     test('refuses a key that is no file name', () {
       for (final key in ['', 'a/b', r'a\b', '.hidden', '..']) {
         expect(
-          () => library.loans[key],
+          () => library.loans.key(key),
           throwsArgumentError,
           reason: key,
         );
@@ -640,28 +640,28 @@ void main() {
       // Act
       final refused = [
         for (final key in keys)
-          if (_throwsArgument(() => library.loans[key])) key,
+          if (_throwsArgument(() => library.loans.key(key))) key,
       ];
 
       // Assert
       expect(refused, keys);
-      expect(() => library.loans['console'], returnsNormally);
-      expect(() => library.loans['é' * 127], returnsNormally);
+      expect(() => library.loans.key('console'), returnsNormally);
+      expect(() => library.loans.key('é' * 127), returnsNormally);
     });
 
     test('refuses a new key that an existing one spells otherwise', () async {
       // Arrange
-      await library.loans['ray'].save(loan('first'));
-      await library.loans['Ren\u00e9'].save(loan('composed'));
+      await library.loans.key('ray').save(loan('first'));
+      await library.loans.key('Ren\u00e9').save(loan('composed'));
 
       // Act
-      final cased = library.loans['RAY'].save(loan('second'));
-      final decomposed = library.loans['rene\u0301'].save(loan('decomposed'));
+      final cased = library.loans.key('RAY').save(loan('second'));
+      final decomposed = library.loans.key('rene\u0301').save(loan('decomposed'));
 
       // Assert
       await expectLater(cased, throwsArgumentError);
       await expectLater(decomposed, throwsArgumentError);
-      expect(library.loans.keys, ['Ren\u00e9', 'ray']);
+      expect(library.loans.all.keys, ['Ren\u00e9', 'ray']);
     });
 
     test('matches a key that repeats in its pattern', () async {
@@ -675,7 +675,7 @@ void main() {
         root: root,
         sealed: (loan) => loan.sealedPlaces(),
       );
-      await entries['xml'].save(loan('first'));
+      await entries.key('xml').save(loan('first'));
       final other = FilesOdb<Loan>(
         folder.path,
         pattern: 'books/a/{key}.xml',
@@ -684,21 +684,21 @@ void main() {
         root: root,
         sealed: (loan) => loan.sealedPlaces(),
       );
-      await other['b'].save(loan('second'));
-      expect(entries.keys, ['xml']);
-      expect(other.keys, ['b']);
+      await other.key('b').save(loan('second'));
+      expect(entries.all.keys, ['xml']);
+      expect(other.all.keys, ['b']);
     });
 
     test('gives every entry again when one changes', () async {
       final seen = <List<String>>[];
       final changes = StreamController<void>();
-      final listening = library.loans.stream.listen((entries) {
+      final listening = library.loans.all.stream.listen((entries) {
         seen.add(entries.keys.toList());
         changes.add(null);
       });
       final told = StreamIterator(changes.stream);
       await told.moveNext();
-      await library.loans['a'].save(loan('first'));
+      await library.loans.key('a').save(loan('first'));
       await told.moveNext().timeout(const Duration(seconds: 2));
       await listening.cancel();
       expect(seen, [
@@ -711,19 +711,19 @@ void main() {
   group('one folder per key', () {
     test('gives the tree of each key, lists and removes them', () async {
       await library.member('zoe').card.save(Card()..name.set('Zoe'));
-      await library.member('ray').borrowed['xml'].save(loan('Learning XML'));
-      expect(library.members.keys, ['ray', 'zoe']);
-      expect(library.member('ray').borrowed.keys, ['xml']);
-      expect(identical(library.member('ray'), library.members['ray']), isTrue);
-      await library.members.remove('ray');
-      await library.members.remove('zoe');
-      expect(library.members.keys, isEmpty);
-      expect((await opened(folder.path, privateKey: key)).members.keys, isEmpty);
+      await library.member('ray').borrowed.key('xml').save(loan('Learning XML'));
+      expect(library.members.all.get(), ['ray', 'zoe']);
+      expect(library.member('ray').borrowed.all.keys, ['xml']);
+      expect(identical(library.member('ray'), library.members.key('ray')), isTrue);
+      await library.members.keys(['ray']).delete();
+      await library.members.keys(['zoe']).delete();
+      expect(library.members.all.get(), isEmpty);
+      expect((await createLibrary(folder.path, privateKey: key)).members.all.get(), isEmpty);
     });
 
     test('refuses a key that is no file name', () {
       expect(() => library.member('../x'), throwsArgumentError);
-      expect(() => library.members.remove(''), throwsArgumentError);
+      expect(() => library.members.keys(['']).delete(), throwsArgumentError);
       expect(() => library.member('PRN'), throwsArgumentError);
       expect(() => library.member('a:b'), throwsArgumentError);
     });
@@ -746,7 +746,7 @@ void main() {
     test('gives the keys again when a folder comes', () async {
       final seen = <List<String>>[];
       final changes = StreamController<void>();
-      final listening = library.members.stream.listen((keys) {
+      final listening = library.members.all.stream.listen((keys) {
         seen.add(keys);
         changes.add(null);
       });
@@ -775,7 +775,7 @@ members/{member}/borrowed/{key}.xml (optional)''');
     });
 
     test('creates a folder with every file the tree must hold', () async {
-      final created = await opened(p.join(folder.path, 'new'));
+      final created = await createLibrary(p.join(folder.path, 'new'));
       await created.create(
         bookstore: const BookstoreOf(name: 'Downtown'),
         shelves: const ShelvesOf(main: ShelfOf(label: 'New')),
@@ -787,7 +787,7 @@ members/{member}/borrowed/{key}.xml (optional)''');
     });
 
     test('creates the files it may lack that it is given', () async {
-      final created = await opened(p.join(folder.path, 'new'));
+      final created = await createLibrary(p.join(folder.path, 'new'));
       await created.create(
         bookstore: const BookstoreOf(
           name: 'Downtown',
@@ -811,7 +811,7 @@ members/{member}/borrowed/{key}.xml (optional)''');
         title: TitleOf(text: 'Learning XML'),
         author: 'x',
       );
-      final created = await opened(p.join(folder.path, 'new'), privateKey: key);
+      final created = await createLibrary(p.join(folder.path, 'new'), privateKey: key);
       await created.create(
         bookstore: const BookstoreOf(),
         shelves: const ShelvesOf(main: ShelfOf(label: 'A')),
@@ -838,16 +838,16 @@ members/{member}/borrowed/{key}.xml (optional)''');
           ),
         ],
       );
-      expect(created.loans.keys, ['a']);
-      expect(created.members.keys, ['ray', 'zoe']);
+      expect(created.loans.all.keys, ['a']);
+      expect(created.members.all.get(), ['ray', 'zoe']);
       expect(created.member('ray').card.getSync().name.value, 'Ray');
-      expect(created.member('ray').borrowed.keys, ['b']);
-      expect(created.member('zoe').borrowed.keys, isEmpty);
+      expect(created.member('ray').borrowed.all.keys, ['b']);
+      expect(created.member('zoe').borrowed.all.keys, isEmpty);
       expect(created.check(), isEmpty);
     });
 
     test('creates nothing when a key is given twice', () async {
-      final created = await opened(p.join(folder.path, 'new'));
+      final created = await createLibrary(p.join(folder.path, 'new'));
       await expectLater(
         created.create(
           bookstore: const BookstoreOf(),
@@ -914,8 +914,8 @@ members/{member}/borrowed/{key}.xml (optional)''');
     });
 
     test('check names the files no part reads', () async {
-      await library.member('ray').borrowed['a'].save(loan('a'));
-      await library.loans['b'].save(loan('b'));
+      await library.member('ray').borrowed.key('a').save(loan('a'));
+      await library.loans.key('b').save(loan('b'));
       for (final path in [
         'old.xml',
         'members/ray/notes.xml',
@@ -938,7 +938,7 @@ members/{member}/borrowed/{key}.xml (optional)''');
     await library.shelves.main.save(Shelf()..label.set('New'));
     expect(library.shelves.main.getSync().label.value, 'New');
     expect(
-      (await opened(folder.path, privateKey: key)).shelves.main.getSync().label.value,
+      (await createLibrary(folder.path, privateKey: key)).shelves.main.getSync().label.value,
       'New',
     );
   });
@@ -981,7 +981,7 @@ members/{member}/borrowed/{key}.xml (optional)''');
     });
 
     test('keeps its folder: the same again, never another', () async {
-      final fresh = await opened(folder.path);
+      final fresh = await createLibrary(folder.path);
       expect(
         await fresh.initialize(path: folder.path, privateKey: key),
         isTrue,
@@ -1003,7 +1003,7 @@ members/{member}/borrowed/{key}.xml (optional)''');
     late Library missing;
 
     setUp(
-      () async => missing = await opened(p.join(folder.path, 'missing')),
+      () async => missing = await createLibrary(p.join(folder.path, 'missing')),
     );
 
     test('refuses every read and write until it is created', () async {
@@ -1017,8 +1017,8 @@ members/{member}/borrowed/{key}.xml (optional)''');
       expect(missing.isExists.value, isFalse);
       expect(missing.bookstore.getSync, refusal());
       expect(missing.getSync, refusal());
-      expect(() => missing.loans.keys, refusal());
-      expect(() => missing.members.keys, refusal());
+      expect(() => missing.loans.all.keys, refusal());
+      expect(() => missing.members.all.get(), refusal());
       await expectLater(missing.bookstore.save(Bookstore()), refusal());
       await expectLater(
         missing.settings.update((settings) => settings?.lends.set(true)),
@@ -1045,7 +1045,7 @@ members/{member}/borrowed/{key}.xml (optional)''');
 
   test('two trees of one folder see each other through the disk', () async {
     await library.bookstore.save(Bookstore()..books.addModel(book('a')));
-    final other = await opened(folder.path);
+    final other = await createLibrary(folder.path);
     final store = other.bookstore.getSync()..books.addModel(book('b'));
     await other.bookstore.save(store);
     expect(titles(library.bookstore.getSync()), ['a', 'b']);

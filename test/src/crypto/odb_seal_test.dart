@@ -68,7 +68,7 @@ void main() {
     expect(sealed, startsWith(sealedPrefix));
     expect(sealed, isNot(contains('Learning')));
     expect(
-      openText(sealed, privateKey: pair.privateKey, binding: 'loan/book'),
+      unsealText(sealed, privateKey: pair.privateKey, binding: 'loan/book'),
       'Learning XML',
     );
   });
@@ -85,11 +85,11 @@ void main() {
       binding: 'loan/book',
     );
     expect(
-      () => openText(sealed, privateKey: pair.privateKey, binding: 'loan/x'),
+      () => unsealText(sealed, privateKey: pair.privateKey, binding: 'loan/x'),
       refusedAt('loan/x'),
     );
     expect(
-      () => openText(
+      () => unsealText(
         sealed,
         privateKey: OdbKeyPair.generate().privateKey,
         binding: 'loan/book',
@@ -101,7 +101,7 @@ void main() {
         '${sealed.endsWith('A') ? 'B' : 'A'}A';
     for (final text in [changed, 'plain', '${sealedPrefix}AAAA']) {
       expect(
-        () => openText(text, privateKey: pair.privateKey, binding: 'loan/book'),
+        () => unsealText(text, privateKey: pair.privateKey, binding: 'loan/book'),
         refusedAt('loan/book'),
         reason: text,
       );

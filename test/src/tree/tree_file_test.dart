@@ -197,7 +197,7 @@ void main() {
     // Act
     await shop.bookstore.save(Bookstore()..name.set('Downtown'));
     await catalog.create();
-    await catalog.novels['dune'].save(novel('Dune', year: 1965));
+    await catalog.novels.key('dune').save(novel('Dune', year: 1965));
     await shop.flush();
     await catalog.flush();
 
@@ -206,7 +206,7 @@ void main() {
     final other = await open(section: 'shop');
     expect(other.bookstore.getSync().name.value, 'Downtown');
     expect(other.check(), isEmpty);
-    expect(catalog.novels.keys, ['dune']);
+    expect(catalog.novels.all.keys, ['dune']);
   });
 
   test('writes a transaction as one line', () async {
@@ -219,7 +219,7 @@ void main() {
     await library.transaction((tx) async {
       await tx.settings.save(Settings()..lends.set(true));
       await tx.bookstore.update((store) => store.books.addModel(book('two')));
-      await tx.loans['l1'].save(Loan()..book.setModel(book('lent')));
+      await tx.loans.key('l1').save(Loan()..book.setModel(book('lent')));
     });
 
     // Assert
@@ -233,12 +233,12 @@ void main() {
     final library = await open(writer: ana, privateKey: key);
 
     // Act
-    await library.loans['l1'].save(Loan()..book.setModel(book('lent')));
+    await library.loans.key('l1').save(Loan()..book.setModel(book('lent')));
     await library.flush();
 
     // Assert
     final reader = await open(writer: ray, privateKey: key);
-    expect(reader.loans['l1'].getSync()!.book.value.title.value.text.value, 'lent');
+    expect(reader.loans.key('l1').getSync()!.book.value.title.value.text.value, 'lent');
     expect(File(path).readAsStringSync(), isNot(contains('lent')));
     final wrong = Library();
     addTearDown(wrong.dispose);
@@ -301,7 +301,7 @@ void main() {
     await catalog.create();
     expect(File(path).readAsStringSync(), startsWith(TreeFile.header));
     for (final MapEntry(:key, :value) in {'dune': 1965, 'emma': 1815, 'ubik': 1969}.entries) {
-      await catalog.novels[key].save(novel(key, year: value));
+      await catalog.novels.key(key).save(novel(key, year: value));
     }
 
     // Act

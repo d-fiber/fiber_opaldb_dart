@@ -32,7 +32,7 @@ import '../fields/values/sealed_value.dart';
 /// One sealed field of a model, as the code generated for the model gives it
 /// to the tree that reads and writes the file.
 ///
-/// The tree opens the field from its sealed text by [open] and seals the
+/// The tree opens the field from its sealed text by [unseal] and seals the
 /// text [clear] gives, at [binding], the place of the field in the file, so
 /// a sealed text moved to another place does not open.
 final class OdbSealedPlace {
@@ -41,7 +41,7 @@ final class OdbSealedPlace {
     this.field, {
     required this.binding,
     required this.clear,
-    required this.open,
+    required this.unseal,
   });
 
   /// The field that holds the sealed text.
@@ -56,5 +56,5 @@ final class OdbSealedPlace {
   final String? Function() clear;
 
   /// Gives the field the value of the clear text it is given.
-  final void Function(String clear) open;
+  final void Function(String clear) unseal;
 }

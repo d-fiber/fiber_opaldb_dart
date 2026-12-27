@@ -77,7 +77,7 @@ String novelsOf(Catalog catalog) {
 
 /// The novels of [catalog] by their keys, each as [novelOf] writes it.
 Map<String, String> novelMapOf(Catalog catalog) => {
-  for (final key in catalog.novels.keys) key: novelOf(catalog.novels[key].getSync()!),
+  for (final key in catalog.novels.all.keys) key: novelOf(catalog.novels.key(key).getSync()!),
 };
 
 /// What [novel] holds, field by field, an unset field as `null`: a revert
@@ -198,7 +198,7 @@ bool isInRing(GitClone clone, {required String privateKey}) {
 /// the tree takes: a key a later rotation replaced seals what it opens
 /// under the current one and is refused, and a key the ring lost comes
 /// back when it opens a value.
-Future<void> openKeyed(Player player, {required OdbWriter writer, required List<String> keys}) async {
+Future<void> initializeKeyed(Player player, {required OdbWriter writer, required List<String> keys}) async {
   await player.library.dispose();
   for (final key in keys.reversed) {
     final library = Library();
@@ -220,7 +220,7 @@ Future<void> flush(Player player) async {
   await player.catalog.flush();
 }
 
-Future<Catalog> openCatalog(GitClone clone, {required OdbWriter writer}) async {
+Future<Catalog> createCatalog(GitClone clone, {required OdbWriter writer}) async {
   Directory(catalogOf(clone)).createSync(recursive: true);
   final catalog = Catalog();
   addTearDown(catalog.dispose);
@@ -228,7 +228,7 @@ Future<Catalog> openCatalog(GitClone clone, {required OdbWriter writer}) async {
   return catalog;
 }
 
-Future<Library> openTree(GitClone clone, {required OdbWriter writer}) async {
+Future<Library> createTree(GitClone clone, {required OdbWriter writer}) async {
   Directory(clone.tree).createSync(recursive: true);
   final library = Library();
   addTearDown(library.dispose);
@@ -253,7 +253,7 @@ void main() {
       addTearDown(sandbox.delete);
       final keys = [OdbKeyPair.generate().privateKey];
       final first = sandbox.clone('p0');
-      final starter = await openTree(first, writer: writers[0]);
+      final starter = await createTree(first, writer: writers[0]);
       await starter.bookstore.save(Bookstore()..name.set('Start'));
       await starter.flush();
       first.sync('start');
@@ -264,14 +264,14 @@ void main() {
         players.add(
           Player(
             clone,
-            library: await openTree(clone, writer: writers[index]),
+            library: await createTree(clone, writer: writers[index]),
             key: keys.first,
           ),
         );
       }
       for (var index = 0; index < players.length; index++) {
-        await openKeyed(players[index], writer: writers[index], keys: keys);
-        players[index].catalog = await openCatalog(players[index].clone, writer: writers[index]);
+        await initializeKeyed(players[index], writer: writers[index], keys: keys);
+        players[index].catalog = await createCatalog(players[index].clone, writer: writers[index]);
       }
       final bornPushed = <String>{};
       final touched = <String>{};
@@ -338,16 +338,18 @@ void main() {
           final key = 'n${random.nextInt(3)}';
           final isBorn = random.nextBool();
           log.add('$index novel $key born: $isBorn');
-          if (player.catalog.novels[key].getSync() != null) continue;
+          if (player.catalog.novels.key(key).getSync() != null) continue;
           final author = Writer()..name.set('p$index-$step');
           if (isBorn) author.born.set(DateTime.utc(1900 + step));
-          await player.catalog.novels[key].save(
-            Novel()
-              ..title.set(key)
-              ..year.set(step)
-              ..genre.set(Genre.novel)
-              ..author.setModel(author),
-          );
+          await player.catalog.novels
+              .key(key)
+              .save(
+                Novel()
+                  ..title.set(key)
+                  ..year.set(step)
+                  ..genre.set(Genre.novel)
+                  ..author.setModel(author),
+              );
           if (isBorn) player.pendingBorn.add(key);
         } else if (roll < 27) {
           log.add('$index name');
@@ -437,7 +439,7 @@ void main() {
         } else if (roll < 91) {
           log.add('$index rotate');
           if (!isInRing(player.clone, privateKey: player.key)) {
-            await openKeyed(player, writer: writers[index], keys: keys);
+            await initializeKeyed(player, writer: writers[index], keys: keys);
           }
           final next = OdbKeyPair.generate().privateKey;
           try {
@@ -451,12 +453,12 @@ void main() {
         } else if (roll < 95) {
           log.add('$index loan $title');
           if (!isInRing(player.clone, privateKey: player.key)) {
-            await openKeyed(player, writer: writers[index], keys: keys);
+            await initializeKeyed(player, writer: writers[index], keys: keys);
           }
-          await player.library.loans[title].save(loan(title));
+          await player.library.loans.key(title).save(loan(title));
         } else if (roll < 97) {
           log.add('$index reopen');
-          await openKeyed(player, writer: writers[index], keys: keys);
+          await initializeKeyed(player, writer: writers[index], keys: keys);
         } else {
           log.add('$index clean $title');
           await commit(player);
@@ -467,14 +469,14 @@ void main() {
           await cleaning;
           await flush(player);
         }
-        final fresh = await openTree(player.clone, writer: writers[index]);
+        final fresh = await createTree(player.clone, writer: writers[index]);
         expect(
           stateOf(player.library),
           stateOf(fresh),
           reason: 'step $step of seed $seed: ${log.join(', ')}',
         );
         await fresh.dispose();
-        final freshCatalog = await openCatalog(player.clone, writer: writers[index]);
+        final freshCatalog = await createCatalog(player.clone, writer: writers[index]);
         expect(
           novelsOf(player.catalog),
           novelsOf(freshCatalog),
@@ -497,7 +499,7 @@ void main() {
       final states = {for (final player in players) stateOf(player.library)};
       expect(states, hasLength(1), reason: log.join(', '));
       final late = sandbox.clone('late');
-      final reader = await openTree(late, writer: await OdbWriter.generate());
+      final reader = await createTree(late, writer: await OdbWriter.generate());
       expect(stateOf(reader), states.single, reason: log.join(', '));
       final titles = titlesOf(reader).toSet();
       expect(
@@ -508,11 +510,11 @@ void main() {
       expect(titles.difference(added), isEmpty, reason: log.join(', '));
       final novels = {for (final player in players) novelsOf(player.catalog)};
       expect(novels, hasLength(1), reason: log.join(', '));
-      final lateCatalog = await openCatalog(late, writer: await OdbWriter.generate());
+      final lateCatalog = await createCatalog(late, writer: await OdbWriter.generate());
       expect(novelsOf(lateCatalog), novels.single, reason: log.join(', '));
       for (final key in bornPushed.difference(touched)) {
         expect(
-          lateCatalog.novels[key].getSync()?.author.value.born.value,
+          lateCatalog.novels.key(key).getSync()?.author.value.born.value,
           isNotNull,
           reason: '$key: ${log.join(', ')}',
         );
@@ -525,10 +527,10 @@ void main() {
         await library.initialize(path: late.tree, writer: writer, privateKey: key);
         await library.dispose();
       }
-      await openKeyed(keeper, writer: writer, keys: keys);
-      for (final id in keeper.library.loans.keys) {
-        final read = keeper.library.loans[id].getSync()!;
-        expect(read.book.isOpen, isTrue, reason: 'loan $id: ${log.join(', ')}');
+      await initializeKeyed(keeper, writer: writer, keys: keys);
+      for (final id in keeper.library.loans.all.keys) {
+        final read = keeper.library.loans.key(id).getSync()!;
+        expect(read.book.isUnsealed, isTrue, reason: 'loan $id: ${log.join(', ')}');
         expect(read.book.value.title.value.text.value, id, reason: log.join(', '));
       }
     }, timeout: const Timeout(Duration(minutes: 2)));
