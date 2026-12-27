@@ -38,7 +38,10 @@ extension _FolderJournals on NodeStore {
     final logs = journals.latest();
     final now = FileStamp.of(logs);
     if (now == _seen) return;
-    if (folder.isRewound(logs)) {
+    final isRewound = folder.isRewound(logs);
+    if (isRewound && _isRewindHeld()) return;
+    _rewindHeldSince = null;
+    if (isRewound) {
       _restart(folder);
       _replaced(logs, folder: folder);
     } else if (_replaced(logs, folder: folder)) {
@@ -57,6 +60,23 @@ extension _FolderJournals on NodeStore {
       _readJournal(log, folder: folder);
     }
     _seen = now;
+  }
+
+  /// Whether a journal that went back is left unread for now: git holds the
+  /// index of the work tree of the journals while it writes them, in a
+  /// checkout, a pull or a reset, and writes a file it changes anew, so that
+  /// a journal it is writing reads empty or cut short for a moment. Reading
+  /// it then would drop the operations of that writer from every document
+  /// until the next change of the journals: a live model would go back to
+  /// what it was before them, and show it while git goes on writing.
+  ///
+  /// A rewind is left unread for at most [_rewindHeldFor], so that a lock
+  /// git left behind as it stopped never hides one for good.
+  bool _isRewindHeld() {
+    final gitFolder = gitFolderOf(journals.directory.path);
+    if (gitFolder == null || !File(p.join(gitFolder, 'index.lock')).existsSync()) return false;
+    final since = _rewindHeldSince ??= _now();
+    return _now() - since < _rewindHeldFor.inMilliseconds;
   }
 
   /// Forgets every journal read and everything learned from them, so that
@@ -278,3 +298,7 @@ extension _FolderJournals on NodeStore {
     refresh();
   }
 }
+
+/// How long a journal that went back stays unread while git holds its index
+/// ([_FolderJournals._isRewindHeld]).
+const _rewindHeldFor = Duration(seconds: 5);

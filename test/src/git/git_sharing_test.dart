@@ -300,6 +300,80 @@ void main() {
     expect(titlesOf(reopened), ['one', 'four']);
   });
 
+  group('a journal git is still writing, its index held', () {
+    late GitClone a;
+    late Library library;
+    late File rayJournal;
+    late Uint8List written;
+    late File indexLock;
+
+    setUp(() async {
+      a = sandbox.clone('a');
+      final b = sandbox.clone('b');
+      library = await open(a, writer: ana);
+      await add(library, title: 'one');
+      await sync(library, clone: a);
+      b.pull();
+      final other = await open(b, writer: ray);
+      await add(other, title: 'two');
+      await sync(other, clone: b);
+      a.pull();
+      await eventually(() => titlesOf(library).length == 2);
+      rayJournal = File(p.join(a.tree, '.nodes', p.basename(journalOf(b.tree, author: ray.id).path)));
+      written = rayJournal.readAsBytesSync();
+      indexLock = File(p.join(a.path, '.git', 'index.lock'));
+    });
+
+    test('is not read while it is cut short, so no live model goes back', () async {
+      // Arrange
+      final seen = <List<String>>[];
+      final listening = library.bookstore.stream.listen(
+        (store) => seen.add([for (final entry in store.books) entry.title.value.text.value]),
+      );
+      addTearDown(listening.cancel);
+      indexLock.createSync();
+
+      // Act
+      rayJournal.writeAsBytesSync(written.sublist(0, 0));
+      final whileWriting = titlesOf(library);
+      rayJournal.writeAsBytesSync(written);
+      indexLock.deleteSync();
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+
+      // Assert
+      expect(whileWriting, unorderedEquals(['one', 'two']));
+      expect(titlesOf(library), unorderedEquals(['one', 'two']));
+      expect(seen.where((titles) => titles.length < 2), isEmpty);
+    });
+
+    test('is read as it is once git lets go of its index', () async {
+      // Arrange
+      indexLock.createSync();
+      rayJournal.writeAsBytesSync(written.sublist(0, 0));
+      expect(titlesOf(library), unorderedEquals(['one', 'two']));
+
+      // Act
+      indexLock.deleteSync();
+
+      // Assert
+      await eventually(() => titlesOf(library).length == 1);
+      expect(titlesOf(library), ['one']);
+    });
+
+    test('is read as it is once the index is held for long, by a git that stopped', () async {
+      // Arrange
+      indexLock.createSync();
+      rayJournal.writeAsBytesSync(written.sublist(0, 0));
+      expect(titlesOf(library), unorderedEquals(['one', 'two']));
+
+      // Act
+      await Future<void>.delayed(const Duration(seconds: 6));
+
+      // Assert
+      expect(titlesOf(library), ['one']);
+    });
+  });
+
   test('a stash takes the changes away, and its pop brings them back with '
       'those made between', () async {
     final a = sandbox.clone('a');

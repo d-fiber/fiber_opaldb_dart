@@ -31,6 +31,10 @@ The API follows the naming guide of Fiber: a collection of a tree is read and wr
 | `SealedValue.isOpen` | `SealedValue.isUnsealed` |
 | `SealedValue.openValue` | `SealedValue.unsealedValue` |
 
+### Fixes
+
+* A live model no longer goes back for a moment while git writes the journals in a pull, a checkout or a reset. Git writes again each journal it changes, so one it is writing reads empty or cut short, and a tree read it as a rewind: the operations of that writer went from every document until the next change of the journals. A journal that went back is now left unread while git holds the index of its work tree, for at most five seconds, and read once git lets go of it.
+
 ## 2.1.0
 
 * A tree can declare a folder per key by a getter, `FoldersOdb<Wing> get wings`, as well as by a method, `Wing wing(String key)`. The getter reaches a folder with `wings['east']` and lists them with `wings.keys`; both forms keep the folders at `wings/<key>/` with the same files and the same layout, and read what the other wrote, so a tree moves from one to the other with no migration. The name of the getter ends with `s`, and each folder is named by the name without it, `{wing}` in the layout.

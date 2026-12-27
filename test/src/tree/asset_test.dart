@@ -87,6 +87,7 @@ void main() {
         ..cover.set(cover)
         ..scans.addAll([OdbAsset.file(picture), cover]),
     );
+    await tree.flush();
     expect(
       assetsIn(folder),
       [
@@ -215,7 +216,8 @@ void main() {
     final asset = OdbAsset.file(video, type: 'video/mp4');
     expect(asset.size, content.length);
     await tree.gallery.save(Gallery()..cover.set(asset));
-    expect(assetsIn(folder), [asset.sha256]);
+    await tree.flush();
+    expect(assetsIn(folder), ['${asset.sha256}.zst']);
     final read = (await museum()).gallery.getSync().cover.value!;
     final streamed = await read.openRead().fold<List<int>>(
       [],

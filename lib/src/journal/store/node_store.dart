@@ -36,6 +36,7 @@ import 'dart:typed_data';
 import 'package:meta/meta.dart';
 import 'package:path/path.dart' as p;
 
+import '../../disk/git_folder.dart';
 import '../../disk/live_files.dart';
 import '../../disk/write_lock.dart';
 import '../../engine/odb_engine.dart';
@@ -380,6 +381,15 @@ final class NodeStore {
 
   /// The stamp of the journals when they were last read.
   FileStamp _seen = FileStamp.missing;
+
+  /// When, in milliseconds, [refresh] first left a journal that went back unread because git
+  /// held its index then, or `null` while it reads what it finds.
+  int? _rewindHeldSince;
+
+  /// Whether the last [refresh] left a journal that went back unread,
+  /// waiting for git to finish writing it: what a tree with live models
+  /// reads again a moment later, as no change of a journal may follow.
+  bool get isRewindHeld => _rewindHeldSince != null;
 
   /// What this store knows of the writers of the tree.
   final WriterKnowledge _knowledge;

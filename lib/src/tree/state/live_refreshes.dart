@@ -98,15 +98,32 @@ final class LiveRefreshes {
   /// Gives the changes another program wrote into the journals to the live
   /// models of every file followed; a file whose document did not change
   /// costs a comparison of its view.
+  ///
+  /// A journal git is still writing, which the store leaves unread for now
+  /// ([NodeStore.isRewindHeld]), is read again a moment later, until git
+  /// is done: the last change git makes to the journals may come before
+  /// it lets go of its index, and no change then tells it.
   void journalsMoved() {
     if (_isDisposed()) return;
     for (final docPath in [..._refreshes.keys]) {
       _received(docPath);
     }
+    if (_store.isRewindHeld) {
+      _heldReread ??= Timer(_rereadAfter, () {
+        _heldReread = null;
+        journalsMoved();
+      });
+    }
   }
+
+  /// The reread [journalsMoved] waits to make while git writes the
+  /// journals, or `null` when none waits.
+  Timer? _heldReread;
 
   /// Ends the following of the journals, which the tree does once it is disposed.
   void dispose() {
+    _heldReread?.cancel();
+    _heldReread = null;
     if (_refreshes.isEmpty) return;
     JournalChanges.unfollow(_store.followedFolder, moved: journalsMoved);
     _refreshes.clear();
