@@ -60,25 +60,25 @@ enum TreeLineKind {
   /// line reads alone. The origin names who wrote it, the epoch of a save
   /// or the id of a compaction, which the pages of the line keep as their
   /// source.
-  records('j1', fields: 4),
+  records(word: 'j1', fields: 4),
 
   /// A public key of the ring of a section, its XML text.
-  key('k1', fields: 3),
+  key(word: 'k1', fields: 3),
 
   /// One part of the bytes of an asset, shared by every section: the
   /// SHA-256 of the whole file, which part this is and how many there are,
   /// then the bytes of the part.
-  asset('a1', fields: 4);
-
-  /// The kind whose first word is [word], lines of [fields] words before
-  /// their checksum.
-  const TreeLineKind(this.word, {required this.fields});
+  asset(word: 'a1', fields: 4);
 
   /// The first word of a line of this kind.
   final String word;
 
   /// How many words a line of this kind holds before its checksum.
   final int fields;
+
+  /// The kind whose first word is [word], lines of [fields] words before
+  /// their checksum.
+  const TreeLineKind({required this.word, required this.fields});
 
   /// The kind whose first word is [word], or `null` for a word this version
   /// does not know, which a newer opaldb may write.
@@ -94,17 +94,6 @@ enum TreeLineKind {
 /// checksum checked and left out, or the damage that kept it out.
 @immutable
 final class TreeFileLine {
-  /// The line numbered [number], whose text is [text] and whose words
-  /// before the checksum are [words], of the kind [kind], unless [damage]
-  /// kept it out.
-  const TreeFileLine({
-    required this.number,
-    required this.text,
-    required this.words,
-    required this.kind,
-    required this.damage,
-  });
-
   /// The number of the line in the file, from 1.
   final int number;
 
@@ -121,6 +110,17 @@ final class TreeFileLine {
   /// Why the line was left out, or `null` for a line that reads.
   final OdbLineDamage? damage;
 
+  /// The line numbered [number], whose text is [text] and whose words
+  /// before the checksum are [words], of the kind [kind], unless [damage]
+  /// kept it out.
+  const TreeFileLine({
+    required this.number,
+    required this.text,
+    required this.words,
+    required this.kind,
+    required this.damage,
+  });
+
   /// Whether the line is a comment or blank, which holds nothing.
   bool get isComment => words.isEmpty && damage == null;
 
@@ -136,15 +136,15 @@ final class TreeFileLine {
 /// they took.
 @immutable
 final class TreeFileScan {
-  /// The [lines] read out of the first [length] bytes.
-  const TreeFileScan(this.lines, {required this.length});
-
   /// The lines read.
   final List<TreeFileLine> lines;
 
   /// How many bytes the lines took, their ends included: the bytes after
   /// it are a line still being written.
   final int length;
+
+  /// The [lines] read out of the first [length] bytes.
+  const TreeFileScan({required this.lines, required this.length});
 }
 
 /// The file of a tree kept as one file: its lines, written by appends and
@@ -162,9 +162,6 @@ final class TreeFileScan {
 /// TreeFile.scan(tree.range(0, end: tree.length), first: 1).lines;
 /// ```
 final class TreeFile {
-  /// The tree file at [path].
-  TreeFile(String path) : file = File(path);
-
   /// The file.
   final File file;
 
@@ -187,9 +184,24 @@ final class TreeFile {
   /// a larger file belongs in a folder tree, or out of the tree.
   static const assetLimit = 32 * 1024 * 1024;
 
+  /// Whether the file was appended to since its last [sync].
+  var _isUnsynced = false;
+
+  /// Whether the folder of the file got a new name since its last [sync].
+  var _isNamed = false;
+  static final _section = RegExp(r'^[a-z0-9][a-z0-9._-]{0,63}$');
+  static final _base64Url = RegExp(r'^[A-Za-z0-9_-]*$');
+  static final _sha256 = RegExp(r'^[0-9a-f]{64}$');
+
+  /// The sync running in the background, or `null`.
+  Future<void>? _syncing;
+
+  /// The tree file at [path].
+  TreeFile(String path) : file = File(path);
+
   /// The lines that hold [bytes], the asset [sha256], cut in parts of
   /// [assetPartSize].
-  static List<String> assetLinesOf(String sha256, {required Uint8List bytes}) {
+  static List<String> assetLinesOf({required String sha256, required Uint8List bytes}) {
     final parts = bytes.isEmpty ? 1 : (bytes.length + assetPartSize - 1) ~/ assetPartSize;
     return [
       for (var index = 0; index < parts; index++)
@@ -208,12 +220,6 @@ final class TreeFile {
     ];
   }
 
-  /// Whether the file was appended to since its last [sync].
-  var _isUnsynced = false;
-
-  /// Whether the folder of the file got a new name since its last [sync].
-  var _isNamed = false;
-
   /// The section a line names by [word]: `''` for
   /// [unnamedSection].
   static String sectionOf(String word) => word == unnamedSection ? '' : word;
@@ -226,12 +232,10 @@ final class TreeFile {
   /// with a letter or a digit.
   static bool isSection(String section) => section.isEmpty || _section.hasMatch(section);
 
-  static final _section = RegExp(r'^[a-z0-9][a-z0-9._-]{0,63}$');
-
   /// The text of a line of [words], its checksum added, without its end.
   static String lineOf(List<String> words) {
     final text = words.join(' ');
-    return '$text ${_hex(crc32(Uint8List.fromList(ascii.encode(text))))}';
+    return '$text ${_hex(crc32(bytes: Uint8List.fromList(ascii.encode(text))))}';
   }
 
   /// [bytes] in base64url without padding, as every binary part of a line.
@@ -255,8 +259,6 @@ final class TreeFile {
     return base64Url.decode(base64Url.normalize(text));
   }
 
-  static final _base64Url = RegExp(r'^[A-Za-z0-9_-]*$');
-
   /// The lines that end in [bytes], the first numbered [first], and the
   /// last one too when it reads whole without its end, which an editor
   /// that drops the last line end leaves.
@@ -273,17 +275,17 @@ final class TreeFile {
         end++;
       }
       final isEnded = end < bytes.length;
-      final line = _lineAt(bytes, start: start, end: end, number: number);
+      final line = _lineAt(bytes: bytes, start: start, end: end, number: number);
       if (!isEnded && line.damage != null) break;
       lines.add(line);
       number++;
       start = isEnded ? end + 1 : end;
     }
-    return TreeFileScan(lines, length: start);
+    return TreeFileScan(lines: lines, length: start);
   }
 
   /// The line of [bytes] from [start] to [end], numbered [number].
-  static TreeFileLine _lineAt(Uint8List bytes, {required int start, required int end, required int number}) {
+  static TreeFileLine _lineAt({required Uint8List bytes, required int start, required int end, required int number}) {
     var last = end;
     if (last > start && bytes[last - 1] == 0x0d) last--;
     final text = latin1.decode(Uint8List.sublistView(bytes, start, last));
@@ -295,7 +297,7 @@ final class TreeFile {
     final space = text.lastIndexOf(' ');
     if (space < 0 || text.length - space - 1 != 8) return damaged(OdbLineDamage.checksum);
     final crc = int.tryParse(text.substring(space + 1), radix: 16);
-    if (crc == null || crc != crc32(bytes, start: start, end: start + space)) {
+    if (crc == null || crc != crc32(bytes: bytes, start: start, end: start + space)) {
       return damaged(OdbLineDamage.checksum);
     }
     for (var at = start; at < start + space; at++) {
@@ -306,7 +308,7 @@ final class TreeFile {
     if (kind == null) {
       return TreeFileLine(number: number, text: text, words: words, kind: null, damage: OdbLineDamage.unknown);
     }
-    if (words.length != kind.fields || words.any((word) => word.isEmpty) || !_isShaped(kind, words: words)) {
+    if (words.length != kind.fields || words.any((word) => word.isEmpty) || !_isShaped(kind: kind, words: words)) {
       return damaged(OdbLineDamage.shape);
     }
     return TreeFileLine(number: number, text: text, words: words, kind: kind, damage: null);
@@ -314,15 +316,13 @@ final class TreeFile {
 
   /// Whether [words], a line of [kind], hold what that kind holds where it
   /// holds it, its binary parts left for their reading.
-  static bool _isShaped(TreeLineKind kind, {required List<String> words}) => switch (kind) {
+  static bool _isShaped({required TreeLineKind kind, required List<String> words}) => switch (kind) {
     TreeLineKind.records => isSection(sectionOf(words[1])) && _base64Url.hasMatch(words[3]),
     TreeLineKind.key => isSection(sectionOf(words[1])) && _base64Url.hasMatch(words[2]),
     TreeLineKind.asset => _isSha256(words[1]) && AssetPart.parse(words[2]) != null && _base64Url.hasMatch(words[3]),
   };
 
   static bool _isSha256(String text) => _sha256.hasMatch(text);
-
-  static final _sha256 = RegExp(r'^[0-9a-f]{64}$');
 
   /// [value] as eight lowercase hexadecimal digits.
   static String _hex(int value) => value.toRadixString(16).padLeft(8, '0');
@@ -337,7 +337,7 @@ final class TreeFile {
   }
 
   /// The bytes of the file from [start] to [end].
-  Uint8List range(int start, {required int end}) {
+  Uint8List range({required int start, required int end}) {
     final opened = file.openSync();
     try {
       opened.setPositionSync(start);
@@ -364,7 +364,7 @@ final class TreeFile {
     final opened = file.openSync(mode: FileMode.append);
     try {
       final length = opened.lengthSync();
-      final kept = _keptLength(opened, length: length);
+      final kept = _keptLength(opened: opened, length: length);
       if (kept < length) opened.truncateSync(kept);
       final builder = BytesBuilder(copy: false);
       var added = lines.length;
@@ -393,7 +393,7 @@ final class TreeFile {
 
   /// How many bytes of [opened], [length] long, to keep: up to its last
   /// line end, and the line after it when it reads whole.
-  static int _keptLength(RandomAccessFile opened, {required int length}) {
+  static int _keptLength({required RandomAccessFile opened, required int length}) {
     var end = length;
     const chunk = 64 * 1024;
     while (end > 0) {
@@ -406,13 +406,13 @@ final class TreeFile {
         if (lineEnd == length) return length;
         opened.setPositionSync(lineEnd);
         final tail = opened.readSync(length - lineEnd);
-        return _lineAt(tail, start: 0, end: tail.length, number: 0).damage == null ? length : lineEnd;
+        return _lineAt(bytes: tail, start: 0, end: tail.length, number: 0).damage == null ? length : lineEnd;
       }
       end = from;
     }
     opened.setPositionSync(0);
     final all = opened.readSync(length);
-    return length > 0 && _lineAt(all, start: 0, end: all.length, number: 0).damage == null ? length : 0;
+    return length > 0 && _lineAt(bytes: all, start: 0, end: all.length, number: 0).damage == null ? length : 0;
   }
 
   /// Replaces the file with [lines] at once, the [header] first: a reader
@@ -454,7 +454,7 @@ final class TreeFile {
     final isNamed = _isNamed;
     _isUnsynced = false;
     _isNamed = false;
-    _force(file.path, folder: isNamed ? file.parent.path : null);
+    _force(path: file.path, folder: isNamed ? file.parent.path : null);
   }
 
   /// Forces to the disk what [sync] forces, from an isolate of its own, so
@@ -468,7 +468,7 @@ final class TreeFile {
     final folder = _isNamed ? file.parent.path : null;
     _isUnsynced = false;
     _isNamed = false;
-    final running = _forceAway(path, folder: folder);
+    final running = _forceAway(path: path, folder: folder);
     _syncing = running;
     try {
       await running;
@@ -477,18 +477,15 @@ final class TreeFile {
     }
   }
 
-  /// The sync running in the background, or `null`.
-  Future<void>? _syncing;
-
-  static Future<void> _forceAway(String path, {required String? folder}) async {
+  static Future<void> _forceAway({required String path, required String? folder}) async {
     try {
-      await Isolate.run(() => _force(path, folder: folder));
+      await Isolate.run(() => _force(path: path, folder: folder));
     } on Object {
-      _force(path, folder: folder);
+      _force(path: path, folder: folder);
     }
   }
 
-  static void _force(String path, {required String? folder}) {
+  static void _force({required String path, required String? folder}) {
     final file = File(path);
     if (file.existsSync()) DiskSync.file(file);
     if (folder != null) DiskSync.folder(Directory(folder));
@@ -498,10 +495,6 @@ final class TreeFile {
 /// Where [TreeFile.append] wrote its lines.
 @immutable
 final class TreeFileWritten {
-  /// Lines written from [start] to [end], [lines] of them, the header of a
-  /// new file included.
-  const TreeFileWritten({required this.start, required this.end, required this.lines});
-
   /// The length the file kept before the lines: what lay past it was a
   /// tail a crash left.
   final int start;
@@ -511,4 +504,8 @@ final class TreeFileWritten {
 
   /// How many lines were added.
   final int lines;
+
+  /// Lines written from [start] to [end], [lines] of them, the header of a
+  /// new file included.
+  const TreeFileWritten({required this.start, required this.end, required this.lines});
 }

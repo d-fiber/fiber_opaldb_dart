@@ -52,6 +52,10 @@ const XmlEntityMapping odbEntityMapping = OdbEntityMapping();
 /// The class of [odbEntityMapping], which escapes a carriage return in a
 /// text as `&#xD;` on top of what `package:xml` escapes.
 final class OdbEntityMapping extends XmlDefaultEntityMapping {
+  /// The reference a carriage return is written as, in capitals as
+  /// `package:xml` writes the characters it escapes.
+  static const _carriageReturn = '&#xD;';
+
   /// The mapping of the XML entities, as `XmlDefaultEntityMapping.xml()`.
   const OdbEntityMapping() : super.xml();
 
@@ -60,8 +64,4 @@ final class OdbEntityMapping extends XmlDefaultEntityMapping {
     final encoded = super.encodeText(input);
     return encoded.contains('\r') ? encoded.replaceAll('\r', _carriageReturn) : encoded;
   }
-
-  /// The reference a carriage return is written as, in capitals as
-  /// `package:xml` writes the characters it escapes.
-  static const _carriageReturn = '&#xD;';
 }

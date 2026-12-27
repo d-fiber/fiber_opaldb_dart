@@ -31,15 +31,6 @@
 /// descriptor this part writes, or by the methods of a class written by
 /// hand.
 final class ModelRef {
-  /// The class [className], read and written by its own methods when
-  /// [hasOwnMethods], or by the descriptor this part writes for it.
-  const ModelRef(
-    this.className, {
-    required this.xmlName,
-    required this.hasOwnMethods,
-    this.hasSealedFields = false,
-  });
-
   /// The name of the class.
   final String className;
 
@@ -49,9 +40,18 @@ final class ModelRef {
 
   /// Whether the class reads and writes itself, by its own `fromXml` and
   /// `toXml()`: a class written by hand.
-  final bool hasOwnMethods;
+  final bool isDeclaringMethods;
 
   /// Whether the class holds a field marked `.sealed()`, itself or in a
   /// class it holds.
-  final bool hasSealedFields;
+  final bool isHoldingSealedFields;
+
+  /// The class [className], read and written by its own methods when
+  /// [isDeclaringMethods], or by the descriptor this part writes for it.
+  const ModelRef({
+    required this.className,
+    required this.xmlName,
+    required this.isDeclaringMethods,
+    this.isHoldingSealedFields = false,
+  });
 }

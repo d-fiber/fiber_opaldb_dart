@@ -37,24 +37,24 @@ void main() {
   test('takes two stamps of the same fields for one, whatever text holds '
       'the writer', () {
     final writer = String.fromCharCodes('abc'.codeUnits);
-    const first = OdbStamp(1000, counter: 2, replica: 'abc');
-    final second = OdbStamp(1000, counter: 2, replica: writer);
+    const first = OdbStamp(wall: 1000, counter: 2, replica: 'abc');
+    final second = OdbStamp(wall: 1000, counter: 2, replica: writer);
     expect(second, first);
     expect(second.hashCode, first.hashCode);
     expect({first: 1}[second], 1);
   });
 
   test('tells stamps apart by each field, and orders them as compareTo', () {
-    const base = OdbStamp(1000, counter: 2, replica: 'abc');
+    const base = OdbStamp(wall: 1000, counter: 2, replica: 'abc');
     for (final other in const [
-      OdbStamp(1001, counter: 2, replica: 'abc'),
-      OdbStamp(1000, counter: 3, replica: 'abc'),
-      OdbStamp(1000, counter: 2, replica: 'abd'),
+      OdbStamp(wall: 1001, counter: 2, replica: 'abc'),
+      OdbStamp(wall: 1000, counter: 3, replica: 'abc'),
+      OdbStamp(wall: 1000, counter: 2, replica: 'abd'),
     ]) {
       expect(other, isNot(base));
       expect(other.compareTo(base), greaterThan(0));
       expect(other.isAfter(base), isTrue);
     }
-    expect(base.compareTo(const OdbStamp(1000, counter: 2, replica: 'abc')), 0);
+    expect(base.compareTo(const OdbStamp(wall: 1000, counter: 2, replica: 'abc')), 0);
   });
 }

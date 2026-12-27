@@ -48,9 +48,6 @@ typedef NodeId = OdbStamp;
 /// ```
 @immutable
 final class NodePlace {
-  /// The place at [key] in [field] of [parent].
-  const NodePlace(this.parent, {required this.field, required this.key});
-
   /// The node that holds this one.
   final NodeId parent;
 
@@ -59,6 +56,9 @@ final class NodePlace {
 
   /// The position key, the text of a key, or `''`.
   final String key;
+
+  /// The place at [key] in [field] of [parent].
+  const NodePlace({required this.parent, required this.field, required this.key});
 
   @override
   bool operator ==(Object other) =>
@@ -83,11 +83,11 @@ typedef NodeValue = Object?;
 /// sealed field.
 @immutable
 final class NodeSealed {
-  /// The sealed [text].
-  const NodeSealed(this.text);
-
   /// The sealed text.
   final String text;
+
+  /// The sealed [text].
+  const NodeSealed(this.text);
 
   @override
   bool operator ==(Object other) => other is NodeSealed && other.text == text;
@@ -101,11 +101,11 @@ final class NodeSealed {
 /// files it names without opening a model.
 @immutable
 final class NodeAsset {
-  /// The file [text] describes.
-  const NodeAsset(this.text);
-
   /// The text of the file: its SHA-256, size, type and name.
   final String text;
+
+  /// The file [text] describes.
+  const NodeAsset(this.text);
 
   /// The SHA-256 of the bytes, the first word of [text].
   String get sha256 => text.split(' ').first;
@@ -132,8 +132,8 @@ void writeNodeValue(NodeWriter out, {required NodeValue value}) {
       out
         ..byte(_fractionValue)
         ..float64(number);
-    case final bool flag:
-      out.byte(flag ? _trueValue : _falseValue);
+    case final bool isSet:
+      out.byte(isSet ? _trueValue : _falseValue);
     case final String text:
       out
         ..byte(_textValue)

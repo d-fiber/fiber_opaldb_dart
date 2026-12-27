@@ -64,14 +64,14 @@ enum OdbLineDamage {
 /// ```
 @immutable
 final class OdbDamagedLine {
-  /// The line numbered [line] from 1, left out for [damage].
-  const OdbDamagedLine({required this.line, required this.damage});
-
   /// The number of the line in the file, from 1.
   final int line;
 
   /// Why it was left out.
   final OdbLineDamage damage;
+
+  /// The line numbered [line] from 1, left out for [damage].
+  const OdbDamagedLine({required this.line, required this.damage});
 
   @override
   bool operator ==(Object other) => other is OdbDamagedLine && other.line == line && other.damage == damage;

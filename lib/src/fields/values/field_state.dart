@@ -36,43 +36,11 @@
 /// identical(state, FieldState.plain(isChanged: false, onEdited: save)); // true
 /// ```
 final class FieldState {
-  /// The state of [isChanged] and [onEdited], with [sealedText], opened
-  /// when [opened].
-  const FieldState._({
-    required this.isChanged,
-    required this.onEdited,
-    required this.sealedText,
-    required this.opened,
-  });
-
-  /// The state of a field that holds no sealed text, shared by every field
-  /// that calls [onEdited]: one changed and one not, kept by the function.
-  factory FieldState.plain({
-    required bool isChanged,
-    required void Function()? onEdited,
-  }) {
-    if (onEdited == null) return isChanged ? changedAlone : unchangedAlone;
-    final pair = _plainOf[onEdited] ??= _PlainStates(onEdited);
-    return isChanged ? pair.changed : pair.unchanged;
-  }
-
-  /// The state of [isChanged] and [onEdited] with [sealedText], opened
-  /// when [opened]; one without a sealed text nor an opening is a shared
-  /// plain state ([FieldState.plain]).
-  factory FieldState.of({
-    required bool isChanged,
-    required void Function()? onEdited,
-    required String? sealedText,
-    required bool opened,
-  }) => sealedText == null && !opened
-      ? FieldState.plain(isChanged: isChanged, onEdited: onEdited)
-      : FieldState._(isChanged: isChanged, onEdited: onEdited, sealedText: sealedText, opened: opened);
-
   /// The state of a field built here, changed, that calls nothing.
-  static const changedAlone = FieldState._(isChanged: true, onEdited: null, sealedText: null, opened: false);
+  static const changedAlone = FieldState._(isChanged: true, onEdited: null, sealedText: null, isUnsealed: false);
 
   /// The state of a field unchanged that calls nothing.
-  static const unchangedAlone = FieldState._(isChanged: false, onEdited: null, sealedText: null, opened: false);
+  static const unchangedAlone = FieldState._(isChanged: false, onEdited: null, sealedText: null, isUnsealed: false);
 
   /// The two plain states of each function a field calls at a change.
   static final _plainOf = Expando<_PlainStates>('states');
@@ -90,31 +58,63 @@ final class FieldState {
   final String? sealedText;
 
   /// Whether the value is the clear value of [sealedText].
-  final bool opened;
+  final bool isUnsealed;
+
+  /// The state of [isChanged] and [onEdited], with [sealedText], isUnsealed
+  /// when [isUnsealed].
+  const FieldState._({
+    required this.isChanged,
+    required this.onEdited,
+    required this.sealedText,
+    required this.isUnsealed,
+  });
+
+  /// The state of a field that holds no sealed text, shared by every field
+  /// that calls [onEdited]: one changed and one not, kept by the function.
+  factory FieldState.plain({
+    required bool isChanged,
+    required void Function()? onEdited,
+  }) {
+    if (onEdited == null) return isChanged ? changedAlone : unchangedAlone;
+    final pair = _plainOf[onEdited] ??= _PlainStates(onEdited);
+    return isChanged ? pair.changed : pair.unchanged;
+  }
+
+  /// The state of [isChanged] and [onEdited] with [sealedText], isUnsealed
+  /// when [isUnsealed]; one without a sealed text nor an opening is a shared
+  /// plain state ([FieldState.plain]).
+  factory FieldState.of({
+    required bool isChanged,
+    required void Function()? onEdited,
+    required String? sealedText,
+    required bool isUnsealed,
+  }) => sealedText == null && !isUnsealed
+      ? FieldState.plain(isChanged: isChanged, onEdited: onEdited)
+      : FieldState._(isChanged: isChanged, onEdited: onEdited, sealedText: sealedText, isUnsealed: isUnsealed);
 
   /// This state, changed when [isChanged].
-  FieldState withChanged({required bool isChanged}) =>
-      FieldState.of(isChanged: isChanged, onEdited: onEdited, sealedText: sealedText, opened: opened);
+  FieldState withChanged(bool isChanged) =>
+      FieldState.of(isChanged: isChanged, onEdited: onEdited, sealedText: sealedText, isUnsealed: isUnsealed);
 
   /// This state, calling [onEdited] at a change.
   FieldState withOnEdited(void Function()? onEdited) =>
-      FieldState.of(isChanged: isChanged, onEdited: onEdited, sealedText: sealedText, opened: opened);
+      FieldState.of(isChanged: isChanged, onEdited: onEdited, sealedText: sealedText, isUnsealed: isUnsealed);
 
   /// This state, its value the clear value of its sealed text.
-  FieldState asOpened() =>
-      FieldState.of(isChanged: isChanged, onEdited: onEdited, sealedText: sealedText, opened: true);
+  FieldState asUnsealed() =>
+      FieldState.of(isChanged: isChanged, onEdited: onEdited, sealedText: sealedText, isUnsealed: true);
 }
 
 /// The two plain states of one function a field calls at a change.
 final class _PlainStates {
-  /// The states that call [onEdited].
-  _PlainStates(void Function() onEdited)
-    : changed = FieldState._(isChanged: true, onEdited: onEdited, sealedText: null, opened: false),
-      unchanged = FieldState._(isChanged: false, onEdited: onEdited, sealedText: null, opened: false);
-
   /// The state of a field that changed.
   final FieldState changed;
 
   /// The state of a field that did not.
   final FieldState unchanged;
+
+  /// The states that call [onEdited].
+  _PlainStates(void Function() onEdited)
+    : changed = FieldState._(isChanged: true, onEdited: onEdited, sealedText: null, isUnsealed: false),
+      unchanged = FieldState._(isChanged: false, onEdited: onEdited, sealedText: null, isUnsealed: false);
 }

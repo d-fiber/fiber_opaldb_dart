@@ -36,14 +36,14 @@ import 'package:fiber_opaldb_dart/fiber_opaldb_dart.dart';
 /// change of the brand colour here repaints every layer that uses it, and
 /// keys keep a style found when another designer renames it.
 final class Styles {
-  /// Styles without any entry.
-  Styles();
-
   /// The colour styles, by key (`brand`, `ink`).
   final colors = MapOdb<String, ColorStyle>();
 
   /// The text styles, by key (`display`, `body`).
   final texts = MapOdb<String, TextStyle>();
+
+  /// Styles without any entry.
+  Styles();
 }
 
 /// A named colour of the design system.

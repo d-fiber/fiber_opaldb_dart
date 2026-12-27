@@ -45,21 +45,22 @@ final class Lock {
 /// A safe of locks, a root whose list of locks may be long enough to
 /// be written in pages.
 final class Safe {
-  /// A safe without locks.
-  Safe();
-
   /// The label of the safe.
   final label = StringOdb.optional().attribute();
 
   /// The locks.
   final locks = ListOdb<Lock>();
+
+  /// A safe without locks.
+  Safe();
 }
 
 /// A tree of one safe, whose locks each hold a sealed pin.
 @OpalDB()
 abstract interface class Vault {
   /// The tree, given its folder by `initialize`.
-  factory Vault() = $Vault;
+  /// Builds the tree at its folder, and hands it over ready.
+  static const initialize = $Vault.initialize;
 
   /// The safe, `safe.xml`.
   FileOdb<Safe> get safe;

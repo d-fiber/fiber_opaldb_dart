@@ -42,7 +42,7 @@ part of 'odb_tree_root.dart';
 /// the data as it was before the migration.
 ///
 /// ```dart
-/// await library.initialize(
+/// final library = await Library.initialize(
 ///   path: 'my.library',
 ///   migrations: [
 ///     OdbMigration(
@@ -58,10 +58,6 @@ part of 'odb_tree_root.dart';
 /// );
 /// ```
 final class OdbMigration<C> {
-  /// The migration that brings the data to [version], 1 or more, by
-  /// [migrate].
-  const OdbMigration({required this.version, required this.migrate});
-
   /// The version the data holds once [migrate] ran, above that of every
   /// migration before it.
   final int version;
@@ -71,6 +67,10 @@ final class OdbMigration<C> {
   /// same result each time it runs on the same data: two writers that open
   /// the same folder at once may both run it.
   final FutureOr<void> Function(OdbMigrating<C> migrating) migrate;
+
+  /// The migration that brings the data to [version], 1 or more, by
+  /// [migrate].
+  const OdbMigration({required this.version, required this.migrate});
 }
 
 /// What a migration reads and changes: the [content] of the tree, read
@@ -81,10 +81,6 @@ final class OdbMigration<C> {
 /// that a field now reads as a number, reads as missing in [content], the
 /// default of its field or none, and stays readable by [stored].
 final class OdbMigrating<C> {
-  /// The content of a tree whose data holds the version [from].
-  @internal
-  OdbMigrating(this.content, {required this.from, required this.files});
-
   /// The content of the tree, whose changes are written once the migration
   /// returns.
   final C content;
@@ -98,6 +94,10 @@ final class OdbMigrating<C> {
 
   /// The node of each model of [content], found at the first [stored].
   Map<Object, StoredNode>? _nodes;
+
+  /// The content of a tree whose data holds the version [from].
+  @internal
+  OdbMigrating({required this.content, required this.from, required this.files});
 
   /// What the journals hold for [model], a model of [content]: the values
   /// of its node by the names they are stored under, a field this program

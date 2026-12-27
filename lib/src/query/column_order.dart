@@ -37,22 +37,22 @@ import 'odb_path.dart';
 /// library.books.orderBy((book) => book.year.descending);
 /// ```
 final class DescendingOrder<R extends Object, T extends Object> implements OdbOrder<R> {
-  /// The order of the values of [path] by [compare], the other way round.
-  DescendingOrder(this.path, {required this.compare});
-
   /// The way from the model of the file to the value.
   final OdbPath<R, T> path;
 
   /// The ascending order of two values.
   final int Function(T first, T second) compare;
 
+  /// The order of the values of [path] by [compare], the other way round.
+  DescendingOrder({required this.path, required this.compare});
+
   @override
   List<OdbPath<R, Object>> get paths => [path];
 
   @override
-  int compareIn(OdbRows<R> rows, {required String first, required String second}) => compareMissingLast(
-    rows.valueOf(path, key: first),
-    second: rows.valueOf(path, key: second),
+  int compareIn({required OdbRows<R> rows, required String first, required String second}) => compareMissingLast(
+    first: rows.valueOf(path: path, key: first),
+    second: rows.valueOf(path: path, key: second),
     compare: (a, b) => compare(b, a),
   );
 }
@@ -63,8 +63,8 @@ final class DescendingOrder<R extends Object, T extends Object> implements OdbOr
 /// ```dart
 /// compareMissingLast<int>(null, second: 3, compare: (a, b) => a.compareTo(b)); // 1
 /// ```
-int compareMissingLast<T extends Object>(
-  T? first, {
+int compareMissingLast<T extends Object>({
+  required T? first,
   required T? second,
   required int Function(T first, T second) compare,
 }) {

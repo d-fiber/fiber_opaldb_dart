@@ -46,7 +46,7 @@ import 'tree/design_file.dart';
 /// ```sh
 /// dart run example/design/main.dart --keep
 /// ```
-Future<void> main(List<String> arguments) => play(stdout.writeln, keep: arguments.contains('--keep'));
+Future<void> main(List<String> arguments) => play(say: stdout.writeln, isKept: arguments.contains('--keep'));
 
 /// Plays the morning and hands each line it prints to [say]: Ana creates
 /// the file from its descriptions in her clone of a git repository and
@@ -59,15 +59,15 @@ Future<void> main(List<String> arguments) => play(stdout.writeln, keep: argument
 /// and the canvas is exported as XML.
 ///
 /// Every folder lives in the temporary folder of the system and is removed
-/// at the end, whatever happens, unless [keep] is set.
-Future<void> play(void Function(String line) say, {bool keep = false}) async {
+/// at the end, whatever happens, unless [isKept] is set.
+Future<void> play({required void Function(String line) say, bool isKept = false}) async {
   final root = Directory.systemTemp.createTempSync('launch.design');
   try {
     final assets = await _assetsFolder();
     final key = OdbKeyPair.generate().privateKey;
     final origin = p.join(root.path, 'origin.git');
     await _git(
-      root.path,
+      folder: root.path,
       arguments: [
         'init',
         '--quiet',
@@ -76,9 +76,9 @@ Future<void> play(void Function(String line) say, {bool keep = false}) async {
         origin,
       ],
     );
-    final anaClone = await _clone(origin, folder: p.join(root.path, 'ana'), name: 'ana');
-    final rayClone = await _clone(origin, folder: p.join(root.path, 'ray'), name: 'ray');
-    final ana = await _open(p.join(anaClone, 'launch.design'), privateKey: key);
+    final anaClone = await _clone(origin: origin, folder: p.join(root.path, 'ana'), name: 'ana');
+    final rayClone = await _clone(origin: origin, folder: p.join(root.path, 'ray'), name: 'ray');
+    final ana = await _open(path: p.join(anaClone, 'launch.design'), privateKey: key);
 
     await ana.create(
       document: DocumentOf(
@@ -119,18 +119,18 @@ Future<void> play(void Function(String line) say, {bool keep = false}) async {
       ),
     );
     say('Ana creates "${ana.document.getSync().name.value}"');
-    await _commitAndPush(ana, clone: anaClone, message: 'Create the launch site');
+    await _commitAndPush(file: ana, clone: anaClone, message: 'Create the launch site');
 
     await _pull(rayClone);
-    final ray = await _open(p.join(rayClone, 'launch.design'));
+    final ray = await _open(path: p.join(rayClone, 'launch.design'));
     final rayHome = ray.page('home').canvas.getSync();
     say('Ray pulls and sees the home page:');
     _outline(rayHome).forEach(say);
 
     final anaHome = ana.page('home').canvas.getSync();
-    _layer(anaHome, id: '1:1').name.set('Landing / Desktop');
-    _layer(anaHome, id: '1:4').y.set(336);
-    _layer(anaHome, id: '1:1').children.add(
+    _layer(canvas: anaHome, id: '1:1').name.set('Landing / Desktop');
+    _layer(canvas: anaHome, id: '1:4').y.set(336);
+    _layer(canvas: anaHome, id: '1:1').children.add(
       LayerOf(
         id: '1:6',
         name: 'Logos',
@@ -139,11 +139,11 @@ Future<void> play(void Function(String line) say, {bool keep = false}) async {
         y: 640,
         width: 600,
         height: 48,
-        fills: [_picture(assets, name: 'logos.svg')],
+        fills: [_picture(assets: assets, name: 'logos.svg')],
       ),
     );
-    _layer(rayHome, id: '1:2').text.value!.characters.set('Ship designs together');
-    _layer(rayHome, id: '1:1').children.add(
+    _layer(canvas: rayHome, id: '1:2').text.value!.characters.set('Ship designs together');
+    _layer(canvas: rayHome, id: '1:1').children.add(
       const LayerOf(
         id: '1:7',
         name: 'Quote',
@@ -158,16 +158,16 @@ Future<void> play(void Function(String line) say, {bool keep = false}) async {
         ),
       ),
     );
-    await _commitAndPush(ana, clone: anaClone, message: 'Rename the frame, add the logos');
-    await _commitAndPush(ray, clone: rayClone, message: 'Retitle, add a quote');
+    await _commitAndPush(file: ana, clone: anaClone, message: 'Rename the frame, add the logos');
+    await _commitAndPush(file: ray, clone: rayClone, message: 'Retitle, add a quote');
     await _pull(anaClone);
     await _until(
-      () => _same(anaHome, b: rayHome) && _layer(anaHome, id: '1:1').children.length == 6,
+      () => _same(a: anaHome, b: rayHome) && _layer(canvas: anaHome, id: '1:1').children.length == 6,
     );
     say('Both edit the frame at once, merge through git, and both see:');
     _outline(anaHome).forEach(say);
 
-    ray.page('home').comments['c1'].getSync()!
+    ray.page('home').comments.key('c1').getSync()!
       ..resolved.set(true)
       ..replies.add(
         ReplyOf(
@@ -181,14 +181,14 @@ Future<void> play(void Function(String line) say, {bool keep = false}) async {
     await Future.wait([ana.flush(), ray.flush()]);
     say(
       'Ray resolves the comment on his branch; Ana sees it resolved yet: '
-      '${ana.page('home').comments['c1'].getSync()!.resolved.value ?? false}',
+      '${ana.page('home').comments.key('c1').getSync()!.resolved.value ?? false}',
     );
 
-    await _commitAndPush(ana, clone: anaClone, message: 'Change the brand colour');
-    await _commitAndPush(ray, clone: rayClone, message: 'Resolve the comment');
+    await _commitAndPush(file: ana, clone: anaClone, message: 'Change the brand colour');
+    await _commitAndPush(file: ray, clone: rayClone, message: 'Resolve the comment');
     await _pull(anaClone);
     final rayStyles = ray.system.styles.getSync();
-    final anaThread = ana.page('home').comments['c1'].getSync()!;
+    final anaThread = ana.page('home').comments.key('c1').getSync()!;
     await _until(
       () => rayStyles.colors.key('brand').value!.hex.value == '#5B3DF5' && (anaThread.resolved.value ?? false),
     );
@@ -198,7 +198,7 @@ Future<void> play(void Function(String line) say, {bool keep = false}) async {
       '"${anaThread.replies.single.text.value}"',
     );
 
-    final rayButton = ray.system.components['button'].getSync()!.root.value;
+    final rayButton = ray.system.components.key('button').getSync()!.root.value;
     final rayPictures = [
       for (final layer in [
         ..._every(rayHome.layers),
@@ -217,66 +217,62 @@ Future<void> play(void Function(String line) say, {bool keep = false}) async {
     }
     for (final copy in [anaClone, rayClone]) {
       say('${p.basename(copy)}/launch.design/.assets on disk:');
-      _assetsOn(p.join(copy, 'launch.design'), pictures: rayPictures).forEach(say);
+      _assetsOn(folder: p.join(copy, 'launch.design'), pictures: rayPictures).forEach(say);
     }
 
     final rayLink = ray.sharing.getSync()!.link;
     say(
       'Ana reads the invitation link: ${ana.sharing.getSync()!.link.value}; '
-      'Ray, without the key, can open it: ${rayLink.isOpen}',
+      'Ray, without the key, can open it: ${rayLink.isUnsealed}',
     );
-    say('Both designers see the same file: ${_same(anaHome, b: rayHome)}');
+    say('Both designers see the same file: ${_same(a: anaHome, b: rayHome)}');
 
     final export = p.join(root.path, 'export');
     await ana.exportXml(path: export);
     say('--- pages/home/canvas.xml, as Ana exports it');
     say(File(p.join(export, 'pages', 'home', 'canvas.xml')).readAsStringSync());
-    if (keep) {
+    if (isKept) {
       say(
         'The folders stay in ${root.path}: origin.git, the clones ana/ and '
         'ray/, and export/',
       );
     }
   } finally {
-    if (!keep) root.deleteSync(recursive: true);
+    if (!isKept) root.deleteSync(recursive: true);
   }
 }
 
 /// Clones [origin] into [folder] for the designer [name].
-Future<String> _clone(String origin, {required String folder, required String name}) async {
-  await _git(p.dirname(folder), arguments: ['clone', '--quiet', origin, folder]);
-  await _git(folder, arguments: ['config', 'user.name', name]);
-  await _git(folder, arguments: ['config', 'user.email', '$name@example.invalid']);
-  await _git(folder, arguments: ['config', 'commit.gpgsign', 'false']);
-  await _git(folder, arguments: ['symbolic-ref', 'HEAD', 'refs/heads/main']);
+Future<String> _clone({required String origin, required String folder, required String name}) async {
+  await _git(folder: p.dirname(folder), arguments: ['clone', '--quiet', origin, folder]);
+  await _git(folder: folder, arguments: ['config', 'user.name', name]);
+  await _git(folder: folder, arguments: ['config', 'user.email', '$name@example.invalid']);
+  await _git(folder: folder, arguments: ['config', 'commit.gpgsign', 'false']);
+  await _git(folder: folder, arguments: ['symbolic-ref', 'HEAD', 'refs/heads/main']);
   return folder;
 }
 
 /// Writes what [file] holds, commits the clone [clone] with [message],
 /// merges what the others pushed meanwhile, and pushes.
-Future<void> _commitAndPush(
-  DesignFile file, {
-  required String clone,
-  required String message,
-}) async {
+Future<void> _commitAndPush({required DesignFile file, required String clone, required String message}) async {
   await file.flush();
-  await _git(clone, arguments: ['add', '--all']);
-  await _git(clone, arguments: ['commit', '--quiet', '-m', message]);
+  await _git(folder: clone, arguments: ['add', '--all']);
+  await _git(folder: clone, arguments: ['commit', '--quiet', '-m', message]);
   await _pull(clone);
-  await _git(clone, arguments: ['push', '--quiet', 'origin', 'main']);
+  await _git(folder: clone, arguments: ['push', '--quiet', 'origin', 'main']);
 }
 
 /// Merges into the clone [clone] what the others pushed, if anything.
 Future<void> _pull(String clone) async {
-  final branches = await _git(clone, arguments: ['ls-remote', '--heads', 'origin']);
+  final branches = await _git(folder: clone, arguments: ['ls-remote', '--heads', 'origin']);
   if (branches.trim().isEmpty) return;
-  await _git(clone, arguments: ['pull', '--quiet', '--no-rebase', 'origin', 'main']);
+  await _git(folder: clone, arguments: ['pull', '--quiet', '--no-rebase', 'origin', 'main']);
 }
 
 /// Runs git with [arguments] in [folder], and gives what it printed.
 ///
 /// Throws a [ProcessException] when git fails.
-Future<String> _git(String folder, {required List<String> arguments}) async {
+Future<String> _git({required String folder, required List<String> arguments}) async {
   final result = await Process.run('git', arguments, workingDirectory: folder);
   if (result.exitCode != 0) {
     throw ProcessException(
@@ -299,18 +295,18 @@ Future<String> _assetsFolder() async {
 
 /// A fill that paints the picture [name] of [assets], an SVG file, whose
 /// bytes the first save copies into the `.assets` folder of the tree.
-FillOf _picture(String assets, {required String name}) => FillOf(
+FillOf _picture({required String assets, required String name}) => FillOf(
   kind: FillKind.image,
-  image: OdbAsset.file(File(p.join(assets, name)), type: 'image/svg+xml'),
+  image: OdbAsset.file(file: File(p.join(assets, name)), type: 'image/svg+xml'),
 );
 
 /// One line per file of the `.assets` folder of the copy [folder], named
 /// by the picture of [pictures] whose bytes it holds.
-List<String> _assetsOn(String folder, {required List<OdbAsset> pictures}) {
+List<String> _assetsOn({required String folder, required List<OdbAsset> pictures}) {
   final names = {for (final picture in pictures) picture.sha256: picture.name};
-  return [
-    for (final file in _assetFiles(folder)) _assetLine(p.basename(file.path), size: file.lengthSync(), names: names),
-  ];
+  return _assetFiles(folder)
+      .map((file) => _assetLine(file: p.basename(file.path), size: file.lengthSync(), names: names))
+      .toList();
 }
 
 /// The files of the `.assets` folder of the copy [folder], in the order
@@ -323,7 +319,7 @@ List<File> _assetFiles(String folder) => [
 /// The line of the file of `.assets` named [file], its SHA-256 then the
 /// suffix of its form, [size] bytes long, with the name [names] gives the
 /// picture of those bytes.
-String _assetLine(String file, {required int size, required Map<String, String> names}) {
+String _assetLine({required String file, required int size, required Map<String, String> names}) {
   final sha256 = file.split('.').first;
   final form = file.substring(sha256.length);
   return '  ${sha256.substring(0, 12)}... kept '
@@ -398,7 +394,7 @@ DesignSystemOf _designSystem(String assets) => DesignSystemOf(
               y: 16,
               width: 24,
               height: 24,
-              fills: [_picture(assets, name: 'arrow.svg')],
+              fills: [_picture(assets: assets, name: 'arrow.svg')],
             ),
           ],
         ),
@@ -465,7 +461,7 @@ LayerOf _landing(String assets) => LayerOf(
       y: 96,
       width: 584,
       height: 708,
-      fills: [_picture(assets, name: 'hero.svg')],
+      fills: [_picture(assets: assets, name: 'hero.svg')],
     ),
   ],
 );
@@ -473,10 +469,9 @@ LayerOf _landing(String assets) => LayerOf(
 /// The design file of a designer whose copy lives at [path], made now,
 /// who writes as a writer drawn now and opens the sealed link only with
 /// [privateKey].
-Future<DesignFile> _open(String path, {String? privateKey}) async {
+Future<DesignFile> _open({required String path, String? privateKey}) async {
   Directory(path).createSync();
-  final file = DesignFile();
-  await file.initialize(
+  final file = await DesignFile.initialize(
     path: path,
     privateKey: privateKey,
     writer: await OdbWriter.generate(),
@@ -498,10 +493,11 @@ Future<void> _until(bool Function() condition) async {
 
 /// Whether [a] and [b] show the same layers, at the same places, with the
 /// same names and texts.
-bool _same(Canvas a, {required Canvas b}) => _outline(a).join('\n') == _outline(b).join('\n');
+bool _same({required Canvas a, required Canvas b}) => _outline(a).join('\n') == _outline(b).join('\n');
 
 /// The layer [id] of [canvas], wherever it is in the tree.
-Layer _layer(Canvas canvas, {required String id}) => _every(canvas.layers).firstWhere((layer) => layer.id.value == id);
+Layer _layer({required Canvas canvas, required String id}) =>
+    _every(canvas.layers).firstWhere((layer) => layer.id.value == id);
 
 /// Every layer of [layers] and every layer they hold, parents first.
 Iterable<Layer> _every(Iterable<Layer> layers) sync* {
@@ -514,16 +510,16 @@ Iterable<Layer> _every(Iterable<Layer> layers) sync* {
 /// The layers of [canvas] as the layers panel lists them, one line each,
 /// indented by depth.
 List<String> _outline(Canvas canvas) => [
-  for (final layer in canvas.layers) ..._lines(layer, depth: 1),
+  for (final layer in canvas.layers) ..._lines(layer: layer, depth: 1),
 ];
 
 /// The line of [layer] at [depth], then those of the layers it holds.
-Iterable<String> _lines(Layer layer, {required int depth}) sync* {
+Iterable<String> _lines({required Layer layer, required int depth}) sync* {
   final text = layer.text.value?.characters.value;
   yield '${'  ' * depth}${layer.kind.value.name} "${layer.name.value}" at '
       '${layer.x.value.round()},${layer.y.value.round()}'
       '${text == null ? '' : ': $text'}';
   for (final child in layer.children) {
-    yield* _lines(child, depth: depth + 1);
+    yield* _lines(layer: child, depth: depth + 1);
   }
 }

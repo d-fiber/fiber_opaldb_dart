@@ -32,13 +32,6 @@ part of 'node_op.dart';
 /// Makes [root], a node created without place, the model of its file, or
 /// removes the file for `null`.
 final class NodeRootOp extends NodeOp {
-  /// The write of the root of a file.
-  const NodeRootOp(super.stamp, {required this.root});
-
-  /// The write of the root [_writeBody] wrote, made at [stamp].
-  factory NodeRootOp._readBody(OdbStamp stamp, {required NodeReader input, required NodeWriters writers}) =>
-      NodeRootOp(stamp, root: input.byte() == _noRoot ? null : writers.readStamp(input));
-
   /// The kind of a write of the root.
   static const _code = 5;
 
@@ -51,11 +44,18 @@ final class NodeRootOp extends NodeOp {
   /// The root, or `null` for no file.
   final NodeId? root;
 
+  /// The write of the root of a file.
+  const NodeRootOp(super.stamp, {required this.root});
+
+  /// The write of the root [_writeBody] wrote, made at [stamp].
+  factory NodeRootOp._readBody({required OdbStamp stamp, required NodeReader input, required NodeWriters writers}) =>
+      NodeRootOp(stamp, root: input.byte() == _noRoot ? null : writers.readStamp(input));
+
   @override
   int get _kind => _code;
 
   @override
-  void _writeBody(NodeWriter out, {required NodeWriters writers}) {
+  void _writeBody({required NodeWriter out, required NodeWriters writers}) {
     final root = this.root;
     if (root == null) {
       out.byte(_noRoot);

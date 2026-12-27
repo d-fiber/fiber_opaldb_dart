@@ -35,16 +35,6 @@ import 'tree_part.dart';
 /// A tree as the generator writes it: a class marked `OpalDB`, or the
 /// class of a folder one of them reaches.
 final class TreeSpec {
-  /// A tree read by the tree reader.
-  TreeSpec(
-    this.element, {
-    required this.className,
-    required this.parts,
-    required this.layout,
-    required this.hasSealedFields,
-    required this.isRoot,
-  });
-
   /// The class, by which two trees tell they reach the same folder.
   final ClassElement element;
 
@@ -63,7 +53,17 @@ final class TreeSpec {
 
   /// Whether a file of the tree holds a field marked `.sealed()`, which gives
   /// the root of the tree `rotateKey` and `resetKeys`.
-  final bool hasSealedFields;
+  final bool isHoldingSealedFields;
+
+  /// A tree read by the tree reader.
+  TreeSpec({
+    required this.element,
+    required this.className,
+    required this.parts,
+    required this.layout,
+    required this.isHoldingSealedFields,
+    required this.isRoot,
+  });
 
   /// Whether a tree of [trees] holds this folder class per key, so its
   /// description carries the key of each folder.

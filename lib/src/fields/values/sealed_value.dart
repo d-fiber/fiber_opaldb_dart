@@ -46,14 +46,14 @@ import 'field_state.dart';
 /// document of its file, so a save writes again only what changed.
 ///
 /// The engine of `opaldb` and the tree call the members of this mixin; a
-/// caller reads [isOpen] and [isSealed] at most. The field classes of
+/// caller reads [isUnsealed] and [isSealed] at most. The field classes of
 /// `opaldb`, which live in libraries of their own, reach the value through
-/// [openValue], [clearValue] and [replaceWith], so the state itself stays
+/// [unsealedValue], [clearValue] and [replaceWith], so the state itself stays
 /// private to this mixin and no field class can leave it half changed.
 ///
 /// ```dart
-/// final loan = await library.loans['ray'].get();
-/// loan!.book.isOpen; // false without the private key
+/// final loan = await library.loans.key('ray').get();
+/// loan!.book.isUnsealed; // false without the private key
 /// ```
 base mixin SealedValue<T extends Object> {
   /// The value, or `null` while nothing is set or the field is not open.
@@ -78,7 +78,8 @@ base mixin SealedValue<T extends Object> {
   /// store.name.set('Downtown'); // the tree hears it, and saves
   /// ```
   @internal
-  // ignore: avoid_setters_without_getters
+  void Function()? get onEdited => _state.onEdited;
+  @internal
   set onEdited(void Function()? onEdited) => _state = _state.withOnEdited(onEdited);
 
   /// The sealed text this field writes, or `null` when it holds no sealed
@@ -89,8 +90,8 @@ base mixin SealedValue<T extends Object> {
   bool get isSealed => _state.sealedText != null;
 
   /// Whether this field gives its value: it holds no sealed text, or its
-  /// tree opened it.
-  bool get isOpen => _state.sealedText == null || _state.opened;
+  /// tree isUnsealed it.
+  bool get isUnsealed => _state.sealedText == null || _state.isUnsealed;
 
   /// The value when the field is open, `null` while nothing is set, which
   /// the `value` getter of each field class gives.
@@ -98,8 +99,8 @@ base mixin SealedValue<T extends Object> {
   /// Throws a [StateError] when the field is sealed and its tree has no
   /// private key to open it, where [clearValue] gives `null`.
   @internal
-  T? get openValue {
-    if (!isOpen) {
+  T? get unsealedValue {
+    if (!isUnsealed) {
       throw StateError(
         'This field is sealed, and its tree has no private key to open it.',
       );
@@ -115,7 +116,7 @@ base mixin SealedValue<T extends Object> {
   /// StringOdb.optional().describe('null'); // 'null'
   /// ```
   @internal
-  String describe(String unset) => isOpen ? '${_value ?? unset}' : 'sealed';
+  String describe(String unset) => isUnsealed ? '${_value ?? unset}' : 'sealed';
 
   /// Keeps [text], the sealed text read from the file, unopened; an empty
   /// [text] is a field without a value, as a reset leaves it.
@@ -126,15 +127,15 @@ base mixin SealedValue<T extends Object> {
       isChanged: true,
       onEdited: _state.onEdited,
       sealedText: text.isEmpty ? null : text,
-      opened: false,
+      isUnsealed: false,
     );
   }
 
   /// Gives [value] as the clear value of the sealed text this field holds.
   @internal
-  void openWith(T? value) {
+  void unsealWith(T? value) {
     _value = value;
-    _state = _state.asOpened();
+    _state = _state.asUnsealed();
   }
 
   /// Keeps [text] as the sealed text of the value this field holds in the
@@ -144,7 +145,7 @@ base mixin SealedValue<T extends Object> {
     isChanged: true,
     onEdited: _state.onEdited,
     sealedText: text,
-    opened: true,
+    isUnsealed: true,
   );
 
   /// Drops the value and the sealed text, which a reset of the tree does.
@@ -173,15 +174,15 @@ base mixin SealedValue<T extends Object> {
   /// the value of [source] or the model that stays in its place, open
   /// when [source] is.
   @internal
-  void copyOf(SealedValue<T> source, {required T? value}) {
+  void copyOf({required SealedValue<T> source, required T? value}) {
     final sealedText = source._state.sealedText;
-    final opened = source._state.opened;
-    _value = sealedText == null || opened ? value : null;
+    final isUnsealed = source._state.isUnsealed;
+    _value = sealedText == null || isUnsealed ? value : null;
     _state = FieldState.of(
       isChanged: false,
       onEdited: _state.onEdited,
       sealedText: sealedText,
-      opened: opened,
+      isUnsealed: isUnsealed,
     );
   }
 
@@ -190,11 +191,11 @@ base mixin SealedValue<T extends Object> {
   /// and its refresh give each field what its node holds this way.
   ///
   /// ```dart
-  /// title.text.readAs('Learning XML', onEdited: save);
+  /// title.text.readAs(value: 'Learning XML', onEdited: save);
   /// title.text.isChanged; // false
   /// ```
   @internal
-  void readAs(T? value, {required void Function()? onEdited}) {
+  void readAs({required T? value, required void Function()? onEdited}) {
     _value = value;
     _state = FieldState.plain(isChanged: false, onEdited: onEdited);
   }
@@ -203,24 +204,24 @@ base mixin SealedValue<T extends Object> {
   /// unopened and unchanged, calling [onEdited] at its next change; an
   /// empty [text] is a field without a value, as a reset leaves it.
   @internal
-  void readSealed(String text, {required void Function()? onEdited}) {
+  void readSealed({required String text, required void Function()? onEdited}) {
     _value = null;
     _state = FieldState.of(
       isChanged: false,
       onEdited: onEdited,
       sealedText: text.isEmpty ? null : text,
-      opened: false,
+      isUnsealed: false,
     );
   }
 
   /// Notes that this field holds what its tree now keeps, after a save.
   @internal
-  void markSaved() => _state = _state.withChanged(isChanged: false);
+  void markSaved() => _state = _state.withChanged(false);
 
   /// The value in the clear, or `null` when there is none or the field is not
   /// open.
   @internal
-  T? get clearValue => isOpen ? _value : null;
+  T? get clearValue => isUnsealed ? _value : null;
 }
 
 /// What a field that must hold a value gives beside its state: the value,
@@ -240,10 +241,10 @@ base mixin RequiredValue<T extends Object> on SealedValue<T> {
   ///
   /// Throws a [StateError] when nothing is set yet, or when the field is
   /// sealed and its tree has no private key to open it.
-  T get value => openValue ?? (throw StateError('This field holds no $heldName yet: set one first.'));
+  T get value => unsealedValue ?? (throw StateError('This field holds no $heldName yet: set one first.'));
 
   /// Whether this field holds a value it can give.
-  bool get hasValue => clearValue != null;
+  bool get isHoldingValue => clearValue != null;
 
   /// What this field holds, as the error of [value] names it: `value`, or
   /// `model` for a model field.
@@ -269,7 +270,7 @@ base mixin OptionalValue<T extends Object> on SealedValue<T> {
   ///
   /// Throws a [StateError] when the field is sealed and its tree has no
   /// private key to open it.
-  T? get value => openValue;
+  T? get value => unsealedValue;
 
   /// Leaves this field without a value.
   void clear() => replaceWith(null);

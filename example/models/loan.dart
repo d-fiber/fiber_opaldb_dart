@@ -33,13 +33,13 @@ import 'book.dart';
 
 /// A book lent until a day, one file of a library's `loans/` folder.
 final class Loan {
-  /// A loan without a book yet.
-  Loan();
-
   /// The day the book comes back.
   final until = DateTimeOdb.optional().attribute();
 
   /// The book lent, sealed in the file: only the private key of the library
   /// reads which book a member took.
   final book = ObjectOdb<Book>().sealed();
+
+  /// A loan without a book yet.
+  Loan();
 }

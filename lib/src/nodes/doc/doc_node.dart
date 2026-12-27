@@ -45,9 +45,6 @@ import '../ops/node_value.dart';
 /// node.write('title', value: 'Emma', stamp: earlier); // false, an older write loses
 /// ```
 final class DocNode {
-  /// The node [id], met before any write.
-  DocNode(this.id);
-
   /// The id of the node, the stamp of its creation.
   final NodeId id;
 
@@ -68,20 +65,6 @@ final class DocNode {
   /// The position key of this node in [fieldName], `''` for the model of
   /// an object field, `null` with [parent].
   String? key;
-
-  /// The latest place given, built from [parent], [fieldName] and [key],
-  /// or `null` for a root, or a node no creation or move reached yet.
-  NodePlace? get place => switch (parent) {
-    final parent? => NodePlace(parent, field: fieldName!, key: key!),
-    null => null,
-  };
-
-  /// Gives this node [place], or none for `null`.
-  set place(NodePlace? place) {
-    parent = place?.parent;
-    fieldName = place?.field;
-    key = place?.key;
-  }
 
   /// The stamp of the write that gave [place]: [id] for its creation, a
   /// later stamp for a move.
@@ -109,11 +92,28 @@ final class DocNode {
   /// whatever removes it again, and every writer keeps the same one.
   OdbStamp? removed;
 
+  /// The node [id], met before any write.
+  DocNode(this.id);
+
+  /// The latest place given, built from [parent], [fieldName] and [key],
+  /// or `null` for a root, or a node no creation or move reached yet.
+  NodePlace? get place => switch (parent) {
+    final parent? => NodePlace(parent: parent, field: fieldName!, key: key!),
+    null => null,
+  };
+
+  /// Gives this node [place], or none for `null`.
+  set place(NodePlace? place) {
+    parent = place?.parent;
+    fieldName = place?.field;
+    key = place?.key;
+  }
+
   /// Whether the node was removed.
   bool get isRemoved => removed != null;
 
   /// Whether a write of a value reached this node.
-  bool get holdsWrites => _field != null;
+  bool get isHoldingWrites => _field != null;
 
   /// Every value this node holds, one per field, which the sweep of the
   /// files of a tree reads for the files they name.
@@ -151,7 +151,7 @@ final class DocNode {
 
   /// Writes [value] to [field] at [stamp] when it is later than the write
   /// the field holds; whether it did.
-  bool write(String field, {required NodeValue value, required OdbStamp stamp}) {
+  bool write({required String field, required NodeValue value, required OdbStamp stamp}) {
     if (_field == null) {
       _field = field;
       _value = value;

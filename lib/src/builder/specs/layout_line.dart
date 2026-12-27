@@ -29,9 +29,6 @@
 
 /// A file of the whole tree, which the extension writes into its layout.
 final class LayoutLine {
-  /// The file at [path] holding [model].
-  LayoutLine(this.path, {required this.model, required this.isOptional});
-
   /// The path from the tree's folder, with its placeholders.
   final String path;
 
@@ -40,4 +37,7 @@ final class LayoutLine {
 
   /// Whether the tree may lack the file.
   final bool isOptional;
+
+  /// The file at [path] holding [model].
+  LayoutLine({required this.path, required this.model, required this.isOptional});
 }

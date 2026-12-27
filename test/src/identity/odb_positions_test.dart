@@ -46,32 +46,30 @@ void main() {
     expect(OdbPositions.isValid(OdbPositions.nth(largest)), isTrue);
   });
 
-  test('refuses an index below zero', () {
-    expect(() => OdbPositions.nth(-1), throwsRangeError);
-  });
+  test('refuses an index below zero', () => expect(() => OdbPositions.nth(-1), throwsRangeError));
 
   test('refuses a neighbour that is no key on the path of a chain', () {
-    final chain = OdbPositions.run('a0', after: 'a1', count: 1, writer: writer).single;
+    final chain = OdbPositions.run(before: 'a0', after: 'a1', count: 1, writer: writer).single;
     final forged = '!!$chain';
     expect(
-      () => OdbPositions.run(forged, after: null, count: 2, writer: writer),
+      () => OdbPositions.run(before: forged, after: null, count: 2, writer: writer),
       throwsArgumentError,
     );
     expect(
-      () => OdbPositions.run(null, after: forged, count: 2, writer: writer),
+      () => OdbPositions.run(before: null, after: forged, count: 2, writer: writer),
       throwsArgumentError,
     );
   });
 
   test('gives no key for a count of zero after a key of a chain', () {
-    final chain = OdbPositions.run('a0', after: 'a1', count: 1, writer: writer).single;
-    expect(OdbPositions.run(chain, after: 'a1', count: 0, writer: writer), isEmpty);
-    expect(OdbPositions.run(null, after: null, count: 0, writer: writer), isEmpty);
+    final chain = OdbPositions.run(before: 'a0', after: 'a1', count: 1, writer: writer).single;
+    expect(OdbPositions.run(before: chain, after: 'a1', count: 0, writer: writer), isEmpty);
+    expect(OdbPositions.run(before: null, after: null, count: 0, writer: writer), isEmpty);
   });
 
   test('carries a chain on as it always did', () {
-    final first = OdbPositions.run('a0', after: 'a1', count: 2, writer: writer);
-    final next = OdbPositions.run(first.last, after: 'a1', count: 1, writer: writer).single;
+    final first = OdbPositions.run(before: 'a0', after: 'a1', count: 2, writer: writer);
+    final next = OdbPositions.run(before: first.last, after: 'a1', count: 1, writer: writer).single;
     expect(next.compareTo(first.last), greaterThan(0));
     expect(
       next.substring(0, next.length - 3),

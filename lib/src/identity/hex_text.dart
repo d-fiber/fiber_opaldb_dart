@@ -33,6 +33,4 @@
 /// ```dart
 /// hexOf([0, 171, 255]); // '00abff'
 /// ```
-String hexOf(List<int> bytes) => [
-  for (final byte in bytes) byte.toRadixString(16).padLeft(2, '0'),
-].join();
+String hexOf(List<int> bytes) => bytes.map((byte) => byte.toRadixString(16).padLeft(2, '0')).toList().join();

@@ -45,10 +45,6 @@ import 'file_digest.dart';
 /// final bytes = StoredAssetReader(folder: assets, sha256: sha256, name: 'cover.png', size: 812).readBytes();
 /// ```
 final class StoredAssetReader {
-  /// The reader of the asset [sha256] of [folder], `null` for an asset read
-  /// from no tree, named [name] and of [size] bytes.
-  const StoredAssetReader({required this.folder, required this.sha256, required this.name, required this.size});
-
   /// The folder of the assets of the tree, or `null`.
   final String? folder;
 
@@ -60,6 +56,10 @@ final class StoredAssetReader {
 
   /// The number of plain bytes.
   final int size;
+
+  /// The reader of the asset [sha256] of [folder], `null` for an asset read
+  /// from no tree, named [name] and of [size] bytes.
+  const StoredAssetReader({required this.folder, required this.sha256, required this.name, required this.size});
 
   /// The plain bytes, held whole in memory.
   ///
@@ -89,7 +89,7 @@ final class StoredAssetReader {
     final stored = _stored;
     if (stored.form == AssetForm.raw) {
       try {
-        return chunksOf(stored.file.openSync());
+        return chunksOf(file: stored.file.openSync());
       } on FileSystemException {
         return _openUnpacked(_stored);
       }
@@ -99,10 +99,7 @@ final class StoredAssetReader {
 
   /// The chunks of the opened file [file], read as the listener takes
   /// them, the file closed at the end and [removing] removed with it.
-  static Stream<List<int>> chunksOf(
-    RandomAccessFile file, {
-    File? removing,
-  }) async* {
+  static Stream<List<int>> chunksOf({required RandomAccessFile file, File? removing}) async* {
     try {
       while (true) {
         final chunk = await file.read(FileDigest.chunkSize);
@@ -118,9 +115,9 @@ final class StoredAssetReader {
   /// The plain bytes [stored] stands for, as a stream, from a plain file
   /// it is unpacked into, removed once the stream is done.
   Stream<List<int>> _openUnpacked(StoredAsset stored) {
-    if (stored.form == AssetForm.raw) return chunksOf(stored.file.openSync());
+    if (stored.form == AssetForm.raw) return chunksOf(file: stored.file.openSync());
     final plain = _unpacked(stored);
-    return chunksOf(plain.openSync(), removing: plain);
+    return chunksOf(file: plain.openSync(), removing: plain);
   }
 
   /// The file of the tree, in whichever form it is kept.
@@ -128,7 +125,7 @@ final class StoredAssetReader {
   /// Throws a [StateError] while the tree does not hold it yet.
   StoredAsset get _stored {
     final folder = this.folder;
-    final stored = folder == null ? null : StoredAsset.find(folder, sha256: sha256);
+    final stored = folder == null ? null : StoredAsset.find(folder: folder, sha256: sha256);
     if (stored == null) {
       throw StateError(
         'The bytes of $name ($sha256) are not in this tree yet: fetch them '
@@ -142,7 +139,7 @@ final class StoredAssetReader {
   /// which the caller removes.
   File _unpacked(StoredAsset stored) {
     final plain = AssetStaging.newFile('.plain');
-    stored.unpackTo(plain, size: size);
+    stored.unpackTo(target: plain, size: size);
     return plain;
   }
 }

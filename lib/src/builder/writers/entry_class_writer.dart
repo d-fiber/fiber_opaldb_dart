@@ -39,7 +39,7 @@ import 'model_part_code.dart';
 /// parts of one name share their class, and are refused when they hold
 /// different models, or when the name is taken by another class of
 /// [library] or by the description of a model or a folder.
-Iterable<String> writeEntryClasses(LibraryElement library, {required List<TreeSpec> trees}) {
+Iterable<String> writeEntryClasses({required LibraryElement library, required List<TreeSpec> trees}) {
   final taken = {
     for (final element in library.classes) ...[
       element.name!,
@@ -68,10 +68,10 @@ Iterable<String> writeEntryClasses(LibraryElement library, {required List<TreeSp
           'already takes: rename the member.',
         );
       }
-      written[name] = _EntryClassOwner(part, owner: owner);
+      written[name] = _EntryClassOwner(part: part, owner: owner);
     }
   }
-  return [for (final first in written.values) writeEntryClass(first.part)];
+  return written.values.map((first) => writeEntryClass(first.part)).toList();
 }
 
 /// The name of the class that describes one entry of the file per key
@@ -100,12 +100,12 @@ String writeEntryClass(FilesPart part) {
 /// it, which the next part of that name is compared with and, when it holds
 /// another model, named beside it.
 final class _EntryClassOwner {
-  /// The part [part] declared by the member [owner].
-  const _EntryClassOwner(this.part, {required this.owner});
-
   /// The part of files per key.
   final FilesPart part;
 
   /// The member that declares [part], as `Tree.member`.
   final String owner;
+
+  /// The part [part] declared by the member [owner].
+  const _EntryClassOwner({required this.part, required this.owner});
 }

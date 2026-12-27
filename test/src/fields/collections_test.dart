@@ -38,11 +38,11 @@ void main() {
   useTestEngine();
   test('a list gives an entry by its index, finds none it lacks and keeps those a test passes', () {
     // Arrange
-    final authors = ListOdb<String>()..addAll(['Ray', 'Ada', 'Lin']);
+    final authors = ListOdb<String>()..append(['Ray', 'Ada', 'Lin']);
 
     // Act
     final second = authors.elementAt(1);
-    final missing = authors.indexOf('Bob');
+    final missing = authors.indexOf(entry: 'Bob');
     authors.retainWhere((author) => author != 'Ada');
 
     // Assert
@@ -56,22 +56,22 @@ void main() {
     final shelves = MapOdb<String, int>()..setModels({'top': 3});
 
     // Act
-    final hasTop = shelves.containsKey('top');
-    final hasBottom = shelves.containsKey('bottom');
+    final isTopShown = shelves.containsKey('top');
+    final isBottomShown = shelves.containsKey('bottom');
 
     // Assert
-    expect(hasTop, isTrue);
-    expect(hasBottom, isFalse);
+    expect(isTopShown, isTrue);
+    expect(isBottomShown, isFalse);
     expect('$shelves', 'MapOdb({top: 3})');
   });
 
   test('an asset is equal to one of the same bytes, name and type', () {
     // Arrange
-    final note = OdbAsset.bytes(utf8.encode('hi'), name: 'note.txt', type: 'text/plain');
+    final note = OdbAsset.bytes(bytes: utf8.encode('hi'), name: 'note.txt', type: 'text/plain');
 
     // Act
-    final same = OdbAsset.bytes(utf8.encode('hi'), name: 'note.txt', type: 'text/plain');
-    final renamed = OdbAsset.bytes(utf8.encode('hi'), name: 'other.txt', type: 'text/plain');
+    final same = OdbAsset.bytes(bytes: utf8.encode('hi'), name: 'note.txt', type: 'text/plain');
+    final renamed = OdbAsset.bytes(bytes: utf8.encode('hi'), name: 'other.txt', type: 'text/plain');
 
     // Assert
     expect(note, same);

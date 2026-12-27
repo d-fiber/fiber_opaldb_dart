@@ -50,10 +50,6 @@ import '../../xml/reading.dart';
 /// ```
 @internal
 final class LiveRefreshes {
-  /// The refreshes of the files of the tree whose journals `store` reads,
-  /// which do nothing once `isDisposed` answers `true`.
-  LiveRefreshes(this._store, {required this._isDisposed});
-
   /// The table of nodes of the tree, whose journals are followed.
   final NodeStore _store;
 
@@ -69,11 +65,25 @@ final class LiveRefreshes {
   /// failed.
   final _rereads = <void Function()>[];
 
+  /// The reread [journalsMoved] waits to make while git writes the
+  /// journals, or `null` when none waits.
+  Timer? _heldReread;
+
+  /// How many times [_received] reads a key of the ring again.
+  static const _keyRereads = 20;
+
+  /// How long [_received] waits before it reads a key of the ring again.
+  static const _rereadAfter = Duration(milliseconds: 50);
+
+  /// The refreshes of the files of the tree whose journals `store` reads,
+  /// which do nothing once `isDisposed` answers `true`.
+  LiveRefreshes({required this._store, required this._isDisposed});
+
   /// Makes [refresh] run each time changes of other writers reach the
   /// document at [docPath]: those another program or git writes into the
   /// journals, once the system tells it ([JournalChanges]). The first one
   /// starts the following of the journals.
-  void onReceived(String docPath, {required void Function() refresh}) {
+  void onReceived({required String docPath, required void Function() refresh}) {
     if (_refreshes.isEmpty) {
       JournalChanges.follow(_store.followedFolder, moved: journalsMoved);
     }
@@ -98,17 +108,30 @@ final class LiveRefreshes {
   /// Gives the changes another program wrote into the journals to the live
   /// models of every file followed; a file whose document did not change
   /// costs a comparison of its view.
+  ///
+  /// A journal git is still writing, which the store leaves unread for now
+  /// ([NodeStore.isRewindHeld]), is read again a moment later, until git
+  /// is done: the last change git makes to the journals may come before
+  /// it lets go of its index, and no change then tells it.
   void journalsMoved() {
     if (_isDisposed()) return;
     for (final docPath in [..._refreshes.keys]) {
       _received(docPath);
     }
+    if (_store.isRewindHeld) {
+      _heldReread ??= Timer(_rereadAfter, () {
+        _heldReread = null;
+        journalsMoved();
+      });
+    }
   }
 
   /// Ends the following of the journals, which the tree does once it is disposed.
   void dispose() {
+    _heldReread?.cancel();
+    _heldReread = null;
     if (_refreshes.isEmpty) return;
-    JournalChanges.unfollow(_store.followedFolder, moved: journalsMoved);
+    JournalChanges.unfollow(path: _store.followedFolder, moved: journalsMoved);
     _refreshes.clear();
   }
 
@@ -135,10 +158,4 @@ final class LiveRefreshes {
       }
     }
   }
-
-  /// How many times [_received] reads a key of the ring again.
-  static const _keyRereads = 20;
-
-  /// How long [_received] waits before it reads a key of the ring again.
-  static const _rereadAfter = Duration(milliseconds: 50);
 }

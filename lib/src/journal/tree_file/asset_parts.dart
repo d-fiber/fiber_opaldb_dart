@@ -39,9 +39,6 @@ import 'tree_file.dart';
 /// if (parts.isWhole) save(parts.bytes());
 /// ```
 final class AssetParts {
-  /// The parts of an asset of [count] parts, only counted when [isHeld].
-  AssetParts(this.count, {required this.isHeld});
-
   /// How many parts the asset has.
   final int count;
 
@@ -53,8 +50,11 @@ final class AssetParts {
   /// asset held already.
   final _texts = <int, String?>{};
 
+  /// The parts of an asset of [count] parts, only counted when [isHeld].
+  AssetParts({required this.count, required this.isHeld});
+
   /// Notes the part [part], whose text is [text].
-  void add(int part, {required String? text}) => _texts[part] = text;
+  void add({required int part, required String? text}) => _texts[part] = text;
 
   /// Whether every part was read.
   bool get isWhole => _texts.length == count;

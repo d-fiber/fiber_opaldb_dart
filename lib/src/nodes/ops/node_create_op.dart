@@ -38,51 +38,6 @@ part of 'node_op.dart';
 /// keeping its own id, so that a writer never sees a book without the
 /// title it was created with, whatever part of a journal it read.
 final class NodeCreateOp extends NodeOp {
-  /// The creation of a node at [place] holding [values], with [inner].
-  const NodeCreateOp(
-    super.stamp, {
-    required this.place,
-    required this.values,
-    this.inner = const [],
-  });
-
-  /// The creation [_writeBody] wrote, made at [stamp].
-  ///
-  /// A place written without its parent, the kind [_heldPlace], is one in
-  /// the node of [outer], the creation that holds this one.
-  factory NodeCreateOp._readBody(
-    OdbStamp stamp, {
-    required NodeReader input,
-    required NodeWriters writers,
-    NodeId? outer,
-  }) {
-    final place = switch (input.byte()) {
-      _noPlace => null,
-      _namedPlace => NodePlace(
-        writers.readStamp(input),
-        field: writers.readName(input),
-        key: input.text(),
-      ),
-      _heldPlace when outer != null => NodePlace(
-        outer,
-        field: writers.readName(input),
-        key: input.text(),
-      ),
-      _ => throw const FormatException('No place'),
-    };
-    final values = NodeOp.readValues(input, writers: writers);
-    final count = input.uint();
-    return NodeCreateOp(
-      stamp,
-      place: place,
-      values: values,
-      inner: [
-        for (var index = 0; index < count; index++)
-          NodeCreateOp._readBody(writers.readStamp(input), input: input, writers: writers, outer: stamp),
-      ],
-    );
-  }
-
   /// The kind of a place in the node of the creation that holds this one,
   /// written without its parent, which every node created inside another
   /// has: the stamp of the parent is then the one just read, and a million
@@ -99,6 +54,61 @@ final class NodeCreateOp extends NodeOp {
   /// The creations of the nodes this one holds, each with its own id.
   final List<NodeCreateOp> inner;
 
+  /// The kind of a creation.
+  static const _code = 1;
+
+  /// Where the node lies, or `null` for a root.
+  final NodePlace? place;
+
+  /// The values of its fields, by name; a value of a list or a map holds
+  /// its value under `''`.
+  final Map<String, NodeValue> values;
+
+  /// The creation of a node at [place] holding [values], with [inner].
+  const NodeCreateOp(
+    super.stamp, {
+    required this.place,
+    required this.values,
+    this.inner = const [],
+  });
+
+  /// The creation [_writeBody] wrote, made at [stamp].
+  ///
+  /// A place written without its parent, the kind [_heldPlace], is one in
+  /// the node of [outer], the creation that holds this one.
+  factory NodeCreateOp._readBody({
+    required OdbStamp stamp,
+    required NodeReader input,
+    required NodeWriters writers,
+    NodeId? outer,
+  }) {
+    final place = switch (input.byte()) {
+      _noPlace => null,
+      _namedPlace => NodePlace(
+        parent: writers.readStamp(input),
+        field: writers.readName(input),
+        key: input.text(),
+      ),
+      _heldPlace when outer != null => NodePlace(
+        parent: outer,
+        field: writers.readName(input),
+        key: input.text(),
+      ),
+      _ => throw const FormatException('No place'),
+    };
+    final values = NodeOp.readValues(input: input, writers: writers);
+    final count = input.uint();
+    return NodeCreateOp(
+      stamp,
+      place: place,
+      values: values,
+      inner: [
+        for (var index = 0; index < count; index++)
+          NodeCreateOp._readBody(stamp: writers.readStamp(input), input: input, writers: writers, outer: stamp),
+      ],
+    );
+  }
+
   @override
   OdbStamp get latest {
     var latest = stamp;
@@ -109,24 +119,14 @@ final class NodeCreateOp extends NodeOp {
     return latest;
   }
 
-  /// The kind of a creation.
-  static const _code = 1;
-
   /// The id of the node created.
   NodeId get id => stamp;
-
-  /// Where the node lies, or `null` for a root.
-  final NodePlace? place;
-
-  /// The values of its fields, by name; a value of a list or a map holds
-  /// its value under `''`.
-  final Map<String, NodeValue> values;
 
   @override
   int get _kind => _code;
 
   @override
-  void _writeBody(NodeWriter out, {required NodeWriters writers, NodeId? outer}) {
+  void _writeBody({required NodeWriter out, required NodeWriters writers, NodeId? outer}) {
     final place = this.place;
     if (place == null) {
       out.byte(_noPlace);
@@ -144,7 +144,7 @@ final class NodeCreateOp extends NodeOp {
     out.uint(inner.length);
     for (final create in inner) {
       writers.writeStamp(out, stamp: create.stamp);
-      create._writeBody(out, writers: writers, outer: stamp);
+      create._writeBody(out: out, writers: writers, outer: stamp);
     }
   }
 }

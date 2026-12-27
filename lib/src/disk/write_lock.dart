@@ -68,6 +68,27 @@ import 'disk_sync.dart';
 /// await WriteLock(WriteLock.fileOf('my.library', name: 'crypto')).hold(write);
 /// ```
 final class WriteLock {
+  /// The folder of a tree that stays on this machine, under `.opaldb`.
+  static const _localFolder = 'local';
+
+  /// The folder of the lock files, under [_localFolder].
+  static const _locksFolder = 'locks';
+
+  /// The canonical path the lock guards.
+  final String _path;
+
+  /// The end of the last holding asked for, which the next one waits for.
+  Future<void> _holding = Future.value();
+
+  /// The key under which a zone keeps the holdings its code runs in.
+  static final _heldKey = Object();
+
+  /// The longest wait between two tries of a lock another holder has.
+  static const _longestWait = Duration(milliseconds: 50);
+
+  /// The lock of each canonical path of this isolate.
+  static final Map<String, WriteLock> _locks = {};
+
   /// The lock of the lock file at [path], the same instance for every
   /// spelling of it, a link to one of its folders included, and on macOS
   /// two cases or two normalizations of one name, which the file system
@@ -95,12 +116,6 @@ final class WriteLock {
   static String fileOf(String treeFolder, {required String name}) =>
       p.join(treeFolder, '.opaldb', _localFolder, _locksFolder, '$name.lock');
 
-  /// The folder of a tree that stays on this machine, under `.opaldb`.
-  static const _localFolder = 'local';
-
-  /// The folder of the lock files, under [_localFolder].
-  static const _locksFolder = 'locks';
-
   /// [path] with every link of its longest part that exists resolved, and
   /// the letters of that part as the disk writes them.
   ///
@@ -127,12 +142,6 @@ final class WriteLock {
     }
   }
 
-  /// The canonical path the lock guards.
-  final String _path;
-
-  /// The end of the last holding asked for, which the next one waits for.
-  Future<void> _holding = Future.value();
-
   /// Runs [action] while holding the lock, and returns what it returns.
   ///
   /// The lock is given back when [action] ends, by a value or by an error,
@@ -155,7 +164,7 @@ final class WriteLock {
     return previous.then((_) async {
       try {
         final taken = await _take();
-        final holding = _Holding(this, taken: taken, outer: within);
+        final holding = _Holding(lock: this, taken: taken, outer: within);
         try {
           return await runZoned(() => Future.sync(action), zoneValues: {_heldKey: holding});
         } finally {
@@ -167,9 +176,6 @@ final class WriteLock {
       }
     });
   }
-
-  /// The key under which a zone keeps the holdings its code runs in.
-  static final _heldKey = Object();
 
   /// Checks, right before a write, that every lock the code runs within
   /// ([hold]) is still the lock every other holder takes.
@@ -223,7 +229,7 @@ final class WriteLock {
     var wait = const Duration(milliseconds: 1);
     while (true) {
       final held = Uint64List(1);
-      final code = OdbEngine.current.takeLock(_path, held: held);
+      final code = OdbEngine.current.takeLock(path: _path, held: held);
       final taken = code == 1 ? held[0] : code;
       if (taken > 0) return taken;
       if (taken < 0) {
@@ -250,12 +256,6 @@ final class WriteLock {
     }
     writeFileOnce(File(p.join(local, '.gitignore')), text: '*\n');
   }
-
-  /// The longest wait between two tries of a lock another holder has.
-  static const _longestWait = Duration(milliseconds: 50);
-
-  /// The lock of each canonical path of this isolate.
-  static final Map<String, WriteLock> _locks = {};
 }
 
 /// Writes [text] into [file] unless it exists, in one step, by a temporary
@@ -296,7 +296,7 @@ final _random = Random();
 /// ```dart
 /// writeFileAtomically(File('my.library/bookstore.xml'), text: text);
 /// ```
-void writeFileAtomically(File file, {required String text}) {
+void writeFileAtomically({required File file, required String text}) {
   if (file.existsSync() && file.readAsStringSync() == text) return;
   replaceFileAtomically(file, text: text);
 }
@@ -327,7 +327,7 @@ void replaceFileAtomically(File file, {required String text}) {
 /// ```dart
 /// sameBytes(Uint8List.fromList([1, 2]), second: Uint8List.fromList([1, 2])); // true
 /// ```
-bool sameBytes(Uint8List first, {required Uint8List second}) {
+bool sameBytes({required Uint8List first, required Uint8List second}) {
   if (identical(first, second)) return true;
   final length = first.length;
   if (length != second.length) return false;
@@ -354,9 +354,6 @@ bool sameBytes(Uint8List first, {required Uint8List second}) {
 /// listener of a stream or a timer made inside, waits for the lock as any
 /// other code does.
 final class _Holding {
-  /// The holding of [lock], taken as [taken], inside [outer].
-  _Holding(this.lock, {required this.taken, required this.outer});
-
   /// The lock held.
   final WriteLock lock;
 
@@ -368,6 +365,9 @@ final class _Holding {
 
   /// Whether the action still runs, holding [lock].
   bool isHeld = true;
+
+  /// The holding of [lock], taken as [taken], inside [outer].
+  _Holding({required this.lock, required this.taken, required this.outer});
 
   /// Whether [held] is held by this holding or one it runs within.
   bool holds(WriteLock held) {

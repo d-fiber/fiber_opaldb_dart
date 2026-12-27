@@ -44,5 +44,5 @@ String describedType(ModelPart part) => part.isDescribed ? '${part.typeName}Of' 
 /// ```dart
 /// modelBuilder(loans, isNullable: false); // '(description) => description.toModel()'
 /// ```
-String modelBuilder(ModelPart part, {required bool isNullable}) =>
+String modelBuilder({required ModelPart part, required bool isNullable}) =>
     part.isDescribed ? '(description) => description${isNullable ? '?' : ''}.toModel()' : '(model) => model';

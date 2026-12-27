@@ -52,11 +52,9 @@ Book book(String title) => Book()
 
 Bookstore stocked(List<String> titles) => Bookstore()
   ..name.set('Downtown')
-  ..books.addAllModels([for (final title in titles) book(title)]);
+  ..books.appendModels(titles.map(book).toList());
 
-List<String> titlesOf(Bookstore store) => [
-  for (final entry in store.books) entry.title.value.text.value,
-];
+List<String> titlesOf(Bookstore store) => store.books.map((entry) => entry.title.value.text.value).toList();
 
 List<String> filesIn(Directory folder) => [
   for (final entity in folder.listSync(recursive: true))
@@ -76,12 +74,8 @@ void main() {
   });
 
   Future<Library> writer(OdbWriter writer) async {
-    final library = Library();
+    final library = await Library.initialize(path: folder.path, writer: writer);
     addTearDown(library.dispose);
-    expect(
-      await library.initialize(path: folder.path, writer: writer),
-      isTrue,
-    );
     return library;
   }
 
@@ -122,7 +116,7 @@ void main() {
         '.assets/.gitignore',
         '.nodes/.gitattributes',
         '.nodes/.gitignore',
-        for (final writer in [ana, ray]) '.nodes/${epochOf(folder.path, author: writer.id)}.1.log',
+        for (final writer in [ana, ray]) '.nodes/${epochOf(folder: folder.path, author: writer.id)}.1.log',
       ]..sort(),
     );
   });
@@ -152,7 +146,7 @@ void main() {
     await a.bookstore.save(stocked(['one']));
     final b = await writer(ana);
     expect(titlesOf(b.bookstore.getSync()), ['one']);
-    final log = journalOf(folder.path, author: ray.id);
+    final log = journalOf(folder: folder.path, author: ray.id);
     final record = log.readAsBytesSync();
     log.writeAsBytesSync(
       record.sublist(0, record.length ~/ 2),
@@ -173,33 +167,29 @@ void main() {
   test('the files of a key merge, sealed values included', () async {
     final key = OdbKeyPair.generate().privateKey;
     Future<Library> sealing(OdbWriter writer) async {
-      final library = Library();
-      addTearDown(library.dispose);
-      expect(
-        await library.initialize(
-          path: folder.path,
-          privateKey: key,
-          writer: writer,
-        ),
-        isTrue,
+      final library = await Library.initialize(
+        path: folder.path,
+        privateKey: key,
+        writer: writer,
       );
+      addTearDown(library.dispose);
       return library;
     }
 
     final a = await sealing(ray);
     final b = await sealing(ana);
-    await a.loans['l1'].save(Loan()..book.setModel(book('one')));
-    await b.loans['l2'].save(Loan()..book.setModel(book('two')));
-    expect(a.loans.keys, ['l1', 'l2']);
-    expect(b.loans.getSync()['l1']?.book.value.title.value.text.value, 'one');
+    await a.loans.key('l1').save(Loan()..book.setModel(book('one')));
+    await b.loans.key('l2').save(Loan()..book.setModel(book('two')));
+    expect(a.loans.all.keys, ['l1', 'l2']);
+    expect(b.loans.all.getSync()['l1']?.book.value.title.value.text.value, 'one');
     expect(
       latin1.decode(
-        journalOf(folder.path, author: ray.id).readAsBytesSync(),
+        journalOf(folder: folder.path, author: ray.id).readAsBytesSync(),
       ),
       isNot(contains('one')),
     );
-    await b.loans.remove('l1');
-    expect(a.loans.keys, ['l2']);
+    await b.loans.keys(['l1']).delete();
+    expect(a.loans.all.keys, ['l2']);
   });
 
   test('a file in the folder of a key reaches the other writer', () async {
@@ -217,11 +207,11 @@ void main() {
       final b = await writer(ana);
       await a.member('ray').card.save(Card()..name.set('Ray'));
       await b.member('ana').card.save(Card()..name.set('Ana'));
-      expect(a.members.keys, ['ana', 'ray']);
-      await b.members.remove('ray');
-      expect(a.members.keys, ['ana']);
-      await b.members.remove('ana');
-      expect(a.members.keys, isEmpty);
+      expect(a.members.all.get(), ['ana', 'ray']);
+      await b.members.keys(['ray']).delete();
+      expect(a.members.all.get(), ['ana']);
+      await b.members.keys(['ana']).delete();
+      expect(a.members.all.get(), isEmpty);
     },
   );
 
@@ -271,12 +261,10 @@ void main() {
   group('the whole tree', () {
     test('reads and writes what every writer merged', () async {
       final key = OdbKeyPair.generate().privateKey;
-      final a = Library();
+      final a = await Library.initialize(path: folder.path, privateKey: key, writer: ray);
       addTearDown(a.dispose);
-      final b = Library();
+      final b = await Library.initialize(path: folder.path, privateKey: key, writer: ana);
       addTearDown(b.dispose);
-      await a.initialize(path: folder.path, privateKey: key, writer: ray);
-      await b.initialize(path: folder.path, privateKey: key, writer: ana);
       await a.bookstore.save(stocked(['one', 'two']));
       final content = a.getSync();
       await b.bookstore.update((store) => store.books.addModel(book('three')));
@@ -327,7 +315,7 @@ void main() {
       NodeStore.retireAfter = const Duration(days: 30);
     });
 
-    List<File> journalsOfWriter(OdbWriter writer) => journalsOf(folder.path, author: writer.id);
+    List<File> journalsOfWriter(OdbWriter writer) => journalsOf(folder: folder.path, author: writer.id);
 
     test('keeps each journal small while writers change one file', () async {
       final a = await writer(ray);
@@ -346,7 +334,7 @@ void main() {
         expect(journals, hasLength(1), reason: writer.id);
         expect(
           p.basename(journals.single.path),
-          isNot('${epochOf(folder.path, author: writer.id)}.1.log'),
+          isNot('${epochOf(folder: folder.path, author: writer.id)}.1.log'),
         );
         expect(
           journals.single.lengthSync(),
@@ -373,7 +361,7 @@ void main() {
       }
       expect(
         p.basename(journalsOfWriter(ray).single.path),
-        isNot('${epochOf(folder.path, author: ray.id)}.1.log'),
+        isNot('${epochOf(folder: folder.path, author: ray.id)}.1.log'),
       );
       await b.bookstore.save(fromB);
       expect(titlesOf(a.bookstore.getSync()), ['one', 'from b']);
@@ -381,11 +369,11 @@ void main() {
     });
 
     int removals() => (NodeStore(
-      folder.path,
+      folder: folder.path,
       replica: 'reader',
     )..refresh()).doc('bookstore.xml').nodes.values.where((node) => node.isRemoved).length;
 
-    Future<void> churn(Library library, {required int rounds}) async {
+    Future<void> churn({required Library library, required int rounds}) async {
       for (var round = 0; round < rounds; round++) {
         await library.bookstore.update(
           (store) => store.books.addModel(book('gone $round')),
@@ -396,7 +384,7 @@ void main() {
       }
     }
 
-    Future<void> rename(Library library, {required int rounds}) async {
+    Future<void> rename({required Library library, required int rounds}) async {
       for (var round = 0; round < rounds; round++) {
         await library.bookstore.update(
           (store) => store.name.set('Name $round ${'x' * 40}'),
@@ -410,10 +398,10 @@ void main() {
         final a = await writer(ray);
         final b = await writer(ana);
         await a.bookstore.save(stocked(['one', 'two']));
-        await churn(a, rounds: 40);
+        await churn(library: a, rounds: 40);
         for (var turn = 0; turn < 4; turn++) {
-          await rename(b, rounds: 60);
-          await rename(a, rounds: 60);
+          await rename(library: b, rounds: 60);
+          await rename(library: a, rounds: 60);
         }
         expect(removals(), 0);
         final later = await writer(await OdbWriter.generate());
@@ -428,11 +416,11 @@ void main() {
       final b = await writer(ana);
       final c = await writer(await OdbWriter.generate());
       await a.bookstore.save(stocked(['one', 'two']));
-      await rename(c, rounds: 1);
-      await churn(a, rounds: 40);
+      await rename(library: c, rounds: 1);
+      await churn(library: a, rounds: 40);
       for (var turn = 0; turn < 4; turn++) {
-        await rename(b, rounds: 60);
-        await rename(a, rounds: 60);
+        await rename(library: b, rounds: 60);
+        await rename(library: a, rounds: 60);
       }
       expect(removals(), greaterThan(0));
       expect(titlesOf(b.bookstore.getSync()), ['one', 'two']);
@@ -444,15 +432,15 @@ void main() {
       final b = await writer(ana);
       final silent = await writer(await OdbWriter.generate());
       await a.bookstore.save(stocked(['one', 'two', 'doomed']));
-      await rename(silent, rounds: 60);
+      await rename(library: silent, rounds: 60);
       expect(titlesOf(silent.bookstore.getSync()), ['one', 'two', 'doomed']);
       NodeStore.retireAfter = const Duration(seconds: 2);
       await Future<void>.delayed(const Duration(milliseconds: 2500));
       await a.bookstore.update((store) => store.books.removeAt(2));
-      await churn(a, rounds: 40);
+      await churn(library: a, rounds: 40);
       for (var turn = 0; turn < 4; turn++) {
-        await rename(b, rounds: 60);
-        await rename(a, rounds: 60);
+        await rename(library: b, rounds: 60);
+        await rename(library: a, rounds: 60);
       }
       expect(removals(), 0);
       final later = await writer(await OdbWriter.generate());
@@ -462,8 +450,8 @@ void main() {
       NodeStore.retireAfter = const Duration(days: 30);
       await silent.bookstore.update((store) => store.name.set('Back'));
       for (var turn = 0; turn < 2; turn++) {
-        await rename(b, rounds: 60);
-        await rename(a, rounds: 60);
+        await rename(library: b, rounds: 60);
+        await rename(library: a, rounds: 60);
       }
       final again = await writer(await OdbWriter.generate());
       expect(titlesOf(again.bookstore.getSync()), ['one', 'two']);

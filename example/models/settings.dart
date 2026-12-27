@@ -31,9 +31,9 @@ import 'package:fiber_opaldb_dart/fiber_opaldb_dart.dart';
 
 /// The settings of a library, a file a library may not have yet.
 final class Settings {
-  /// Settings without values yet.
-  Settings();
-
   /// Whether the library lends its books.
   final lends = BoolOdb.optional().attribute();
+
+  /// Settings without values yet.
+  Settings();
 }

@@ -55,6 +55,17 @@ import 'journal_name.dart';
 /// heads.absorbed.containsKey('b'); // true once a compaction retired b
 /// ```
 final class JournalHeads {
+  /// For each writer absorbed, what each writer that absorbed it knew.
+  final Map<String, List<Map<String, OdbStamp>>> absorbed;
+
+  /// For each file, the latest removal of each writer forgotten while a
+  /// retired writer had not read it.
+  final Map<String, Map<String, OdbStamp>> forgotten;
+
+  /// For each file, the nodes forgotten lately, each with its removal and
+  /// the earliest time it was forgotten at, in milliseconds.
+  final Map<String, Map<NodeId, RecentRemoval>> recent;
+
   /// The heads [absorbed], [forgotten] and [recent].
   const JournalHeads({required this.absorbed, required this.forgotten, required this.recent});
 
@@ -79,13 +90,13 @@ final class JournalHeads {
       if (head == null) continue;
       for (final writer in head.retired) {
         if (writer != absorber) {
-          found.add(_Absorption(writer, absorber: absorber, known: head.known));
+          found.add(_Absorption(writer: writer, absorber: absorber, known: head.known));
         }
       }
-      _keepLatest(forgotten, removals: head.forgotten);
-      _keepEarliest(recent, nodes: head.recent);
+      _keepLatest(held: forgotten, removals: head.forgotten);
+      _keepEarliest(held: recent, nodes: head.recent);
     }
-    final absorbedOnes = {for (final absorption in found) absorption.writer};
+    final absorbedOnes = found.map((absorption) => absorption.writer).toSet();
     final absorbed = <String, List<Map<String, OdbStamp>>>{};
     for (final _Absorption(:absorber, :writer, :known) in found) {
       if (!absorbedOnes.contains(absorber)) {
@@ -94,17 +105,6 @@ final class JournalHeads {
     }
     return JournalHeads(absorbed: absorbed, forgotten: forgotten, recent: recent);
   }
-
-  /// For each writer absorbed, what each writer that absorbed it knew.
-  final Map<String, List<Map<String, OdbStamp>>> absorbed;
-
-  /// For each file, the latest removal of each writer forgotten while a
-  /// retired writer had not read it.
-  final Map<String, Map<String, OdbStamp>> forgotten;
-
-  /// For each file, the nodes forgotten lately, each with its removal and
-  /// the earliest time it was forgotten at, in milliseconds.
-  final Map<String, Map<NodeId, RecentRemoval>> recent;
 
   /// The head [log] opens with, or `null` for a journal that opens
   /// otherwise, whose first record is still being written, or that opens
@@ -116,7 +116,7 @@ final class JournalHeads {
     final length = log.lengthSync();
     if (length == 0) return null;
     final frame = NodeReader(
-      JournalFolder.range(log, start: 0, end: length < 16 ? length : 16),
+      bytes: JournalFolder.range(file: log, start: 0, end: length < 16 ? length : 16),
     );
     final int size;
     try {
@@ -126,7 +126,9 @@ final class JournalHeads {
     }
     final start = frame.at;
     if (size == 0 || start + size > length) return null;
-    final body = NodeReader(JournalFolder.range(log, start: start, end: start + size));
+    final body = NodeReader(
+      bytes: JournalFolder.range(file: log, start: start, end: start + size),
+    );
     if (body.byte() != HeadRecord.tag) return null;
     try {
       return HeadRecord.readBody(body);
@@ -137,22 +139,22 @@ final class JournalHeads {
 
   /// Adds [removals] to [held], keeping the latest stamp of each writer of
   /// each file.
-  static void _keepLatest(
-    Map<String, Map<String, OdbStamp>> held, {
+  static void _keepLatest({
+    required Map<String, Map<String, OdbStamp>> held,
     required Map<String, Map<String, OdbStamp>> removals,
   }) {
     for (final MapEntry(key: path, value: latest) in removals.entries) {
       final file = held[path] ??= {};
       for (final MapEntry(key: writer, value: stamp) in latest.entries) {
-        file.raise(stamp, writer: writer);
+        file.raise(stamp: stamp, writer: writer);
       }
     }
   }
 
   /// Adds [nodes] to [held], keeping the earliest time each node of each
   /// file was forgotten at.
-  static void _keepEarliest(
-    Map<String, Map<NodeId, RecentRemoval>> held, {
+  static void _keepEarliest({
+    required Map<String, Map<NodeId, RecentRemoval>> held,
     required Map<String, Map<NodeId, RecentRemoval>> nodes,
   }) {
     for (final MapEntry(key: path, value: listed) in nodes.entries) {
@@ -169,9 +171,6 @@ final class JournalHeads {
 /// journal of [absorber] says, which [JournalHeads.of] keeps only when no
 /// compaction absorbed [absorber] in turn.
 final class _Absorption {
-  /// The absorption of [writer] by [absorber], which knew [known].
-  const _Absorption(this.writer, {required this.absorber, required this.known});
-
   /// The id of the writer whose compaction absorbed [writer].
   final String absorber;
 
@@ -180,4 +179,7 @@ final class _Absorption {
 
   /// What [absorber] knew of each writer when it compacted.
   final Map<String, OdbStamp> known;
+
+  /// The absorption of [writer] by [absorber], which knew [known].
+  const _Absorption({required this.writer, required this.absorber, required this.known});
 }

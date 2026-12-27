@@ -49,31 +49,31 @@ import 'model_part_code.dart';
 /// A content read by its tree's `get` is live: `_live` hands every part,
 /// and every content it holds, what asks the tree to save it, so that a
 /// change is written once the caller's code of the turn ran, with no call.
-void writeContent(StringBuffer source, {required TreeSpec tree}) {
+void writeContent({required StringBuffer source, required TreeSpec tree}) {
   final name = tree.className;
   final content = '${name}Content';
   source
     ..writeln()
     ..writeln('final class $content {')
     ..writeln(
-      '$content() { registerContent(this, write: (tree, write) => '
+      '$content() { registerContent(content: this, write: (tree, write) => '
       '_writeTo(tree as $name, write: write), live: _live); }',
     );
-  _writeReadFrom(source, tree: tree);
+  _writeReadFrom(source: source, tree: tree);
   for (final part in tree.parts) {
     final model = part.typeName;
     source.writeln(switch (part) {
       FilePart(isOptional: true) =>
         'final ${part.name} = '
-            'OdbFileContent<$model?, ${describedType(part)}?>(null, '
-            'build: ${modelBuilder(part, isNullable: true)});',
+            'OdbFileContent<$model?, ${describedType(part)}?>(value: null, '
+            'build: ${modelBuilder(part: part, isNullable: true)});',
       FilePart() =>
-        'final ${part.name} = OdbFileContent<$model, ${describedType(part)}>('
-            '$model(), build: ${modelBuilder(part, isNullable: false)});',
+        'final ${part.name} = OdbFileContent<$model, ${describedType(part)}>(value: '
+            '$model(), build: ${modelBuilder(part: part, isNullable: false)});',
       FolderPart() => '${model}Content ${part.name} = ${model}Content();',
       FilesPart() =>
         'final _${part.name} = OdbEntries<$model, ${describedType(part)}>('
-            '${modelBuilder(part, isNullable: false)});\n'
+            '${modelBuilder(part: part, isNullable: false)});\n'
             'OdbEntry<$model, ${describedType(part)}> ${part.name}(String key) '
             '=> _${part.name}(key);',
       FoldersPart() =>
@@ -82,14 +82,14 @@ void writeContent(StringBuffer source, {required TreeSpec tree}) {
     });
   }
   source.writeln('void remove() => OdbFolders.remove(this);');
-  _writeWriteTo(source, tree: tree);
-  _writeLive(source, tree: tree);
+  _writeWriteTo(source: source, tree: tree);
+  _writeLive(source: source, tree: tree);
   source.writeln('}');
 }
 
 /// Writes into [source] the factory `readFrom` of the content of [tree],
 /// which reads each file of the tree through a snapshot.
-void _writeReadFrom(StringBuffer source, {required TreeSpec tree}) {
+void _writeReadFrom({required StringBuffer source, required TreeSpec tree}) {
   final name = tree.className;
   final content = '${name}Content';
   source
@@ -117,14 +117,14 @@ void _writeReadFrom(StringBuffer source, {required TreeSpec tree}) {
     switch (part) {
       case FilesPart():
         source.writeln(
-          'for (final key in snapshot.keysOf(tree.$field, keys: tree.$field.keys)) '
-          '{ if (snapshot.read(tree.$field[key]) case final model?) '
-          '{ content._$field.put(key, model: model); } }',
+          'for (final key in snapshot.keysOf(tree.$field, keys: tree.$field.all.keys)) '
+          '{ if (snapshot.read(tree.$field.key(key)) case final model?) '
+          '{ content._$field.put(key: key, model: model); } }',
         );
       case FoldersPart(:final keysGetter):
         source.writeln(
-          'for (final key in snapshot.keysOf(tree.$keysGetter, keys: tree.$keysGetter.keys)) '
-          '{ content._$field.put(key, '
+          'for (final key in snapshot.keysOf(tree.$keysGetter, keys: tree.$keysGetter.all.get())) '
+          '{ content._$field.put(key: key, '
           'content: ${part.typeName}Content.readFrom(tree.${part.folderAt('key')}, snapshot: snapshot)); }',
         );
       case FilePart() || FolderPart():
@@ -138,11 +138,11 @@ void _writeReadFrom(StringBuffer source, {required TreeSpec tree}) {
 /// Writes into [source] the private method `_writeTo` of the content of
 /// [tree], which gives a write each file the content holds now; only the
 /// tree that read the content calls it, at each save.
-void _writeWriteTo(StringBuffer source, {required TreeSpec tree}) {
+void _writeWriteTo({required StringBuffer source, required TreeSpec tree}) {
   source.writeln('void _writeTo(${tree.className} tree, {required OdbTreeWrite write}) {');
   final files = [
     for (final part in tree.parts)
-      if (part case FilePart(:final name)) 'file(tree.$name, model: $name.value)',
+      if (part case FilePart(:final name)) 'file(node: tree.$name, model: $name.value)',
   ];
   if (files.length == 1) source.writeln('write.${files.single};');
   if (files.length > 1) source.writeln('write..${files.join('..')};');
@@ -155,15 +155,15 @@ void _writeWriteTo(StringBuffer source, {required TreeSpec tree}) {
         source.writeln('writeContent($field, tree: tree.$field, write: write);');
       case FilesPart():
         source.writeln(
-          'for (final key in write.keys(tree.$field, now: _$field.keys)) '
-          '{ write.file(tree.$field[key], model: _$field.modelOf(key)); }',
+          'for (final key in write.keys(part: tree.$field, now: _$field.keys)) '
+          '{ write.file(node: tree.$field.key(key), model: _$field.modelOf(key)); }',
         );
       case FoldersPart(:final keysGetter):
         source.writeln(
-          'for (final key in write.keys(tree.$keysGetter, now: _$field.keys)) { '
+          'for (final key in write.keys(part: tree.$keysGetter, now: _$field.keys)) { '
           'if (_$field.contentOf(key) case final folder?) '
           '{ writeContent(folder, tree: tree.${part.folderAt('key')}, write: write); } else '
-          '{ write.removed(tree.$keysGetter, key: key); } }',
+          '{ write.removed(part: tree.$keysGetter, key: key); } }',
         );
     }
   }
@@ -173,7 +173,7 @@ void _writeWriteTo(StringBuffer source, {required TreeSpec tree}) {
 /// Writes into [source] the private method `_live` of the content of
 /// [tree], which hands `onEdited` to each of its parts and to each content
 /// it holds, so that a change of any of them asks the tree to save.
-void _writeLive(StringBuffer source, {required TreeSpec tree}) {
+void _writeLive({required StringBuffer source, required TreeSpec tree}) {
   source.writeln('void _live(void Function() onEdited) {');
   for (final part in tree.parts) {
     final field = part.name;
@@ -181,7 +181,7 @@ void _writeLive(StringBuffer source, {required TreeSpec tree}) {
       FilePart() => '$field.onEdited = onEdited;',
       FolderPart() => 'liveContent($field, onEdited: onEdited);',
       FilesPart() => '_$field.onEdited = onEdited;',
-      FoldersPart() => '_$field.live(onEdited, own: (folder) => liveContent(folder, onEdited: onEdited));',
+      FoldersPart() => '_$field.live(onEdited: onEdited, own: (folder) => liveContent(folder, onEdited: onEdited));',
     });
   }
   source.writeln('}');

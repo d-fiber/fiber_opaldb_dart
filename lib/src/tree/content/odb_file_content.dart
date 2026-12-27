@@ -42,36 +42,31 @@
 /// content.settings.set(null); // settings.xml goes at the next save
 /// ```
 final class OdbFileContent<M, D> {
-  /// A file holding the model it starts with, whose descriptions `build`
-  /// turns into models.
-  OdbFileContent(this._value, {required this._build});
-
   /// Builds the model of a description.
   final M Function(D description) _build;
 
   /// The model the file holds now.
   M _value;
 
+  /// What the tree that read this content calls at each change, so that it
+  /// saves the content by itself, or `null` for a content the caller built:
+  /// the generated `readFrom` sets it once the content is read.
+  void Function()? onEdited;
+
+  /// A file holding the model it starts with, whose descriptions `build`
+  /// turns into models.
+  OdbFileContent({required this._value, required this._build});
+
   /// The model the file holds now, which the caller may change in place.
   M get value => _value;
-
-  /// What the tree that read this content calls at each change, so that it
-  /// saves the content by itself, or `null` for a content the caller built.
-  void Function()? _onEdited;
-
-  /// Makes this part tell the tree that read it of each change from now on,
-  /// which the generated `readFrom` calls once the content is read.
-  // ignore: avoid_setters_without_getters
-  set onEdited(void Function()? onEdited) => _onEdited = onEdited;
 
   /// Gives the file the model [description] describes, in place of any.
   void set(D description) => setModel(_build(description));
 
   /// Gives the file [model] itself, in place of any: one read elsewhere or
   /// built by a cascade, and the one the generated `readFrom` read.
-  // ignore: use_setters_to_change_properties
   void setModel(M model) {
     _value = model;
-    _onEdited?.call();
+    onEdited?.call();
   }
 }

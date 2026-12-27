@@ -34,11 +34,14 @@ import 'package:path/path.dart' as p;
 /// A remote repository, bare, and the clones of it a test makes, each
 /// with an identity of its own that names no one.
 final class GitSandbox {
+  /// The folder holding the remote and every clone.
+  final Directory root;
+
   /// A sandbox in a new temporary folder, with a remote holding one empty
   /// commit on `main`, which every clone starts from.
   GitSandbox() : root = Directory.systemTemp.createTempSync('opaldb_git') {
     runGit(
-      root.path,
+      folder: root.path,
       arguments: [
         'init',
         '--quiet',
@@ -47,21 +50,18 @@ final class GitSandbox {
         'origin.git',
       ],
     );
-    clone('seed')
-      ..git(['commit', '--quiet', '--allow-empty', '-m', 'start'])
-      ..git(['push', '--quiet', 'origin', 'HEAD:main']);
+    clone(name: 'seed')
+      ..git(arguments: ['commit', '--quiet', '--allow-empty', '-m', 'start'])
+      ..git(arguments: ['push', '--quiet', 'origin', 'HEAD:main']);
   }
-
-  /// The folder holding the remote and every clone.
-  final Directory root;
 
   /// The path of the remote.
   String get remote => p.join(root.path, 'origin.git');
 
   /// Clones the remote into [name], configured for [name] and [settings],
   /// on the branch `main`.
-  GitClone clone(String name, {Map<String, String> settings = const {}}) {
-    runGit(root.path, arguments: ['clone', '--quiet', remote, name]);
+  GitClone clone({required String name, Map<String, String> settings = const {}}) {
+    runGit(folder: root.path, arguments: ['clone', '--quiet', remote, name]);
     final clone = GitClone(p.join(root.path, name));
     for (final MapEntry(:key, :value) in {
       'user.name': 'writer-$name',
@@ -71,9 +71,9 @@ final class GitSandbox {
       'pull.rebase': 'false',
       ...settings,
     }.entries) {
-      clone.git(['config', key, value]);
+      clone.git(arguments: ['config', key, value]);
     }
-    clone.git(['symbolic-ref', 'HEAD', 'refs/heads/main']);
+    clone.git(arguments: ['symbolic-ref', 'HEAD', 'refs/heads/main']);
     return clone;
   }
 
@@ -84,53 +84,55 @@ final class GitSandbox {
 /// A clone of the remote of a [GitSandbox], whose work tree holds a tree
 /// of opaldb in [tree].
 final class GitClone {
-  /// The clone in [path].
-  GitClone(this.path);
-
   /// The work tree of the clone.
   final String path;
+
+  /// The clone in [path].
+  GitClone(this.path);
 
   /// The folder of the tree inside the work tree.
   String get tree => p.join(path, 'library');
 
   /// Runs git with [arguments] in the clone, and gives what it printed;
   /// throws when git fails, unless [isChecked] is off.
-  String git(List<String> arguments, {bool isChecked = true}) =>
-      runGit(path, arguments: arguments, isChecked: isChecked);
+  String git({required List<String> arguments, bool isChecked = true}) =>
+      runGit(folder: path, arguments: arguments, isChecked: isChecked);
 
   /// Whether the remote holds a commit yet.
-  bool get hasRemoteCommits => git(['ls-remote', '--heads', 'origin']).trim().isNotEmpty;
+  bool get isHoldingRemoteCommits => git(arguments: ['ls-remote', '--heads', 'origin']).trim().isNotEmpty;
 
   /// Adds and commits everything, when anything changed.
-  void commitAll(String message) {
-    git(['add', '--all']);
-    if (git(['status', '--porcelain']).trim().isEmpty) return;
-    git(['commit', '--quiet', '-m', message]);
+  void record(String message) {
+    git(arguments: ['add', '--all']);
+    if (git(arguments: ['status', '--porcelain']).trim().isEmpty) return;
+    git(arguments: ['commit', '--quiet', '-m', message]);
   }
 
   /// Pulls the branch `main` of the remote, by a merge or a rebase.
   void pull({bool isRebase = false}) {
-    if (!hasRemoteCommits) return;
-    git([
-      'pull',
-      '--quiet',
-      if (isRebase) '--rebase' else '--no-rebase',
-      'origin',
-      'main',
-    ]);
+    if (!isHoldingRemoteCommits) return;
+    git(
+      arguments: [
+        'pull',
+        '--quiet',
+        if (isRebase) '--rebase' else '--no-rebase',
+        'origin',
+        'main',
+      ],
+    );
   }
 
   /// Commits everything, pulls, then pushes.
-  void sync(String message, {bool isRebase = false}) {
-    commitAll(message);
+  void sync({required String message, bool isRebase = false}) {
+    record(message);
     pull(isRebase: isRebase);
-    git(['push', '--quiet', 'origin', 'HEAD:main']);
+    git(arguments: ['push', '--quiet', 'origin', 'HEAD:main']);
   }
 }
 
 /// Runs git with [arguments] in [folder], and gives what it printed;
 /// throws when git fails, unless [isChecked] is off.
-String runGit(String folder, {required List<String> arguments, bool isChecked = true}) {
+String runGit({required String folder, required List<String> arguments, bool isChecked = true}) {
   final result = Process.runSync('git', arguments, workingDirectory: folder);
   if (isChecked && result.exitCode != 0) {
     throw ProcessException(

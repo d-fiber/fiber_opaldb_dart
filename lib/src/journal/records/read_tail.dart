@@ -58,10 +58,10 @@ mixin ReadTail {
   void ended(Uint8List end) {
     final from = end.length > 4096 ? end.length - 4096 : 0;
     tailLength = end.length - from;
-    tail = crc32(end, start: from);
+    tail = crc32(bytes: end, start: from);
   }
 
   /// Whether [bytes], read from [tailStart] to [at], are still the bytes
   /// read there.
-  bool matchesTail(Uint8List bytes) => crc32(bytes) == tail;
+  bool matchesTail(Uint8List bytes) => crc32(bytes: bytes) == tail;
 }

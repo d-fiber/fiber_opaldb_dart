@@ -43,23 +43,23 @@ import 'design_system.dart';
 import 'page.dart';
 
 final OdbModelType<Document> _$DocumentType = OdbModelType(
-  'Document',
+  className: 'Document',
   create: Document.new,
   fields: () => [
     OdbValueField<Document, String>(
-      'name',
+      name: 'name',
       holderOf: (model) => model.name,
       codec: const OdbStringCodec(),
       isAttribute: true,
     ),
     OdbValueField<Document, DateTime>(
-      'createdAt',
+      name: 'createdAt',
       holderOf: (model) => model.createdAt,
       codec: const OdbDateTimeCodec(),
       isAttribute: true,
     ),
     OdbValueListField<Document, String>(
-      'pages',
+      name: 'pages',
       holderOf: (model) => model.pages,
       entryName: 'page',
       codec: const OdbStringCodec(),
@@ -67,7 +67,7 @@ final OdbModelType<Document> _$DocumentType = OdbModelType(
   ],
   rootName: 'document',
 );
-Document readDocument(XmlElement element) => readXmlModel(_$DocumentType, element: element);
+Document readDocument(XmlElement element) => readXmlModel(type: _$DocumentType, element: element);
 
 extension $DocumentOdb on Document {
   static OdbModelType<Document> get odbType => _$DocumentType;
@@ -99,8 +99,8 @@ extension $DocumentOfOptional on OptionalObjectOdb<Document> {
 
 extension $DocumentOfList on ListOdb<Document> {
   void add(DocumentOf entry) => addModel(entry.toModel());
-  void addAll(Iterable<DocumentOf> entries) => addAllModels([for (final entry in entries) entry.toModel()]);
-  void insert(int index, {required DocumentOf entry}) => insertModel(index, model: entry.toModel());
+  void append(List<DocumentOf> entries) => appendModels([for (final entry in entries) entry.toModel()]);
+  void insert({required int index, required DocumentOf entry}) => insertModel(index, model: entry.toModel());
   void set(Iterable<DocumentOf> entries) => setModels([for (final entry in entries) entry.toModel()]);
 }
 
@@ -136,27 +136,27 @@ extension $DocumentQueries on FilesOdb<Document> {
 }
 
 final OdbModelType<Sharing> _$SharingType = OdbModelType(
-  'Sharing',
+  className: 'Sharing',
   create: Sharing.new,
   fields: () => [
     OdbValueField<Sharing, String>(
-      'link',
+      name: 'link',
       holderOf: (model) => model.link,
       codec: const OdbStringCodec(),
       isSealed: true,
       isRequired: false,
     ),
     OdbValueMapField<Sharing, String, Role>(
-      'roles',
+      name: 'roles',
       holderOf: (model) => model.roles,
       keyCodec: const OdbStringCodec(),
-      codec: const OdbEnumCodec<Role>(Role.values),
+      codec: const OdbEnumCodec<Role>(values: Role.values),
     ),
   ],
   rootName: 'sharing',
-  holdsSealed: true,
+  isHoldingSealed: true,
 );
-Sharing readSharing(XmlElement element) => readXmlModel(_$SharingType, element: element);
+Sharing readSharing(XmlElement element) => readXmlModel(type: _$SharingType, element: element);
 
 extension $SharingOdb on Sharing {
   static OdbModelType<Sharing> get odbType => _$SharingType;
@@ -184,8 +184,8 @@ extension $SharingOfOptional on OptionalObjectOdb<Sharing> {
 
 extension $SharingOfList on ListOdb<Sharing> {
   void add(SharingOf entry) => addModel(entry.toModel());
-  void addAll(Iterable<SharingOf> entries) => addAllModels([for (final entry in entries) entry.toModel()]);
-  void insert(int index, {required SharingOf entry}) => insertModel(index, model: entry.toModel());
+  void append(List<SharingOf> entries) => appendModels([for (final entry in entries) entry.toModel()]);
+  void insert({required int index, required SharingOf entry}) => insertModel(index, model: entry.toModel());
   void set(Iterable<SharingOf> entries) => setModels([for (final entry in entries) entry.toModel()]);
 }
 
@@ -216,17 +216,17 @@ extension $SharingQueries on FilesOdb<Sharing> {
 }
 
 final OdbModelType<Styles> _$StylesType = OdbModelType(
-  'Styles',
+  className: 'Styles',
   create: Styles.new,
   fields: () => [
     OdbModelMapField<Styles, String, ColorStyle>(
-      'colors',
+      name: 'colors',
       holderOf: (model) => model.colors,
       keyCodec: const OdbStringCodec(),
       kind: $ColorStyleOdb.odbType,
     ),
     OdbModelMapField<Styles, String, TextStyle>(
-      'texts',
+      name: 'texts',
       holderOf: (model) => model.texts,
       keyCodec: const OdbStringCodec(),
       kind: $TextStyleOdb.odbType,
@@ -234,7 +234,7 @@ final OdbModelType<Styles> _$StylesType = OdbModelType(
   ],
   rootName: 'styles',
 );
-Styles readStyles(XmlElement element) => readXmlModel(_$StylesType, element: element);
+Styles readStyles(XmlElement element) => readXmlModel(type: _$StylesType, element: element);
 
 extension $StylesOdb on Styles {
   static OdbModelType<Styles> get odbType => _$StylesType;
@@ -264,8 +264,8 @@ extension $StylesOfOptional on OptionalObjectOdb<Styles> {
 
 extension $StylesOfList on ListOdb<Styles> {
   void add(StylesOf entry) => addModel(entry.toModel());
-  void addAll(Iterable<StylesOf> entries) => addAllModels([for (final entry in entries) entry.toModel()]);
-  void insert(int index, {required StylesOf entry}) => insertModel(index, model: entry.toModel());
+  void append(List<StylesOf> entries) => appendModels([for (final entry in entries) entry.toModel()]);
+  void insert({required int index, required StylesOf entry}) => insertModel(index, model: entry.toModel());
   void set(Iterable<StylesOf> entries) => setModels([for (final entry in entries) entry.toModel()]);
 }
 
@@ -294,17 +294,17 @@ extension $StylesQueries on FilesOdb<Styles> {
 }
 
 final OdbModelType<ColorStyle> _$ColorStyleType = OdbModelType(
-  'ColorStyle',
+  className: 'ColorStyle',
   create: ColorStyle.new,
   fields: () => [
     OdbValueField<ColorStyle, String>(
-      'name',
+      name: 'name',
       holderOf: (model) => model.name,
       codec: const OdbStringCodec(),
       isAttribute: true,
     ),
     OdbValueField<ColorStyle, String>(
-      'hex',
+      name: 'hex',
       holderOf: (model) => model.hex,
       codec: const OdbStringCodec(),
       isAttribute: true,
@@ -312,7 +312,7 @@ final OdbModelType<ColorStyle> _$ColorStyleType = OdbModelType(
   ],
   rootName: 'colorStyle',
 );
-ColorStyle readColorStyle(XmlElement element) => readXmlModel(_$ColorStyleType, element: element);
+ColorStyle readColorStyle(XmlElement element) => readXmlModel(type: _$ColorStyleType, element: element);
 
 extension $ColorStyleOdb on ColorStyle {
   static OdbModelType<ColorStyle> get odbType => _$ColorStyleType;
@@ -338,8 +338,8 @@ extension $ColorStyleOfOptional on OptionalObjectOdb<ColorStyle> {
 
 extension $ColorStyleOfList on ListOdb<ColorStyle> {
   void add(ColorStyleOf entry) => addModel(entry.toModel());
-  void addAll(Iterable<ColorStyleOf> entries) => addAllModels([for (final entry in entries) entry.toModel()]);
-  void insert(int index, {required ColorStyleOf entry}) => insertModel(index, model: entry.toModel());
+  void append(List<ColorStyleOf> entries) => appendModels([for (final entry in entries) entry.toModel()]);
+  void insert({required int index, required ColorStyleOf entry}) => insertModel(index, model: entry.toModel());
   void set(Iterable<ColorStyleOf> entries) => setModels([for (final entry in entries) entry.toModel()]);
 }
 
@@ -372,35 +372,35 @@ extension $ColorStyleQueries on FilesOdb<ColorStyle> {
 }
 
 final OdbModelType<TextStyle> _$TextStyleType = OdbModelType(
-  'TextStyle',
+  className: 'TextStyle',
   create: TextStyle.new,
   fields: () => [
     OdbValueField<TextStyle, String>(
-      'name',
+      name: 'name',
       holderOf: (model) => model.name,
       codec: const OdbStringCodec(),
       isAttribute: true,
     ),
     OdbValueField<TextStyle, String>(
-      'fontFamily',
+      name: 'fontFamily',
       holderOf: (model) => model.fontFamily,
       codec: const OdbStringCodec(),
       isAttribute: true,
     ),
     OdbValueField<TextStyle, double>(
-      'fontSize',
+      name: 'fontSize',
       holderOf: (model) => model.fontSize,
       codec: const OdbDoubleCodec(),
       isAttribute: true,
     ),
     OdbValueField<TextStyle, int>(
-      'fontWeight',
+      name: 'fontWeight',
       holderOf: (model) => model.fontWeight,
       codec: const OdbIntCodec(),
       isAttribute: true,
     ),
     OdbValueField<TextStyle, double>(
-      'lineHeight',
+      name: 'lineHeight',
       holderOf: (model) => model.lineHeight,
       codec: const OdbDoubleCodec(),
       isAttribute: true,
@@ -409,7 +409,7 @@ final OdbModelType<TextStyle> _$TextStyleType = OdbModelType(
   ],
   rootName: 'textStyle',
 );
-TextStyle readTextStyle(XmlElement element) => readXmlModel(_$TextStyleType, element: element);
+TextStyle readTextStyle(XmlElement element) => readXmlModel(type: _$TextStyleType, element: element);
 
 extension $TextStyleOdb on TextStyle {
   static OdbModelType<TextStyle> get odbType => _$TextStyleType;
@@ -447,8 +447,8 @@ extension $TextStyleOfOptional on OptionalObjectOdb<TextStyle> {
 
 extension $TextStyleOfList on ListOdb<TextStyle> {
   void add(TextStyleOf entry) => addModel(entry.toModel());
-  void addAll(Iterable<TextStyleOf> entries) => addAllModels([for (final entry in entries) entry.toModel()]);
-  void insert(int index, {required TextStyleOf entry}) => insertModel(index, model: entry.toModel());
+  void append(List<TextStyleOf> entries) => appendModels([for (final entry in entries) entry.toModel()]);
+  void insert({required int index, required TextStyleOf entry}) => insertModel(index, model: entry.toModel());
   void set(Iterable<TextStyleOf> entries) => setModels([for (final entry in entries) entry.toModel()]);
 }
 
@@ -494,30 +494,30 @@ extension $TextStyleQueries on FilesOdb<TextStyle> {
 }
 
 final OdbModelType<Component> _$ComponentType = OdbModelType(
-  'Component',
+  className: 'Component',
   create: Component.new,
   fields: () => [
     OdbValueField<Component, String>(
-      'name',
+      name: 'name',
       holderOf: (model) => model.name,
       codec: const OdbStringCodec(),
       isAttribute: true,
     ),
     OdbValueField<Component, String>(
-      'description',
+      name: 'description',
       holderOf: (model) => model.description,
       codec: const OdbStringCodec(),
       isRequired: false,
     ),
     OdbObjectField<Component, Layer>(
-      'root',
+      name: 'root',
       holderOf: (model) => model.root,
       kind: $LayerOdb.odbType,
     ),
   ],
   rootName: 'component',
 );
-Component readComponent(XmlElement element) => readXmlModel(_$ComponentType, element: element);
+Component readComponent(XmlElement element) => readXmlModel(type: _$ComponentType, element: element);
 
 extension $ComponentOdb on Component {
   static OdbModelType<Component> get odbType => _$ComponentType;
@@ -545,8 +545,8 @@ extension $ComponentOfOptional on OptionalObjectOdb<Component> {
 
 extension $ComponentOfList on ListOdb<Component> {
   void add(ComponentOf entry) => addModel(entry.toModel());
-  void addAll(Iterable<ComponentOf> entries) => addAllModels([for (final entry in entries) entry.toModel()]);
-  void insert(int index, {required ComponentOf entry}) => insertModel(index, model: entry.toModel());
+  void append(List<ComponentOf> entries) => appendModels([for (final entry in entries) entry.toModel()]);
+  void insert({required int index, required ComponentOf entry}) => insertModel(index, model: entry.toModel());
   void set(Iterable<ComponentOf> entries) => setModels([for (final entry in entries) entry.toModel()]);
 }
 
@@ -581,112 +581,112 @@ extension $ComponentQueries on FilesOdb<Component> {
 }
 
 final OdbModelType<Layer> _$LayerType = OdbModelType(
-  'Layer',
+  className: 'Layer',
   create: Layer.new,
   fields: () => [
     OdbValueField<Layer, String>(
-      'id',
+      name: 'id',
       holderOf: (model) => model.id,
       codec: const OdbStringCodec(),
       isAttribute: true,
     ),
     OdbValueField<Layer, String>(
-      'name',
+      name: 'name',
       holderOf: (model) => model.name,
       codec: const OdbStringCodec(),
       isAttribute: true,
     ),
     OdbValueField<Layer, LayerKind>(
-      'kind',
+      name: 'kind',
       holderOf: (model) => model.kind,
-      codec: const OdbEnumCodec<LayerKind>(LayerKind.values),
+      codec: const OdbEnumCodec<LayerKind>(values: LayerKind.values),
       isAttribute: true,
     ),
     OdbValueField<Layer, double>(
-      'x',
+      name: 'x',
       holderOf: (model) => model.x,
       codec: const OdbDoubleCodec(),
       isAttribute: true,
     ),
     OdbValueField<Layer, double>(
-      'y',
+      name: 'y',
       holderOf: (model) => model.y,
       codec: const OdbDoubleCodec(),
       isAttribute: true,
     ),
     OdbValueField<Layer, double>(
-      'width',
+      name: 'width',
       holderOf: (model) => model.width,
       codec: const OdbDoubleCodec(),
       isAttribute: true,
     ),
     OdbValueField<Layer, double>(
-      'height',
+      name: 'height',
       holderOf: (model) => model.height,
       codec: const OdbDoubleCodec(),
       isAttribute: true,
     ),
     OdbValueField<Layer, double>(
-      'rotation',
+      name: 'rotation',
       holderOf: (model) => model.rotation,
       codec: const OdbDoubleCodec(),
       isAttribute: true,
       isRequired: false,
     ),
     OdbValueField<Layer, double>(
-      'opacity',
+      name: 'opacity',
       holderOf: (model) => model.opacity,
       codec: const OdbDoubleCodec(),
       isAttribute: true,
       isRequired: false,
     ),
     OdbValueField<Layer, bool>(
-      'hidden',
+      name: 'hidden',
       holderOf: (model) => model.hidden,
       codec: const OdbBoolCodec(),
       isAttribute: true,
       isRequired: false,
     ),
     OdbValueField<Layer, bool>(
-      'locked',
+      name: 'locked',
       holderOf: (model) => model.locked,
       codec: const OdbBoolCodec(),
       isAttribute: true,
       isRequired: false,
     ),
     OdbValueField<Layer, String>(
-      'component',
+      name: 'component',
       holderOf: (model) => model.component,
       codec: const OdbStringCodec(),
       isAttribute: true,
       isRequired: false,
     ),
     OdbModelListField<Layer, Fill>(
-      'fills',
+      name: 'fills',
       holderOf: (model) => model.fills,
       entryName: 'fill',
       kind: $FillOdb.odbType,
     ),
     OdbObjectField<Layer, Stroke>(
-      'stroke',
+      name: 'stroke',
       holderOf: (model) => model.stroke,
       kind: $StrokeOdb.odbType,
       isRequired: false,
     ),
     OdbObjectField<Layer, TextContent>(
-      'text',
+      name: 'text',
       holderOf: (model) => model.text,
       kind: $TextContentOdb.odbType,
       isRequired: false,
     ),
     OdbObjectField<Layer, AutoLayout>(
-      'layout',
+      name: 'layout',
       holderOf: (model) => model.layout,
       kind: $AutoLayoutOdb.odbType,
       isRequired: false,
     ),
     OdbModelListField<Layer, Layer>(
-      'children',
+      name: 'children',
       holderOf: (model) => model.children,
       entryName: 'layer',
       kind: $LayerOdb.odbType,
@@ -694,7 +694,7 @@ final OdbModelType<Layer> _$LayerType = OdbModelType(
   ],
   rootName: 'layer',
 );
-Layer readLayer(XmlElement element) => readXmlModel(_$LayerType, element: element);
+Layer readLayer(XmlElement element) => readXmlModel(type: _$LayerType, element: element);
 
 extension $LayerOdb on Layer {
   static OdbModelType<Layer> get odbType => _$LayerType;
@@ -768,8 +768,8 @@ extension $LayerOfOptional on OptionalObjectOdb<Layer> {
 
 extension $LayerOfList on ListOdb<Layer> {
   void add(LayerOf entry) => addModel(entry.toModel());
-  void addAll(Iterable<LayerOf> entries) => addAllModels([for (final entry in entries) entry.toModel()]);
-  void insert(int index, {required LayerOf entry}) => insertModel(index, model: entry.toModel());
+  void append(List<LayerOf> entries) => appendModels([for (final entry in entries) entry.toModel()]);
+  void insert({required int index, required LayerOf entry}) => insertModel(index, model: entry.toModel());
   void set(Iterable<LayerOf> entries) => setModels([for (final entry in entries) entry.toModel()]);
 }
 
@@ -842,38 +842,38 @@ extension $LayerQueries on FilesOdb<Layer> {
 }
 
 final OdbModelType<Fill> _$FillType = OdbModelType(
-  'Fill',
+  className: 'Fill',
   create: Fill.new,
   fields: () => [
     OdbValueField<Fill, FillKind>(
-      'kind',
+      name: 'kind',
       holderOf: (model) => model.kind,
-      codec: const OdbEnumCodec<FillKind>(FillKind.values),
+      codec: const OdbEnumCodec<FillKind>(values: FillKind.values),
       isAttribute: true,
     ),
     OdbValueField<Fill, String>(
-      'color',
+      name: 'color',
       holderOf: (model) => model.color,
       codec: const OdbStringCodec(),
       isAttribute: true,
       isRequired: false,
     ),
     OdbValueField<Fill, String>(
-      'style',
+      name: 'style',
       holderOf: (model) => model.style,
       codec: const OdbStringCodec(),
       isAttribute: true,
       isRequired: false,
     ),
     OdbValueField<Fill, double>(
-      'opacity',
+      name: 'opacity',
       holderOf: (model) => model.opacity,
       codec: const OdbDoubleCodec(),
       isAttribute: true,
       isRequired: false,
     ),
     OdbValueField<Fill, OdbAsset>(
-      'image',
+      name: 'image',
       holderOf: (model) => model.image,
       codec: const OdbAssetCodec(),
       isRequired: false,
@@ -881,7 +881,7 @@ final OdbModelType<Fill> _$FillType = OdbModelType(
   ],
   rootName: 'fill',
 );
-Fill readFill(XmlElement element) => readXmlModel(_$FillType, element: element);
+Fill readFill(XmlElement element) => readXmlModel(type: _$FillType, element: element);
 
 extension $FillOdb on Fill {
   static OdbModelType<Fill> get odbType => _$FillType;
@@ -919,8 +919,8 @@ extension $FillOfOptional on OptionalObjectOdb<Fill> {
 
 extension $FillOfList on ListOdb<Fill> {
   void add(FillOf entry) => addModel(entry.toModel());
-  void addAll(Iterable<FillOf> entries) => addAllModels([for (final entry in entries) entry.toModel()]);
-  void insert(int index, {required FillOf entry}) => insertModel(index, model: entry.toModel());
+  void append(List<FillOf> entries) => appendModels([for (final entry in entries) entry.toModel()]);
+  void insert({required int index, required FillOf entry}) => insertModel(index, model: entry.toModel());
   void set(Iterable<FillOf> entries) => setModels([for (final entry in entries) entry.toModel()]);
 }
 
@@ -963,17 +963,17 @@ extension $FillQueries on FilesOdb<Fill> {
 }
 
 final OdbModelType<Stroke> _$StrokeType = OdbModelType(
-  'Stroke',
+  className: 'Stroke',
   create: Stroke.new,
   fields: () => [
     OdbValueField<Stroke, String>(
-      'color',
+      name: 'color',
       holderOf: (model) => model.color,
       codec: const OdbStringCodec(),
       isAttribute: true,
     ),
     OdbValueField<Stroke, double>(
-      'weight',
+      name: 'weight',
       holderOf: (model) => model.weight,
       codec: const OdbDoubleCodec(),
       isAttribute: true,
@@ -981,7 +981,7 @@ final OdbModelType<Stroke> _$StrokeType = OdbModelType(
   ],
   rootName: 'stroke',
 );
-Stroke readStroke(XmlElement element) => readXmlModel(_$StrokeType, element: element);
+Stroke readStroke(XmlElement element) => readXmlModel(type: _$StrokeType, element: element);
 
 extension $StrokeOdb on Stroke {
   static OdbModelType<Stroke> get odbType => _$StrokeType;
@@ -1007,8 +1007,8 @@ extension $StrokeOfOptional on OptionalObjectOdb<Stroke> {
 
 extension $StrokeOfList on ListOdb<Stroke> {
   void add(StrokeOf entry) => addModel(entry.toModel());
-  void addAll(Iterable<StrokeOf> entries) => addAllModels([for (final entry in entries) entry.toModel()]);
-  void insert(int index, {required StrokeOf entry}) => insertModel(index, model: entry.toModel());
+  void append(List<StrokeOf> entries) => appendModels([for (final entry in entries) entry.toModel()]);
+  void insert({required int index, required StrokeOf entry}) => insertModel(index, model: entry.toModel());
   void set(Iterable<StrokeOf> entries) => setModels([for (final entry in entries) entry.toModel()]);
 }
 
@@ -1045,30 +1045,30 @@ extension $StrokeQueries on FilesOdb<Stroke> {
 }
 
 final OdbModelType<TextContent> _$TextContentType = OdbModelType(
-  'TextContent',
+  className: 'TextContent',
   create: TextContent.new,
   fields: () => [
     OdbValueField<TextContent, String>(
-      'characters',
+      name: 'characters',
       holderOf: (model) => model.characters,
       codec: const OdbStringCodec(),
     ),
     OdbValueField<TextContent, String>(
-      'style',
+      name: 'style',
       holderOf: (model) => model.style,
       codec: const OdbStringCodec(),
       isAttribute: true,
       isRequired: false,
     ),
     OdbValueField<TextContent, String>(
-      'fontFamily',
+      name: 'fontFamily',
       holderOf: (model) => model.fontFamily,
       codec: const OdbStringCodec(),
       isAttribute: true,
       isRequired: false,
     ),
     OdbValueField<TextContent, double>(
-      'fontSize',
+      name: 'fontSize',
       holderOf: (model) => model.fontSize,
       codec: const OdbDoubleCodec(),
       isAttribute: true,
@@ -1077,7 +1077,7 @@ final OdbModelType<TextContent> _$TextContentType = OdbModelType(
   ],
   rootName: 'textContent',
 );
-TextContent readTextContent(XmlElement element) => readXmlModel(_$TextContentType, element: element);
+TextContent readTextContent(XmlElement element) => readXmlModel(type: _$TextContentType, element: element);
 
 extension $TextContentOdb on TextContent {
   static OdbModelType<TextContent> get odbType => _$TextContentType;
@@ -1112,8 +1112,8 @@ extension $TextContentOfOptional on OptionalObjectOdb<TextContent> {
 
 extension $TextContentOfList on ListOdb<TextContent> {
   void add(TextContentOf entry) => addModel(entry.toModel());
-  void addAll(Iterable<TextContentOf> entries) => addAllModels([for (final entry in entries) entry.toModel()]);
-  void insert(int index, {required TextContentOf entry}) => insertModel(index, model: entry.toModel());
+  void append(List<TextContentOf> entries) => appendModels([for (final entry in entries) entry.toModel()]);
+  void insert({required int index, required TextContentOf entry}) => insertModel(index, model: entry.toModel());
   void set(Iterable<TextContentOf> entries) => setModels([for (final entry in entries) entry.toModel()]);
 }
 
@@ -1157,23 +1157,25 @@ extension $TextContentQueries on FilesOdb<TextContent> {
 }
 
 final OdbModelType<AutoLayout> _$AutoLayoutType = OdbModelType(
-  'AutoLayout',
+  className: 'AutoLayout',
   create: AutoLayout.new,
   fields: () => [
     OdbValueField<AutoLayout, LayoutDirection>(
-      'direction',
+      name: 'direction',
       holderOf: (model) => model.direction,
-      codec: const OdbEnumCodec<LayoutDirection>(LayoutDirection.values),
+      codec: const OdbEnumCodec<LayoutDirection>(
+        values: LayoutDirection.values,
+      ),
       isAttribute: true,
     ),
     OdbValueField<AutoLayout, double>(
-      'gap',
+      name: 'gap',
       holderOf: (model) => model.gap,
       codec: const OdbDoubleCodec(),
       isAttribute: true,
     ),
     OdbValueField<AutoLayout, double>(
-      'padding',
+      name: 'padding',
       holderOf: (model) => model.padding,
       codec: const OdbDoubleCodec(),
       isAttribute: true,
@@ -1181,7 +1183,7 @@ final OdbModelType<AutoLayout> _$AutoLayoutType = OdbModelType(
   ],
   rootName: 'autoLayout',
 );
-AutoLayout readAutoLayout(XmlElement element) => readXmlModel(_$AutoLayoutType, element: element);
+AutoLayout readAutoLayout(XmlElement element) => readXmlModel(type: _$AutoLayoutType, element: element);
 
 extension $AutoLayoutOdb on AutoLayout {
   static OdbModelType<AutoLayout> get odbType => _$AutoLayoutType;
@@ -1213,8 +1215,8 @@ extension $AutoLayoutOfOptional on OptionalObjectOdb<AutoLayout> {
 
 extension $AutoLayoutOfList on ListOdb<AutoLayout> {
   void add(AutoLayoutOf entry) => addModel(entry.toModel());
-  void addAll(Iterable<AutoLayoutOf> entries) => addAllModels([for (final entry in entries) entry.toModel()]);
-  void insert(int index, {required AutoLayoutOf entry}) => insertModel(index, model: entry.toModel());
+  void append(List<AutoLayoutOf> entries) => appendModels([for (final entry in entries) entry.toModel()]);
+  void insert({required int index, required AutoLayoutOf entry}) => insertModel(index, model: entry.toModel());
   void set(Iterable<AutoLayoutOf> entries) => setModels([for (final entry in entries) entry.toModel()]);
 }
 
@@ -1256,17 +1258,17 @@ extension $AutoLayoutQueries on FilesOdb<AutoLayout> {
 }
 
 final OdbModelType<Canvas> _$CanvasType = OdbModelType(
-  'Canvas',
+  className: 'Canvas',
   create: Canvas.new,
   fields: () => [
     OdbValueField<Canvas, String>(
-      'background',
+      name: 'background',
       holderOf: (model) => model.background,
       codec: const OdbStringCodec(),
       isAttribute: true,
     ),
     OdbModelListField<Canvas, Layer>(
-      'layers',
+      name: 'layers',
       holderOf: (model) => model.layers,
       entryName: 'layer',
       kind: $LayerOdb.odbType,
@@ -1274,7 +1276,7 @@ final OdbModelType<Canvas> _$CanvasType = OdbModelType(
   ],
   rootName: 'canvas',
 );
-Canvas readCanvas(XmlElement element) => readXmlModel(_$CanvasType, element: element);
+Canvas readCanvas(XmlElement element) => readXmlModel(type: _$CanvasType, element: element);
 
 extension $CanvasOdb on Canvas {
   static OdbModelType<Canvas> get odbType => _$CanvasType;
@@ -1300,8 +1302,8 @@ extension $CanvasOfOptional on OptionalObjectOdb<Canvas> {
 
 extension $CanvasOfList on ListOdb<Canvas> {
   void add(CanvasOf entry) => addModel(entry.toModel());
-  void addAll(Iterable<CanvasOf> entries) => addAllModels([for (final entry in entries) entry.toModel()]);
-  void insert(int index, {required CanvasOf entry}) => insertModel(index, model: entry.toModel());
+  void append(List<CanvasOf> entries) => appendModels([for (final entry in entries) entry.toModel()]);
+  void insert({required int index, required CanvasOf entry}) => insertModel(index, model: entry.toModel());
   void set(Iterable<CanvasOf> entries) => setModels([for (final entry in entries) entry.toModel()]);
 }
 
@@ -1334,54 +1336,54 @@ extension $CanvasQueries on FilesOdb<Canvas> {
 }
 
 final OdbModelType<Comment> _$CommentType = OdbModelType(
-  'Comment',
+  className: 'Comment',
   create: Comment.new,
   fields: () => [
     OdbValueField<Comment, String>(
-      'author',
+      name: 'author',
       holderOf: (model) => model.author,
       codec: const OdbStringCodec(),
       isAttribute: true,
     ),
     OdbValueField<Comment, DateTime>(
-      'at',
+      name: 'at',
       holderOf: (model) => model.at,
       codec: const OdbDateTimeCodec(),
       isAttribute: true,
     ),
     OdbValueField<Comment, double>(
-      'x',
+      name: 'x',
       holderOf: (model) => model.x,
       codec: const OdbDoubleCodec(),
       isAttribute: true,
     ),
     OdbValueField<Comment, double>(
-      'y',
+      name: 'y',
       holderOf: (model) => model.y,
       codec: const OdbDoubleCodec(),
       isAttribute: true,
     ),
     OdbValueField<Comment, String>(
-      'layer',
+      name: 'layer',
       holderOf: (model) => model.layer,
       codec: const OdbStringCodec(),
       isAttribute: true,
       isRequired: false,
     ),
     OdbValueField<Comment, bool>(
-      'resolved',
+      name: 'resolved',
       holderOf: (model) => model.resolved,
       codec: const OdbBoolCodec(),
       isAttribute: true,
       isRequired: false,
     ),
     OdbValueField<Comment, String>(
-      'text',
+      name: 'text',
       holderOf: (model) => model.text,
       codec: const OdbStringCodec(),
     ),
     OdbModelListField<Comment, Reply>(
-      'replies',
+      name: 'replies',
       holderOf: (model) => model.replies,
       entryName: 'reply',
       kind: $ReplyOdb.odbType,
@@ -1389,7 +1391,7 @@ final OdbModelType<Comment> _$CommentType = OdbModelType(
   ],
   rootName: 'comment',
 );
-Comment readComment(XmlElement element) => readXmlModel(_$CommentType, element: element);
+Comment readComment(XmlElement element) => readXmlModel(type: _$CommentType, element: element);
 
 extension $CommentOdb on Comment {
   static OdbModelType<Comment> get odbType => _$CommentType;
@@ -1436,8 +1438,8 @@ extension $CommentOfOptional on OptionalObjectOdb<Comment> {
 
 extension $CommentOfList on ListOdb<Comment> {
   void add(CommentOf entry) => addModel(entry.toModel());
-  void addAll(Iterable<CommentOf> entries) => addAllModels([for (final entry in entries) entry.toModel()]);
-  void insert(int index, {required CommentOf entry}) => insertModel(index, model: entry.toModel());
+  void append(List<CommentOf> entries) => appendModels([for (final entry in entries) entry.toModel()]);
+  void insert({required int index, required CommentOf entry}) => insertModel(index, model: entry.toModel());
   void set(Iterable<CommentOf> entries) => setModels([for (final entry in entries) entry.toModel()]);
 }
 
@@ -1489,30 +1491,30 @@ extension $CommentQueries on FilesOdb<Comment> {
 }
 
 final OdbModelType<Reply> _$ReplyType = OdbModelType(
-  'Reply',
+  className: 'Reply',
   create: Reply.new,
   fields: () => [
     OdbValueField<Reply, String>(
-      'author',
+      name: 'author',
       holderOf: (model) => model.author,
       codec: const OdbStringCodec(),
       isAttribute: true,
     ),
     OdbValueField<Reply, DateTime>(
-      'at',
+      name: 'at',
       holderOf: (model) => model.at,
       codec: const OdbDateTimeCodec(),
       isAttribute: true,
     ),
     OdbValueField<Reply, String>(
-      'text',
+      name: 'text',
       holderOf: (model) => model.text,
       codec: const OdbStringCodec(),
     ),
   ],
   rootName: 'reply',
 );
-Reply readReply(XmlElement element) => readXmlModel(_$ReplyType, element: element);
+Reply readReply(XmlElement element) => readXmlModel(type: _$ReplyType, element: element);
 
 extension $ReplyOdb on Reply {
   static OdbModelType<Reply> get odbType => _$ReplyType;
@@ -1540,8 +1542,8 @@ extension $ReplyOfOptional on OptionalObjectOdb<Reply> {
 
 extension $ReplyOfList on ListOdb<Reply> {
   void add(ReplyOf entry) => addModel(entry.toModel());
-  void addAll(Iterable<ReplyOf> entries) => addAllModels([for (final entry in entries) entry.toModel()]);
-  void insert(int index, {required ReplyOf entry}) => insertModel(index, model: entry.toModel());
+  void append(List<ReplyOf> entries) => appendModels([for (final entry in entries) entry.toModel()]);
+  void insert({required int index, required ReplyOf entry}) => insertModel(index, model: entry.toModel());
   void set(Iterable<ReplyOf> entries) => setModels([for (final entry in entries) entry.toModel()]);
 }
 
@@ -1579,14 +1581,38 @@ extension $ReplyQueries on FilesOdb<Reply> {
 }
 
 final class $DesignFile implements DesignFile {
-  $DesignFile();
+  $DesignFile._();
   final _slot = OdbTreeSlot('DesignFile');
   OdbTreeRoot get _root => _slot.root;
   String get _place => _root.folder;
+  static Future<DesignFile> initialize({
+    required String path,
+    String? privateKey,
+    OdbWriter? writer,
+    OdbStorage storage = const OdbStorage.folder(),
+    List<OdbMigration<DesignFileContent>> migrations = const [],
+  }) async {
+    final tree = $DesignFile._();
+    await tree._slot.initialize(
+      path: path,
+      privateKey: privateKey,
+      writer: writer,
+      storage: storage,
+      migrations: migrations,
+      readContent: (snapshot) {
+        final content = DesignFileContent.readFrom(tree, snapshot: snapshot);
+        snapshot.collectWith((write) => content._writeTo(tree, write: write));
+        return content;
+      },
+      sealing: (keys) => OdbTreeCrypto(keys: keys, files: tree.treeSealedFiles),
+    );
+    return tree;
+  }
+
   late final OdbExists _exists = _root.isExists;
   @override
   late final FileOdb<Document> document = FileOdb(
-    _place,
+    folder: _place,
     path: 'document.xml',
     read: readDocument,
     write: (model) => model.toXml(),
@@ -1597,11 +1623,11 @@ final class $DesignFile implements DesignFile {
   @override
   late final DesignSystem system = $DesignSystem(
     _root,
-    folder: folderAt(_place, path: 'system'),
+    folder: folderAt(folder: _place, path: 'system'),
   );
   @override
   late final FileOdb<Sharing?> sharing = FileOdb(
-    _place,
+    folder: _place,
     path: 'sharing.xml',
     read: readSharing,
     write: (model) => model!.toXml(),
@@ -1611,13 +1637,13 @@ final class $DesignFile implements DesignFile {
     codec: OdbFileCodec<Sharing>($SharingOdb.odbType),
   );
   late final FoldersOdb<Page> _pages = FoldersOdb(
-    _place,
+    folder: _place,
     path: 'pages',
     at: (path) => $Page(_root, folder: path),
     root: _root,
   );
   @override
-  Page page(String key) => _pages[key];
+  Page page(String key) => _pages.key(key);
   Iterable<FileOdb<Object?>> treeSealedFiles() sync* {
     yield sharing;
   }
@@ -1626,13 +1652,13 @@ final class $DesignFile implements DesignFile {
     yield document;
     yield* (system as $DesignSystem).treeFiles();
     yield sharing;
-    for (final key in _pages.keys) {
-      yield* (_pages[key] as $Page).treeFiles();
+    for (final key in _pages.all.get()) {
+      yield* (_pages.key(key) as $Page).treeFiles();
     }
   }
 
   late final _live = _root.liveOf<DesignFileContent>(
-    () => _root.stampOf(_place),
+    stamp: () => _root.stampOf(_place),
     build: _read,
   );
   DesignFileContent _read() {
@@ -1654,56 +1680,39 @@ extension $DesignFileTree on DesignFile {
   DesignFileContent get value => (this as $DesignFile)._live.value;
   Stream<DesignFileContent> get stream => (this as $DesignFile)._live.stream;
   OdbExists get isExists => (this as $DesignFile)._exists;
-  OdbFlag get isInitialized => (this as $DesignFile)._slot.isInitialized;
   Stream<OdbSaveState> get saveState => (this as $DesignFile)._root.autosave.states;
   Future<void> flush() => (this as $DesignFile)._root.autosave.flush();
   Future<R> transaction<R>(Future<R> Function(DesignFile tx) body) =>
       (this as $DesignFile)._root.transaction(() => body(this));
   Future<void> dispose() => (this as $DesignFile)._slot.dispose();
   bool get isDisposed => (this as $DesignFile)._slot.isDisposed;
-  Future<bool> initialize({
-    required String path,
-    String? privateKey,
-    OdbWriter? writer,
-    OdbStorage storage = const OdbStorage.folder(),
-    List<OdbMigration<DesignFileContent>> migrations = const [],
-  }) => (this as $DesignFile)._slot.initialize(
-    path: path,
-    privateKey: privateKey,
-    writer: writer,
-    storage: storage,
-    migrations: migrations,
-    readContent: (snapshot) {
-      final tree = this as $DesignFile;
-      final content = DesignFileContent.readFrom(tree, snapshot: snapshot);
-      snapshot.collectWith((write) => content._writeTo(tree, write: write));
-      return content;
-    },
-    sealing: (keys) => OdbTreeCrypto(keys, files: (this as $DesignFile).treeSealedFiles),
-  );
   OdbLayout get layout => const OdbLayout([
-    OdbLayoutFile('crypto.xml', model: 'OdbCrypto', isOptional: true),
-    OdbLayoutFile('document.xml', model: 'Document'),
-    OdbLayoutFile('system/styles.xml', model: 'Styles'),
+    OdbLayoutFile(path: 'crypto.xml', model: 'OdbCrypto', isOptional: true),
+    OdbLayoutFile(path: 'document.xml', model: 'Document'),
+    OdbLayoutFile(path: 'system/styles.xml', model: 'Styles'),
     OdbLayoutFile(
-      'system/components/{key}.xml',
+      path: 'system/components/{key}.xml',
       model: 'Component',
       isOptional: true,
     ),
-    OdbLayoutFile('sharing.xml', model: 'Sharing', isOptional: true),
-    OdbLayoutFile('pages/{page}/canvas.xml', model: 'Canvas', isOptional: true),
+    OdbLayoutFile(path: 'sharing.xml', model: 'Sharing', isOptional: true),
     OdbLayoutFile(
-      'pages/{page}/comments/{key}.xml',
+      path: 'pages/{page}/canvas.xml',
+      model: 'Canvas',
+      isOptional: true,
+    ),
+    OdbLayoutFile(
+      path: 'pages/{page}/comments/{key}.xml',
       model: 'Comment',
       isOptional: true,
     ),
   ]);
   Future<void> rotateKey({required String privateKey}) => OdbTreeCrypto(
-    (this as $DesignFile)._root.crypto,
+    keys: (this as $DesignFile)._root.crypto,
     files: (this as $DesignFile).treeSealedFiles,
-  ).rotate(privateKey: privateKey);
+  ).rotate(privateKey);
   Future<int> resetKeys() => OdbTreeCrypto(
-    (this as $DesignFile)._root.crypto,
+    keys: (this as $DesignFile)._root.crypto,
     files: (this as $DesignFile).treeSealedFiles,
   ).reset();
   Future<void> create({
@@ -1715,22 +1724,22 @@ extension $DesignFileTree on DesignFile {
     (this as $DesignFile)._root,
     folder: (this as $DesignFile)._place,
     files: [
-      OdbNewFile(this.document, model: document.toModel()),
-      OdbNewFile(this.system.styles, model: system.styles.toModel()),
+      OdbNewFile(node: this.document, model: document.toModel()),
+      OdbNewFile(node: this.system.styles, model: system.styles.toModel()),
       for (final systemComponentsEntry in system.components)
         OdbNewFile(
-          this.system.components[systemComponentsEntry.key],
+          node: this.system.components.key(systemComponentsEntry.key),
           model: systemComponentsEntry.value.toModel(),
         ),
-      if (sharing case final sharing?) OdbNewFile(this.sharing, model: sharing.toModel()),
+      if (sharing case final sharing?) OdbNewFile(node: this.sharing, model: sharing.toModel()),
       for (final pagesEntry in pages) ...[
         OdbNewFile(
-          page(pagesEntry.key).canvas,
+          node: page(pagesEntry.key).canvas,
           model: pagesEntry.canvas.toModel(),
         ),
         for (final pagesCommentsEntry in pagesEntry.comments)
           OdbNewFile(
-            page(pagesEntry.key).comments[pagesCommentsEntry.key],
+            node: page(pagesEntry.key).comments.key(pagesCommentsEntry.key),
             model: pagesCommentsEntry.value.toModel(),
           ),
       ],
@@ -1738,13 +1747,13 @@ extension $DesignFileTree on DesignFile {
   );
   List<String> check() => [
     for (final path in (this as $DesignFile)._root.unknownFiles(
-      layout,
+      layout: layout,
       path: (this as $DesignFile)._place,
     ))
       '$path is read by no part of the tree.',
   ];
   Future<void> exportXml({required String path}) => exportFiles(
-    (this as $DesignFile).treeFiles(),
+    files: (this as $DesignFile).treeFiles(),
     from: (this as $DesignFile)._root.folder,
     to: path,
   );
@@ -1753,7 +1762,7 @@ extension $DesignFileTree on DesignFile {
 final class DesignFileContent {
   DesignFileContent() {
     registerContent(
-      this,
+      content: this,
       write: (tree, write) => _writeTo(tree as DesignFile, write: write),
       live: _live,
     );
@@ -1766,21 +1775,21 @@ final class DesignFileContent {
       ..document.setModel(snapshot.read(tree.document))
       ..system = DesignSystemContent.readFrom(tree.system, snapshot: snapshot)
       ..sharing.setModel(snapshot.read(tree.sharing));
-    for (final key in snapshot.keysOf(tree.pages, keys: tree.pages.keys)) {
+    for (final key in snapshot.keysOf(tree.pages, keys: tree.pages.all.get())) {
       content._page.put(
-        key,
+        key: key,
         content: PageContent.readFrom(tree.page(key), snapshot: snapshot),
       );
     }
     return content;
   }
   final document = OdbFileContent<Document, DocumentOf>(
-    Document(),
+    value: Document(),
     build: (description) => description.toModel(),
   );
   DesignSystemContent system = DesignSystemContent();
   final sharing = OdbFileContent<Sharing?, SharingOf?>(
-    null,
+    value: null,
     build: (description) => description?.toModel(),
   );
   final _page = OdbFolders(PageContent.new);
@@ -1788,14 +1797,14 @@ final class DesignFileContent {
   void remove() => OdbFolders.remove(this);
   void _writeTo(DesignFile tree, {required OdbTreeWrite write}) {
     write
-      ..file(tree.document, model: document.value)
-      ..file(tree.sharing, model: sharing.value);
+      ..file(node: tree.document, model: document.value)
+      ..file(node: tree.sharing, model: sharing.value);
     writeContent(system, tree: tree.system, write: write);
-    for (final key in write.keys(tree.pages, now: _page.keys)) {
+    for (final key in write.keys(part: tree.pages, now: _page.keys)) {
       if (_page.contentOf(key) case final folder?) {
         writeContent(folder, tree: tree.page(key), write: write);
       } else {
-        write.removed(tree.pages, key: key);
+        write.removed(part: tree.pages, key: key);
       }
     }
   }
@@ -1805,7 +1814,7 @@ final class DesignFileContent {
     liveContent(system, onEdited: onEdited);
     sharing.onEdited = onEdited;
     _page.live(
-      onEdited,
+      onEdited: onEdited,
       own: (folder) => liveContent(folder, onEdited: onEdited),
     );
   }
@@ -1818,7 +1827,7 @@ final class $DesignSystem implements DesignSystem {
   late final OdbExists _exists = _root.existsOf(_place);
   @override
   late final FileOdb<Styles> styles = FileOdb(
-    _place,
+    folder: _place,
     path: 'styles.xml',
     read: readStyles,
     write: (model) => model.toXml(),
@@ -1828,7 +1837,7 @@ final class $DesignSystem implements DesignSystem {
   );
   @override
   late final FilesOdb<Component> components = FilesOdb(
-    _place,
+    folder: _place,
     pattern: 'components/{key}.xml',
     read: readComponent,
     write: (model) => model.toXml(),
@@ -1837,13 +1846,13 @@ final class $DesignSystem implements DesignSystem {
   );
   Iterable<FileOdb<Object?>> treeFiles() sync* {
     yield styles;
-    for (final key in components.keys) {
-      yield components[key];
+    for (final key in components.all.keys) {
+      yield components.key(key);
     }
   }
 
   late final _live = _root.liveOf<DesignSystemContent>(
-    () => _root.stampOf(_place),
+    stamp: () => _root.stampOf(_place),
     build: _read,
   );
   DesignSystemContent _read() {
@@ -1865,8 +1874,12 @@ extension $DesignSystemTree on DesignSystem {
   Stream<DesignSystemContent> get stream => (this as $DesignSystem)._live.stream;
   OdbExists get isExists => (this as $DesignSystem)._exists;
   OdbLayout get layout => const OdbLayout([
-    OdbLayoutFile('styles.xml', model: 'Styles'),
-    OdbLayoutFile('components/{key}.xml', model: 'Component', isOptional: true),
+    OdbLayoutFile(path: 'styles.xml', model: 'Styles'),
+    OdbLayoutFile(
+      path: 'components/{key}.xml',
+      model: 'Component',
+      isOptional: true,
+    ),
   ]);
   Future<void> create({
     required StylesOf styles,
@@ -1875,23 +1888,23 @@ extension $DesignSystemTree on DesignSystem {
     (this as $DesignSystem)._root,
     folder: (this as $DesignSystem)._place,
     files: [
-      OdbNewFile(this.styles, model: styles.toModel()),
+      OdbNewFile(node: this.styles, model: styles.toModel()),
       for (final componentsEntry in components)
         OdbNewFile(
-          this.components[componentsEntry.key],
+          node: this.components.key(componentsEntry.key),
           model: componentsEntry.value.toModel(),
         ),
     ],
   );
   List<String> check() => [
     for (final path in (this as $DesignSystem)._root.unknownFiles(
-      layout,
+      layout: layout,
       path: (this as $DesignSystem)._place,
     ))
       '$path is read by no part of the tree.',
   ];
   Future<void> exportXml({required String path}) => exportFiles(
-    (this as $DesignSystem).treeFiles(),
+    files: (this as $DesignSystem).treeFiles(),
     from: (this as $DesignSystem)._root.folder,
     to: path,
   );
@@ -1900,7 +1913,7 @@ extension $DesignSystemTree on DesignSystem {
 final class DesignSystemContent {
   DesignSystemContent() {
     registerContent(
-      this,
+      content: this,
       write: (tree, write) => _writeTo(tree as DesignSystem, write: write),
       live: _live,
     );
@@ -1912,16 +1925,16 @@ final class DesignSystemContent {
     final content = DesignSystemContent()..styles.setModel(snapshot.read(tree.styles));
     for (final key in snapshot.keysOf(
       tree.components,
-      keys: tree.components.keys,
+      keys: tree.components.all.keys,
     )) {
-      if (snapshot.read(tree.components[key]) case final model?) {
-        content._components.put(key, model: model);
+      if (snapshot.read(tree.components.key(key)) case final model?) {
+        content._components.put(key: key, model: model);
       }
     }
     return content;
   }
   final styles = OdbFileContent<Styles, StylesOf>(
-    Styles(),
+    value: Styles(),
     build: (description) => description.toModel(),
   );
   final _components = OdbEntries<Component, ComponentOf>(
@@ -1930,9 +1943,15 @@ final class DesignSystemContent {
   OdbEntry<Component, ComponentOf> components(String key) => _components(key);
   void remove() => OdbFolders.remove(this);
   void _writeTo(DesignSystem tree, {required OdbTreeWrite write}) {
-    write.file(tree.styles, model: styles.value);
-    for (final key in write.keys(tree.components, now: _components.keys)) {
-      write.file(tree.components[key], model: _components.modelOf(key));
+    write.file(node: tree.styles, model: styles.value);
+    for (final key in write.keys(
+      part: tree.components,
+      now: _components.keys,
+    )) {
+      write.file(
+        node: tree.components.key(key),
+        model: _components.modelOf(key),
+      );
     }
   }
 
@@ -1955,7 +1974,7 @@ final class $Page implements Page {
   late final OdbExists _exists = _root.existsOf(_place);
   @override
   late final FileOdb<Canvas> canvas = FileOdb(
-    _place,
+    folder: _place,
     path: 'canvas.xml',
     read: readCanvas,
     write: (model) => model.toXml(),
@@ -1965,7 +1984,7 @@ final class $Page implements Page {
   );
   @override
   late final FilesOdb<Comment> comments = FilesOdb(
-    _place,
+    folder: _place,
     pattern: 'comments/{key}.xml',
     read: readComment,
     write: (model) => model.toXml(),
@@ -1974,13 +1993,13 @@ final class $Page implements Page {
   );
   Iterable<FileOdb<Object?>> treeFiles() sync* {
     yield canvas;
-    for (final key in comments.keys) {
-      yield comments[key];
+    for (final key in comments.all.keys) {
+      yield comments.key(key);
     }
   }
 
   late final _live = _root.liveOf<PageContent>(
-    () => _root.stampOf(_place),
+    stamp: () => _root.stampOf(_place),
     build: _read,
   );
   PageContent _read() {
@@ -2002,8 +2021,12 @@ extension $PageTree on Page {
   Stream<PageContent> get stream => (this as $Page)._live.stream;
   OdbExists get isExists => (this as $Page)._exists;
   OdbLayout get layout => const OdbLayout([
-    OdbLayoutFile('canvas.xml', model: 'Canvas'),
-    OdbLayoutFile('comments/{key}.xml', model: 'Comment', isOptional: true),
+    OdbLayoutFile(path: 'canvas.xml', model: 'Canvas'),
+    OdbLayoutFile(
+      path: 'comments/{key}.xml',
+      model: 'Comment',
+      isOptional: true,
+    ),
   ]);
   Future<void> create({
     required CanvasOf canvas,
@@ -2012,23 +2035,23 @@ extension $PageTree on Page {
     (this as $Page)._root,
     folder: (this as $Page)._place,
     files: [
-      OdbNewFile(this.canvas, model: canvas.toModel()),
+      OdbNewFile(node: this.canvas, model: canvas.toModel()),
       for (final commentsEntry in comments)
         OdbNewFile(
-          this.comments[commentsEntry.key],
+          node: this.comments.key(commentsEntry.key),
           model: commentsEntry.value.toModel(),
         ),
     ],
   );
   List<String> check() => [
     for (final path in (this as $Page)._root.unknownFiles(
-      layout,
+      layout: layout,
       path: (this as $Page)._place,
     ))
       '$path is read by no part of the tree.',
   ];
   Future<void> exportXml({required String path}) => exportFiles(
-    (this as $Page).treeFiles(),
+    files: (this as $Page).treeFiles(),
     from: (this as $Page)._root.folder,
     to: path,
   );
@@ -2037,7 +2060,7 @@ extension $PageTree on Page {
 final class PageContent {
   PageContent() {
     registerContent(
-      this,
+      content: this,
       write: (tree, write) => _writeTo(tree as Page, write: write),
       live: _live,
     );
@@ -2046,16 +2069,16 @@ final class PageContent {
     final content = PageContent()..canvas.setModel(snapshot.read(tree.canvas));
     for (final key in snapshot.keysOf(
       tree.comments,
-      keys: tree.comments.keys,
+      keys: tree.comments.all.keys,
     )) {
-      if (snapshot.read(tree.comments[key]) case final model?) {
-        content._comments.put(key, model: model);
+      if (snapshot.read(tree.comments.key(key)) case final model?) {
+        content._comments.put(key: key, model: model);
       }
     }
     return content;
   }
   final canvas = OdbFileContent<Canvas, CanvasOf>(
-    Canvas(),
+    value: Canvas(),
     build: (description) => description.toModel(),
   );
   final _comments = OdbEntries<Comment, CommentOf>(
@@ -2064,9 +2087,9 @@ final class PageContent {
   OdbEntry<Comment, CommentOf> comments(String key) => _comments(key);
   void remove() => OdbFolders.remove(this);
   void _writeTo(Page tree, {required OdbTreeWrite write}) {
-    write.file(tree.canvas, model: canvas.value);
-    for (final key in write.keys(tree.comments, now: _comments.keys)) {
-      write.file(tree.comments[key], model: _comments.modelOf(key));
+    write.file(node: tree.canvas, model: canvas.value);
+    for (final key in write.keys(part: tree.comments, now: _comments.keys)) {
+      write.file(node: tree.comments.key(key), model: _comments.modelOf(key));
     }
   }
 

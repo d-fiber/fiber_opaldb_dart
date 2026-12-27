@@ -49,15 +49,14 @@ Book book(String title) => Book()
   ..title.setModel(Title()..text.set(title))
   ..author.set('x');
 
-Novel novel(String title, {required int year}) => Novel()
+Novel novel({required String title, required int year}) => Novel()
   ..title.set(title)
   ..year.set(year)
   ..genre.set(Genre.novel)
   ..author.setModel(Writer()..name.set('Ana'));
 
-List<String> titlesOf(Library library) => [
-  for (final entry in library.bookstore.getSync().books) entry.title.value.text.value,
-];
+List<String> titlesOf(Library library) =>
+    library.bookstore.getSync().books.map((entry) => entry.title.value.text.value).toList();
 
 void main() {
   useTestEngine();
@@ -84,17 +83,13 @@ void main() {
 
   Future<Library> open({OdbWriter? writer, String section = '', String? privateKey}) async {
     if (!File(path).existsSync()) File(path).createSync(recursive: true);
-    final library = Library();
-    addTearDown(library.dispose);
-    expect(
-      await library.initialize(
-        path: path,
-        writer: writer,
-        privateKey: privateKey,
-        storage: OdbStorage.file(section: section),
-      ),
-      isTrue,
+    final library = await Library.initialize(
+      path: path,
+      writer: writer,
+      privateKey: privateKey,
+      storage: OdbStorage.file(section: section),
     );
+    addTearDown(library.dispose);
     return library;
   }
 
@@ -127,9 +122,8 @@ void main() {
     expect(lines.first, TreeFile.header);
     expect(lines.skip(1).every((line) => line.startsWith('j1 - ')), isTrue);
     expect(folder.listSync().map((entity) => p.basename(entity.path)).toList()..sort(), ['shop.library', 'state']);
-    final again = Library();
+    final again = await Library.initialize(path: path, storage: const OdbStorage.file());
     addTearDown(again.dispose);
-    await again.initialize(path: path, storage: const OdbStorage.file());
     expect(titlesOf(again), ['one', 'two']);
     expect(again.shelves.main.getSync().label.value, 'Ground');
   });
@@ -150,9 +144,8 @@ void main() {
     File(path).writeAsStringSync('${[...lines.reversed, ...lines, lines.first].join('\n')}\n');
 
     // Assert
-    final again = Library();
+    final again = await Library.initialize(path: path, storage: const OdbStorage.file());
     addTearDown(again.dispose);
-    await again.initialize(path: path, storage: const OdbStorage.file());
     expect(titlesOf(again), ['one', 'three', 'four']);
     expect(again.settings.getSync()!.lends.value, isTrue);
   });
@@ -186,18 +179,17 @@ void main() {
   test('keeps several trees in the sections of one file', () async {
     // Arrange
     final shop = await open(writer: ana, section: 'shop');
-    final catalog = Catalog();
-    addTearDown(catalog.dispose);
-    await catalog.initialize(
+    final catalog = await Catalog.initialize(
       path: path,
       writer: ana,
       storage: const OdbStorage.file(section: 'catalog'),
     );
+    addTearDown(catalog.dispose);
 
     // Act
     await shop.bookstore.save(Bookstore()..name.set('Downtown'));
     await catalog.create();
-    await catalog.novels['dune'].save(novel('Dune', year: 1965));
+    await catalog.novels.key('dune').save(novel(title: 'Dune', year: 1965));
     await shop.flush();
     await catalog.flush();
 
@@ -206,7 +198,7 @@ void main() {
     final other = await open(section: 'shop');
     expect(other.bookstore.getSync().name.value, 'Downtown');
     expect(other.check(), isEmpty);
-    expect(catalog.novels.keys, ['dune']);
+    expect(catalog.novels.all.keys, ['dune']);
   });
 
   test('writes a transaction as one line', () async {
@@ -219,7 +211,7 @@ void main() {
     await library.transaction((tx) async {
       await tx.settings.save(Settings()..lends.set(true));
       await tx.bookstore.update((store) => store.books.addModel(book('two')));
-      await tx.loans['l1'].save(Loan()..book.setModel(book('lent')));
+      await tx.loans.key('l1').save(Loan()..book.setModel(book('lent')));
     });
 
     // Assert
@@ -233,22 +225,16 @@ void main() {
     final library = await open(writer: ana, privateKey: key);
 
     // Act
-    await library.loans['l1'].save(Loan()..book.setModel(book('lent')));
+    await library.loans.key('l1').save(Loan()..book.setModel(book('lent')));
     await library.flush();
 
     // Assert
     final reader = await open(writer: ray, privateKey: key);
-    expect(reader.loans['l1'].getSync()!.book.value.title.value.text.value, 'lent');
+    expect(reader.loans.key('l1').getSync()!.book.value.title.value.text.value, 'lent');
     expect(File(path).readAsStringSync(), isNot(contains('lent')));
-    final wrong = Library();
-    addTearDown(wrong.dispose);
-    expect(
-      await wrong.initialize(
-        path: path,
-        privateKey: OdbKeyPair.generate().privateKey,
-        storage: const OdbStorage.file(),
-      ),
-      isFalse,
+    await expectLater(
+      Library.initialize(path: path, privateKey: OdbKeyPair.generate().privateKey, storage: const OdbStorage.file()),
+      throwsA(isA<OdbKeyRefusedError>()),
     );
   });
 
@@ -259,14 +245,14 @@ void main() {
     final tree = Directory(p.join(folder.path, 'tree'))..createSync();
 
     // Act
-    Future<bool> asFolder() => Library().initialize(path: path);
-    Future<bool> asFile() => Library().initialize(path: tree.path, storage: const OdbStorage.file());
+    Future<Library> asFolder() => Library.initialize(path: path);
+    Future<Library> asFile() => Library.initialize(path: tree.path, storage: const OdbStorage.file());
 
     // Assert
     await expectLater(asFolder, throwsStateError);
     await expectLater(asFile, throwsStateError);
     await expectLater(
-      () => Library().initialize(
+      () => Library.initialize(
         path: path,
         storage: const OdbStorage.file(section: 'Not one'),
       ),
@@ -295,13 +281,12 @@ void main() {
 
   test('answers queries over a tree file', () async {
     // Arrange
-    final catalog = Catalog();
+    final catalog = await Catalog.initialize(path: path, writer: ana, storage: const OdbStorage.file());
     addTearDown(catalog.dispose);
-    await catalog.initialize(path: path, writer: ana, storage: const OdbStorage.file());
     await catalog.create();
     expect(File(path).readAsStringSync(), startsWith(TreeFile.header));
     for (final MapEntry(:key, :value) in {'dune': 1965, 'emma': 1815, 'ubik': 1969}.entries) {
-      await catalog.novels[key].save(novel(key, year: value));
+      await catalog.novels.key(key).save(novel(title: key, year: value));
     }
 
     // Act

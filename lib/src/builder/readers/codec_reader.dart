@@ -44,14 +44,12 @@ import 'names_reader.dart';
 /// codecOf(shadeType)!.runtime; // const OdbEnumCodec<Shade>(Shade.values)
 /// ```
 ValueCodec? codecOf(DartType type) {
-  if (type.isDartCoreString) {
-    return const PlainCodec(CodecKind.string);
-  }
+  if (type.isDartCoreString) return const PlainCodec(CodecKind.string);
   if (isAsset(type)) return const PlainCodec(CodecKind.asset);
   if (type.element case final EnumElement element) {
     final names = enumNamesOf(element);
     return EnumCodec(
-      element.name!,
+      enumName: element.name!,
       xmlTexts: names.xmlTexts,
       storedTexts: names.storedTexts,
       namesConstant: names.constant,

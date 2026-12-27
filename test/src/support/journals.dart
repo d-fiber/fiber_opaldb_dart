@@ -36,14 +36,14 @@ import 'package:fiber_opaldb_dart/src/nodes/ops/node_bytes.dart';
 import 'package:path/path.dart' as p;
 
 /// The id of the epoch [author] writes in the tree in [folder].
-String epochOf(String folder, {String author = 'default'}) => WriterEpoch.read(
+String epochOf({required String folder, String author = 'default'}) => WriterEpoch.read(
   File(p.join(folder, '.opaldb', 'local', 'writers', '$author.json')),
 )!.id;
 
 /// The journals of the epoch [author] writes in the tree in [folder], the
 /// oldest generation first.
-List<File> journalsOf(String folder, {String author = 'default'}) {
-  final epoch = epochOf(folder, author: author);
+List<File> journalsOf({required String folder, String author = 'default'}) {
+  final epoch = epochOf(folder: folder, author: author);
   final journals = [
     for (final entity in Directory(p.join(folder, '.nodes')).listSync())
       if (entity is File && p.basename(entity.path).startsWith('$epoch.') && entity.path.endsWith('.log')) entity,
@@ -53,12 +53,12 @@ List<File> journalsOf(String folder, {String author = 'default'}) {
 }
 
 /// The latest journal [author] writes in the tree in [folder].
-File journalOf(String folder, {String author = 'default'}) => journalsOf(folder, author: author).last;
+File journalOf({required String folder, String author = 'default'}) => journalsOf(folder: folder, author: author).last;
 
 /// How many batches ([BatchRecord]) the journal [bytes] holds from the
 /// byte [from], where a record starts, to its end.
-int batchesIn(Uint8List bytes, {required int from}) {
-  final reader = NodeReader(bytes, at: from);
+int batchesIn({required Uint8List bytes, required int from}) {
+  final reader = NodeReader(bytes: bytes, at: from);
   var batches = 0;
   while (!reader.isDone) {
     final size = reader.uint();

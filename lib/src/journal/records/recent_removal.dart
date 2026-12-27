@@ -47,9 +47,6 @@ import '../../identity/odb_stamp.dart';
 /// ```
 @immutable
 final class RecentRemoval {
-  /// The node removed by [removal] and forgotten at [at].
-  const RecentRemoval({required this.removal, required this.at});
-
   /// The stamp of the removal that was forgotten.
   final OdbStamp removal;
 
@@ -57,6 +54,9 @@ final class RecentRemoval {
   /// the machine that forgot it, the earliest one when several journals
   /// list it.
   final int at;
+
+  /// The node removed by [removal] and forgotten at [at].
+  const RecentRemoval({required this.removal, required this.at});
 
   @override
   bool operator ==(Object other) => other is RecentRemoval && other.removal == removal && other.at == at;

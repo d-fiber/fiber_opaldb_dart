@@ -32,20 +32,21 @@ part of 'journal_record.dart';
 /// What the writer of the journal knew when it compacted, which ends a
 /// compacted generation.
 final class KnownRecord extends JournalRecord {
-  /// The record of [known].
-  const KnownRecord(this.known);
-
   /// The byte that opens this kind.
   static const tag = 2;
 
   /// The latest stamp the writer held of each writer.
   final Map<String, OdbStamp> known;
 
+  /// The record of [known].
+  const KnownRecord(this.known);
+
   @override
   int get kind => tag;
 
   @override
-  void _writeBody(NodeWriter out, {required JournalTables tables}) => JournalRecord.writeKnown(out, known: known);
+  void _writeBody({required NodeWriter out, required JournalTables tables}) =>
+      JournalRecord.writeKnown(out, known: known);
 }
 
 /// The files the writer of the journal put aside in its trash, each with
@@ -59,37 +60,38 @@ final class KnownRecord extends JournalRecord {
 /// again then keeps a copy of its own, and the writer empties its trash
 /// only once each other compacted knowing this record.
 final class TrashRecord extends JournalRecord {
-  /// The record of [trashed].
-  const TrashRecord(this.trashed);
-
   /// The byte that opens this kind.
   static const tag = 9;
 
   /// The stamp each file was put aside at, by SHA-256.
   final Map<String, OdbStamp> trashed;
 
+  /// The record of [trashed].
+  const TrashRecord(this.trashed);
+
   @override
   int get kind => tag;
 
   @override
-  void _writeBody(NodeWriter out, {required JournalTables tables}) => JournalRecord.writeKnown(out, known: trashed);
+  void _writeBody({required NodeWriter out, required JournalTables tables}) =>
+      JournalRecord.writeKnown(out, known: trashed);
 }
 
 /// The writers known, with what each knew when it last compacted.
 final class WritersRecord extends JournalRecord {
-  /// The record of [writers].
-  const WritersRecord(this.writers);
-
   /// The byte that opens this kind.
   static const tag = 3;
 
   /// What each writer knew when it last compacted.
   final Map<String, Map<String, OdbStamp>> writers;
 
+  /// The record of [writers].
+  const WritersRecord(this.writers);
+
   @override
   int get kind => tag;
 
   @override
-  void _writeBody(NodeWriter out, {required JournalTables tables}) =>
+  void _writeBody({required NodeWriter out, required JournalTables tables}) =>
       JournalRecord._writeWriters(out, writers: writers);
 }

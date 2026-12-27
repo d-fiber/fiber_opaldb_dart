@@ -45,21 +45,11 @@ import '../../xml/reading.dart';
 ///
 /// ```dart
 /// final seals = FileSeals<Bookstore>(path: 'bookstore.xml', crypto: keys, sealed: null, codec: codec);
-/// seals.open(store); // its sealed fields readable
+/// seals.unseal(store); // its sealed fields readable
 /// seals.seal(store); // each value set since sealed again
 /// ```
 @internal
 final class FileSeals<T> {
-  /// The seals of the file at [path], opened and sealed with `crypto`, whose
-  /// models give their sealed fields by [sealed], `null` for a model that
-  /// has none, through `codec`, `null` for a class written by hand.
-  FileSeals({
-    required this.path,
-    required this._crypto,
-    required this._sealed,
-    required this._codec,
-  });
-
   /// The path of the file in its tree, which the errors name.
   final String path;
 
@@ -73,6 +63,16 @@ final class FileSeals<T> {
   /// hand.
   final OdbFileCodec<Object>? _codec;
 
+  /// The seals of the file at [path], opened and sealed with `crypto`, whose
+  /// models give their sealed fields by [sealed], `null` for a model that
+  /// has none, through `codec`, `null` for a class written by hand.
+  FileSeals({
+    required this.path,
+    required this._crypto,
+    required this._sealed,
+    required this._codec,
+  });
+
   /// The sealed fields of [model], which the key operations of the tree
   /// walk.
   List<OdbSealedPlace> placesOf(T model) => model == null || _sealed == null ? const [] : _sealed(model);
@@ -82,9 +82,7 @@ final class FileSeals<T> {
   bool needsSeal(T model) {
     if (model == null) return false;
     final codec = _codec;
-    if (codec == null) {
-      return placesOf(model).any((place) => !place.field.isSealed && place.clear() != null);
-    }
+    if (codec == null) return placesOf(model).any((place) => !place.field.isSealed && place.clear() != null);
     if (_sealed == null) return false;
     return codec.changedSealsOf(model as Object).any((seal) => !seal.field.isSealed && seal.clear() != null);
   }
@@ -97,40 +95,40 @@ final class FileSeals<T> {
   /// Throws an [OdbReadError] naming the file when a value does not open,
   /// from the read, or from the access to the entry of a list that holds
   /// it, unless the ring of the tree holds several keys
-  /// ([OdbCrypto.holdsSeveral]): the value may then be sealed under another
+  /// ([OdbCrypto.isHoldingSeveral]): the value may then be sealed under another
   /// of them, by a rotation another clone made at once, and stays closed
   /// until a tree given that key seals it again under the current one.
-  void open(T model) {
+  void unseal(T model) {
     if (model == null || _sealed == null) return;
-    final String? opening;
+    final String? unsealing;
     try {
-      opening = _crypto.openingKey;
+      unsealing = _crypto.unsealingKey;
     } on OdbSealError catch (error) {
       throw OdbReadError('$path: ${error.message}');
     }
-    final key = opening;
+    final key = unsealing;
     if (key == null) return;
-    final isLenient = _crypto.holdsSeveral;
+    final isLenient = _crypto.isHoldingSeveral;
     final rotating = _crypto.rotatingKey;
-    void openEach(Iterable<OdbSealedPlace> places) {
+    void unsealEach(Iterable<OdbSealedPlace> places) {
       for (final place in places) {
-        if (place.field.isOpen) continue;
+        if (place.field.isUnsealed) continue;
         final String clear;
         try {
-          clear = _openWith(place, key: key, rotating: rotating);
+          clear = _unsealWith(place: place, key: key, rotating: rotating);
         } on OdbSealError catch (error) {
           if (isLenient) continue;
           throw OdbReadError('$path: ${error.message} $lostKeyHint');
         }
-        place.open(clear);
+        place.unseal(clear);
       }
     }
 
     final codec = _codec;
     if (codec == null) {
-      openEach(placesOf(model));
+      unsealEach(placesOf(model));
     } else {
-      codec.openSealed(model as Object, open: openEach);
+      codec.unsealPlaces(model: model as Object, unseal: unsealEach);
     }
   }
 
@@ -138,13 +136,13 @@ final class FileSeals<T> {
   /// key of a rotation under way, which sealed it already.
   ///
   /// Throws an [OdbSealError] when neither opens it.
-  String _openWith(OdbSealedPlace place, {required String key, required String? rotating}) {
+  String _unsealWith({required OdbSealedPlace place, required String key, required String? rotating}) {
     final sealed = place.field.sealedText!;
     try {
-      return openText(sealed, privateKey: key, binding: place.binding);
+      return unsealText(sealed: sealed, privateKey: key, binding: place.binding);
     } on OdbSealError {
       if (rotating == null) rethrow;
-      return openText(sealed, privateKey: rotating, binding: place.binding);
+      return unsealText(sealed: sealed, privateKey: rotating, binding: place.binding);
     }
   }
 
@@ -160,7 +158,7 @@ final class FileSeals<T> {
         if (clear == null) continue;
         seal.field.sealedAs(
           sealText(
-            clear,
+            clear: clear,
             publicKey: _crypto.publicKey!,
             binding: seal.binding,
           ),
@@ -173,7 +171,7 @@ final class FileSeals<T> {
       final clear = place.clear();
       if (clear == null) continue;
       place.field.sealedAs(
-        sealText(clear, publicKey: _crypto.publicKey!, binding: place.binding),
+        sealText(clear: clear, publicKey: _crypto.publicKey!, binding: place.binding),
       );
     }
   }

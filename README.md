@@ -52,7 +52,8 @@ final class Book {
 
 @OpalDB()
 abstract interface class Shop {
-  factory Shop() = $Shop;
+  /// Builds the tree at its folder, and hands it over ready.
+  static const initialize = $Shop.initialize;
 
   FilesOdb<Book> get books;
 }
@@ -61,18 +62,17 @@ abstract interface class Shop {
 `dart run build_runner build` writes `shop.g.dart`. Then:
 
 ```dart
-final shop = Shop();
-await shop.initialize(path: 'shop.db');
+final shop = await Shop.initialize(path: 'shop.db');
 if (!shop.isExists.value) await shop.create();
-await shop.books['drift'].save(Book()..title.set('Drift')..authors.add('Ray'));
+await shop.books.key('drift').save(Book()..title.set('Drift')..authors.add('Ray'));
 
 final byRay = shop.books.where((book) => book.authors.contains('Ray')).keys;
 await shop.dispose();
 ```
 
-`books` holds one file per book: read it with `get`, follow it with `stream`, write it with `save` or `update`, and query it with `where`, `orderBy` and `limit`. The [example](https://github.com/d-fiber/fiber_opaldb_dart/blob/main/example/main.dart) keeps a library of books, members and sealed loans.
+`books` holds one file per book: `books.key('drift')` is one of them, to read with `get`, follow with `stream` and write with `save` or `update`; `books.all` and `books.keys([...])` select several, to read with `get`, follow with `stream` or delete with `delete`; `where`, `orderBy` and `limit` query them. The [example](https://github.com/d-fiber/fiber_opaldb_dart/blob/main/example/main.dart) keeps a library of books, members and sealed loans.
 
-A folder per key, each with a tree of its own, is declared by a getter `FoldersOdb<Member> get members`, reached with `members['ana']` and listed with `members.keys`, or by a method `Member member(String key)`. Both keep the folders at `members/<key>/`, so a tree moves from one form to the other with no migration.
+A folder per key, each with a tree of its own, is declared by a getter `FoldersOdb<Member> get members`, reached with `members.key('ana')`, listed with `members.all.get()` and removed with `members.keys(['ana']).delete()`, or by a method `Member member(String key)`. Both keep the folders at `members/<key>/`, so a tree moves from one form to the other with no migration.
 
 ## Documentation
 

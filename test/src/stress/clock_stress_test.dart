@@ -51,10 +51,10 @@ void main() {
   });
   tearDown(() => folder.deleteSync(recursive: true));
 
-  NodeStore storeOf(String replica) => NodeStore(folder.path, replica: replica, now: () => now)..join();
+  NodeStore storeOf(String replica) => NodeStore(folder: folder.path, replica: replica, now: () => now)..join();
 
   /// Creates a bookstore named [name] by [store], at the time [now] gives.
-  void create(NodeStore store, {required String name}) {
+  void create({required NodeStore store, required String name}) {
     final ops = flattenNodes(
       $BookstoreOdb.odbType,
       model: Bookstore()..name.set(name),
@@ -71,7 +71,7 @@ void main() {
   }
 
   /// Sets the name of the bookstore of [store] to [name].
-  void rename(NodeStore store, {required String name}) {
+  void rename({required NodeStore store, required String name}) {
     final root = store.doc('bookstore.xml').root!;
     store.append(
       'bookstore.xml',
@@ -90,19 +90,19 @@ void main() {
       'write keeps what it writes next', () {
     // Arrange
     final ray = storeOf('ray');
-    create(ray, name: 'one');
+    create(store: ray, name: 'one');
     final ana = storeOf('ana')..refresh();
     now = start + 10;
     final root = ana.doc('bookstore.xml').root!;
     ana.append('bookstore.xml', ops: [NodeRemoveOp(ana.clock.next(), node: root)]);
     now = start + 100;
-    rename(ray, name: 'two');
+    rename(store: ray, name: 'two');
     ray.compact();
 
     // Act
     now = start + 50;
     final again = storeOf('ray')..refresh();
-    create(again, name: 'four');
+    create(store: again, name: 'four');
 
     // Assert
     expect(nameIn(storeOf('ray')..refresh()), 'four');

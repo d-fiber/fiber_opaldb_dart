@@ -57,13 +57,9 @@ LoanOf loanOf(String title) => LoanOf(
 
 String titleOf(Loan loan) => loan.book.value.title.value.text.value;
 
-Future<Library> opened(String path, {String? privateKey}) async {
-  final library = Library();
+Future<Library> createLibrary({required String path, String? privateKey}) async {
+  final library = await Library.initialize(path: path, privateKey: privateKey);
   addTearDown(library.dispose);
-  expect(
-    await library.initialize(path: path, privateKey: privateKey),
-    isTrue,
-  );
   return library;
 }
 
@@ -75,7 +71,7 @@ void main() {
 
   setUp(() async {
     folder = Directory.systemTemp.createTempSync('opaldb_content');
-    library = await opened(folder.path, privateKey: key);
+    library = await createLibrary(path: folder.path, privateKey: key);
   });
 
   tearDown(() => folder.deleteSync(recursive: true));
@@ -85,13 +81,13 @@ void main() {
     return library.saveState.first;
   }
 
-  Future<void> openedWithoutEvents() async {
-    JournalChanges.dropsEvents = true;
-    addTearDown(() => JournalChanges.dropsEvents = false);
+  Future<void> createWithoutEvents() async {
+    JournalChanges.isDroppingEvents = true;
+    addTearDown(() => JournalChanges.isDroppingEvents = false);
     final followed = folder;
     addTearDown(() => followed.deleteSync(recursive: true));
     folder = Directory.systemTemp.createTempSync('opaldb_unfollowed');
-    library = await opened(folder.path, privateKey: key);
+    library = await createLibrary(path: folder.path, privateKey: key);
   }
 
   int journalBytes() => [
@@ -111,9 +107,9 @@ void main() {
       shelves: const ShelvesOf(main: ShelfOf(label: 'A')),
     );
     await library.settings.save(Settings()..lends.set(true));
-    await library.loans['a'].save(loan('first'));
+    await library.loans.key('a').save(loan('first'));
     await library.member('ray').card.save(Card()..name.set('Ray'));
-    await library.member('ray').borrowed['b'].save(loan('second'));
+    await library.member('ray').borrowed.key('b').save(loan('second'));
   }
 
   group('a read of the whole tree', () {
@@ -201,18 +197,21 @@ void main() {
         shelves: const ShelvesOf(main: ShelfOf(label: 'A')),
       );
       String titleOfBook(Book book) => book.title.value.text.value;
-      BookOf bookOf(String title, {required String author}) => BookOf(
+      BookOf bookOf({required String title, required String author}) => BookOf(
         title: TitleOf(text: title),
         author: author,
       );
       final content = await library.get();
       content.bookstore.value.books
-        ..add(bookOf('Learning XML', author: 'Erik T. Ray'))
-        ..addAll([
-          bookOf('XML in a Nutshell', author: 'Elliotte Rusty Harold'),
-          bookOf('Effective XML', author: 'Elliotte Rusty Harold'),
+        ..add(bookOf(title: 'Learning XML', author: 'Erik T. Ray'))
+        ..append([
+          bookOf(title: 'XML in a Nutshell', author: 'Elliotte Rusty Harold'),
+          bookOf(title: 'Effective XML', author: 'Elliotte Rusty Harold'),
         ])
-        ..insert(0, entry: bookOf('XML Schema', author: 'Eric van der Vlist'))
+        ..insert(
+          index: 0,
+          entry: bookOf(title: 'XML Schema', author: 'Eric van der Vlist'),
+        )
         ..removeAt(1)
         ..removeWhere((book) => book.author.value == 'Eric van der Vlist');
       expect(await saved(), isA<OdbSaved>());
@@ -221,7 +220,7 @@ void main() {
         ['XML in a Nutshell', 'Effective XML'],
       );
       final again = await library.get();
-      again.bookstore.value.books.set([bookOf('XML Pocket', author: 'Simon')]);
+      again.bookstore.value.books.set([bookOf(title: 'XML Pocket', author: 'Simon')]);
       expect(await saved(), isA<OdbSaved>());
       expect(
         library.bookstore.getSync().books.map(titleOfBook),
@@ -239,24 +238,24 @@ void main() {
         ..member('ray').remove()
         ..member('ada').card.set(const CardOf(name: 'Ada'));
       expect(await saved(), isA<OdbSaved>());
-      expect(await exported(library.loans['c']), contains('opaldb:v1:'));
-      expect(library.members.keys, ['ada']);
+      expect(await exported(library.loans.key('c')), contains('opaldb:v1:'));
+      expect(library.members.all.get(), ['ada']);
       final read = library.getSync();
       expect(read.settings.value, isNull);
       expect(read.loans('a').value, isNull);
       expect(titleOf(read.loans('c').value!), 'third');
-      expect(library.members.keys, ['ada']);
+      expect(library.members.all.get(), ['ada']);
       expect(read.member('ada').card.value.name.value, 'Ada');
     });
 
     test(
       'refuses, writing nothing, a changed file that moved on disk',
       () async {
-        await openedWithoutEvents();
+        await createWithoutEvents();
         await fill();
         final content = await library.get();
-        await (await opened(
-          folder.path,
+        await (await createLibrary(
+          path: folder.path,
         )).bookstore.update(
           (store) => store.name.set('Elsewhere, much longer'),
         );
@@ -279,10 +278,10 @@ void main() {
     );
 
     test('refuses a removed folder whose file moved on disk', () async {
-      await openedWithoutEvents();
+      await createWithoutEvents();
       await fill();
       final content = await library.get();
-      final other = await opened(folder.path, privateKey: key);
+      final other = await createLibrary(path: folder.path, privateKey: key);
       await other
           .member('ray')
           .card
@@ -344,7 +343,7 @@ void main() {
       content.loans('d').remove();
       expect(await saved(), isA<OdbSaved>());
       expect(library.bookstore.getSync().name.value, 'Two, a longer name');
-      expect(library.loans.keys, ['a']);
+      expect(library.loans.all.keys, ['a']);
     });
 
     test('of a folder read alone writes that folder', () async {
@@ -361,11 +360,12 @@ void main() {
       final content = await library.get();
       expect(content.member('ghost').borrowed('b').value, isNull);
       expect(await saved(), isA<OdbSaved>());
-      expect(library.members.keys, ['ray']);
+      expect(library.members.all.get(), ['ray']);
     });
 
-    test('refuses to remove the root of a tree', () {
-      expect(
+    test(
+      'refuses to remove the root of a tree',
+      () => expect(
         () => library.getSync().remove(),
         throwsA(
           isA<StateError>().having(
@@ -374,8 +374,8 @@ void main() {
             contains('no folder per key'),
           ),
         ),
-      );
-    });
+      ),
+    );
 
     test('refuses a key that is no plain name', () {
       final content = library.getSync();

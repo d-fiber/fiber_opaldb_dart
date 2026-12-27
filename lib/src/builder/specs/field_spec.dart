@@ -56,22 +56,6 @@ enum Holder {
 
 /// A field of a model as the generator writes it.
 final class FieldSpec {
-  /// A field read from its declaration by the model reader.
-  FieldSpec({
-    required this.name,
-    required this.xmlName,
-    required this.role,
-    required this.holder,
-    required this.typeName,
-    required this.entry,
-    this.earlierNames = const [],
-    this.entryName = '',
-    this.isSealed = false,
-    this.isObject = false,
-    this.keyTypeName = '',
-    this.keyCodec,
-  });
-
   /// The Dart name of the field, read as `instance.<name>`.
   final String name;
 
@@ -82,9 +66,6 @@ final class FieldSpec {
   /// The names the field had before in its files, `.renamedFrom(...)`, the
   /// latest first.
   final List<String> earlierNames;
-
-  /// The name the journals keep the field under: its first name.
-  String get storedName => earlierNames.isEmpty ? xmlName : earlierNames.last;
 
   /// The element of each entry of a list, empty for any other field.
   final String entryName;
@@ -118,6 +99,25 @@ final class FieldSpec {
   /// takes the description of its model, so that a read and `toModel()`
   /// give the model by `setModel`.
   final bool isObject;
+
+  /// A field read from its declaration by the model reader.
+  FieldSpec({
+    required this.name,
+    required this.xmlName,
+    required this.role,
+    required this.holder,
+    required this.typeName,
+    required this.entry,
+    this.earlierNames = const [],
+    this.entryName = '',
+    this.isSealed = false,
+    this.isObject = false,
+    this.keyTypeName = '',
+    this.keyCodec,
+  });
+
+  /// The name the journals keep the field under: its first name.
+  String get storedName => earlierNames.isEmpty ? xmlName : earlierNames.last;
 
   /// The method that gives this field what a read or `toModel()` built:
   /// the model itself for a model field or a list, never a description.

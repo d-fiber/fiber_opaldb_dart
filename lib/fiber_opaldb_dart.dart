@@ -78,7 +78,7 @@
 ///
 /// @OpalDB()
 /// abstract interface class Shop {
-///   factory Shop() = $Shop;
+///   static const initialize = $Shop.initialize;
 ///
 ///   FilesOdb<Book> get books; // books/<key>.xml
 /// }
@@ -88,7 +88,7 @@ library;
 export 'package:xml/xml.dart' show XmlAttribute, XmlDocument, XmlElement, XmlName, XmlText;
 
 export 'src/annotations/annotations.dart';
-export 'src/crypto/odb_crypto.dart' hide OdbCryptoRotation, OdbFolderRing, OdbKeyRing, OdbTreeKey;
+export 'src/crypto/odb_crypto.dart' hide OdbCryptoRotationExtension, OdbFolderRing, OdbKeyRing, OdbTreeKey;
 export 'src/crypto/odb_seal.dart' hide hexOfKey;
 export 'src/disk/live_files.dart';
 export 'src/fields/collections/entry_changes.dart';
@@ -142,7 +142,7 @@ export 'src/tree/state/odb_autosave.dart';
 export 'src/tree/state/odb_conflict.dart';
 export 'src/tree/state/odb_disposed_error.dart';
 export 'src/tree/state/odb_exists.dart';
-export 'src/tree/state/odb_flag.dart';
+export 'src/tree/state/odb_live.dart';
 export 'src/tree/state/odb_save_state.dart';
 export 'src/tree/state/odb_version_error.dart';
 export 'src/xml/odb_entity_mapping.dart';

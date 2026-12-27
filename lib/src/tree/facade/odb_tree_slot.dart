@@ -29,8 +29,6 @@
 
 import 'dart:io';
 
-import 'package:path/path.dart' as p;
-
 import '../../crypto/odb_crypto.dart';
 import '../../disk/write_lock.dart';
 import '../../identity/odb_writer.dart';
@@ -39,37 +37,26 @@ import '../file/odb_storage.dart';
 import '../git/odb_git_conflict.dart';
 import '../root/odb_tree_root.dart';
 import '../state/odb_disposed_error.dart';
-import '../state/odb_flag.dart';
 import 'odb_tree_crypto.dart';
 
-/// The place of a tree before and after `initialize`: the root it was given,
-/// and whether it has one.
-///
-/// A tree is built without a folder, `Library()`, and given its folder and
-/// its private key later, once the caller knows them; until then every read
-/// and write of the tree refuses, since it would not know where to go. The
-/// code generated for the root of a tree holds one and hands `initialize`
-/// and `isInitialized` to it.
+/// The root of a tree, which the static `initialize` generated for the tree
+/// gives it before it hands the tree to the caller, ready.
 ///
 /// ```dart
-/// final library = Library();
-/// if (!library.isInitialized.value) {
-///   await library.initialize(path: 'my.library', privateKey: key); // true
-/// }
+/// final library = await Library.initialize(path: 'my.library', privateKey: key);
 /// ```
 final class OdbTreeSlot {
-  /// The slot of the tree class [name], which its refusals name.
-  OdbTreeSlot(this.name);
-
   /// The name of the class of the tree.
   final String name;
 
   /// The root given by a successful [initialize], or `null` before.
   OdbTreeRoot? _root;
 
-  /// Whether the tree has its folder: `false` until [initialize] succeeds,
-  /// then `true`.
-  final isInitialized = OdbFlag();
+  /// Whether [dispose] ran before [initialize] ever succeeded.
+  var _isDisposed = false;
+
+  /// The slot of the tree class [name], which its refusals name.
+  OdbTreeSlot(this.name);
 
   /// The root of the tree.
   ///
@@ -88,13 +75,10 @@ final class OdbTreeSlot {
   /// Whether [dispose] ran.
   bool get isDisposed => _root?.isDisposed ?? _isDisposed;
 
-  /// Whether [dispose] ran before [initialize] ever succeeded.
-  var _isDisposed = false;
-
   /// Saves what waits and forces it to the disk, then lets go of everything
   /// the tree holds, as [OdbTreeRoot.dispose] does: the following of its
   /// journals ends, and so does every stream of the tree, of its files and
-  /// of its folders. [isInitialized] then holds `false`.
+  /// of its folders.
   ///
   /// Every later use of the tree throws an [OdbDisposedError], and a
   /// disposed tree cannot be initialized again: a program that needs the
@@ -107,26 +91,23 @@ final class OdbTreeSlot {
   Future<void> dispose() async {
     _isDisposed = true;
     await _root?.dispose();
-    isInitialized.dispose();
   }
 
   /// Gives the tree the folder at [path], which may not exist yet, and the
-  /// private key [privateKey] that opens its sealed fields, and answers
-  /// whether the tree is initialized now.
+  /// private key [privateKey] that unseals its sealed fields.
   ///
   /// A [privateKey] of a pair the ring of keys of the tree does not hold
-  /// (`.opaldb/keys/`), or a text that is no key, answers `false` and
-  /// changes nothing: the caller tries again with the right key, or with
-  /// none, which leaves the sealed fields closed. The key of a pair the
-  /// ring holds but a later rotation replaced, which two rotations made at
-  /// once on two clones give one of them, answers `false` too, once the
-  /// tree sealed again under the current key every value that key opens,
-  /// through the key operations of its files [sealing] gives: the holder of
-  /// the current key then reads them all. The key of a pair the ring lost,
-  /// which a `git revert` or a `git reset` of the commit of a rotation takes
-  /// out of it, is added back when a sealed value of the tree opens with
-  /// it. A tree initialized already takes the same folder again, to give it
-  /// a key.
+  /// (`.opaldb/keys/`), or a text that is no key, throws an
+  /// [OdbKeyRefusedError] and changes nothing: the caller asks again with
+  /// the right key, or with none, which leaves the sealed fields sealed.
+  /// The key of a pair the ring holds but a later rotation replaced, which
+  /// two rotations made at once on two clones give one of them, throws it
+  /// too, once the tree sealed again under the current key every value
+  /// that key unseals, through the key operations of its files [sealing]
+  /// gives: the holder of the current key then reads them all. The key of
+  /// a pair the ring lost, which a `git revert` or a `git reset` of the
+  /// commit of a rotation takes out of it, is added back when a sealed
+  /// value of the tree unseals with it.
   ///
   /// With [writer], this writer that `OdbWriter.generate` gave, the tree
   /// merges the changes of every writer instead of refusing them: each save
@@ -142,13 +123,11 @@ final class OdbTreeSlot {
   /// under the lock of the journals; a folder that does not exist yet is
   /// given the version of the last one when it is created.
   ///
-  /// Throws an [OdbDisposedError] once [dispose] ran, since a disposed tree
-  /// cannot be initialized again, a [StateError] for another folder than
-  /// the one the tree was initialized with, since its files are built on
-  /// that one, and for
-  /// another writer than the one it was given, and an [ArgumentError] for
-  /// two migrations of one version or one below 1.
-  Future<bool> initialize<C>({
+  /// Throws a [StateError] for a slot given a folder already, or disposed,
+  /// since a tree is given its folder once, by the `initialize` that builds
+  /// it, and an [ArgumentError] for two migrations of one version or one
+  /// below 1. Whatever it throws, the root it built is disposed.
+  Future<void> initialize<C>({
     required String path,
     String? privateKey,
     OdbWriter? writer,
@@ -176,63 +155,48 @@ final class OdbTreeSlot {
         );
       }
     }
-    final held = _root;
-    if (held?.isDisposed ?? _isDisposed) throw OdbDisposedError(name, folder: path);
-    if (held != null && !p.equals(held.folder, path)) {
-      throw StateError(
-        '$name is initialized at ${held.folder}: a tree keeps the folder it '
-        'was first given.',
-      );
+    if (_root != null || _isDisposed) {
+      throw StateError('$name is given its folder once, by the initialize that builds it.');
     }
-    if (held != null && held.replica != writer?.id) {
-      throw StateError(
-        '$name is initialized for another writer: a tree keeps the writer it '
-        'was first given.',
-      );
-    }
-    if (held != null && held.storage != storage) {
-      throw StateError(
-        '$name is initialized as ${held.storage}: a tree keeps the storage it was first given.',
-      );
-    }
-    _refuseOtherKind(path, storage: storage);
-    final root = held ?? OdbTreeRoot(path, writer: writer, name: name, storage: storage);
-    if (root.isExists.value) {
-      await OdbGitConflict.check(path);
-      await WriteLock(root.store.lockPath).hold(root.store.join);
-    }
-    final isHeld = privateKey == null || await root.crypto.initialize(privateKey: privateKey);
-    if (!isHeld && sealing == null) return false;
-    root.codeVersion = steps.isEmpty ? 0 : steps.last.version;
-    _root = root;
-    if (!isHeld &&
-        (!await sealing!(root.crypto).restore(privateKey: privateKey) ||
-            !await root.crypto.initialize(privateKey: privateKey))) {
-      _root = held;
-      return false;
-    }
-    if (steps.isNotEmpty && readContent != null) {
-      try {
-        await root.migrate(steps, readContent: readContent);
-      } on Object {
-        _root = held;
-        rethrow;
+    _refuseOtherKind(path: path, storage: storage);
+    final root = OdbTreeRoot(folder: path, writer: writer, name: name, storage: storage);
+    try {
+      if (root.isExists.value) {
+        await OdbGitConflict.check(path);
+        await WriteLock(root.store.lockPath).hold(root.store.join);
       }
+      final isHeld = privateKey == null || await root.crypto.hold(privateKey: privateKey);
+      if (!isHeld && sealing == null) throw _refused('it is no key of a pair the ring of the tree holds');
+      root.codeVersion = steps.isEmpty ? 0 : steps.last.version;
+      // The migrations and the key operations read the tree through this slot.
+      _root = root;
+      if (!isHeld &&
+          (!await sealing!(root.crypto).restore(privateKey) || !await root.crypto.hold(privateKey: privateKey))) {
+        throw _refused('it is no key of a pair the ring of the tree holds');
+      }
+      if (steps.isNotEmpty && readContent != null) await root.migrate(migrations: steps, readContent: readContent);
+      if (privateKey != null && sealing != null && root.crypto.publicKey != null && !root.crypto.isCurrent) {
+        await sealing(root.crypto).resealToCurrent();
+        root.crypto.drop();
+        throw _refused(
+          'a later rotation replaced it; every value it unsealed is sealed again under the current key, '
+          'which the holder of that key reads',
+        );
+      }
+    } on Object {
+      _root = null;
+      await root.dispose();
+      rethrow;
     }
-    if (privateKey != null && sealing != null && root.crypto.publicKey != null && !root.crypto.isCurrent) {
-      await sealing(root.crypto).resealToCurrent();
-      root.crypto.drop();
-      _root = held;
-      return false;
-    }
-    isInitialized.value = true;
-    return true;
   }
+
+  /// The refusal of the private key given, for [reason].
+  OdbKeyRefusedError _refused(String reason) => OdbKeyRefusedError('$name refuses the private key given: $reason.');
 }
 
 /// Throws a [StateError] when [path] holds the other kind of tree than
 /// [storage] says: a folder opened as a file, or a file as a folder.
-void _refuseOtherKind(String path, {required OdbStorage storage}) {
+void _refuseOtherKind({required String path, required OdbStorage storage}) {
   final type = FileSystemEntity.typeSync(path);
   switch (storage) {
     case OdbFileStorage() when type == FileSystemEntityType.directory:

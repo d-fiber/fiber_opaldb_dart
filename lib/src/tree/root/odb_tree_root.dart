@@ -92,13 +92,76 @@ part 'stored_node.dart';
 /// tree was given.
 ///
 /// ```dart
-/// final library = Library();
-/// await library.initialize(path: 'my.library');
+/// final library = await Library.initialize(path: 'my.library');
 /// library.isExists.value; // false
 /// await library.create(bookstore: bookstoreOf(name: 'Downtown'));
 /// library.isExists.value; // true
 /// ```
 final class OdbTreeRoot {
+  /// Where the tree keeps its data.
+  final OdbStorage storage;
+
+  /// The name of the class of the tree, which [OdbDisposedError] gives.
+  final String name;
+  var _isDisposed = false;
+
+  /// The live values of the streams of the tree, its files and its folders,
+  /// which [dispose] ends.
+  final _liveValues = <LiveFiles<Object?>>[];
+
+  /// The checks of whether the folders of the tree exist, which [dispose]
+  /// ends.
+  final _existences = <OdbExists>[];
+
+  /// What each file of the tree lets go of at [dispose], the models it read
+  /// last and those it handed out.
+  final _releases = <void Function()>[];
+
+  /// The disposal going on or done, `null` before [dispose].
+  Future<void>? _disposing;
+
+  /// The author of a tree that does not merge its writers, one program at a
+  /// time, under the lock of its journal.
+  static const defaultAuthor = 'default';
+
+  /// The writer this tree merges with the others, or `null` for a tree that
+  /// does not merge.
+  final OdbWriter? writer;
+
+  /// The folder of the journals that holds the version of the data, one
+  /// file per migration run, whose name is its version.
+  static const versionsFolder = '.opaldb/versions';
+
+  /// The version of the last migration this program knows, 0 without one.
+  int codeVersion = 0;
+
+  /// The table of nodes of every file of the tree, and the journals that
+  /// make it.
+  final NodeStore store;
+
+  /// The saves of the models the tree handed out, each made once the
+  /// caller's code of the turn that changed it ran.
+  late final autosave = OdbAutosave(store);
+
+  /// What the files with live models do once changes reach them.
+  late final _liveRefreshes = LiveRefreshes(store: store, isDisposed: () => _isDisposed);
+
+  /// The transaction whose body runs, or `null`.
+  Object? _transaction;
+
+  /// The end of the transaction running, or `null`, which [dispose] waits
+  /// for.
+  Future<void>? _transactionDone;
+
+  /// The folder of the tree.
+  final String folder;
+
+  /// The keys of the tree, which hold no private key until one is given.
+  late final OdbCrypto crypto;
+
+  /// Whether [folder] exists, now and as it changes.
+  final OdbExists isExists;
+
   /// The root of the tree in [folder], written by [writer], a writer that
   /// merges with the others, or by the one writer of the folder without it.
   ///
@@ -108,24 +171,21 @@ final class OdbTreeRoot {
   /// With a [storage] of a file, [folder] names that file: every part of
   /// the tree is read from its lines of the section of [storage], and the
   /// paths of the files of the tree only name documents in it.
-  OdbTreeRoot(this.folder, {this.writer, this.name = 'The tree', this.storage = const OdbStorage.folder()})
+  OdbTreeRoot({required this.folder, this.writer, this.name = 'The tree', this.storage = const OdbStorage.folder()})
     : store = switch (storage) {
         OdbFileStorage(:final section) => NodeStore.inFile(
-          folder,
+          file: folder,
           section: section,
           author: writer?.id ?? defaultAuthor,
         ),
-        OdbFolderStorage() => NodeStore.of(folder, author: writer?.id ?? defaultAuthor),
+        OdbFolderStorage() => NodeStore.of(folder: folder, author: writer?.id ?? defaultAuthor),
       },
-      isExists = OdbExists(folder, isFile: storage is OdbFileStorage) {
+      isExists = OdbExists(folder: folder, isFile: storage is OdbFileStorage) {
     crypto = switch (storage) {
       OdbFileStorage() => OdbCrypto().boundToRing(FileKeyRing(store)),
       OdbFolderStorage() => OdbCrypto().boundTo(folder),
     };
   }
-
-  /// Where the tree keeps its data.
-  final OdbStorage storage;
 
   /// Whether the tree is kept in one file.
   bool get isFile => switch (storage) {
@@ -136,7 +196,7 @@ final class OdbTreeRoot {
   /// The paths of the files of the tree under its folder [path] that no
   /// file of [layout] matches, as `check()` lists them: the files of the
   /// folder on the disk, or the documents of a tree file.
-  List<String> unknownFiles(OdbLayout layout, {required String path}) {
+  List<String> unknownFiles({required OdbLayout layout, required String path}) {
     if (!isFile) return layout.unknownFiles(path);
     store.refresh();
     final relative = p.posix.joinAll(p.split(p.relative(path, from: folder)));
@@ -159,32 +219,16 @@ final class OdbTreeRoot {
     TreeFile(folder).append(const []);
   }
 
-  /// The name of the class of the tree, which [OdbDisposedError] gives.
-  final String name;
-
   /// Whether [dispose] ran.
   bool get isDisposed => _isDisposed;
-  var _isDisposed = false;
-
-  /// The live values of the streams of the tree, its files and its folders,
-  /// which [dispose] ends.
-  final _liveValues = <LiveFiles<Object?>>[];
-
-  /// The checks of whether the folders of the tree exist, which [dispose]
-  /// ends.
-  final _existences = <OdbExists>[];
-
-  /// What each file of the tree lets go of at [dispose], the models it read
-  /// last and those it handed out.
-  final _releases = <void Function()>[];
 
   /// A live value of the files of the tree, which [dispose] ends: its [stamp] says
   /// when they moved, and [build] builds each value of its stream.
   ///
   /// Throws an [OdbDisposedError] once [dispose] ran.
-  LiveFiles<T> liveOf<T>(FileStamp Function() stamp, {required T Function() build}) {
+  LiveFiles<T> liveOf<T>({required FileStamp Function() stamp, required T Function() build}) {
     requireNotDisposed();
-    final live = LiveFiles<T>(stamp, build: build, isPaused: () => _transaction != null);
+    final live = LiveFiles<T>(stamp: stamp, build: build, isPaused: () => _transaction != null);
     _liveValues.add(live);
     return live;
   }
@@ -196,13 +240,13 @@ final class OdbTreeRoot {
     final relative = p.posix.joinAll(p.split(p.relative(path, from: folder)));
     final exists = isFile
         ? OdbExists.of(
-            path,
+            folder: path,
             check: () {
               store.refresh();
               return store.paths.any((document) => document.startsWith('$relative/'));
             },
           )
-        : OdbExists(path);
+        : OdbExists(folder: path);
     _existences.add(exists);
     return exists;
   }
@@ -214,7 +258,7 @@ final class OdbTreeRoot {
   /// Throws an [OdbDisposedError] once [dispose] ran, which every use of the
   /// tree calls first.
   void requireNotDisposed() {
-    if (_isDisposed) throw OdbDisposedError(name, folder: folder);
+    if (_isDisposed) throw OdbDisposedError(tree: name, folder: folder);
   }
 
   /// Saves what waits and forces it to the disk, then lets go of everything
@@ -228,13 +272,10 @@ final class OdbTreeRoot {
   /// `flush`. Disposing of a disposed tree changes nothing.
   Future<void> dispose() => _disposing ??= _dispose();
 
-  /// The disposal going on or done, `null` before [dispose].
-  Future<void>? _disposing;
-
   /// Disposes of the tree, once: the saves that wait run first, on a tree still
   /// open.
   Future<void> _dispose() async {
-    OdbDisposedError refusal() => OdbDisposedError(name, folder: folder);
+    OdbDisposedError refusal() => OdbDisposedError(tree: name, folder: folder);
     for (var running = _transactionDone; running != null; running = _transactionDone) {
       await running;
     }
@@ -256,26 +297,11 @@ final class OdbTreeRoot {
     store.dispose();
   }
 
-  /// The author of a tree that does not merge its writers, one program at a
-  /// time, under the lock of its journal.
-  static const defaultAuthor = 'default';
-
-  /// The writer this tree merges with the others, or `null` for a tree that
-  /// does not merge.
-  final OdbWriter? writer;
-
   /// The id of [writer], or `null` for a tree that does not merge.
   String? get replica => writer?.id;
 
   /// Whether the tree merges its writers: it was given one.
-  bool get merges => writer != null;
-
-  /// The folder of the journals that holds the version of the data, one
-  /// file per migration run, whose name is its version.
-  static const versionsFolder = '.opaldb/versions';
-
-  /// The version of the last migration this program knows, 0 without one.
-  int codeVersion = 0;
+  bool get isMerging => writer != null;
 
   /// The version the data of the tree holds: that of the last migration
   /// any writer ran on it, 0 for none.
@@ -305,7 +331,7 @@ final class OdbTreeRoot {
   void markVersion(int version) {
     if (version == 0) return;
     final path = '$versionsFolder/$version';
-    if (store.doc(path).exists) return;
+    if (store.doc(path).isExisting) return;
     final created = NodeCreateOp(
       store.clock.next(),
       place: null,
@@ -331,8 +357,8 @@ final class OdbTreeRoot {
   /// A folder that does not exist yet runs none, and `create` notes the
   /// last version; nor does a folder that holds no file yet, whose data a
   /// pull may bring later, written in any version.
-  Future<void> migrate<C>(
-    List<OdbMigration<C>> migrations, {
+  Future<void> migrate<C>({
+    required List<OdbMigration<C>> migrations,
     required C Function(OdbSnapshot snapshot) readContent,
   }) async {
     if (!isExists.value) return;
@@ -347,31 +373,20 @@ final class OdbTreeRoot {
           isMigrating = true;
           final content = readContent(snapshot);
           await migration.migrate(
-            OdbMigrating(content, from: from, files: snapshot.models),
+            OdbMigrating(content: content, from: from, files: snapshot.models),
           );
-          await snapshot.writeLocked((writes) {
-            store.together(() {
+          await snapshot.writeLocked(
+            (writes) => store.together(() {
               writes();
               markVersion(migration.version);
-            });
-          });
+            }),
+          );
         } finally {
           isMigrating = false;
         }
       }
     });
   }
-
-  /// The table of nodes of every file of the tree, and the journals that
-  /// make it.
-  final NodeStore store;
-
-  /// The saves of the models the tree handed out, each made once the
-  /// caller's code of the turn that changed it ran.
-  late final autosave = OdbAutosave(store);
-
-  /// What the files with live models do once changes reach them.
-  late final _liveRefreshes = LiveRefreshes(store, isDisposed: () => _isDisposed);
 
   /// Makes [refresh] run each time changes of other writers reach the
   /// document at [docPath]: those another program or git writes into the
@@ -381,19 +396,12 @@ final class OdbTreeRoot {
   /// nothing.
   void onReceived(String docPath, {required void Function() refresh}) {
     requireNotDisposed();
-    _liveRefreshes.onReceived(docPath, refresh: refresh);
+    _liveRefreshes.onReceived(docPath: docPath, refresh: refresh);
   }
 
   /// Makes [reread] run after a transaction that failed: a file asks it
   /// with [onReceived], once it handed out a live model.
   void onRolledBack(void Function() reread) => _liveRefreshes.onRolledBack(reread);
-
-  /// The transaction whose body runs, or `null`.
-  Object? _transaction;
-
-  /// The end of the transaction running, or `null`, which [dispose] waits
-  /// for.
-  Future<void>? _transactionDone;
 
   /// Runs [body], whose writes to every file of the tree are written
   /// together, as one batch of the journal of this writer, once it ends,
@@ -423,16 +431,14 @@ final class OdbTreeRoot {
   ///
   /// ```dart
   /// await root.transaction(() async {
-  ///   await library.loans['ray'].save(loan);
+  ///   await library.loans.key('ray').save(loan);
   ///   library.bookstore.getSync().books.removeAt(0); // saved within, at the end of this turn
   /// });
   /// ```
   Future<R> transaction<R>(FutureOr<R> Function() body) async {
     requireExists();
     final held = _transaction;
-    if (held != null && identical(Zone.current[OdbAutosave.transactionKey], held)) {
-      return body();
-    }
+    if (held != null && identical(Zone.current[OdbAutosave.transactionKey], held)) return body();
     await autosave.settle();
     return WriteLock(store.lockPath).hold(() async {
       requireExists();
@@ -474,15 +480,6 @@ final class OdbTreeRoot {
   /// The stamp of the tree, which moves with any change of any of its
   /// files: the stamp of its journals.
   FileStamp stampOf(String folder) => store.stamp;
-
-  /// The folder of the tree.
-  final String folder;
-
-  /// The keys of the tree, which hold no private key until one is given.
-  late final OdbCrypto crypto;
-
-  /// Whether [folder] exists, now and as it changes.
-  final OdbExists isExists;
 
   /// Throws a [StateError] while [folder] does not exist, which every read
   /// and write of the tree calls first: only `create` makes the folder.

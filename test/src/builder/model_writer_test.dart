@@ -81,14 +81,14 @@ Values fullValues() => Values()
 Shapes fullShapes() => Shapes()
   ..title.set('Shapes')
   ..subtitle.set('')
-  ..price.setModel(amount('12', currency: 'EUR'))
-  ..backup.setModel(amount('3', currency: 'USD'))
+  ..price.setModel(amount(value: '12', currency: 'EUR'))
+  ..backup.setModel(amount(value: '3', currency: 'USD'))
   ..code.set(Code('x1'))
   ..values.setModel(fullValues())
-  ..tags.addAll(['a', 'b', 'a'])
-  ..boxes.addAll([Shade.light, Shade.dark])
-  ..prices.addAllModels([amount('1', currency: 'EUR'), amount('2', currency: 'EUR')])
-  ..notes.addAllModels([Note()..text.set('first'), Note()])
+  ..tags.append(['a', 'b', 'a'])
+  ..boxes.append([Shade.light, Shade.dark])
+  ..prices.appendModels([amount(value: '1', currency: 'EUR'), amount(value: '2', currency: 'EUR')])
+  ..notes.appendModels([Note()..text.set('first'), Note()])
   ..badge.setModel(
     Badge()
       ..label.set('new')
@@ -102,7 +102,7 @@ Shapes fullShapes() => Shapes()
 
 Shapes emptyShapes() => Shapes()
   ..title.set('')
-  ..price.setModel(amount('0', currency: 'EUR'))
+  ..price.setModel(amount(value: '0', currency: 'EUR'))
   ..code.set(Code('x0'));
 
 Matcher readError(String message) => throwsA(
@@ -155,7 +155,7 @@ void main() {
   group('the field classes', () {
     test('a value field holds nothing until it is set', () {
       final field = StringOdb();
-      expect(field.hasValue, isFalse);
+      expect(field.isHoldingValue, isFalse);
       expect(() => field.value, throwsStateError);
       field.set('a');
       expect(field.value, 'a');
@@ -191,8 +191,9 @@ void main() {
       expect(shapes.badge.value, isNull);
     });
 
-    test('a model with a value field never set does not write', () {
-      expect(
+    test(
+      'a model with a value field never set does not write',
+      () => expect(
         () => (Bookstore()..books.addModel(Book())).toXml(),
         throwsA(
           isA<StateError>().having(
@@ -201,8 +202,8 @@ void main() {
             'Book.title holds no value: set it before writing.',
           ),
         ),
-      );
-    });
+      ),
+    );
   });
 
   group('values as attributes', () {
@@ -255,17 +256,17 @@ void main() {
     test('refuse a text the type cannot read, naming the attribute', () {
       for (final BadAttribute(:attribute, :text, :expected) in const [
         BadAttribute(
-          'whole',
+          attribute: 'whole',
           text: 'twelve',
           expected: 'the attribute whole of <values> holds "twelve", which is no int.',
         ),
         BadAttribute(
-          'flag',
+          attribute: 'flag',
           text: 'TRUE',
           expected: 'the attribute flag of <values> holds "TRUE", which is no bool.',
         ),
         BadAttribute(
-          'shade',
+          attribute: 'shade',
           text: 'grey',
           expected: 'the attribute shade of <values> holds "grey", which is no Shade.',
         ),
@@ -280,8 +281,9 @@ void main() {
     });
   });
 
-  group('an optional attribute', () {
-    test('is left out while it holds null, never written "null"', () {
+  group(
+    'an optional attribute',
+    () => test('is left out while it holds null, never written "null"', () {
       final title = Title()
         ..style.set('test')
         ..coco.set('lol')
@@ -295,15 +297,15 @@ void main() {
         titleXml(title),
         '<title coco="lol"><text>Learning XML</text></title>',
       );
-    });
-  });
+    }),
+  );
 
   group('a field named text', () {
     test('is a child element beside the attributes of its element', () {
       final element =
           (Shapes()
                 ..title.set('t')
-                ..price.setModel(amount('12', currency: 'EUR'))
+                ..price.setModel(amount(value: '12', currency: 'EUR'))
                 ..code.set(Code('c')))
               .toXml();
       expect(
@@ -361,7 +363,7 @@ void main() {
         startsWith('<tags><tag>'),
       );
       final tags = element.getElement('tags')!;
-      expect(childrenNamed(tags, name: 'tag').map((tag) => tag.innerText), [
+      expect(childrenNamed(element: tags, name: 'tag').map((tag) => tag.innerText), [
         'a',
         'b',
         'a',
@@ -371,7 +373,7 @@ void main() {
         '<boxes><box>light</box><box>dark</box></boxes>',
       );
       expect(
-        childrenNamed(element.getElement('prices')!, name: 'amount'),
+        childrenNamed(element: element.getElement('prices')!, name: 'amount'),
         hasLength(2),
       );
       expect(
@@ -432,7 +434,7 @@ void main() {
 
     test('refuse an entry its type cannot read, naming its element', () {
       final element = fullShapes().toXml();
-      childrenNamed(element.getElement('boxes')!, name: 'box').first.innerText = 'grey';
+      childrenNamed(element: element.getElement('boxes')!, name: 'box').first.innerText = 'grey';
       expect(
         () => readShapes(element),
         readError('<box> in <shapes> holds "grey", which is no Shade.'),
@@ -493,14 +495,14 @@ void main() {
       );
       expect(ray.value, 13);
       ray.remove();
-      expect(ray.exists, isFalse);
+      expect(ray.isExisting, isFalse);
       expect(scores.keys, ['ada']);
       scores.key('bob').remove();
       expect(scores.length, 1);
     });
 
     test('removes the entries a test picks, and every entry by clear', () {
-      final shapes = mapped()..scores.removeWhere((key, score) => score > 10);
+      final shapes = mapped()..scores.removeWhere((_, score) => score > 10);
       expect(shapes.scores.keys, ['ada']);
       shapes.scores.clear();
       expect(shapes.scores.isEmpty, isTrue);
@@ -509,7 +511,7 @@ void main() {
     test('takes a model by its description, and a model by setModel', () {
       final shapes = Shapes()..rates.set({1: const AmountOf(value: '2', currency: 'USD')});
       expect(shapes.rates.key(1).value?.currency.value, 'USD');
-      shapes.rates.key(1).setModel(amount('4', currency: 'EUR'));
+      shapes.rates.key(1).setModel(amount(value: '4', currency: 'EUR'));
       expect(shapes.rates.key(1).value?.value.value, '4');
       expect(
         ShapesOf(
@@ -525,7 +527,7 @@ void main() {
     test('refuses a key given twice, naming the map', () {
       final element = mapped().toXml();
       final scores = element.getElement('scores')!;
-      childrenNamed(scores, name: 'entry').last.getElement('key')!.innerText = 'ray';
+      childrenNamed(element: scores, name: 'entry').last.getElement('key')!.innerText = 'ray';
       expect(
         () => readShapes(element),
         readError('<scores> holds the key "ray" twice.'),
@@ -535,7 +537,7 @@ void main() {
     test('refuses an entry without its key or its value', () {
       final element = mapped().toXml();
       childrenNamed(
-        element.getElement('scores')!,
+        element: element.getElement('scores')!,
         name: 'entry',
       ).first.getElement('value')!.remove();
       expect(
@@ -547,7 +549,7 @@ void main() {
     test('refuses a key its type cannot read, naming the map', () {
       final element = mapped().toXml();
       childrenNamed(
-        element.getElement('opened')!,
+        element: element.getElement('opened')!,
         name: 'entry',
       ).single.getElement('key')!.innerText = 'grey';
       expect(
@@ -565,7 +567,7 @@ void main() {
         'vault/secrets/entry/value/pin',
       ]);
       expect(places.single.clear(), '1');
-      places.single.open('2');
+      places.single.unseal('2');
       expect(vault.secrets.key('ray').value?.pin.value, '2');
     });
 
@@ -586,28 +588,26 @@ void main() {
 
   group('the helpers', () {
     test('renamed keeps the attributes and children of the element', () {
-      final element = renamed(Code('a').toXml(), name: 'cost');
+      final element = renamed(element: Code('a').toXml(), name: 'cost');
       expect(element.toXmlString(), '<cost value="a"/>');
     });
 
     test('renamed returns an element already named as it is', () {
       final element = Code('a').toXml();
-      expect(identical(renamed(element, name: 'code'), element), isTrue);
+      expect(identical(renamed(element: element, name: 'code'), element), isTrue);
     });
 
     test('textElement writes an empty text as an empty element', () {
-      expect(textElement('a', text: '').toXmlString(), '<a/>');
-      expect(innerText(textElement('a', text: '')), '');
+      expect(textElement(name: 'a', text: '').toXmlString(), '<a/>');
+      expect(innerText(textElement(name: 'a', text: '')), '');
     });
   });
 }
 
 final class BadAttribute {
-  const BadAttribute(this.attribute, {required this.text, required this.expected});
-
   final String attribute;
-
   final String text;
-
   final String expected;
+
+  const BadAttribute({required this.attribute, required this.text, required this.expected});
 }

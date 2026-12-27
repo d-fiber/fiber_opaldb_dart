@@ -34,50 +34,50 @@ import 'package:fiber_opaldb_dart/fiber_opaldb_dart.dart';
 import 'catalog_tree.dart';
 
 final OdbModelType<Novel> _$NovelType = OdbModelType(
-  'Novel',
+  className: 'Novel',
   create: Novel.new,
   fields: () => [
     OdbValueField<Novel, String>(
-      'title',
+      name: 'title',
       holderOf: (model) => model.title,
       codec: const OdbStringCodec(),
     ),
     OdbValueField<Novel, int>(
-      'year',
+      name: 'year',
       holderOf: (model) => model.year,
       codec: const OdbIntCodec(),
     ),
     OdbValueField<Novel, double>(
-      'rating',
+      name: 'rating',
       holderOf: (model) => model.rating,
       codec: const OdbDoubleCodec(),
       isRequired: false,
     ),
     OdbValueField<Novel, bool>(
-      'isLent',
+      name: 'isLent',
       holderOf: (model) => model.isLent,
       codec: const OdbBoolCodec(),
       isAttribute: true,
       isRequired: false,
     ),
     OdbValueField<Novel, Genre>(
-      'genre',
+      name: 'genre',
       holderOf: (model) => model.genre,
-      codec: const OdbEnumCodec<Genre>(Genre.values),
+      codec: const OdbEnumCodec<Genre>(values: Genre.values),
     ),
     OdbValueListField<Novel, String>(
-      'tags',
+      name: 'tags',
       holderOf: (model) => model.tags,
       entryName: 'tag',
       codec: const OdbStringCodec(),
     ),
     OdbObjectField<Novel, Writer>(
-      'author',
+      name: 'author',
       holderOf: (model) => model.author,
       kind: $WriterOdb.odbType,
     ),
     OdbValueField<Novel, String>(
-      'note',
+      name: 'note',
       holderOf: (model) => model.note,
       codec: const OdbStringCodec(),
       isSealed: true,
@@ -85,9 +85,9 @@ final OdbModelType<Novel> _$NovelType = OdbModelType(
     ),
   ],
   rootName: 'novel',
-  holdsSealed: true,
+  isHoldingSealed: true,
 );
-Novel readNovel(XmlElement element) => readXmlModel(_$NovelType, element: element);
+Novel readNovel(XmlElement element) => readXmlModel(type: _$NovelType, element: element);
 
 extension $NovelOdb on Novel {
   static OdbModelType<Novel> get odbType => _$NovelType;
@@ -135,8 +135,8 @@ extension $NovelOfOptional on OptionalObjectOdb<Novel> {
 
 extension $NovelOfList on ListOdb<Novel> {
   void add(NovelOf entry) => addModel(entry.toModel());
-  void addAll(Iterable<NovelOf> entries) => addAllModels([for (final entry in entries) entry.toModel()]);
-  void insert(int index, {required NovelOf entry}) => insertModel(index, model: entry.toModel());
+  void append(List<NovelOf> entries) => appendModels([for (final entry in entries) entry.toModel()]);
+  void insert({required int index, required NovelOf entry}) => insertModel(index, model: entry.toModel());
   void set(Iterable<NovelOf> entries) => setModels([for (final entry in entries) entry.toModel()]);
 }
 
@@ -186,16 +186,16 @@ extension $NovelQueries on FilesOdb<Novel> {
 }
 
 final OdbModelType<Writer> _$WriterType = OdbModelType(
-  'Writer',
+  className: 'Writer',
   create: Writer.new,
   fields: () => [
     OdbValueField<Writer, String>(
-      'name',
+      name: 'name',
       holderOf: (model) => model.name,
       codec: const OdbStringCodec(),
     ),
     OdbValueField<Writer, DateTime>(
-      'born',
+      name: 'born',
       holderOf: (model) => model.born,
       codec: const OdbDateTimeCodec(),
       isRequired: false,
@@ -203,7 +203,7 @@ final OdbModelType<Writer> _$WriterType = OdbModelType(
   ],
   rootName: 'writer',
 );
-Writer readWriter(XmlElement element) => readXmlModel(_$WriterType, element: element);
+Writer readWriter(XmlElement element) => readXmlModel(type: _$WriterType, element: element);
 
 extension $WriterOdb on Writer {
   static OdbModelType<Writer> get odbType => _$WriterType;
@@ -229,8 +229,8 @@ extension $WriterOfOptional on OptionalObjectOdb<Writer> {
 
 extension $WriterOfList on ListOdb<Writer> {
   void add(WriterOf entry) => addModel(entry.toModel());
-  void addAll(Iterable<WriterOf> entries) => addAllModels([for (final entry in entries) entry.toModel()]);
-  void insert(int index, {required WriterOf entry}) => insertModel(index, model: entry.toModel());
+  void append(List<WriterOf> entries) => appendModels([for (final entry in entries) entry.toModel()]);
+  void insert({required int index, required WriterOf entry}) => insertModel(index, model: entry.toModel());
   void set(Iterable<WriterOf> entries) => setModels([for (final entry in entries) entry.toModel()]);
 }
 
@@ -265,14 +265,38 @@ extension $WriterQueries on FilesOdb<Writer> {
 }
 
 final class $Catalog implements Catalog {
-  $Catalog();
+  $Catalog._();
   final _slot = OdbTreeSlot('Catalog');
   OdbTreeRoot get _root => _slot.root;
   String get _place => _root.folder;
+  static Future<Catalog> initialize({
+    required String path,
+    String? privateKey,
+    OdbWriter? writer,
+    OdbStorage storage = const OdbStorage.folder(),
+    List<OdbMigration<CatalogContent>> migrations = const [],
+  }) async {
+    final tree = $Catalog._();
+    await tree._slot.initialize(
+      path: path,
+      privateKey: privateKey,
+      writer: writer,
+      storage: storage,
+      migrations: migrations,
+      readContent: (snapshot) {
+        final content = CatalogContent.readFrom(tree, snapshot: snapshot);
+        snapshot.collectWith((write) => content._writeTo(tree, write: write));
+        return content;
+      },
+      sealing: (keys) => OdbTreeCrypto(keys: keys, files: tree.treeSealedFiles),
+    );
+    return tree;
+  }
+
   late final OdbExists _exists = _root.isExists;
   @override
   late final FilesOdb<Novel> novels = FilesOdb(
-    _place,
+    folder: _place,
     pattern: 'novels/{key}.xml',
     read: readNovel,
     write: (model) => model.toXml(),
@@ -281,19 +305,19 @@ final class $Catalog implements Catalog {
     codec: OdbFileCodec<Novel>($NovelOdb.odbType),
   );
   Iterable<FileOdb<Object?>> treeSealedFiles() sync* {
-    for (final key in novels.keys) {
-      yield novels[key];
+    for (final key in novels.all.keys) {
+      yield novels.key(key);
     }
   }
 
   Iterable<FileOdb<Object?>> treeFiles() sync* {
-    for (final key in novels.keys) {
-      yield novels[key];
+    for (final key in novels.all.keys) {
+      yield novels.key(key);
     }
   }
 
   late final _live = _root.liveOf<CatalogContent>(
-    () => _root.stampOf(_place),
+    stamp: () => _root.stampOf(_place),
     build: _read,
   );
   CatalogContent _read() {
@@ -314,43 +338,22 @@ extension $CatalogTree on Catalog {
   CatalogContent get value => (this as $Catalog)._live.value;
   Stream<CatalogContent> get stream => (this as $Catalog)._live.stream;
   OdbExists get isExists => (this as $Catalog)._exists;
-  OdbFlag get isInitialized => (this as $Catalog)._slot.isInitialized;
   Stream<OdbSaveState> get saveState => (this as $Catalog)._root.autosave.states;
   Future<void> flush() => (this as $Catalog)._root.autosave.flush();
   Future<R> transaction<R>(Future<R> Function(Catalog tx) body) =>
       (this as $Catalog)._root.transaction(() => body(this));
   Future<void> dispose() => (this as $Catalog)._slot.dispose();
   bool get isDisposed => (this as $Catalog)._slot.isDisposed;
-  Future<bool> initialize({
-    required String path,
-    String? privateKey,
-    OdbWriter? writer,
-    OdbStorage storage = const OdbStorage.folder(),
-    List<OdbMigration<CatalogContent>> migrations = const [],
-  }) => (this as $Catalog)._slot.initialize(
-    path: path,
-    privateKey: privateKey,
-    writer: writer,
-    storage: storage,
-    migrations: migrations,
-    readContent: (snapshot) {
-      final tree = this as $Catalog;
-      final content = CatalogContent.readFrom(tree, snapshot: snapshot);
-      snapshot.collectWith((write) => content._writeTo(tree, write: write));
-      return content;
-    },
-    sealing: (keys) => OdbTreeCrypto(keys, files: (this as $Catalog).treeSealedFiles),
-  );
   OdbLayout get layout => const OdbLayout([
-    OdbLayoutFile('crypto.xml', model: 'OdbCrypto', isOptional: true),
-    OdbLayoutFile('novels/{key}.xml', model: 'Novel', isOptional: true),
+    OdbLayoutFile(path: 'crypto.xml', model: 'OdbCrypto', isOptional: true),
+    OdbLayoutFile(path: 'novels/{key}.xml', model: 'Novel', isOptional: true),
   ]);
   Future<void> rotateKey({required String privateKey}) => OdbTreeCrypto(
-    (this as $Catalog)._root.crypto,
+    keys: (this as $Catalog)._root.crypto,
     files: (this as $Catalog).treeSealedFiles,
-  ).rotate(privateKey: privateKey);
+  ).rotate(privateKey);
   Future<int> resetKeys() => OdbTreeCrypto(
-    (this as $Catalog)._root.crypto,
+    keys: (this as $Catalog)._root.crypto,
     files: (this as $Catalog).treeSealedFiles,
   ).reset();
   Future<void> create({List<NovelsOf> novels = const []}) => createFiles(
@@ -359,20 +362,20 @@ extension $CatalogTree on Catalog {
     files: [
       for (final novelsEntry in novels)
         OdbNewFile(
-          this.novels[novelsEntry.key],
+          node: this.novels.key(novelsEntry.key),
           model: novelsEntry.value.toModel(),
         ),
     ],
   );
   List<String> check() => [
     for (final path in (this as $Catalog)._root.unknownFiles(
-      layout,
+      layout: layout,
       path: (this as $Catalog)._place,
     ))
       '$path is read by no part of the tree.',
   ];
   Future<void> exportXml({required String path}) => exportFiles(
-    (this as $Catalog).treeFiles(),
+    files: (this as $Catalog).treeFiles(),
     from: (this as $Catalog)._root.folder,
     to: path,
   );
@@ -381,7 +384,7 @@ extension $CatalogTree on Catalog {
 final class CatalogContent {
   CatalogContent() {
     registerContent(
-      this,
+      content: this,
       write: (tree, write) => _writeTo(tree as Catalog, write: write),
       live: _live,
     );
@@ -391,9 +394,12 @@ final class CatalogContent {
     required OdbSnapshot snapshot,
   }) {
     final content = CatalogContent();
-    for (final key in snapshot.keysOf(tree.novels, keys: tree.novels.keys)) {
-      if (snapshot.read(tree.novels[key]) case final model?) {
-        content._novels.put(key, model: model);
+    for (final key in snapshot.keysOf(
+      tree.novels,
+      keys: tree.novels.all.keys,
+    )) {
+      if (snapshot.read(tree.novels.key(key)) case final model?) {
+        content._novels.put(key: key, model: model);
       }
     }
     return content;
@@ -404,8 +410,8 @@ final class CatalogContent {
   OdbEntry<Novel, NovelOf> novels(String key) => _novels(key);
   void remove() => OdbFolders.remove(this);
   void _writeTo(Catalog tree, {required OdbTreeWrite write}) {
-    for (final key in write.keys(tree.novels, now: _novels.keys)) {
-      write.file(tree.novels[key], model: _novels.modelOf(key));
+    for (final key in write.keys(part: tree.novels, now: _novels.keys)) {
+      write.file(node: tree.novels.key(key), model: _novels.modelOf(key));
     }
   }
 

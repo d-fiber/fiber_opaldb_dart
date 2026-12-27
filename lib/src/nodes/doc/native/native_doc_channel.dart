@@ -59,23 +59,6 @@ import 'doc_bindings.dart';
 /// channel.stamp(answer); // the latest stamp applied
 /// ```
 final class NativeDocChannel {
-  /// The channel of the document [_handle] of the engine.
-  NativeDocChannel(this._handle) {
-    _answerAt = malloc<Uint8>(_firstAnswer);
-    _answer = _answerAt.asTypedList(
-      _firstAnswer,
-      finalizer: malloc.nativeFree,
-    );
-    _reader = NodeReader(_answer);
-    _numbersAt = malloc<Uint64>(2);
-    _numbers = _numbersAt.asTypedList(2, finalizer: malloc.nativeFree);
-    _outgoingAt = malloc<Uint8>(keptQuery);
-    _outgoing = _outgoingAt.asTypedList(
-      keptQuery,
-      finalizer: malloc.nativeFree,
-    );
-  }
-
   /// The code the engine gives for an answer longer than the buffer.
   static const _room = -5;
 
@@ -120,6 +103,23 @@ final class NativeDocChannel {
   /// longer than [keptQuery] crossing in a buffer of their own.
   late final Uint8List _outgoing;
 
+  /// The channel of the document [_handle] of the engine.
+  NativeDocChannel(this._handle) {
+    _answerAt = malloc<Uint8>(_firstAnswer);
+    _answer = _answerAt.asTypedList(
+      _firstAnswer,
+      finalizer: malloc.nativeFree,
+    );
+    _reader = NodeReader(bytes: _answer);
+    _numbersAt = malloc<Uint64>(2);
+    _numbers = _numbersAt.asTypedList(2, finalizer: malloc.nativeFree);
+    _outgoingAt = malloc<Uint8>(keptQuery);
+    _outgoing = _outgoingAt.asTypedList(
+      keptQuery,
+      finalizer: malloc.nativeFree,
+    );
+  }
+
   /// Where the engine writes its answers.
   Pointer<Uint8> get answerAt => _answerAt;
 
@@ -146,7 +146,7 @@ final class NativeDocChannel {
       final length = _numbers[0];
       _answerAt = malloc<Uint8>(length);
       _answer = _answerAt.asTypedList(length, finalizer: malloc.nativeFree);
-      _reader = NodeReader(_answer);
+      _reader = NodeReader(bytes: _answer);
       check(
         opaldbDocAnswer(
           _handle,
@@ -175,20 +175,20 @@ final class NativeDocChannel {
   OdbStamp stamp(NodeReader input) {
     final writer = writers[input.uint() - 1];
     final wall = input.uint();
-    return OdbStamp(wall, counter: input.uint(), replica: writer);
+    return OdbStamp(wall: wall, counter: input.uint(), replica: writer);
   }
 
   /// The entries [input] holds, their number then each node and its key.
   List<NodeEntry> entries(NodeReader input) => List.generate(
     input.uint(),
-    (_) => NodeEntry(stamp(input), key: input.text()),
+    (_) => NodeEntry(id: stamp(input), key: input.text()),
     growable: false,
   );
 
   /// The code [call] gives for [bytes], copied to native memory, the place
   /// it is handed, so that a call that is no leaf takes them while the
   /// collector moves the objects of Dart.
-  int across(Uint8List bytes, {required int Function(Pointer<Uint8> at) call}) {
+  int across({required Uint8List bytes, required int Function(Pointer<Uint8> at) call}) {
     if (bytes.length <= keptQuery) {
       _outgoing.setAll(0, bytes);
       return call(_outgoingAt);

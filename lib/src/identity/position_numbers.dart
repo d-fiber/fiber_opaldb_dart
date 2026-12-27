@@ -101,7 +101,7 @@ abstract final class PositionNumbers {
 
   /// The fraction between [low], `''` for none, and [high], `null` for
   /// one, neither ending in `0`.
-  static String middle(String low, {required String? high}) {
+  static String middle({required String low, required String? high}) {
     if (high != null) {
       var common = 0;
       while (common < high.length && (common < low.length ? low[common] : '0') == high[common]) {
@@ -110,22 +110,20 @@ abstract final class PositionNumbers {
       if (common > 0) {
         return high.substring(0, common) +
             middle(
-              common < low.length ? low.substring(common) : '',
+              low: common < low.length ? low.substring(common) : '',
               high: high.substring(common),
             );
       }
     }
     final lowDigit = low.isEmpty ? 0 : digits.indexOf(low[0]);
     final highDigit = high == null ? digits.length : digits.indexOf(high[0]);
-    if (highDigit - lowDigit > 1) {
-      return digits[(lowDigit + highDigit + 1) >> 1];
-    }
+    if (highDigit - lowDigit > 1) return digits[(lowDigit + highDigit + 1) >> 1];
     if (high != null && high.length > 1) return high[0];
-    return digits[lowDigit] + middle(low.isEmpty ? '' : low.substring(1), high: null);
+    return digits[lowDigit] + middle(low: low.isEmpty ? '' : low.substring(1), high: null);
   }
 
   /// [value] written in [width] of [digits], zeros first.
-  static String digitsOf(int value, {required int width}) {
+  static String digitsOf({required int value, required int width}) {
     final out = List.filled(width, digits[0]);
     var rest = value;
     for (var at = width - 1; at >= 0; at--) {

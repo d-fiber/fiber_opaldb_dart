@@ -64,9 +64,6 @@ final class Drawer {
 /// the models whose refresh keeps the objects a caller holds by their
 /// content rather than by a node.
 final class Desk {
-  /// A desk without values.
-  Desk();
-
   /// The code of the desk, a class written by hand.
   final code = ObjectOdb.optional<Code>();
 
@@ -81,13 +78,17 @@ final class Desk {
 
   /// The height of each leg of the desk.
   final legs = MapOdb<String, int>();
+
+  /// A desk without values.
+  Desk();
 }
 
 /// A tree of one desk.
 @OpalDB()
 abstract interface class Office {
   /// An office not initialized yet.
-  factory Office() = $Office;
+  /// Builds the tree at its folder, and hands it over ready.
+  static const initialize = $Office.initialize;
 
   /// The file of the desk.
   FileOdb<Desk> get desk;

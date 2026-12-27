@@ -53,7 +53,7 @@ import '../specs/model_spec.dart';
 /// The source also holds five extensions on the fields of the model, so a
 /// field of a model read from a tree takes a new model by its description
 /// without `toModel()`: `set` on `ObjectOdb<Model>` and on its optional
-/// field, `add`, `addAll`, `insert` and `set` on `ListOdb<Model>`, and `set`
+/// field, `add`, `append`, `insert` and `set` on `ListOdb<Model>`, and `set`
 /// on `MapOdb<K, Model>` and on the entry of one of its keys. Dart picks
 /// them over the extensions of `opaldb` that take the model itself, which
 /// stays reachable by `setModel`, `addModel` and the others.
@@ -114,8 +114,8 @@ void set(${name}Of? entry) => setModel(entry?.toModel());
 }
 extension \$${name}OfList on ListOdb<$name> {
 void add(${name}Of entry) => addModel(entry.toModel());
-void addAll(Iterable<${name}Of> entries) => addAllModels([for (final entry in entries) entry.toModel()]);
-void insert(int index, {required ${name}Of entry}) => insertModel(index, model: entry.toModel());
+void append(List<${name}Of> entries) => appendModels([for (final entry in entries) entry.toModel()]);
+void insert({required int index, required ${name}Of entry}) => insertModel(index, model: entry.toModel());
 void set(Iterable<${name}Of> entries) => setModels([for (final entry in entries) entry.toModel()]);
 }
 extension \$${name}OfMap<K> on MapOdb<K, $name> {
@@ -128,7 +128,7 @@ void set(${name}Of entry) => setModel(entry.toModel());
 /// Whether [field] holds a class described by its own `<Class>Of`: a model
 /// the generator writes, never a class written by hand.
 bool _isDescribed(FieldSpec field) => switch (field.entry) {
-  ModelEntry(:final model) => !model.hasOwnMethods,
+  ModelEntry(:final model) => !model.isDeclaringMethods,
   ValueEntry() => false,
 };
 

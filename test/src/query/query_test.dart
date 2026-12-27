@@ -37,8 +37,8 @@ import '../builder/models/catalog_tree.dart';
 import '../support/test_engine.dart';
 import '../support/waiting.dart';
 
-Novel novel(
-  String title, {
+Novel novel({
+  required String title,
   required int year,
   Genre genre = Genre.novel,
   String author = 'Ana',
@@ -52,7 +52,7 @@ Novel novel(
   ..genre.set(genre)
   ..rating.set(rating)
   ..isLent.set(isLent)
-  ..tags.addAll(tags)
+  ..tags.append(tags)
   ..note.set(note)
   ..author.setModel(Writer()..name.set(author));
 
@@ -64,21 +64,20 @@ void main() {
 
   Future<void> add(Map<String, Novel> novels) async {
     for (final MapEntry(:key, :value) in novels.entries) {
-      await catalog.novels[key].save(value);
+      await catalog.novels.key(key).save(value);
     }
   }
 
   setUp(() async {
     folder = Directory.systemTemp.createTempSync('opaldb_query');
-    catalog = Catalog();
+    catalog = await Catalog.initialize(path: folder.path, privateKey: key);
     addTearDown(catalog.dispose);
-    expect(await catalog.initialize(path: folder.path, privateKey: key), isTrue);
     await catalog.create();
     await add({
-      'odes': novel('Odes', year: 1990, genre: Genre.poetry, author: 'Ray', rating: 4.5, tags: ['verse']),
-      'dune': novel('Dune', year: 1965, rating: 5, isLent: true, tags: ['space', 'desert']),
-      'essays': novel('Essays', year: 2001, genre: Genre.essay, isLent: false, note: 'signed'),
-      'drift': novel('Drift', year: 2012, author: 'Ray', rating: 3, tags: ['space']),
+      'odes': novel(title: 'Odes', year: 1990, genre: Genre.poetry, author: 'Ray', rating: 4.5, tags: ['verse']),
+      'dune': novel(title: 'Dune', year: 1965, rating: 5, isLent: true, tags: ['space', 'desert']),
+      'essays': novel(title: 'Essays', year: 2001, genre: Genre.essay, isLent: false, note: 'signed'),
+      'drift': novel(title: 'Drift', year: 2012, author: 'Ray', rating: 3, tags: ['space']),
     });
   });
 
@@ -175,7 +174,7 @@ void main() {
 
       // Assert
       expect(found.keys, ['dune']);
-      expect(catalog.novels['dune'].getSync()!.year.value, 1966);
+      expect(catalog.novels.key('dune').getSync()!.year.value, 1966);
       expect(catalog.novels.where((novel) => novel.year.isEqualTo(1965)).keys, isEmpty);
     });
 
@@ -188,7 +187,7 @@ void main() {
 
       // Act
       final again = query.keys;
-      await catalog.novels['odes'].update((novel) => novel!.year.set(2020));
+      await catalog.novels.key('odes').update((novel) => novel!.year.set(2020));
       final after = query.keys;
 
       // Assert
@@ -200,15 +199,14 @@ void main() {
 
     test('follows the files an other program adds and removes', () async {
       // Arrange
-      final other = Catalog();
+      final other = await Catalog.initialize(path: folder.path, privateKey: key);
       addTearDown(other.dispose);
-      expect(await other.initialize(path: folder.path, privateKey: key), isTrue);
       final query = catalog.novels.where((novel) => novel.author.name.isEqualTo('Ray'));
       expect(query.keys, ['drift', 'odes']);
 
       // Act
-      await other.novels['tide'].save(novel('Tide', year: 2020, author: 'Ray'));
-      await other.novels.remove('odes');
+      await other.novels.key('tide').save(novel(title: 'Tide', year: 2020, author: 'Ray'));
+      await other.novels.keys(['odes']).delete();
 
       // Assert
       expect(query.keys, ['drift', 'tide']);
@@ -216,9 +214,8 @@ void main() {
 
     test('reads a sealed value only with the key of the tree', () async {
       // Arrange
-      final closed = Catalog();
+      final closed = await Catalog.initialize(path: folder.path);
       addTearDown(closed.dispose);
-      expect(await closed.initialize(path: folder.path), isTrue);
 
       // Act
       final withKey = catalog.novels.where((novel) => novel.note.isNotNull).keys;
@@ -241,9 +238,9 @@ void main() {
       await eventually(() => seen.length == 1);
 
       // Act
-      await catalog.novels['dune'].update((novel) => novel!.title.set('Dune again'));
+      await catalog.novels.key('dune').update((novel) => novel!.title.set('Dune again'));
       await Future<void>.delayed(const Duration(milliseconds: 600));
-      await catalog.novels['tide'].save(novel('Tide', year: 2005));
+      await catalog.novels.key('tide').save(novel(title: 'Tide', year: 2005));
       await eventually(() => seen.length == 2);
 
       // Assert

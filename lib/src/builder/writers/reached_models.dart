@@ -39,8 +39,8 @@ import '../specs/tree_spec.dart';
 ///
 /// A class written by hand is left out, since [models] does not describe
 /// it; a field names it by 0 instead.
-List<ModelSpec> reachedModels(
-  TreeSpec root, {
+List<ModelSpec> reachedModels({
+  required TreeSpec root,
   required Map<String, TreeSpec> trees,
   required List<ModelSpec> models,
 }) {
@@ -70,7 +70,7 @@ List<ModelSpec> reachedModels(
   walk(root);
   while (queue.isNotEmpty) {
     for (final field in queue.removeAt(0).fields) {
-      if (field.entry case ModelEntry(:final model) when !model.hasOwnMethods) {
+      if (field.entry case ModelEntry(:final model) when !model.isDeclaringMethods) {
         reach(model.className);
       }
     }

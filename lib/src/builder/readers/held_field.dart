@@ -39,14 +39,6 @@ import 'refusal.dart';
 /// type: `ListOdb<Book>` holds `Book` entries in a list,
 /// `MapOdb<String, int>` holds `int` values keyed by `String`.
 final class HeldField {
-  /// The field that holds [entry] as [holder], keyed by [key] in a map.
-  const HeldField({
-    required this.holder,
-    required this.isObject,
-    required this.entry,
-    required this.key,
-  });
-
   /// How the field holds its value: one, optional, a list or a map.
   final Holder holder;
 
@@ -59,6 +51,14 @@ final class HeldField {
 
   /// The type of the keys of a map, `null` for any other holder.
   final DartType? key;
+
+  /// The field that holds [entry] as [holder], keyed by [key] in a map.
+  const HeldField({
+    required this.holder,
+    required this.isObject,
+    required this.entry,
+    required this.key,
+  });
 }
 
 /// What [field] holds, or `null` when it is no field class of this package.
@@ -74,7 +74,7 @@ HeldField? heldFieldOf(FieldElement field) {
     if (_holders[element.name] case final holderClass?) {
       if (type.nullabilitySuffix != NullabilitySuffix.none) {
         refuse(
-          field,
+          member: field,
           reason:
               'is a `${type.getDisplayString()}`, which a read can not fill: '
               'drop the `?`, an optional value is a `.optional()` field',
@@ -123,24 +123,24 @@ List<FieldElement> declaredFields(ClassElement element) {
 /// whether each holds a model, whose own method `setModel` a read calls,
 /// the `set` of a model field taking its description.
 const _holders = {
-  'ValueOdb': _HolderClass(Holder.value),
-  'OptionalOdb': _HolderClass(Holder.optional),
-  'ObjectOdb': _HolderClass(Holder.value, isObject: true),
-  'OptionalObjectOdb': _HolderClass(Holder.optional, isObject: true),
-  'ListOdb': _HolderClass(Holder.list),
-  'MapOdb': _HolderClass(Holder.map),
+  'ValueOdb': _HolderClass(holder: Holder.value),
+  'OptionalOdb': _HolderClass(holder: Holder.optional),
+  'ObjectOdb': _HolderClass(holder: Holder.value, isObject: true),
+  'OptionalObjectOdb': _HolderClass(holder: Holder.optional, isObject: true),
+  'ListOdb': _HolderClass(holder: Holder.list),
+  'MapOdb': _HolderClass(holder: Holder.map),
 };
 
 /// A class of this package a field holds its value in, as [_holders] lists
 /// it: how it holds its value, and whether that value is a model.
 final class _HolderClass {
-  /// The class that holds its value as [holder], a model when [isObject].
-  const _HolderClass(this.holder, {this.isObject = false});
-
   /// How the class holds its value: one, optional, a list or a map.
   final Holder holder;
 
   /// Whether the class holds a model, whose own method `setModel` a read
   /// calls.
   final bool isObject;
+
+  /// The class that holds its value as [holder], a model when [isObject].
+  const _HolderClass({required this.holder, this.isObject = false});
 }

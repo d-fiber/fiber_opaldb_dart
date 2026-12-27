@@ -43,9 +43,9 @@ v1.Shelf firstShelf() => v1.Shelf()
   ..tomes.addModel(
     v1.Tome()
       ..author.set('Erik T. Ray')
-      ..status.addAll(['new', 'lent'])
+      ..status.append(['new', 'lent'])
       ..tint.set(v1.Tint.grey)
-      ..tints.addAll([v1.Tint.dark, v1.Tint.light]),
+      ..tints.append([v1.Tint.dark, v1.Tint.light]),
   );
 
 void main() {
@@ -58,16 +58,14 @@ void main() {
   tearDown(() => folder.deleteSync(recursive: true));
 
   Future<v1.EvolutionV1> openFirst() async {
-    final tree = v1.EvolutionV1();
+    final tree = await v1.EvolutionV1.initialize(path: folder.path, privateKey: key);
     addTearDown(tree.dispose);
-    expect(await tree.initialize(path: folder.path, privateKey: key), isTrue);
     return tree;
   }
 
   Future<v2.EvolutionV2> openSecond() async {
-    final tree = v2.EvolutionV2();
+    final tree = await v2.EvolutionV2.initialize(path: folder.path, privateKey: key);
     addTearDown(tree.dispose);
-    expect(await tree.initialize(path: folder.path, privateKey: key), isTrue);
     return tree;
   }
 

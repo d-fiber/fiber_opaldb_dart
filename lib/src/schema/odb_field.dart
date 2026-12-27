@@ -35,11 +35,6 @@ part of 'odb_schema.dart';
 /// Each case reaches its holder in a model by a function of its own, typed
 /// by what it holds, so the engine never casts.
 sealed class OdbField<M extends Object> {
-  /// The field [name] of the class, written as the attribute or element
-  /// [xmlName], its name in the files once [earlierNames] in turn, the
-  /// latest first.
-  OdbField(this.name, {String? xmlName, this.earlierNames = const []}) : xmlName = xmlName ?? name;
-
   /// The Dart name of the field, which a refusal names.
   final String name;
 
@@ -83,11 +78,16 @@ sealed class OdbField<M extends Object> {
   /// written under its stored name.
   late final Uint8List storedBytes = isStoredAsWritten ? nameBytes : utf8.encode(storedName);
 
+  /// The field [name] of the class, written as the attribute or element
+  /// [xmlName], its name in the files once [earlierNames] in turn, the
+  /// latest first.
+  OdbField({required this.name, String? xmlName, this.earlierNames = const []}) : xmlName = xmlName ?? name;
+
   /// The name the field writes in the form [isStored] says: [storedName]
   /// in the XML the journals keep, a model sealed whole, [xmlName] in the
   /// XML of a person.
   @internal
-  String nameIn({required bool isStored}) => isStored ? storedName : xmlName;
+  String nameIn(bool isStored) => isStored ? storedName : xmlName;
 
   /// Whether the field is written as an attribute of the element of its
   /// model, which only a value field may be.
@@ -147,20 +147,6 @@ abstract interface class OdbFieldVisitor<M extends Object, R> {
 
 /// A value: an attribute, or an element that holds its text.
 final class OdbValueField<M extends Object, T extends Object> extends OdbField<M> {
-  /// The field [name] of a model, reached by [holderOf] and written by
-  /// [codec], as an element unless [isAttribute], required unless
-  /// [isRequired] is false, sealed when [isSealed].
-  OdbValueField(
-    super.name, {
-    required this.holderOf,
-    required this.codec,
-    super.xmlName,
-    super.earlierNames,
-    this.isAttribute = false,
-    this.isRequired = true,
-    this.isSealed = false,
-  });
-
   /// The holder of the value in a model.
   final SealedValue<T> Function(M model) holderOf;
 
@@ -178,6 +164,20 @@ final class OdbValueField<M extends Object, T extends Object> extends OdbField<M
   /// Whether the value is sealed in the file, marked `.sealed()`.
   @override
   final bool isSealed;
+
+  /// The field [name] of a model, reached by [holderOf] and written by
+  /// [codec], as an element unless [isAttribute], required unless
+  /// [isRequired] is false, sealed when [isSealed].
+  OdbValueField({
+    required super.name,
+    required this.holderOf,
+    required this.codec,
+    super.xmlName,
+    super.earlierNames,
+    this.isAttribute = false,
+    this.isRequired = true,
+    this.isSealed = false,
+  });
 
   /// The place of an attribute is its model's place and its name joined by
   /// `@` (`loan@token`), that of an element as [OdbField.bindingIn] says.
@@ -200,19 +200,6 @@ final class OdbValueField<M extends Object, T extends Object> extends OdbField<M
 /// A model held by an `ObjectOdb` or its optional field, written as the
 /// element of the field.
 final class OdbObjectField<M extends Object, C extends Object> extends OdbField<M> {
-  /// The field [name] of a model, reached by [holderOf], holding a model
-  /// of [kind], required unless [isRequired] is false, sealed whole when
-  /// [isSealed].
-  OdbObjectField(
-    super.name, {
-    required this.holderOf,
-    required this.kind,
-    super.xmlName,
-    super.earlierNames,
-    this.isRequired = true,
-    this.isSealed = false,
-  });
-
   /// The holder of the model in a model, an `ObjectOdb` or its optional
   /// field.
   final SealedValue<C> Function(M model) holderOf;
@@ -227,23 +214,25 @@ final class OdbObjectField<M extends Object, C extends Object> extends OdbField<
   @override
   final bool isSealed;
 
+  /// The field [name] of a model, reached by [holderOf], holding a model
+  /// of [kind], required unless [isRequired] is false, sealed whole when
+  /// [isSealed].
+  OdbObjectField({
+    required super.name,
+    required this.holderOf,
+    required this.kind,
+    super.xmlName,
+    super.earlierNames,
+    this.isRequired = true,
+    this.isSealed = false,
+  });
+
   @override
   R accept<R>(OdbFieldVisitor<M, R> visitor) => visitor.object(this);
 }
 
 /// A list of values, `<field><entry>text</entry>...</field>`.
 final class OdbValueListField<M extends Object, E extends Object> extends OdbField<M> {
-  /// The field [name] of a model, reached by [holderOf], each entry an
-  /// element [entryName] written by [codec].
-  OdbValueListField(
-    super.name, {
-    required this.holderOf,
-    required this.entryName,
-    required this.codec,
-    super.xmlName,
-    super.earlierNames,
-  });
-
   /// The list in a model.
   final ListOdb<E> Function(M model) holderOf;
 
@@ -256,23 +245,23 @@ final class OdbValueListField<M extends Object, E extends Object> extends OdbFie
   /// The text of each entry.
   final OdbValueCodec<E> codec;
 
+  /// The field [name] of a model, reached by [holderOf], each entry an
+  /// element [entryName] written by [codec].
+  OdbValueListField({
+    required super.name,
+    required this.holderOf,
+    required this.entryName,
+    required this.codec,
+    super.xmlName,
+    super.earlierNames,
+  });
+
   @override
   R accept<R>(OdbFieldVisitor<M, R> visitor) => visitor.valueList(this);
 }
 
 /// A list of models, `<field><entry ...>...</entry>...</field>`.
 final class OdbModelListField<M extends Object, E extends Object> extends OdbField<M> {
-  /// The field [name] of a model, reached by [holderOf], each entry an
-  /// element [entryName] holding a model of [kind].
-  OdbModelListField(
-    super.name, {
-    required this.holderOf,
-    required this.entryName,
-    required this.kind,
-    super.xmlName,
-    super.earlierNames,
-  });
-
   /// The list in a model.
   final ListOdb<E> Function(M model) holderOf;
 
@@ -285,18 +274,29 @@ final class OdbModelListField<M extends Object, E extends Object> extends OdbFie
   /// How each entry is read and written.
   final OdbModelKind<E> kind;
 
+  /// The field [name] of a model, reached by [holderOf], each entry an
+  /// element [entryName] holding a model of [kind].
+  OdbModelListField({
+    required super.name,
+    required this.holderOf,
+    required this.entryName,
+    required this.kind,
+    super.xmlName,
+    super.earlierNames,
+  });
+
   /// The element each entry is written under in the form [isStored] says:
   /// in the stored form, the first name of the class of the entries, so
   /// that a sealed text bound under an entry stays where it was bound.
   @internal
-  String entryNameIn({required bool isStored}) => isStored ? kind.asType?.storedName ?? entryName : entryName;
+  String entryNameIn(bool isStored) => isStored ? kind.asType?.storedName ?? entryName : entryName;
 
   /// The place, from [path], of each entry, whose sealed fields are bound
   /// under it: `bookstore/books/book`, after the first name of the class
   /// of the entries, which neither a rename of the class nor
   /// `.entriesNamed(...)` moves.
   @internal
-  String entryBindingIn(String path) => '${bindingIn(path)}/${entryNameIn(isStored: true)}';
+  String entryBindingIn(String path) => '${bindingIn(path)}/${entryNameIn(true)}';
 
   @override
   R accept<R>(OdbFieldVisitor<M, R> visitor) => visitor.modelList(this);
@@ -305,17 +305,6 @@ final class OdbModelListField<M extends Object, E extends Object> extends OdbFie
 /// A map of values,
 /// `<field><entry><key>k</key><value>v</value></entry>...</field>`.
 final class OdbValueMapField<M extends Object, K extends Object, V extends Object> extends OdbField<M> {
-  /// The field [name] of a model, reached by [holderOf], its keys written by
-  /// [keyCodec] and its values by [codec].
-  OdbValueMapField(
-    super.name, {
-    required this.holderOf,
-    required this.keyCodec,
-    required this.codec,
-    super.xmlName,
-    super.earlierNames,
-  });
-
   /// The map in a model.
   final MapOdb<K, V> Function(M model) holderOf;
 
@@ -325,6 +314,17 @@ final class OdbValueMapField<M extends Object, K extends Object, V extends Objec
   /// The text of each value.
   final OdbValueCodec<V> codec;
 
+  /// The field [name] of a model, reached by [holderOf], its keys written by
+  /// [keyCodec] and its values by [codec].
+  OdbValueMapField({
+    required super.name,
+    required this.holderOf,
+    required this.keyCodec,
+    required this.codec,
+    super.xmlName,
+    super.earlierNames,
+  });
+
   @override
   R accept<R>(OdbFieldVisitor<M, R> visitor) => visitor.valueMap(this);
 }
@@ -332,17 +332,6 @@ final class OdbValueMapField<M extends Object, K extends Object, V extends Objec
 /// A map of models, each `<value>` holding the attributes and children of
 /// its model.
 final class OdbModelMapField<M extends Object, K extends Object, V extends Object> extends OdbField<M> {
-  /// The field [name] of a model, reached by [holderOf], its keys written by
-  /// [keyCodec] and its values models of [kind].
-  OdbModelMapField(
-    super.name, {
-    required this.holderOf,
-    required this.keyCodec,
-    required this.kind,
-    super.xmlName,
-    super.earlierNames,
-  });
-
   /// The map in a model.
   final MapOdb<K, V> Function(M model) holderOf;
 
@@ -351,6 +340,17 @@ final class OdbModelMapField<M extends Object, K extends Object, V extends Objec
 
   /// How each value is read and written.
   final OdbModelKind<V> kind;
+
+  /// The field [name] of a model, reached by [holderOf], its keys written by
+  /// [keyCodec] and its values models of [kind].
+  OdbModelMapField({
+    required super.name,
+    required this.holderOf,
+    required this.keyCodec,
+    required this.kind,
+    super.xmlName,
+    super.earlierNames,
+  });
 
   /// The place, from [path], of each value, whose sealed fields are bound
   /// under it: `library/loans/entry/value`.

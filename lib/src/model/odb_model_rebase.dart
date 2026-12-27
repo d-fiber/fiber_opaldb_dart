@@ -31,7 +31,7 @@ import '../nodes/ops/node_value.dart';
 import '../nodes/view/node_view.dart';
 import '../nodes/view/view_list.dart';
 import '../schema/odb_schema.dart';
-import 'xml/xml_opened_models.dart';
+import 'xml/xml_unsealed_models.dart';
 
 /// Makes [model], of [type], saved, a model read from [view], the view of
 /// the document after its save: each field holds what the document now
@@ -42,7 +42,7 @@ import 'xml/xml_opened_models.dart';
 /// caller added since the read included, calls it at the next change, so
 /// that an entry added and then changed is saved again too. The model a
 /// field sealed whole holds, the caller's own included, tells its field
-/// each change made inside it ([followOpened]), so that the next save
+/// each change made inside it ([followUnsealed]), so that the next save
 /// seals it again.
 ///
 /// The node of a model held by an object field or by a list is found only
@@ -60,23 +60,20 @@ void rebaseModel<M extends Object>(
   required M model,
   required NodeView<Object> view,
   void Function()? onEdited,
-}) => _rebase(type, model: model, view: view, id: () => view.rootId, onEdited: onEdited);
+}) => _rebase(type: type, model: model, view: view, id: () => view.rootId, onEdited: onEdited);
 
 /// The body of [rebaseModel], for the node [id] finds.
-void _rebase<M extends Object>(
-  OdbModelType<M> type, {
+void _rebase<M extends Object>({
+  required OdbModelType<M> type,
   required M model,
   required NodeView<Object> view,
   required NodeId Function() id,
   required void Function()? onEdited,
-}) => type.visitFields(_Rebaser(model, view: view, id: id, onEdited: onEdited));
+}) => type.visitFields(_Rebaser(model: model, view: view, id: id, onEdited: onEdited));
 
 /// Makes the fields of a model, saved, read from the view of the document
 /// after its save.
 final class _Rebaser<M extends Object> implements OdbFieldVisitor<M, void> {
-  /// The rebaser of [model], the node [id] finds in [view].
-  _Rebaser(this.model, {required this.view, required this.id, required this.onEdited});
-
   /// The model rebased.
   final M model;
 
@@ -91,6 +88,9 @@ final class _Rebaser<M extends Object> implements OdbFieldVisitor<M, void> {
   /// fields as they are, for a model no caller holds.
   final void Function()? onEdited;
 
+  /// The rebaser of [model], the node [id] finds in [view].
+  _Rebaser({required this.model, required this.view, required this.id, required this.onEdited});
+
   @override
   void value<T extends Object>(OdbValueField<M, T> field) {
     final holder = field.holderOf(model)..markSaved();
@@ -103,17 +103,17 @@ final class _Rebaser<M extends Object> implements OdbFieldVisitor<M, void> {
     if (onEdited case final onEdited?) holder.onEdited = onEdited;
     final held = holder.clearValue;
     if (field.isSealed) {
-      if (held != null) followOpened(field.kind, holder: holder, model: held);
+      if (held != null) followUnsealed(kind: field.kind, holder: holder, model: held);
       return;
     }
     final type = field.kind.asType;
     if (held == null || type == null) return;
     final parent = id;
     _rebase(
-      type,
+      type: type,
       model: held,
       view: view,
-      id: () => view.childOf(parent(), field: field.storedName)!,
+      id: () => view.childOf(node: parent(), field: field.storedName)!,
       onEdited: onEdited,
     );
   }
@@ -125,8 +125,8 @@ final class _Rebaser<M extends Object> implements OdbFieldVisitor<M, void> {
     final codec = field.codec;
     final name = field.name;
     list.rebase(
-      entries,
-      take: (origin) => view.readEntry(codec, entry: entries.target.idAt(origin), name: name),
+      source: entries,
+      take: (origin) => view.readEntry(codec: codec, entry: entries.target.idAt(origin), name: name),
     );
     if (onEdited case final onEdited?) list.onEdited = onEdited;
   }
@@ -136,9 +136,9 @@ final class _Rebaser<M extends Object> implements OdbFieldVisitor<M, void> {
     final list = field.holderOf(model);
     final entries = _entriesOf(field.storedName);
     list.rebase(
-      entries,
+      source: entries,
       take: view.entryTaker(
-        field.kind,
+        kind: field.kind,
         idAt: (origin) => entries.target.idAt(origin),
         onEdited: onEdited,
       ),
@@ -147,7 +147,7 @@ final class _Rebaser<M extends Object> implements OdbFieldVisitor<M, void> {
     final type = field.kind.asType;
     if (type == null) return;
     for (final MapEntry(key: index, value: entry) in list.reached.entries) {
-      _rebase(type, model: entry, view: view, id: () => entries.target.idAt(index), onEdited: onEdited);
+      _rebase(type: type, model: entry, view: view, id: () => entries.target.idAt(index), onEdited: onEdited);
     }
   }
 
@@ -171,10 +171,10 @@ final class _Rebaser<M extends Object> implements OdbFieldVisitor<M, void> {
     for (final MapEntry(:key, :value) in map.entries) {
       final text = field.keyCodec.format(key);
       _rebase(
-        type,
+        type: type,
         model: value,
         view: view,
-        id: () => view.keysOf(parent(), field: field.storedName)[text]!,
+        id: () => view.keysOf(node: parent(), field: field.storedName)[text]!,
         onEdited: onEdited,
       );
     }
@@ -184,6 +184,6 @@ final class _Rebaser<M extends Object> implements OdbFieldVisitor<M, void> {
   /// the first time they are needed.
   ViewListLater _entriesOf(String name) {
     final parent = id;
-    return ViewListLater(() => view.listOf(parent(), field: name));
+    return ViewListLater(() => view.listOf(node: parent(), field: name));
   }
 }

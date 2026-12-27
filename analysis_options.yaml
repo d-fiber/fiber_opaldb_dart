@@ -9,7 +9,6 @@ analyzer:
 
   errors:
     avoid_types_on_closure_parameters: warning
-    close_sinks: ignore
     missing_required_param: error
     missing_return: error
     record_literal_one_positional_no_trailing_comma: error
@@ -160,7 +159,6 @@ linter:
     - sized_box_shrink_expand
     - slash_for_doc_comments
     - sort_child_properties_last
-    - sort_constructors_first
     - sort_pub_dependencies
     - sort_unnamed_constructors_first
     - strict_top_level_inference
@@ -217,3 +215,6 @@ linter:
     - use_to_and_as_if_applicable
     - valid_regexps
     - void_checks
+
+plugins:
+  fiber_lint: ^2.0.2

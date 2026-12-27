@@ -41,9 +41,6 @@ import '../layout/tree_key.dart';
 /// content.member('ray').remove();
 /// ```
 final class OdbFolders<C extends Object> {
-  /// The contents of a part, each new one built by `empty`.
-  OdbFolders(this._empty);
-
   /// Builds the content of a key that has none.
   final C Function() _empty;
 
@@ -57,10 +54,16 @@ final class OdbFolders<C extends Object> {
   /// Makes a content live, the one of a key built when asked for included.
   void Function(C content)? _own;
 
+  /// How each content held by a key is taken away.
+  static final _removals = Expando<void Function()>();
+
+  /// The contents of a part, each new one built by `empty`.
+  OdbFolders(this._empty);
+
   /// Makes this part and each content it holds tell the tree that read it
   /// of each change from now on, [own] making one content live; the
   /// generated `readFrom` calls it once the content is read.
-  void live(void Function() onEdited, {required void Function(C content) own}) {
+  void live({required void Function() onEdited, required void Function(C content) own}) {
     _onEdited = onEdited;
     _own = own;
     _contents.values.forEach(own);
@@ -73,17 +76,17 @@ final class OdbFolders<C extends Object> {
     checkTreeKey(key);
     final held = _contents[key];
     if (held != null) return held;
-    checkNewTreeKey(key, existing: _contents.keys);
+    checkNewTreeKey(key: key, existing: _contents.keys);
     final content = _empty();
     _own?.call(content);
-    return _contents[key] = _held(key, content: content);
+    return _contents[key] = _held(key: key, content: content);
   }
 
   /// The keys that hold a content, read or asked for, sorted.
   List<String> get keys => _contents.keys.toList()..sort();
 
   /// Gives [key] [content], which the generated `readFrom` calls.
-  void put(String key, {required C content}) => _contents[key] = _held(key, content: content);
+  void put({required String key, required C content}) => _contents[key] = _held(key: key, content: content);
 
   /// The content of [key], or `null`, which the generated write reads.
   C? contentOf(String key) => _contents[key];
@@ -100,11 +103,8 @@ final class OdbFolders<C extends Object> {
         'removed.',
       )))();
 
-  /// How each content held by a key is taken away.
-  static final _removals = Expando<void Function()>();
-
   /// [content], made removable from [key].
-  C _held(String key, {required C content}) {
+  C _held({required String key, required C content}) {
     _removals[content] = () {
       if (!identical(_contents[key], content)) return;
       _contents.remove(key);

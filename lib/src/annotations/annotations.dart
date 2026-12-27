@@ -71,7 +71,7 @@ import '../tree/root/odb_tree_root.dart';
 ///
 /// Every name comes from the code. A field is a child element named after
 /// it, or an attribute named after it when its initializer ends in
-/// `.attribute()` ([OdbFieldMarks]), and its value stays sealed in the file
+/// `.attribute()` ([OdbFieldMarksExtension]), and its value stays sealed in the file
 /// when it ends in `.sealed()`. The root element of a file is the class
 /// name with its first letter lowered (`Bookstore` gives `<bookstore>`); a
 /// [ListOdb] is an element named after the field that holds one element
@@ -110,7 +110,7 @@ import '../tree/root/odb_tree_root.dart';
 ///
 /// @OpalDB()
 /// abstract interface class Library {
-///   factory Library() = $Library;
+///   static const initialize = $Library.initialize;
 ///
 ///   FileOdb<Bookstore> get bookstore; // bookstore.xml
 ///

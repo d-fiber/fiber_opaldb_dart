@@ -32,16 +32,6 @@ part of 'xml_model_rendering.dart';
 /// Writes the attributes of a model, then its child elements, each on its
 /// own indented line, and closes it: `/>` when it has no child.
 final class _Fields<M extends Object> implements OdbFieldVisitor<M, void> {
-  /// The writer of [model], of [type], into [out], whose element is at
-  /// [level].
-  _Fields(
-    this.type, {
-    required this.model,
-    required this.out,
-    required this.level,
-    required this.isStored,
-  });
-
   /// Whether the fields are written under the names the journals keep,
   /// rather than those a person reads.
   final bool isStored;
@@ -63,6 +53,10 @@ final class _Fields<M extends Object> implements OdbFieldVisitor<M, void> {
 
   /// Whether a child was written, after which the element is open.
   bool _isOpen = false;
+
+  /// The writer of [model], of [type], into [out], whose element is at
+  /// [level].
+  _Fields({required this.type, required this.model, required this.out, required this.level, required this.isStored});
 
   /// Starts the line of the next child, after closing the start tag before
   /// the first one.
@@ -92,13 +86,13 @@ final class _Fields<M extends Object> implements OdbFieldVisitor<M, void> {
     final holder = field.holderOf(model);
     if (field.isSealed) {
       return sealedTextToWrite(
-        holder,
+        field: holder,
         label: type.labelOf(field),
         isRequired: field.isRequired,
       );
     }
-    final value = _required(field, value: holder.clearValue, isRequired: field.isRequired);
-    return value == null ? null : field.codec.formatIn(value, isStored: isStored);
+    final value = _required(field: field, value: holder.clearValue, isRequired: field.isRequired);
+    return value == null ? null : field.codec.formatIn(value: value, isStored: isStored);
   }
 
   /// [value], the value [field] holds, or `null` for an optional field
@@ -106,7 +100,7 @@ final class _Fields<M extends Object> implements OdbFieldVisitor<M, void> {
   ///
   /// Throws a [StateError] for a required field without a value, as
   /// `requireValue` words it.
-  C? _required<C extends Object>(OdbField<M> field, {required C? value, required bool isRequired}) {
+  C? _required<C extends Object>({required OdbField<M> field, required C? value, required bool isRequired}) {
     if (value == null && isRequired) {
       throw unsetFieldError(type.labelOf(field));
     }
@@ -120,7 +114,7 @@ final class _Fields<M extends Object> implements OdbFieldVisitor<M, void> {
       if (value != null && field.codec.attributesOf(value) != null) {
         _next();
         renderValueNamed(
-          out,
+          out: out,
           name: _name(field),
           codec: field.codec,
           value: value,
@@ -132,11 +126,11 @@ final class _Fields<M extends Object> implements OdbFieldVisitor<M, void> {
     final text = _text(field);
     if (text == null) return;
     if (isAttribute) {
-      out.attributeNamed(_name(field), value: text);
+      out.attributeNamed(name: _name(field), value: text);
       return;
     }
     _next();
-    renderTextNamed(out, name: _name(field), text: text);
+    renderTextNamed(out: out, name: _name(field), text: text);
   }
 
   @override
@@ -144,19 +138,19 @@ final class _Fields<M extends Object> implements OdbFieldVisitor<M, void> {
     final holder = field.holderOf(model);
     if (field.isSealed) {
       final text = sealedTextToWrite(
-        holder,
+        field: holder,
         label: type.labelOf(field),
         isRequired: field.isRequired,
       );
       if (text == null) return;
       _next();
-      renderTextNamed(out, name: _name(field), text: text);
+      renderTextNamed(out: out, name: _name(field), text: text);
       return;
     }
-    final value = _required(field, value: holder.clearValue, isRequired: field.isRequired);
+    final value = _required(field: field, value: holder.clearValue, isRequired: field.isRequired);
     if (value == null) return;
     _next();
-    _kind(out, kind: field.kind, model: value, name: _name(field), level: level + 1, isStored: isStored);
+    _kind(out: out, kind: field.kind, model: value, name: _name(field), level: level + 1, isStored: isStored);
   }
 
   @override
@@ -164,11 +158,11 @@ final class _Fields<M extends Object> implements OdbFieldVisitor<M, void> {
     _next();
     final entries = field.holderOf(model);
     final name = _name(field);
-    if (_empty(name, isEmpty: entries.isEmpty)) return;
+    if (_empty(name: name, isEmpty: entries.isEmpty)) return;
     for (final entry in entries) {
       out.newLine(level + 2);
       renderValueNamed(
-        out,
+        out: out,
         name: field.entryBytes,
         codec: field.codec,
         value: entry,
@@ -183,11 +177,11 @@ final class _Fields<M extends Object> implements OdbFieldVisitor<M, void> {
     _next();
     final entries = field.holderOf(model);
     final name = _name(field);
-    if (_empty(name, isEmpty: entries.isEmpty)) return;
-    final entryName = isStored ? utf8.encode(field.entryNameIn(isStored: true)) : field.entryBytes;
+    if (_empty(name: name, isEmpty: entries.isEmpty)) return;
+    final entryName = isStored ? utf8.encode(field.entryNameIn(true)) : field.entryBytes;
     for (final entry in entries) {
       out.newLine(level + 2);
-      _kind(out, kind: field.kind, model: entry, name: entryName, level: level + 2, isStored: isStored);
+      _kind(out: out, kind: field.kind, model: entry, name: entryName, level: level + 2, isStored: isStored);
     }
     _closeList(name);
   }
@@ -199,11 +193,11 @@ final class _Fields<M extends Object> implements OdbFieldVisitor<M, void> {
     _next();
     final map = field.holderOf(model);
     final name = _name(field);
-    if (_empty(name, isEmpty: map.isEmpty)) return;
+    if (_empty(name: name, isEmpty: map.isEmpty)) return;
     for (final MapEntry(:key, :value) in map.entries) {
-      _openEntry(field.keyCodec.formatIn(key, isStored: isStored));
+      _openEntry(field.keyCodec.formatIn(value: key, isStored: isStored));
       renderValueNamed(
-        out,
+        out: out,
         name: xmlMapValueBytes,
         codec: field.codec,
         value: value,
@@ -221,10 +215,10 @@ final class _Fields<M extends Object> implements OdbFieldVisitor<M, void> {
     _next();
     final map = field.holderOf(model);
     final name = _name(field);
-    if (_empty(name, isEmpty: map.isEmpty)) return;
+    if (_empty(name: name, isEmpty: map.isEmpty)) return;
     for (final MapEntry(:key, :value) in map.entries) {
-      _openEntry(field.keyCodec.formatIn(key, isStored: isStored));
-      _kind(out, kind: field.kind, model: value, name: xmlMapValueBytes, level: level + 3, isStored: isStored);
+      _openEntry(field.keyCodec.formatIn(value: key, isStored: isStored));
+      _kind(out: out, kind: field.kind, model: value, name: xmlMapValueBytes, level: level + 3, isStored: isStored);
       _closeEntry();
     }
     _closeList(name);
@@ -236,7 +230,7 @@ final class _Fields<M extends Object> implements OdbFieldVisitor<M, void> {
   /// Writes the start of the list or map element [name]: `<name/>` when
   /// [isEmpty], which it returns, else `<name>`.
 
-  bool _empty(Uint8List name, {required bool isEmpty}) {
+  bool _empty({required Uint8List name, required bool isEmpty}) {
     out.startTag(name);
     if (isEmpty) {
       out.closeEmptyTag();
@@ -258,7 +252,7 @@ final class _Fields<M extends Object> implements OdbFieldVisitor<M, void> {
       ..newLine(level + 2)
       ..bytes(xmlMapEntryStart)
       ..newLine(level + 3);
-    renderTextNamed(out, name: xmlMapKeyBytes, text: key);
+    renderTextNamed(out: out, name: xmlMapKeyBytes, text: key);
     out.newLine(level + 3);
   }
 

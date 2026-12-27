@@ -71,73 +71,67 @@ import 'xml/xml_sealed_places.dart';
 /// final store = codec.read(view); // a Bookstore
 /// ```
 final class OdbFileCodec<M extends Object> {
-  /// The codec of the files whose root is [type].
-  const OdbFileCodec(this.type);
-
   /// The descriptor of the root.
   final OdbModelType<M> type;
+
+  /// The codec of the files whose root is [type].
+  const OdbFileCodec(this.type);
 
   /// The element of the root.
   String get rootName => type.rootName!;
 
   /// The view of [doc], or `null` for a document without a root.
-  NodeView<Object>? view(NodeSource doc) => NodeView.of<M>(type, doc: doc);
+  NodeView<Object>? view(NodeSource doc) => NodeView.of<M>(type: type, doc: doc);
 
   /// A model of the root read from [view], of its own, for a caller
   /// ([NodeView.read]): its sealed fields closed, and each field calling
   /// [onEdited] at a change, for a model the tree hands out live.
-  Object read(NodeView<Object> view, {void Function()? onEdited}) => (view as NodeView<M>).read(onEdited: onEdited);
+  Object read({required NodeView<Object> view, void Function()? onEdited}) =>
+      (view as NodeView<M>).read(onEdited: onEdited);
 
   /// The operations that turn [view] into [model], a model read from it
   /// that a caller changed, stamped by [clock].
-  List<NodeOp> diff(NodeView<Object> view, {required Object model, required OdbClock clock}) =>
-      diffNodes<M>(type, view: view as NodeView<M>, model: model as M, clock: clock);
+  List<NodeOp> diff({required NodeView<Object> view, required Object model, required OdbClock clock}) =>
+      diffNodes<M>(type: type, view: view as NodeView<M>, model: model as M, clock: clock);
 
   /// The creations of [model], a root, and of everything it holds, stamped
   /// by [clock].
-  List<NodeOp> flatten(Object model, {required OdbClock clock}) =>
+  List<NodeOp> flatten({required Object model, required OdbClock clock}) =>
       flattenNodes<M>(type, model: model as M, place: null, clock: clock);
 
   /// The nodes the model of [doc] reaches, which a compaction keeps.
-  Set<NodeId> reached(NodeSource doc) => reachedNodes<M>(type, doc: doc);
+  Set<NodeId> reached(NodeSource doc) => reachedNodes<M>(type: type, doc: doc);
 
   /// Makes [model], saved, a model read from [view], the view of the
   /// document after the save, so that its next changes are told apart from
   /// those it was saved with; each field of a live model calls [onEdited]
   /// at its next change.
-  void rebase(
-    Object model, {
-    required NodeView<Object> view,
-    void Function()? onEdited,
-  }) => rebaseModel<M>(type, model: model as M, view: view, onEdited: onEdited);
+  void rebase({required Object model, required NodeView<Object> view, void Function()? onEdited}) =>
+      rebaseModel<M>(type, model: model as M, view: view, onEdited: onEdited);
 
   /// Whether [model] holds what the document held when it was read.
-  bool isClean(Object model) => isCleanModel<M>(type, model: model as M);
+  bool isClean(Object model) => isCleanModel<M>(type: type, model: model as M);
 
   /// Makes [model], a model that holds no change unsaved, a model read
   /// from [view] in place, keeping the models it holds ([refreshModel]):
   /// what a live model does once the changes of another writer reached its
   /// file.
-  void refresh(
-    Object model, {
-    required NodeView<Object> view,
-    void Function()? onEdited,
-  }) => refreshModel<M>(type, model: model as M, view: view, onEdited: onEdited);
+  void refresh({required Object model, required NodeView<Object> view, void Function()? onEdited}) =>
+      refreshModel<M>(type, model: model as M, view: view, onEdited: onEdited);
 
   /// The bytes of the file of [model] as XML, which an export writes.
-  Uint8List render(Object model) => renderXmlFile<M>(type, model: model as M);
+  Uint8List render(Object model) => renderXmlFile<M>(type: type, model: model as M);
 
-  /// Opens, by [open], the sealed fields of [model], a model read, those of an
-  /// entry of a list once a caller reaches it ([openSealedPlaces]).
-  void openSealed(
-    Object model, {
-    required void Function(List<OdbSealedPlace> places) open,
-  }) => openSealedPlaces<M>(type, model: model as M, path: type.storedName!, open: open);
+  /// Opens, by [unseal], the sealed fields of [model], a model read, those of an
+  /// entry of a list once a caller reaches it ([unsealPlacesOf]).
+  void unsealPlaces({required Object model, required void Function(List<OdbSealedPlace> places) unseal}) =>
+      unsealPlacesOf<M>(type: type, model: model as M, path: type.storedName!, unseal: unseal);
 
   /// The files of [model] made here, whose bytes a save writes into the
   /// tree first ([newAssets]).
-  List<OdbAsset> newAssetsOf(Object model) => newAssets<M>(type, model: model as M);
+  List<OdbAsset> newAssetsOf(Object model) => newAssets<M>(type: type, model: model as M);
 
   /// The sealed fields of [model] that may hold a value to seal.
-  List<OdbChangedSeal> changedSealsOf(Object model) => changedSeals<M>(type, model: model as M, path: type.storedName!);
+  List<OdbChangedSeal> changedSealsOf(Object model) =>
+      changedSeals<M>(type: type, model: model as M, path: type.storedName!);
 }

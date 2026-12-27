@@ -57,11 +57,11 @@ sealed class ValueCodec {
 
 /// A codec of `opaldb` that takes no argument: `const OdbIntCodec()`.
 final class PlainCodec extends ValueCodec {
-  /// The codec of [kind], never [CodecKind.enumeration].
-  const PlainCodec(this.kind);
-
   @override
   final CodecKind kind;
+
+  /// The codec of [kind], never [CodecKind.enumeration].
+  const PlainCodec(this.kind);
 
   @override
   String get runtime => 'const ${kind.className}()';
@@ -70,16 +70,6 @@ final class PlainCodec extends ValueCodec {
 /// The codec of an enum, `OdbEnumCodec`, which writes each value by its
 /// text.
 final class EnumCodec extends ValueCodec {
-  /// The codec of the enum [enumName], whose values are written as
-  /// [xmlTexts] in XML and kept as [storedTexts] in the journals, as its
-  /// constant [namesConstant] declares.
-  const EnumCodec(
-    this.enumName, {
-    required this.xmlTexts,
-    required this.storedTexts,
-    required this.namesConstant,
-  });
-
   /// The name of the enum.
   final String enumName;
 
@@ -93,6 +83,16 @@ final class EnumCodec extends ValueCodec {
   /// The name of the `OdbEnumNames` constant of the enum, or `null`.
   final String? namesConstant;
 
+  /// The codec of the enum [enumName], whose values are written as
+  /// [xmlTexts] in XML and kept as [storedTexts] in the journals, as its
+  /// constant [namesConstant] declares.
+  const EnumCodec({
+    required this.enumName,
+    required this.xmlTexts,
+    required this.storedTexts,
+    required this.namesConstant,
+  });
+
   @override
   CodecKind get kind => CodecKind.enumeration;
 
@@ -102,8 +102,8 @@ final class EnumCodec extends ValueCodec {
   @override
   String get runtime => switch (namesConstant) {
     final names? =>
-      'const OdbEnumCodec<$enumName>($enumName.values, '
+      'const OdbEnumCodec<$enumName>(values: $enumName.values, '
           'names: $enumName.$names)',
-    null => 'const OdbEnumCodec<$enumName>($enumName.values)',
+    null => 'const OdbEnumCodec<$enumName>(values: $enumName.values)',
   };
 }

@@ -41,8 +41,8 @@ import 'value_odb.dart';
 /// final cover = AssetOdb.optional();
 /// final scans = ListOdb<OdbAsset>();
 ///
-/// store.cover.set(OdbAsset.file(File('cover.png'), type: 'image/png'));
-/// store.scans.add(OdbAsset.bytes(page, name: 'p1.jpg'));
+/// store.cover.set(OdbAsset.file(file: File('cover.png'), type: 'image/png'));
+/// store.scans.add(OdbAsset.bytes(bytes: page, name: 'p1.jpg'));
 /// ```
 final class AssetOdb extends ValueOdb<OdbAsset> {
   /// A field that holds [value], or nothing yet.

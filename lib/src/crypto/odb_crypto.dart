@@ -37,6 +37,7 @@ import 'odb_seal.dart';
 import 'odb_tree_key.dart';
 
 export 'odb_folder_ring.dart';
+export 'odb_key_refused_error.dart';
 export 'odb_key_ring.dart';
 export 'odb_sealed_place.dart';
 export 'odb_tree_key.dart';
@@ -46,7 +47,7 @@ export 'odb_tree_key.dart';
 /// A tree keeps its public keys in files of their own, one per key, in
 /// `.opaldb/keys/`, so that any writer seals a new value; the private key
 /// opens the values and stays with the caller, which gives it to the tree's
-/// `initialize`, which hands it to [initialize] here.
+/// `initialize`, which hands it to [hold] here.
 /// Without it, a tree reads every file, leaves its sealed fields closed,
 /// writes them back as they are, and still seals a new value.
 ///
@@ -74,16 +75,9 @@ export 'odb_tree_key.dart';
 ///
 /// ```dart
 /// final key = OdbKeyPair.generate().privateKey;
-/// final library = Library();
-/// await library.initialize(path: 'my.library', privateKey: key); // true
+/// final library = await Library.initialize(path: 'my.library', privateKey: key);
 /// ```
 final class OdbCrypto {
-  /// The keys of a tree, holding [privateKey] when given.
-  OdbCrypto({String? privateKey}) : this._(_KeyState(privateKey), ring: null);
-
-  /// The keys of [_state] whose public keys [_ring] keeps.
-  OdbCrypto._(this._state, {required this._ring});
-
   /// The name of the file that held the public key of a tree made before
   /// the ring, at the root of its folder.
   static const keyFile = OdbFolderRing.keyFile;
@@ -99,23 +93,27 @@ final class OdbCrypto {
   /// these keys.
   final OdbKeyRing? _ring;
 
-  /// The private key held, given by [initialize] or by a rotation, or
+  /// The keys of a tree, holding [privateKey] when given.
+  OdbCrypto({String? privateKey}) : this._(state: _KeyState(privateKey), ring: null);
+
+  /// The keys of [_state] whose public keys [_ring] keeps.
+  OdbCrypto._({required this._state, required this._ring});
+
+  /// The private key held, given by [hold] or by a rotation, or
   /// `null`.
   @internal
   String? get privateKey => _state.privateKey;
 
-  /// Gives the tree [privateKey], the private key of its pair in base64url,
-  /// and answers whether it holds it now.
+  /// Holds [privateKey], the private key of a pair in base64url, and
+  /// answers whether the tree holds it now: what `initialize` of the tree
+  /// calls with the key it was given.
   ///
   /// The public half is derived and looked for in the ring: the key of a
   /// pair the ring does not hold, or a text that is no key, is not kept,
   /// and the sealed values stay sealed. A tree without a key yet takes this
   /// key, whose public half its first sealed value writes.
-  ///
-  /// ```dart
-  /// await library.initialize(path: 'my.library', privateKey: 'not a key'); // false
-  /// ```
-  Future<bool> initialize({required String privateKey}) async {
+  @internal
+  Future<bool> hold({required String privateKey}) async {
     final String derived;
     try {
       derived = OdbKeyPair.of(privateKey).publicKey;
@@ -123,9 +121,7 @@ final class OdbCrypto {
       return false;
     }
     final ring = keys;
-    if (ring.isNotEmpty && !ring.any((key) => key.publicKey == derived)) {
-      return false;
-    }
+    if (ring.isNotEmpty && !ring.any((key) => key.publicKey == derived)) return false;
     _state.privateKey = privateKey;
     return true;
   }
@@ -139,7 +135,7 @@ final class OdbCrypto {
   /// These keys for a tree whose public keys [ring] keeps, unless a tree
   /// took them already.
   @internal
-  OdbCrypto boundToRing(OdbKeyRing ring) => _ring == null ? OdbCrypto._(_state, ring: ring) : this;
+  OdbCrypto boundToRing(OdbKeyRing ring) => _ring == null ? OdbCrypto._(state: _state, ring: ring) : this;
 
   /// The lock of the keys.
   String get _lockPath => _ring!.lockPath;
@@ -170,7 +166,7 @@ final class OdbCrypto {
   /// which a rotation made at once on another clone gives, and a read
   /// leaves it closed rather than fails.
   @internal
-  bool get holdsSeveral => keys.length > 1;
+  bool get isHoldingSeveral => keys.length > 1;
 
   /// Whether the private key held is the one of the current public key,
   /// `false` when none is held.
@@ -185,7 +181,7 @@ final class OdbCrypto {
   /// Throws an [OdbSealError] when the key held is no key of the ring of
   /// this tree.
   @internal
-  String? get openingKey {
+  String? get unsealingKey {
     final key = privateKey;
     if (key == null) return null;
     final ring = keys;
@@ -223,7 +219,7 @@ final class OdbCrypto {
   Future<void> ensurePublicKey() => WriteLock(_lockPath).hold(() {
     requireSealing();
     if (publicKey != null) return;
-    _write(OdbTreeKey(OdbKeyPair.of(privateKey!).publicKey, stamp: OdbStamp.zero));
+    _write(OdbTreeKey(publicKey: OdbKeyPair.of(privateKey!).publicKey, stamp: OdbStamp.zero));
   });
 
   /// Adds the public key of [pair] to the ring, stamped after every key it
@@ -231,7 +227,12 @@ final class OdbCrypto {
   /// file is sealed with it.
   @internal
   Future<void> replace(OdbKeyPair pair) => WriteLock(_lockPath).hold(() {
-    _write(OdbTreeKey(pair.publicKey, stamp: OdbTreeKey.after(keys, now: DateTime.now().millisecondsSinceEpoch)));
+    _write(
+      OdbTreeKey(
+        publicKey: pair.publicKey,
+        stamp: OdbTreeKey.after(keys, now: DateTime.now().millisecondsSinceEpoch),
+      ),
+    );
     _state.privateKey = pair.privateKey;
   });
 
@@ -249,7 +250,7 @@ final class OdbCrypto {
   @internal
   Future<void> restore(String publicKey) => WriteLock(_lockPath).hold(() {
     if (keys.any((key) => key.publicKey == publicKey)) return;
-    _write(OdbTreeKey(publicKey, stamp: OdbStamp.zero));
+    _write(OdbTreeKey(publicKey: publicKey, stamp: OdbStamp.zero));
   });
 
   /// Forgets the private key held, which a tree does once it sealed again,
@@ -264,21 +265,21 @@ final class OdbCrypto {
 /// The private key, which the copies of an [OdbCrypto] bound to the folders
 /// of one tree share.
 final class _KeyState {
-  /// The state holding [privateKey].
-  _KeyState(this.privateKey);
-
   /// The private key held, or `null`.
   String? privateKey;
 
   /// The private key of a rotation under way, which opens the files the
   /// rotation wrote already, or `null`.
   String? rotating;
+
+  /// The state holding [privateKey].
+  _KeyState(this.privateKey);
 }
 
 /// The change of keys a rotation makes, which the operations of a tree on
 /// its keys (`OdbTreeCrypto`) run: while [rotating] runs, the private key
 /// that seals the files is the one the rotation drew.
-extension OdbCryptoRotation on OdbCrypto {
+extension OdbCryptoRotationExtension on OdbCrypto {
   /// Runs [writes] with [privateKey] as the rotating key, given back once
   /// they end, whether they throw or not.
   Future<void> rotating(String privateKey, {required Future<void> Function() writes}) async {

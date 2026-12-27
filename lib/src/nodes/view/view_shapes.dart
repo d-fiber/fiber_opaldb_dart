@@ -46,7 +46,7 @@ import '../doc/doc_shape.dart';
 NodeShape shapeOf(OdbModelKind<Object> kind) {
   final type = kind.asType;
   if (type == null) return entryValueShape;
-  return _shapes[type] ??= _shapeOf(type, path: {});
+  return _shapes[type] ??= _shapeOf(type: type, path: {});
 }
 
 /// The shape that reads the one value a node holds under the empty name:
@@ -59,11 +59,11 @@ final _shapes = Expando<NodeShape>('shapes');
 
 /// The shape of [type], [path] holding the types it lies in, a type met
 /// again on the path being read by [NodeShape.empty].
-NodeShape _shapeOf(OdbModelType<Object> type, {required Set<OdbModelType<Object>> path}) {
+NodeShape _shapeOf({required OdbModelType<Object> type, required Set<OdbModelType<Object>> path}) {
   if (!path.add(type)) return NodeShape.empty;
   final fields = <ShapeField>[
     for (final field in type.fields)
-      if (_fieldOf(field, path: path) case final shaped?) shaped,
+      if (_fieldOf(field: field, path: path) case final shaped?) shaped,
   ];
   path.remove(type);
   return NodeShape(fields);
@@ -71,7 +71,7 @@ NodeShape _shapeOf(OdbModelType<Object> type, {required Set<OdbModelType<Object>
 
 /// The field of a shape that reads [field], or `null` for a list or a map,
 /// which a view reads by windows or by keys.
-ShapeField? _fieldOf(OdbField<Object> field, {required Set<OdbModelType<Object>> path}) => switch (field) {
+ShapeField? _fieldOf({required OdbField<Object> field, required Set<OdbModelType<Object>> path}) => switch (field) {
   OdbValueField(:final storedName) => ShapeValue(storedName),
   OdbObjectField(:final storedName, isSealed: true) => ShapeValue(
     storedName,
@@ -80,7 +80,7 @@ ShapeField? _fieldOf(OdbField<Object> field, {required Set<OdbModelType<Object>>
     storedName,
     shape: switch (kind.asType) {
       null => entryValueShape,
-      final held => _shapeOf(held, path: path),
+      final held => _shapeOf(type: held, path: path),
     },
   ),
   _ => null,

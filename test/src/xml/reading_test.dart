@@ -62,8 +62,8 @@ void main() {
     final book = XmlDocument.parse('<book><title>Drift</title></book>').rootElement;
 
     // Act
-    final title = requireChild(book, name: 'title');
-    void missing() => requireChild(book, name: 'author');
+    final title = requireChild(element: book, name: 'title');
+    void missing() => requireChild(element: book, name: 'author');
 
     // Assert
     expect(title.innerText, 'Drift');

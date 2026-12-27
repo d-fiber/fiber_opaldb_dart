@@ -42,16 +42,16 @@
 /// library.bookstore.getSync(); // throws an OdbDisposedError
 /// ```
 final class OdbDisposedError extends StateError {
-  /// The error of the tree class [tree], whose folder was [folder].
-  OdbDisposedError(this.tree, {required this.folder})
-    : super(
-        '$tree at $folder is disposed: build a new $tree and initialize it to '
-        'use the folder again.',
-      );
-
   /// The name of the class of the tree.
   final String tree;
 
   /// The folder of the tree.
   final String folder;
+
+  /// The error of the tree class [tree], whose folder was [folder].
+  OdbDisposedError({required this.tree, required this.folder})
+    : super(
+        '$tree at $folder is disposed: build a new $tree and initialize it to '
+        'use the folder again.',
+      );
 }

@@ -37,8 +37,8 @@ import 'package:test/test.dart';
 
 import '../support/test_engine.dart';
 
-const early = OdbStamp(1000, counter: 0, replica: 'a');
-const late = OdbStamp(2000, counter: 0, replica: 'a');
+const early = OdbStamp(wall: 1000, counter: 0, replica: 'a');
+const late = OdbStamp(wall: 2000, counter: 0, replica: 'a');
 
 void main() {
   useTestEngine();
@@ -46,24 +46,24 @@ void main() {
     final known = {'a': early};
     expect(known.covers(early), isTrue);
     expect(known.covers(late), isFalse);
-    expect(known.covers(const OdbStamp(1, counter: 0, replica: 'b')), isFalse);
+    expect(known.covers(const OdbStamp(wall: 1, counter: 0, replica: 'b')), isFalse);
   });
 
   test('a known table keeps the later stamp only', () {
     final known = {'a': late};
-    expect(known.raise(early), isFalse);
+    expect(known.raise(stamp: early), isFalse);
     expect(known['a'], late);
-    expect(<String, OdbStamp>{}.raise(early, writer: 'x'), isTrue);
+    expect(<String, OdbStamp>{}.raise(stamp: early, writer: 'x'), isTrue);
   });
 
   test('a writer silent since before the bound is retired', () {
     final writers = WriterKnowledge('me')
       ..meet('a')
-      ..see('a', stamp: early);
-    expect(writers.isRetired('a', silentBefore: 1500), isTrue);
-    expect(writers.isRetired('a', silentBefore: 500), isFalse);
-    expect(writers.isRetired('me', silentBefore: 1 << 40), isFalse);
-    expect(writers.isRetired('never', silentBefore: 0), isTrue);
+      ..see(writer: 'a', stamp: early);
+    expect(writers.isRetired(writer: 'a', silentBefore: 1500), isTrue);
+    expect(writers.isRetired(writer: 'a', silentBefore: 500), isFalse);
+    expect(writers.isRetired(writer: 'me', silentBefore: 1 << 40), isFalse);
+    expect(writers.isRetired(writer: 'never', silentBefore: 0), isTrue);
   });
 
   test('joining what writers knew says whether it learned something', () {

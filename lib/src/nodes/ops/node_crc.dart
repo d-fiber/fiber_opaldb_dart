@@ -92,13 +92,6 @@ final List<Uint32List> _crcTables = () {
 /// The `crc32` of the zlib the system holds, reached by `dart:ffi`, with a
 /// buffer of native memory the bytes are copied into.
 final class NativeCrc {
-  /// The `crc32` of zlib, and `malloc` and `free` of the C library.
-  NativeCrc._(
-    this._compute, {
-    required this._malloc,
-    required this._free,
-  });
-
   /// The `crc32` of zlib, or `null` where no zlib is found: on Windows, or
   /// a system without it.
   static final NativeCrc? instance = () {
@@ -109,9 +102,10 @@ final class NativeCrc {
       );
       final process = DynamicLibrary.process();
       return NativeCrc._(
-        zlib.lookupFunction<Uint64 Function(Uint64, Pointer<Uint8>, Uint32), int Function(int, Pointer<Uint8>, int)>(
-          'crc32',
-        ),
+        compute: zlib
+            .lookupFunction<Uint64 Function(Uint64, Pointer<Uint8>, Uint32), int Function(int, Pointer<Uint8>, int)>(
+              'crc32',
+            ),
         malloc: process.lookupFunction<Pointer<Uint8> Function(IntPtr), Pointer<Uint8> Function(int)>('malloc'),
         free: process.lookupFunction<Void Function(Pointer<Uint8>), void Function(Pointer<Uint8>)>('free'),
       );
@@ -129,10 +123,13 @@ final class NativeCrc {
   /// `free(pointer)` of the C library.
   final void Function(Pointer<Uint8> pointer) _free;
 
+  /// The `crc32` of zlib, and `malloc` and `free` of the C library.
+  NativeCrc._({required this._compute, required this._malloc, required this._free});
+
   /// The CRC-32 of the bytes of [bytes] from [start] to [stop], copied
   /// into native memory, by pieces of at most a gigabyte since zlib counts
   /// a length in 32 bits.
-  int of(Uint8List bytes, {required int start, required int stop}) {
+  int of({required Uint8List bytes, required int start, required int stop}) {
     final length = stop - start;
     final buffer = _malloc(length);
     if (buffer.address == 0) return slicedCrc32(bytes, start: start, stop: stop);

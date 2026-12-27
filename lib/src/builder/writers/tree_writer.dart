@@ -48,7 +48,7 @@ import 'create_writer.dart';
 ///
 /// Each getter is a `late final` field, so a tree builds the node of a file,
 /// the tree of a folder or the entries of a pattern once, at its first use.
-String writeTree(TreeSpec tree, {required Map<String, TreeSpec> trees}) {
+String writeTree({required TreeSpec tree, required Map<String, TreeSpec> trees}) {
   final name = tree.className;
   final type = '\$$name';
   final self = '(this as $type)';
@@ -56,9 +56,10 @@ String writeTree(TreeSpec tree, {required Map<String, TreeSpec> trees}) {
     ..writeln('final class $type implements $name {')
     ..writeln(
       tree.isRoot
-          ? "$type();\nfinal _slot = OdbTreeSlot('$name');\n"
+          ? "$type._();\nfinal _slot = OdbTreeSlot('$name');\n"
                 'OdbTreeRoot get _root => _slot.root;\n'
-                'String get _place => _root.folder;'
+                'String get _place => _root.folder;\n'
+                '${_initialize(tree: tree, type: type)}'
           : '$type(this._root, {required String folder}) : _place = folder;\n'
                 'final OdbTreeRoot _root;\nfinal String _place;',
     )
@@ -67,19 +68,19 @@ String writeTree(TreeSpec tree, {required Map<String, TreeSpec> trees}) {
       '${tree.isRoot ? '_root.isExists' : '_root.existsOf(_place)'};',
     );
   for (final part in tree.parts) {
-    _writeMembers(source, part: part);
+    _writeMembers(source: source, part: part);
   }
-  if (tree.hasSealedFields) {
+  if (tree.isHoldingSealedFields) {
     _writeFileList(
-      source,
+      source: source,
       method: 'treeSealedFiles',
-      parts: tree.parts.where((part) => part.hasSealedFields),
+      parts: tree.parts.where((part) => part.isHoldingSealedFields),
     );
   }
-  _writeFileList(source, method: 'treeFiles', parts: tree.parts);
+  _writeFileList(source: source, method: 'treeFiles', parts: tree.parts);
   source
     ..writeln(
-      'late final _live = _root.liveOf<${name}Content>(() => '
+      'late final _live = _root.liveOf<${name}Content>(stamp: () => '
       '_root.stampOf(_place), build: _read);',
     )
     ..writeln(
@@ -108,7 +109,6 @@ String writeTree(TreeSpec tree, {required Map<String, TreeSpec> trees}) {
     ..writeln('OdbExists get isExists => $self._exists;');
   if (tree.isRoot) {
     source
-      ..writeln('OdbFlag get isInitialized => $self._slot.isInitialized;')
       ..writeln(
         'Stream<OdbSaveState> get saveState => '
         '$self._root.autosave.states;',
@@ -119,42 +119,30 @@ String writeTree(TreeSpec tree, {required Map<String, TreeSpec> trees}) {
         '$self._root.transaction(() => body(this));',
       )
       ..writeln('Future<void> dispose() => $self._slot.dispose();')
-      ..writeln('bool get isDisposed => $self._slot.isDisposed;')
-      ..writeln(
-        'Future<bool> initialize({required String path, String? privateKey, '
-        'OdbWriter? writer, OdbStorage storage = const OdbStorage.folder(), '
-        'List<OdbMigration<${name}Content>> migrations = const []}) => '
-        '$self._slot.initialize( '
-        'path: path, privateKey: privateKey, writer: writer, storage: storage, '
-        'migrations: migrations, '
-        'readContent: (snapshot) { final tree = this as $type; '
-        'final content = ${name}Content.readFrom(tree, snapshot: snapshot); '
-        'snapshot.collectWith((write) => content._writeTo(tree, write: write)); '
-        'return content; }${tree.hasSealedFields ? ', sealing: (keys) => OdbTreeCrypto(keys, files: $self.treeSealedFiles)' : ''});',
-      );
+      ..writeln('bool get isDisposed => $self._slot.isDisposed;');
   }
   source.writeln('OdbLayout get layout => const OdbLayout([');
   for (final line in tree.layout) {
     final optional = line.isOptional ? ', isOptional: true' : '';
     source.writeln(
-      "OdbLayoutFile('${line.path}', model: '${line.model}'$optional),",
+      "OdbLayoutFile(path: '${line.path}', model: '${line.model}'$optional),",
     );
   }
   source.writeln(']);');
-  if (tree.isRoot && tree.hasSealedFields) _writeKeys(source, self: self);
+  if (tree.isRoot && tree.isHoldingSealedFields) _writeKeys(source: source, self: self);
   source
     ..writeln(writeCreate(tree, self: self, trees: trees))
     ..writeln(
       'List<String> check() => [for (final path in '
-      '$self._root.unknownFiles(layout, path: $self._place)) '
+      '$self._root.unknownFiles(layout: layout, path: $self._place)) '
       r"'$path is read by no part of the tree.',];",
     )
     ..writeln(
-      'Future<void> exportXml({required String path}) => exportFiles('
+      'Future<void> exportXml({required String path}) => exportFiles(files: '
       '$self.treeFiles(), from: $self._root.folder, to: path);',
     )
     ..writeln('}');
-  writeContent(source, tree: tree);
+  writeContent(source: source, tree: tree);
   if (!tree.isRoot) source.writeln(writeDescription(tree, trees: trees));
   return source.toString();
 }
@@ -167,16 +155,16 @@ String writeTree(TreeSpec tree, {required Map<String, TreeSpec> trees}) {
 /// `treeSealedFiles` every file whose model holds sealed fields, a member of
 /// `$<Class>` so that no caller of the tree, which holds the abstract
 /// class, reaches it.
-void _writeFileList(StringBuffer source, {required String method, required Iterable<TreePart> parts}) {
+void _writeFileList({required StringBuffer source, required String method, required Iterable<TreePart> parts}) {
   source.writeln('Iterable<FileOdb<Object?>> $method() sync* {');
   for (final part in parts) {
     source.writeln(switch (part) {
       FilePart() => 'yield ${part.name};',
-      FilesPart() => 'for (final key in ${part.name}.keys) { yield ${part.name}[key]; }',
+      FilesPart() => 'for (final key in ${part.name}.all.keys) { yield ${part.name}.key(key); }',
       FolderPart() => 'yield* (${part.name} as \$${part.typeName}).$method();',
       FoldersPart(:final keysGetter) =>
-        'for (final key in _$keysGetter.keys) { yield* '
-            '(_$keysGetter[key] as \$${part.typeName}).$method(); }',
+        'for (final key in _$keysGetter.all.get()) { yield* '
+            '(_$keysGetter.key(key) as \$${part.typeName}).$method(); }',
     });
   }
   source.writeln('}');
@@ -185,22 +173,20 @@ void _writeFileList(StringBuffer source, {required String method, required Itera
 /// Writes into [source] `rotateKey` and `resetKeys` of the root of a tree
 /// that seals, the only way its keys are changed: the keys themselves stay
 /// inside the tree.
-void _writeKeys(StringBuffer source, {required String self}) {
-  source
-    ..writeln(
-      'Future<void> rotateKey({required String privateKey}) => OdbTreeCrypto('
-      '$self._root.crypto, files: $self.treeSealedFiles).rotate(privateKey: privateKey);',
-    )
-    ..writeln(
-      'Future<int> resetKeys() => '
-      'OdbTreeCrypto($self._root.crypto, files: $self.treeSealedFiles).reset();',
-    );
-}
+void _writeKeys({required StringBuffer source, required String self}) => source
+  ..writeln(
+    'Future<void> rotateKey({required String privateKey}) => OdbTreeCrypto(keys: '
+    '$self._root.crypto, files: $self.treeSealedFiles).rotate(privateKey);',
+  )
+  ..writeln(
+    'Future<int> resetKeys() => '
+    'OdbTreeCrypto(keys: $self._root.crypto, files: $self.treeSealedFiles).reset();',
+  );
 
 /// The arguments that give a part the root of its tree, and its sealed
 /// fields for a part that seals.
-String _sealing(ModelPart part, {required bool isNullable}) {
-  if (!part.hasSealedFields) return ', root: _root';
+String _sealing({required ModelPart part, required bool isNullable}) {
+  if (!part.isHoldingSealedFields) return ', root: _root';
   final places = isNullable ? '(model) => model?.sealedPlaces() ?? const []' : '(model) => model.sealedPlaces()';
   return ', root: _root, sealed: $places';
 }
@@ -217,35 +203,55 @@ String _codec(ModelPart part) =>
 String _reader(ModelPart part) => part.isDescribed ? 'read${part.typeName}' : '${part.typeName}.fromXml';
 
 /// Writes into [source] the members of `_$<Class>` for [part].
-void _writeMembers(StringBuffer source, {required TreePart part}) {
+void _writeMembers({required StringBuffer source, required TreePart part}) {
   final model = part.typeName;
   switch (part) {
     case FilePart(:final isOptional):
       source.writeln(
         '@override late final FileOdb<$model${isOptional ? '?' : ''}> ${part.name} = '
-        "FileOdb(_place, path: '${part.path}', read: ${_reader(part)}, "
+        "FileOdb(folder: _place, path: '${part.path}', read: ${_reader(part)}, "
         'write: (model) => model${isOptional ? '!' : ''}.toXml(), '
         'empty: ${isOptional ? '() => null' : '$model.new'}'
-        '${_sealing(part, isNullable: isOptional)}${_codec(part)});',
+        '${_sealing(part: part, isNullable: isOptional)}${_codec(part)});',
       );
     case FolderPart():
       source.writeln(
         '@override late final $model ${part.name} = '
-        "\$$model(_root, folder: folderAt(_place, path: '${part.path}'));",
+        "\$$model(_root, folder: folderAt(folder: _place, path: '${part.path}'));",
       );
     case FilesPart():
       source.writeln(
         '@override late final FilesOdb<$model> ${part.name} = '
-        "FilesOdb(_place, pattern: '${part.path}', read: ${_reader(part)}, "
+        "FilesOdb(folder: _place, pattern: '${part.path}', read: ${_reader(part)}, "
         'write: (model) => model.toXml()'
-        '${_sealing(part, isNullable: false)}${_codec(part)});',
+        '${_sealing(part: part, isNullable: false)}${_codec(part)});',
       );
     case FoldersPart(:final keysGetter):
       source.writeln(
         'late final FoldersOdb<$model> _$keysGetter = '
-        "FoldersOdb(_place, path: '${part.path}', "
+        "FoldersOdb(folder: _place, path: '${part.path}', "
         'at: (path) => \$$model(_root, folder: path), root: _root);\n'
-        '${part.isGetter ? '@override FoldersOdb<$model> get $keysGetter => _$keysGetter;' : '@override $model ${part.name}(String key) => _$keysGetter[key];'}',
+        '${part.isGetter ? '@override FoldersOdb<$model> get $keysGetter => _$keysGetter;' : '@override $model ${part.name}(String key) => _$keysGetter.key(key);'}',
       );
   }
+}
+
+/// The static `initialize` of the root [tree], whose generated class is
+/// [type]: it builds the tree, gives it its folder, and hands it over ready.
+String _initialize({required TreeSpec tree, required String type}) {
+  final name = tree.className;
+  final sealing = tree.isHoldingSealedFields
+      ? ', sealing: (keys) => OdbTreeCrypto(keys: keys, files: tree.treeSealedFiles)'
+      : '';
+  return 'static Future<$name> initialize({required String path, String? privateKey, '
+      'OdbWriter? writer, OdbStorage storage = const OdbStorage.folder(), '
+      'List<OdbMigration<${name}Content>> migrations = const []}) async { '
+      'final tree = $type._(); '
+      'await tree._slot.initialize(path: path, privateKey: privateKey, writer: writer, storage: storage, '
+      'migrations: migrations, '
+      'readContent: (snapshot) { '
+      'final content = ${name}Content.readFrom(tree, snapshot: snapshot); '
+      'snapshot.collectWith((write) => content._writeTo(tree, write: write)); '
+      'return content; }$sealing); '
+      'return tree; }';
 }

@@ -61,6 +61,18 @@ part 'knowledge_records.dart';
 /// }
 /// ```
 sealed class JournalRecord {
+  /// The most UTF-8 bytes a name holds, 255, the longest name of a file on
+  /// Linux and macOS, and more than the 255 UTF-16 units of Windows take.
+  static const longestName = 255;
+
+  /// The characters Windows refuses in a name, `\` and `/` included.
+  static final _forbidden = r'<>:"/\|?*'.codeUnits.toSet();
+
+  /// The names of the devices of Windows, before their extension.
+  static final _devices = RegExp(
+    r'^(CON|PRN|AUX|NUL|COM[0-9\u00b9\u00b2\u00b3]|LPT[0-9\u00b9\u00b2\u00b3]|CONIN\$|CONOUT\$)$',
+  );
+
   /// A record.
   const JournalRecord();
 
@@ -69,21 +81,17 @@ sealed class JournalRecord {
   /// name it in an error.
   ///
   /// Throws a [FormatException] for bytes that are no record.
-  static JournalRecord read(
-    NodeReader input, {
-    required JournalTables tables,
-    required String source,
-  }) {
+  static JournalRecord read({required NodeReader input, required JournalTables tables, required String source}) {
     final kind = input.byte();
     return switch (kind) {
       OpRecord.tag => OpRecord(
-        _readPath(input, tables: tables),
-        op: NodeOp.read(input, writers: tables.writers),
+        _readPath(input: input, tables: tables),
+        op: NodeOp.read(input: input, writers: tables.writers),
       ),
       PageRecord.tag || PageRecord.deflatedTag => PageRecord(
-        _readPath(input, tables: tables),
+        _readPath(input: input, tables: tables),
         page: NodePage.readFrom(
-          input,
+          input: input,
           writers: tables.writers,
           isDeflated: kind == PageRecord.deflatedTag,
         )..source = source,
@@ -92,9 +100,9 @@ sealed class JournalRecord {
       TrashRecord.tag => TrashRecord(readKnown(input)),
       WritersRecord.tag => WritersRecord(_readWriters(input)),
       HeadRecord.tag => HeadRecord.readBody(input),
-      BatchRecord.tag => BatchRecord(input.uint(), crc: input.u32()),
+      BatchRecord.tag => BatchRecord(length: input.uint(), crc: input.u32()),
       BatchRecord.wholeTag => BatchRecord(
-        input.uint(),
+        length: input.uint(),
         crc: input.u32(),
         isWhole: true,
       ),
@@ -107,13 +115,13 @@ sealed class JournalRecord {
 
   /// Writes this record, framed, to [out], whose writers and paths [tables]
   /// names.
-  void writeTo(NodeWriter out, {required JournalTables tables}) => out.framed((out) {
+  void writeTo({required NodeWriter out, required JournalTables tables}) => out.framed((out) {
     out.byte(kind);
-    _writeBody(out, tables: tables);
+    _writeBody(out: out, tables: tables);
   });
 
   /// Writes what this record holds after its kind.
-  void _writeBody(NodeWriter out, {required JournalTables tables});
+  void _writeBody({required NodeWriter out, required JournalTables tables});
 
   /// Writes [known], a stamp by writer, as texts.
   static void writeKnown(NodeWriter out, {required Map<String, OdbStamp> known}) {
@@ -156,7 +164,7 @@ sealed class JournalRecord {
   /// The path of a file of the tree [input] holds next.
   ///
   /// Throws a [FormatException] for a path outside the tree.
-  static String _readPath(NodeReader input, {required JournalTables tables}) {
+  static String _readPath({required NodeReader input, required JournalTables tables}) {
     final path = tables.paths.read(input);
     if (!isStoredTreePath(path)) throw const FormatException('No path');
     return path;
@@ -205,29 +213,13 @@ sealed class JournalRecord {
   /// bytes, which no system holds.
   static bool isPortableName(String part) {
     if (part.isEmpty || part == '.' || part == '..') return false;
-    if (part.length > longestName || utf8.encode(part).length > longestName) {
-      return false;
-    }
+    if (part.length > longestName || utf8.encode(part).length > longestName) return false;
     for (final unit in part.codeUnits) {
-      if (unit < 0x20 || unit == 0x7f || _forbidden.contains(unit)) {
-        return false;
-      }
+      if (unit < 0x20 || unit == 0x7f || _forbidden.contains(unit)) return false;
     }
     if (part.endsWith('.') || part.endsWith(' ')) return false;
     final dot = part.indexOf('.');
     final stem = (dot < 0 ? part : part.substring(0, dot)).trimRight().toUpperCase();
     return !_devices.hasMatch(stem);
   }
-
-  /// The most UTF-8 bytes a name holds, 255, the longest name of a file on
-  /// Linux and macOS, and more than the 255 UTF-16 units of Windows take.
-  static const longestName = 255;
-
-  /// The characters Windows refuses in a name, `\` and `/` included.
-  static final _forbidden = r'<>:"/\|?*'.codeUnits.toSet();
-
-  /// The names of the devices of Windows, before their extension.
-  static final _devices = RegExp(
-    r'^(CON|PRN|AUX|NUL|COM[0-9\u00b9\u00b2\u00b3]|LPT[0-9\u00b9\u00b2\u00b3]|CONIN\$|CONOUT\$)$',
-  );
 }

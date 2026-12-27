@@ -47,18 +47,18 @@ import '../support/journals.dart';
 import '../support/test_engine.dart';
 
 Uint8List checkedAgain(Uint8List bytes) {
-  final input = NodeReader(bytes);
+  final input = NodeReader(bytes: bytes);
   while (!input.isDone) {
     final size = input.uint();
     final start = input.at;
     if (bytes[start] == BatchRecord.tag || bytes[start] == BatchRecord.wholeTag) {
-      final head = NodeReader(bytes, at: start + 1);
+      final head = NodeReader(bytes: bytes, at: start + 1);
       final length = head.uint();
       final crcAt = head.at;
       final from = start + size;
       ByteData.sublistView(
         bytes,
-      ).setUint32(crcAt, crc32(bytes, start: from, end: from + length), Endian.little);
+      ).setUint32(crcAt, crc32(bytes: bytes, start: from, end: from + length), Endian.little);
     }
     input.at = start + size;
   }
@@ -97,12 +97,8 @@ void main() {
   tearDown(() => folder.deleteSync(recursive: true));
 
   Future<Library> open([String? privateKey]) async {
-    final library = Library();
+    final library = await Library.initialize(path: folder.path, privateKey: privateKey);
     addTearDown(library.dispose);
-    expect(
-      await library.initialize(path: folder.path, privateKey: privateKey),
-      isTrue,
-    );
     return library;
   }
 
@@ -128,30 +124,30 @@ void main() {
 
   test('seals again a change made inside a field sealed whole', () async {
     final library = await open(key);
-    await library.loans['ray'].save(loan('Learning XML'));
-    final held = library.loans['ray'].getSync()!;
+    await library.loans.key('ray').save(loan('Learning XML'));
+    final held = library.loans.key('ray').getSync()!;
     final book = held.book.value;
     book.author.set('Ray');
     await library.flush();
     expect(await library.saveState.first, isA<OdbSaved>());
-    expect(library.loans['ray'].getSync()!.book.value.author.value, 'Ray');
+    expect(library.loans.key('ray').getSync()!.book.value.author.value, 'Ray');
     expect(journals(), isNot(contains('Ray')));
     book.title.value.text.set('Learning XML, second edition');
     await library.flush();
     expect(
-      titleOf(library.loans['ray'].getSync()!),
+      titleOf(library.loans.key('ray').getSync()!),
       'Learning XML, second edition',
     );
-    final again = library.loans['ray'].getSync()!;
+    final again = library.loans.key('ray').getSync()!;
     again.book.value.author.set('Ana');
-    await library.loans['ray'].save(again);
-    expect(library.loans['ray'].getSync()!.book.value.author.value, 'Ana');
+    await library.loans.key('ray').save(again);
+    expect(library.loans.key('ray').getSync()!.book.value.author.value, 'Ana');
   });
 
   test('seals again a change inside a model set in a sealed field', () async {
     final library = await open(key);
-    await library.loans['ray'].save(loan('Learning XML'));
-    final held = library.loans['ray'].getSync()!;
+    await library.loans.key('ray').save(loan('Learning XML'));
+    final held = library.loans.key('ray').getSync()!;
     final book = Book()
       ..title.setModel(Title()..text.set('Set'))
       ..author.set('x');
@@ -159,80 +155,84 @@ void main() {
     await library.flush();
     book.author.set('Ray');
     await library.flush();
-    expect(library.loans['ray'].getSync()!.book.value.author.value, 'Ray');
+    expect(library.loans.key('ray').getSync()!.book.value.author.value, 'Ray');
   });
 
   test('keeps the model a caller holds of a field sealed whole', () async {
     final library = await open(key);
-    await library.loans['ray'].save(loan('Learning XML'));
-    final held = library.loans['ray'].getSync()!;
+    await library.loans.key('ray').save(loan('Learning XML'));
+    final held = library.loans.key('ray').getSync()!;
     final book = held.book.value;
-    await library.loans['ray'].update(
-      (loan) => loan!.until.set(DateTime.utc(2027)),
-    );
+    await library.loans
+        .key('ray')
+        .update(
+          (loan) => loan!.until.set(DateTime.utc(2027)),
+        );
     expect(held.until.value, DateTime.utc(2027));
     expect(held.book.value, same(book));
-    await library.loans['ray'].update(
-      (loan) => loan!.book.value.author.set('Ana'),
-    );
+    await library.loans
+        .key('ray')
+        .update(
+          (loan) => loan!.book.value.author.set('Ana'),
+        );
     expect(held.book.value, same(book));
     expect(book.author.value, 'Ana');
     book.author.set('Ray');
     await library.flush();
-    expect(library.loans['ray'].getSync()!.book.value.author.value, 'Ray');
+    expect(library.loans.key('ray').getSync()!.book.value.author.value, 'Ray');
   });
 
   test('seals the field in the file and opens it with the key', () async {
     final library = await open(key);
-    await library.loans['ray'].save(loan('Learning XML'));
+    await library.loans.key('ray').save(loan('Learning XML'));
     expect(journals(), isNot(contains('Learning XML')));
-    final text = await exported(library.loans['ray']);
+    final text = await exported(library.loans.key('ray'));
     expect(text, contains('<book>$sealedPrefix'));
     expect(text, isNot(contains('Learning XML')));
     expect(text, contains('until="2026-12-01T00:00:00.000Z"'));
     expect(ring(), contains('publicKey="${OdbKeyPair.of(key).publicKey}"'));
     expect(fileAt('crypto.xml').existsSync(), isFalse);
-    final read = (await library.loans['ray'].get())!;
-    expect(read.book.isOpen, isTrue);
+    final read = (await library.loans.key('ray').get())!;
+    expect(read.book.isUnsealed, isTrue);
     expect(titleOf(read), 'Learning XML');
-    expect((await open(key)).loans['ray'].getSync()!.book.isOpen, isTrue);
+    expect((await open(key)).loans.key('ray').getSync()!.book.isUnsealed, isTrue);
   });
 
   test('leaves the field sealed without the key, and writes it back', () async {
     final first = await open(key);
-    await first.loans['ray'].save(loan('Learning XML'));
-    final before = await exported(first.loans['ray']);
+    await first.loans.key('ray').save(loan('Learning XML'));
+    final before = await exported(first.loans.key('ray'));
     final library = await open();
-    final read = library.loans['ray'].getSync()!;
+    final read = library.loans.key('ray').getSync()!;
     expect(read.until.value, DateTime.utc(2026, 12));
-    expect(read.book.isOpen, isFalse);
+    expect(read.book.isUnsealed, isFalse);
     expect(read.book.isSealed, isTrue);
     expect(() => read.book.value, throwsStateError);
     read.until.set(DateTime.utc(2027));
-    await library.loans['ray'].save(read);
-    final after = await exported(library.loans['ray']);
+    await library.loans.key('ray').save(read);
+    final after = await exported(library.loans.key('ray'));
     final sealed = RegExp('<book>([^<]+)</book>');
     expect(sealed.firstMatch(after)![1], sealed.firstMatch(before)![1]);
     expect(
-      titleOf((await open(key)).loans['ray'].getSync()!),
+      titleOf((await open(key)).loans.key('ray').getSync()!),
       'Learning XML',
     );
   });
 
   test('seals a new value without the private key', () async {
-    await (await open(key)).loans['ray'].save(loan('first'));
+    await (await open(key)).loans.key('ray').save(loan('first'));
     final library = await open();
-    final read = library.loans['ray'].getSync()!;
+    final read = library.loans.key('ray').getSync()!;
     read.book.setModel(loan('second').book.value);
-    await library.loans['ray'].save(read);
-    expect(titleOf((await open(key)).loans['ray'].getSync()!), 'second');
+    await library.loans.key('ray').save(read);
+    expect(titleOf((await open(key)).loans.key('ray').getSync()!), 'second');
   });
 
   test('refuses a first sealed value in a tree given no key', () async {
     final library = await open();
     await library.create(bookstore: bookstore, shelves: shelves);
     await expectLater(
-      library.loans['ray'].save(loan('first')),
+      library.loans.key('ray').save(loan('first')),
       throwsA(
         isA<StateError>().having(
           (error) => error.message,
@@ -259,9 +259,8 @@ void main() {
   test(
     'refuses to create a sealed value without a key, writing nothing',
     () async {
-      final library = Library();
+      final library = await Library.initialize(path: p.join(folder.path, 'new'));
       addTearDown(library.dispose);
-      await library.initialize(path: p.join(folder.path, 'new'));
       await expectLater(
         library.create(
           bookstore: bookstore,
@@ -282,42 +281,37 @@ void main() {
   test('seals with the key given before the ring holds one', () async {
     final library = await open(key);
     expect(ring(), isEmpty);
-    await library.loans['ray'].save(loan('first'));
+    await library.loans.key('ray').save(loan('first'));
     expect(ring(), contains(OdbKeyPair.of(key).publicKey));
   });
 
   test(
     'refuses a key of another pair or no key, keeping values sealed',
     () async {
-      await (await open(key)).loans['ray'].save(loan('first'));
-      final library = Library();
+      await (await open(key)).loans.key('ray').save(loan('first'));
+      await expectLater(
+        Library.initialize(path: folder.path, privateKey: OdbKeyPair.generate().privateKey),
+        throwsA(isA<OdbKeyRefusedError>()),
+      );
+      await expectLater(
+        Library.initialize(path: folder.path, privateKey: 'not a key'),
+        throwsA(isA<OdbKeyRefusedError>()),
+      );
+      final library = await Library.initialize(path: folder.path);
       addTearDown(library.dispose);
-      expect(
-        await library.initialize(
-          path: folder.path,
-          privateKey: OdbKeyPair.generate().privateKey,
-        ),
-        isFalse,
-      );
-      expect(library.isInitialized.value, isFalse);
-      expect(
-        await library.initialize(path: folder.path, privateKey: 'not a key'),
-        isFalse,
-      );
-      expect(await library.initialize(path: folder.path), isTrue);
-      expect(library.loans['ray'].getSync()!.book.isOpen, isFalse);
+      expect(library.loans.key('ray').getSync()!.book.isUnsealed, isFalse);
     },
   );
 
   test('refuses a sealed text changed in the journal', () async {
-    await (await open(key)).loans['ray'].save(loan('first'));
-    final journal = journalOf(folder.path);
+    await (await open(key)).loans.key('ray').save(loan('first'));
+    final journal = journalOf(folder: folder.path);
     final bytes = journal.readAsBytesSync();
     final at = latin1.decode(bytes).indexOf(sealedPrefix) + sealedPrefix.length;
     bytes[at] = bytes[at] == 0x41 ? 0x42 : 0x41;
     journal.writeAsBytesSync(checkedAgain(bytes));
     expect(
-      (await open(key)).loans['ray'].getSync,
+      (await open(key)).loans.key('ray').getSync,
       throwsA(
         isA<OdbReadError>().having(
           (error) => error.message,
@@ -342,12 +336,12 @@ void main() {
     );
     await expectLater(
       FilesOdb<Loan>(
-        folder.path,
+        folder: folder.path,
         pattern: 'loans/{key}.xml',
         read: readLoan,
         write: (loan) => loan.toXml(),
         sealed: (loan) => loan.sealedPlaces(),
-      )['ray'].save(loan('first')),
+      ).key('ray').save(loan('first')),
       throwsA(
         isA<StateError>().having(
           (error) => error.message,
@@ -360,42 +354,40 @@ void main() {
 
   test('seals the loans of every member folder too', () async {
     final library = await open(key);
-    await library.member('zoe').borrowed['xml'].save(loan('Learning XML'));
+    await library.member('zoe').borrowed.key('xml').save(loan('Learning XML'));
     expect(
-      await exported(library.member('zoe').borrowed['xml']),
+      await exported(library.member('zoe').borrowed.key('xml')),
       contains('<book>$sealedPrefix'),
     );
     expect(fileAt('members/zoe/crypto.xml').existsSync(), isFalse);
     expect(ringOf(fileAt('members/zoe').path).existsSync(), isFalse);
     expect(
-      titleOf(library.member('zoe').borrowed['xml'].getSync()!),
+      titleOf(library.member('zoe').borrowed.key('xml').getSync()!),
       'Learning XML',
     );
   });
 
   test('rotates every value to a new pair', () async {
     final library = await open(key);
-    await library.loans['ray'].save(loan('first'));
-    await library.member('zoe').borrowed['xml'].save(loan('second'));
+    await library.loans.key('ray').save(loan('first'));
+    await library.member('zoe').borrowed.key('xml').save(loan('second'));
     final rotated = OdbKeyPair.generate().privateKey;
     await library.rotateKey(privateKey: rotated);
-    expect(titleOf(library.loans['ray'].getSync()!), 'first');
+    expect(titleOf(library.loans.key('ray').getSync()!), 'first');
     expect(ring(), contains(OdbKeyPair.of(rotated).publicKey));
     expect(ring(), contains(OdbKeyPair.of(key).publicKey));
     expect(ringOf(folder.path).listSync(), hasLength(2));
     final again = await open(rotated);
-    expect(titleOf(again.loans['ray'].getSync()!), 'first');
-    expect(titleOf(again.member('zoe').borrowed['xml'].getSync()!), 'second');
-    final refused = Library();
-    addTearDown(refused.dispose);
-    expect(
-      await refused.initialize(path: folder.path, privateKey: key),
-      isFalse,
+    expect(titleOf(again.loans.key('ray').getSync()!), 'first');
+    expect(titleOf(again.member('zoe').borrowed.key('xml').getSync()!), 'second');
+    await expectLater(
+      Library.initialize(path: folder.path, privateKey: key),
+      throwsA(isA<OdbKeyRefusedError>()),
     );
   });
 
   test('refuses to rotate without the private key', () async {
-    await (await open(key)).loans['ray'].save(loan('first'));
+    await (await open(key)).loans.key('ray').save(loan('first'));
     await expectLater(
       (await open()).rotateKey(privateKey: OdbKeyPair.generate().privateKey),
       throwsStateError,
@@ -404,39 +396,43 @@ void main() {
 
   test('refuses to rotate to a text that is no key', () async {
     final library = await open(key);
-    await library.loans['ray'].save(loan('first'));
-    final before = await exported(library.loans['ray']);
+    await library.loans.key('ray').save(loan('first'));
+    final before = await exported(library.loans.key('ray'));
     await expectLater(
       library.rotateKey(privateKey: 'not a key'),
       throwsFormatException,
     );
-    expect(await exported(library.loans['ray']), before);
+    expect(await exported(library.loans.key('ray')), before);
   });
 
   test('resets the tree without any key', () async {
-    await (await open(key)).loans['ray'].save(loan('first'));
-    await (await open(key)).loans['zoe'].save(loan('second'));
+    await (await open(key)).loans.key('ray').save(loan('first'));
+    await (await open(key)).loans.key('zoe').save(loan('second'));
     final library = await open();
     expect(await library.resetKeys(), 2);
     expect(ringOf(folder.path).existsSync(), isFalse);
-    final read = library.loans['ray'].getSync()!;
+    final read = library.loans.key('ray').getSync()!;
     expect(read.until.value, DateTime.utc(2026, 12));
-    expect(read.book.isOpen, isTrue);
-    expect(read.book.hasValue, isFalse);
-    expect(await exported(library.loans['ray']), contains('<book/>'));
+    expect(read.book.isUnsealed, isTrue);
+    expect(read.book.isHoldingValue, isFalse);
+    expect(await exported(library.loans.key('ray')), contains('<book/>'));
     await expectLater(
-      library.loans['ray'].update(
-        (loan) => loan!.book.setModel(learningXml.toModel()),
-      ),
+      library.loans
+          .key('ray')
+          .update(
+            (loan) => loan!.book.setModel(learningXml.toModel()),
+          ),
       throwsStateError,
     );
     final next = OdbKeyPair.generate().privateKey;
     final fresh = await open(next);
-    await fresh.loans['ray'].update(
-      (loan) => loan!.book.setModel(learningXml.toModel()),
-    );
+    await fresh.loans
+        .key('ray')
+        .update(
+          (loan) => loan!.book.setModel(learningXml.toModel()),
+        );
     expect(
-      titleOf((await open(next)).loans['ray'].getSync()!),
+      titleOf((await open(next)).loans.key('ray').getSync()!),
       'Learning XML',
     );
   });
@@ -453,19 +449,15 @@ void main() {
     });
 
     Future<Vault> vaultWith(String privateKey) async {
-      final vault = Vault();
+      final vault = await Vault.initialize(path: folder.path, privateKey: privateKey);
       addTearDown(vault.dispose);
-      expect(
-        await vault.initialize(path: folder.path, privateKey: privateKey),
-        isTrue,
-      );
       return vault;
     }
 
     test('opens each entry a read reaches, before and after a save', () async {
       await (await vaultWith(key)).safe.save(
         Safe()
-          ..locks.addAllModels([
+          ..locks.appendModels([
             for (var i = 0; i < 60; i++)
               Lock()
                 ..name.set('l$i')
@@ -488,7 +480,7 @@ void main() {
       NodeStore.pageSize = 1000;
       await (await vaultWith(key)).safe.save(
         Safe()
-          ..locks.addAllModels([
+          ..locks.appendModels([
             for (var i = 0; i < 20; i++)
               Lock()
                 ..name.set('l$i')

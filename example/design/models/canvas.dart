@@ -38,12 +38,12 @@ import 'layer.dart';
 /// works on one page never reads the layers of the others, and its
 /// comments in files beside it, which change without touching the layers.
 final class Canvas {
-  /// A canvas without layers.
-  Canvas();
-
   /// The colour behind the layers, as `#RRGGBB`.
   final background = StringOdb().attribute();
 
   /// The layers at the top of the canvas, drawn from the first to the last.
   final layers = ListOdb<Layer>();
+
+  /// A canvas without layers.
+  Canvas();
 }

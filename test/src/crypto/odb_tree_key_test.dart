@@ -37,21 +37,24 @@ void main() {
   useTestEngine();
   test('a key of the ring reads back the text it writes, and is equal to it', () {
     // Arrange
-    const key = OdbTreeKey('publicKey', stamp: OdbStamp(1000, counter: 2, replica: 'w'));
+    const key = OdbTreeKey(
+      publicKey: 'publicKey',
+      stamp: OdbStamp(wall: 1000, counter: 2, replica: 'w'),
+    );
 
     // Act
-    final read = OdbTreeKey.read(key.text, name: 'a.xml');
+    final read = OdbTreeKey.read(text: key.text, name: 'a.xml');
 
     // Assert
     expect(read, key);
     expect(read.hashCode, key.hashCode);
-    expect(read, isNot(const OdbTreeKey('publicKey', stamp: OdbStamp.zero)));
+    expect(read, isNot(const OdbTreeKey(publicKey: 'publicKey', stamp: OdbStamp.zero)));
   });
 
   test('refuses a key without a public key or with a stamp that does not read', () {
     // Act
-    void noKey() => OdbTreeKey.read('<crypto/>', name: 'a.xml');
-    void badStamp() => OdbTreeKey.read('<crypto publicKey="k" wall="x" counter="0" writer="w"/>', name: 'b.xml');
+    void noKey() => OdbTreeKey.read(text: '<crypto/>', name: 'a.xml');
+    void badStamp() => OdbTreeKey.read(text: '<crypto publicKey="k" wall="x" counter="0" writer="w"/>', name: 'b.xml');
 
     // Assert
     expect(noKey, throwsA(isA<FormatException>().having((error) => error.message, 'message', contains('publicKey'))));
@@ -60,7 +63,12 @@ void main() {
 
   test('a new stamp comes after every key of the ring, in the same millisecond too', () {
     // Arrange
-    const keys = [OdbTreeKey('k', stamp: OdbStamp(5000, counter: 3, replica: 'w'))];
+    const keys = [
+      OdbTreeKey(
+        publicKey: 'k',
+        stamp: OdbStamp(wall: 5000, counter: 3, replica: 'w'),
+      ),
+    ];
 
     // Act
     final early = OdbTreeKey.after(keys, now: 4000);

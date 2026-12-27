@@ -52,6 +52,20 @@ import '../engine/odb_engine.dart';
 /// );
 /// ```
 final class OdbMediaLimits {
+  /// The limits a process starts with: 64 GiB unpacked, a zstd form
+  /// unpacking to at most 1024 times its size, which text and logs stay far
+  /// below, and 2^27 pixels, a picture of 134 megapixels.
+  static const defaults = OdbMediaLimits();
+
+  /// The most bytes any stored form unpacks to.
+  final int mostUnpacked;
+
+  /// The most times its stored size a zstd form unpacks to.
+  final int mostRatio;
+
+  /// The most pixels a picture decodes to, its width times its height.
+  final int mostPixels;
+
   /// The limits [mostUnpacked], [mostRatio] and [mostPixels], each
   /// [defaults] holds when not given.
   const OdbMediaLimits({
@@ -59,11 +73,6 @@ final class OdbMediaLimits {
     this.mostRatio = 1024,
     this.mostPixels = 1 << 27,
   });
-
-  /// The limits a process starts with: 64 GiB unpacked, a zstd form
-  /// unpacking to at most 1024 times its size, which text and logs stay far
-  /// below, and 2^27 pixels, a picture of 134 megapixels.
-  static const defaults = OdbMediaLimits();
 
   /// Puts [limits] in force for every later unpack and decode of the
   /// process, every isolate included.
@@ -85,15 +94,6 @@ final class OdbMediaLimits {
       mostPixels: limits.mostPixels,
     );
   }
-
-  /// The most bytes any stored form unpacks to.
-  final int mostUnpacked;
-
-  /// The most times its stored size a zstd form unpacks to.
-  final int mostRatio;
-
-  /// The most pixels a picture decodes to, its width times its height.
-  final int mostPixels;
 }
 
 /// A stored file refused because it unpacks past the size its asset

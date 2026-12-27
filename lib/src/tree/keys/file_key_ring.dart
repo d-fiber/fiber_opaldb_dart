@@ -39,11 +39,11 @@ import '../../journal/store/node_store.dart';
 /// branch and stamped on another, read as the later one.
 @internal
 final class FileKeyRing implements OdbKeyRing {
-  /// The ring of the section of [store].
-  FileKeyRing(this.store);
-
   /// The store of the section.
   final NodeStore store;
+
+  /// The ring of the section of [store].
+  FileKeyRing(this.store);
 
   @override
   String get lockPath => store.lockPath;
@@ -52,7 +52,7 @@ final class FileKeyRing implements OdbKeyRing {
   List<OdbTreeKey> read() {
     final byKey = <String, OdbTreeKey>{};
     for (final text in store.keyTexts) {
-      final key = OdbTreeKey.read(text, name: 'a key of ${store.folder}');
+      final key = OdbTreeKey.read(text: text, name: 'a key of ${store.folder}');
       final held = byKey[key.publicKey];
       if (held == null || key.compareTo(held) > 0) byKey[key.publicKey] = key;
     }
@@ -63,5 +63,5 @@ final class FileKeyRing implements OdbKeyRing {
   void write(OdbTreeKey key) => store.addKey(key.text);
 
   @override
-  void clear() => store.clearKeys();
+  void clear() => store.dropRing();
 }

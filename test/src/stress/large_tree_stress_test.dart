@@ -56,12 +56,8 @@ void main() {
   tearDown(() => removeFolder(folder));
 
   Future<Library> open() async {
-    final library = Library();
+    final library = await Library.initialize(path: folder.path, privateKey: key);
     addTearDown(library.dispose);
-    expect(
-      await library.initialize(path: folder.path, privateKey: key),
-      isTrue,
-    );
     return library;
   }
 
@@ -93,10 +89,10 @@ void main() {
     );
 
     // Assert
-    expect(library.member('ra').borrowed.keys, ['x']);
-    expect(library.member('ray').borrowed.keys, ['y', 'z']);
-    expect(library.member('r').borrowed.keys, isEmpty);
-    expect(library.loans.keys, ['top']);
+    expect(library.member('ra').borrowed.all.keys, ['x']);
+    expect(library.member('ray').borrowed.all.keys, ['y', 'z']);
+    expect(library.member('r').borrowed.all.keys, isEmpty);
+    expect(library.loans.all.keys, ['top']);
   });
 
   test(
@@ -124,7 +120,7 @@ void main() {
 
       // Assert
       expect(clock.elapsed, lessThan(const Duration(seconds: 30)));
-      expect(reader.member('m3999').borrowed.keys, ['b']);
+      expect(reader.member('m3999').borrowed.all.keys, ['b']);
     },
     timeout: const Timeout(Duration(minutes: 3)),
   );

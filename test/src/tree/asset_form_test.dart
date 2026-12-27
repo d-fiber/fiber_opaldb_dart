@@ -43,7 +43,7 @@ import '../builder/models/gallery_tree.dart';
 import '../support/test_engine.dart';
 import '../support/waiting.dart';
 
-img.Image picture(int width, {required int height}) {
+img.Image picture({required int width, required int height}) {
   final image = img.Image(width: width, height: height, numChannels: 4);
   for (final pixel in image) {
     final x = pixel.x;
@@ -69,18 +69,17 @@ void main() {
   tearDown(() => removeFolder(folder));
 
   Future<Museum> museum() async {
-    final tree = Museum();
+    final tree = await Museum.initialize(path: folder.path);
     addTearDown(tree.dispose);
-    expect(await tree.initialize(path: folder.path), isTrue);
     return tree;
   }
 
   String assets() => p.join(folder.path, '.assets');
 
-  Future<StoredAsset> packed(String sha256, {required AssetForm form}) async {
+  Future<StoredAsset> packed({required String sha256, required AssetForm form}) async {
     final deadline = DateTime.now().add(const Duration(seconds: 60));
     while (true) {
-      final stored = StoredAsset.find(assets(), sha256: sha256);
+      final stored = StoredAsset.find(folder: assets(), sha256: sha256);
       if (stored != null && stored.form == form) return stored;
       if (DateTime.now().isAfter(deadline)) {
         fail('$sha256 was not kept as ${form.name}: ${stored?.form}');
@@ -91,11 +90,11 @@ void main() {
 
   test('keeps a JPEG as Lepton and reads back its very bytes', tags: 'engine', () async {
     final tree = await museum();
-    final jpeg = img.encodeJpg(picture(640, height: 480), quality: 85);
-    final asset = OdbAsset.bytes(jpeg, name: 'photo.jpg', type: 'image/jpeg');
+    final jpeg = img.encodeJpg(picture(width: 640, height: 480), quality: 85);
+    final asset = OdbAsset.bytes(bytes: jpeg, name: 'photo.jpg', type: 'image/jpeg');
     expect(asset.sha256, sha256Of(jpeg));
     await tree.gallery.save(Gallery()..cover.set(asset));
-    final stored = await packed(asset.sha256, form: AssetForm.lepton);
+    final stored = await packed(sha256: asset.sha256, form: AssetForm.lepton);
     expect(stored.file.lengthSync(), lessThan(jpeg.length));
     expect(File(p.join(assets(), asset.sha256)).existsSync(), isFalse);
     final read = (await museum()).gallery.getSync().cover.value!;
@@ -113,9 +112,9 @@ void main() {
         ].join('\n'),
       ),
     );
-    final asset = OdbAsset.bytes(page, name: 'page.html', type: 'text/html');
+    final asset = OdbAsset.bytes(bytes: page, name: 'page.html', type: 'text/html');
     await tree.gallery.save(Gallery()..cover.set(asset));
-    final stored = await packed(asset.sha256, form: AssetForm.zstd);
+    final stored = await packed(sha256: asset.sha256, form: AssetForm.zstd);
     expect(stored.file.lengthSync() * 10, lessThan(page.length));
     final read = (await museum()).gallery.getSync().cover.value!;
     expect(read.readBytes(), page);
@@ -127,16 +126,16 @@ void main() {
     tags: 'engine',
     () async {
       final tree = await museum();
-      final source = picture(320, height: 200);
+      final source = picture(width: 320, height: 200);
       final png = img.encodePng(source);
-      final asset = OdbAsset.bytes(png, name: 'hero.png', type: 'image/png');
+      final asset = OdbAsset.bytes(bytes: png, name: 'hero.png', type: 'image/png');
       expect(asset.sha256, isNot(sha256Of(png)));
       final canonical = asset.readBytes();
       expect(sha256Of(canonical), asset.sha256);
       expect(canonical.length, asset.size);
       expect(img.decodePng(canonical)!.getBytes(), source.getBytes());
       await tree.gallery.save(Gallery()..cover.set(asset));
-      final stored = await packed(asset.sha256, form: AssetForm.webpPng);
+      final stored = await packed(sha256: asset.sha256, form: AssetForm.webpPng);
       expect(stored.file.lengthSync(), lessThan(canonical.length));
       final read = (await museum()).gallery.getSync().cover.value!;
       expect(read.readBytes(), canonical);
@@ -145,9 +144,9 @@ void main() {
   );
 
   test('gives one asset to a PNG and to its canonical form', () {
-    final png = img.encodePng(picture(64, height: 48));
-    final first = OdbAsset.bytes(png, name: 'a.png');
-    final second = OdbAsset.bytes(first.readBytes(), name: 'a.png');
+    final png = img.encodePng(picture(width: 64, height: 48));
+    final first = OdbAsset.bytes(bytes: png, name: 'a.png');
+    final second = OdbAsset.bytes(bytes: first.readBytes(), name: 'a.png');
     expect(second.sha256, first.sha256);
     expect(second.readBytes(), first.readBytes());
   });
@@ -155,7 +154,7 @@ void main() {
   test('keeps a PNG of sixteen bits as it is', () {
     final deep = img.Image(width: 8, height: 8, format: img.Format.uint16);
     final png = img.encodePng(deep);
-    final asset = OdbAsset.bytes(png, name: 'deep.png');
+    final asset = OdbAsset.bytes(bytes: png, name: 'deep.png');
     expect(asset.sha256, sha256Of(png));
     expect(asset.readBytes(), png);
   });
@@ -166,14 +165,14 @@ void main() {
     final noise = Uint8List.fromList([
       for (var i = 0; i < 200000; i++) (state = (state * 1103515245 + 12345) & 0x7fffffff) >> 16 & 0xff,
     ]);
-    final asset = OdbAsset.bytes(noise, name: 'noise.bin');
+    final asset = OdbAsset.bytes(bytes: noise, name: 'noise.bin');
     await tree.gallery.save(Gallery()..cover.set(asset));
     await Future<void>.delayed(const Duration(seconds: 1));
-    expect(StoredAsset.find(assets(), sha256: asset.sha256)?.form, AssetForm.raw);
+    expect(StoredAsset.find(folder: assets(), sha256: asset.sha256)?.form, AssetForm.raw);
   });
 
   Future<File> previewed(String sha256) async {
-    final preview = previewFile(assets(), sha256: sha256);
+    final preview = previewFile(folder: assets(), sha256: sha256);
     final deadline = DateTime.now().add(const Duration(seconds: 60));
     while (!preview.existsSync()) {
       if (DateTime.now().isAfter(deadline)) fail('$sha256 got no preview');
@@ -184,12 +183,12 @@ void main() {
 
   test('gives a picture a preview of 512 pixels once saved', tags: 'engine', () async {
     final tree = await museum();
-    final jpeg = img.encodeJpg(picture(1600, height: 900));
-    final asset = OdbAsset.bytes(jpeg, name: 'wide.jpg', type: 'image/jpeg');
+    final jpeg = img.encodeJpg(picture(width: 1600, height: 900));
+    final asset = OdbAsset.bytes(bytes: jpeg, name: 'wide.jpg', type: 'image/jpeg');
     expect(asset.readPreview(), isNull);
     await tree.gallery.save(Gallery()..cover.set(asset));
     await previewed(asset.sha256);
-    await packed(asset.sha256, form: AssetForm.lepton);
+    await packed(sha256: asset.sha256, form: AssetForm.lepton);
     final read = (await museum()).gallery.getSync().cover.value!;
     final preview = img.decodeWebP(read.readPreview()!)!;
     expect([preview.width, preview.height], [512, 288]);
@@ -201,10 +200,10 @@ void main() {
     final page = Uint8List.fromList(
       utf8.encode('<p>${'Launch ' * 4000}</p>'),
     );
-    final asset = OdbAsset.bytes(page, name: 'page.html', type: 'text/html');
+    final asset = OdbAsset.bytes(bytes: page, name: 'page.html', type: 'text/html');
     await tree.gallery.save(Gallery()..cover.set(asset));
-    await packed(asset.sha256, form: AssetForm.zstd);
-    expect(previewFile(assets(), sha256: asset.sha256).existsSync(), isFalse);
+    await packed(sha256: asset.sha256, form: AssetForm.zstd);
+    expect(previewFile(folder: assets(), sha256: asset.sha256).existsSync(), isFalse);
     expect(
       (await museum()).gallery.getSync().cover.value!.readPreview(),
       isNull,

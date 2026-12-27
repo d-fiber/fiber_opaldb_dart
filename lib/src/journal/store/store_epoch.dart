@@ -53,13 +53,13 @@ extension _StoreEpochs on NodeStore {
         file = place.epochFile(section: section, author: author);
       case _FolderMedium():
         fingerprint = WriterEpoch.fingerprintOf(folder);
-        file = NodeStore._epochFileOf(folder, author: author);
+        file = NodeStore._epochFileOf(folder: folder, author: author);
     }
     final held = WriterEpoch.read(file);
     if (held != null) clock.observe(held.clock);
     final epoch = held != null && held.fingerprint == fingerprint && (isFile || held.isOn(journals))
         ? held
-        : (WriterEpoch.fresh(fingerprint, clock: clock.latest)..write(file));
+        : (WriterEpoch.fresh(fingerprint: fingerprint, clock: clock.latest)..write(file));
     if (epoch.id != replica) _switchTo(epoch.id);
     _epoch = epoch;
   }
@@ -81,7 +81,7 @@ extension _StoreEpochs on NodeStore {
           length: length,
           end: end,
           clock: clock.latest,
-        )..write(NodeStore._epochFileOf(folder, author: author));
+        )..write(NodeStore._epochFileOf(folder: folder, author: author));
     }
   }
 

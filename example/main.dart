@@ -55,18 +55,13 @@ final String _privateKey = _givenKey ?? OdbKeyPair.generate().privateKey;
 /// it lies on disk and the size of every other one, then reads the loan
 /// again without the private key.
 Future<void> main() async {
-  final library = Library();
-
-  if (!library.isInitialized.value) {
-    final isInitialized = await library.initialize(
-      path: _path,
-      privateKey: _privateKey,
-    );
-
-    if (!isInitialized) {
-      exitCode = -1;
-      return;
-    }
+  final Library library;
+  try {
+    library = await Library.initialize(path: _path, privateKey: _privateKey);
+  } on OdbKeyRefusedError catch (error) {
+    stderr.writeln(error);
+    exitCode = -1;
+    return;
   }
 
   try {
@@ -150,15 +145,14 @@ Future<void> main() async {
                 'PRIVATE_KEY to open the loans'
           : 'the loans open with PRIVATE_KEY',
     );
-    final keyless = Library();
-    await keyless.initialize(path: _path);
-    final sealed = keyless.member('ray').borrowed['learning-xml'].getSync()!;
+    final keyless = await Library.initialize(path: _path);
+    final sealed = keyless.member('ray').borrowed.key('learning-xml').getSync()!;
     stdout.writeln(
-      'without the key, the book is open: ${sealed.book.isOpen}, '
+      'without the key, the book is open: ${sealed.book.isUnsealed}, '
       'and the loan runs until ${sealed.until.value}',
     );
   } finally {
-    if (library.isInitialized.value && library.isExists.value) {
+    if (library.isExists.value) {
       Directory(_path).deleteSync(recursive: true);
     }
   }

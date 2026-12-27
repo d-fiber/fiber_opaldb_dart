@@ -39,7 +39,7 @@ import '../../xml/odb_entity_mapping.dart';
 
 /// Writes [element], built by a class written by hand, at [level], as the
 /// indented file writes it.
-void renderElement(OdbBytes out, {required XmlElement element, required int level}) {
+void renderElement({required OdbBytes out, required XmlElement element, required int level}) {
   final text = StringBuffer();
   XmlPrettyWriter(
     text,
@@ -54,7 +54,7 @@ void renderElement(OdbBytes out, {required XmlElement element, required int leve
 /// Writes the value element [name] holding [text]: `<name>text</name>`, or
 /// `<name/>` for an empty text.
 void renderText(OdbBytes out, {required String name, required String text}) =>
-    renderTextNamed(out, name: utf8.encode(name), text: text);
+    renderTextNamed(out: out, name: utf8.encode(name), text: text);
 
 /// Whether [node] is an element that holds text, which the indented file
 /// writes as it is, as `xmlFileText` decides.
@@ -63,8 +63,8 @@ bool _holdsText(XmlNode node) =>
 
 /// Writes the element whose UTF-8 name is [name] holding [value]: its
 /// attributes for a file, an empty element of them, its text otherwise.
-void renderValueNamed<T extends Object>(
-  OdbBytes out, {
+void renderValueNamed<T extends Object>({
+  required OdbBytes out,
   required Uint8List name,
   required OdbValueCodec<T> codec,
   required T value,
@@ -73,22 +73,22 @@ void renderValueNamed<T extends Object>(
   final attributes = codec.attributesOf(value);
   if (attributes == null) {
     renderTextNamed(
-      out,
+      out: out,
       name: name,
-      text: codec.formatIn(value, isStored: isStored),
+      text: codec.formatIn(value: value, isStored: isStored),
     );
     return;
   }
   out.startTag(name);
   for (final MapEntry(key: attribute, value: text) in attributes.entries) {
-    out.attributeNamed(utf8.encode(attribute), value: text);
+    out.attributeNamed(name: utf8.encode(attribute), value: text);
   }
   out.closeEmptyTag();
 }
 
 /// Writes the value element whose UTF-8 name is [name] holding [text], as
 /// [renderText] does.
-void renderTextNamed(OdbBytes out, {required Uint8List name, required String text}) {
+void renderTextNamed({required OdbBytes out, required Uint8List name, required String text}) {
   out.startTag(name);
   if (text.isEmpty) {
     out.closeEmptyTag();

@@ -45,19 +45,19 @@ import 'kept_ops.dart';
 /// pages.length; // about a page per thousand entries
 /// ```
 final class DocPageCuts {
-  /// The cuts of the lists of the nodes [_nodes].
-  DocPageCuts(this._nodes);
-
   /// The nodes of the document, by id.
   final Map<NodeId, DocNode> _nodes;
 
+  /// The cuts of the lists of the nodes [_nodes].
+  DocPageCuts(this._nodes);
+
   /// The pages of the entries [held] holds by entry, the nodes kept under
   /// each, about [pageSize] consecutive entries of one list a page.
-  List<NodePage> pagesOf(Map<NodeId, List<DocNode>> held, {required int pageSize}) => [
+  List<NodePage> pagesOf({required Map<NodeId, List<DocNode>> held, required int pageSize}) => [
     for (final entries in _entriesByField(held.keys))
-      for (final chunk in _chunks(entries, pageSize: pageSize))
+      for (final chunk in _chunks(entries: entries, pageSize: pageSize))
         _pageOf(
-          chunk,
+          entries: chunk,
           ops: KeptOps.opsOf([for (final owner in chunk) ...held[owner]!]),
         ),
   ];
@@ -70,22 +70,20 @@ final class DocPageCuts {
     final byField = <NodeField, List<NodeId>>{};
     for (final owner in owners) {
       final node = _nodes[owner]!;
-      (byField[NodeField(node.parent!, name: node.fieldName!)] ??= []).add(owner);
+      (byField[NodeField(node: node.parent!, name: node.fieldName!)] ??= []).add(owner);
     }
-    return [
-      for (final entries in byField.values)
-        [
-          for (final keyed in [
-            for (final id in entries) _KeyedEntry(_keyOf(id), id: id),
-          ]..sort())
-            keyed.id,
-        ],
-    ];
+    return byField.values
+        .map(
+          (entries) => (entries.map((id) => _KeyedEntry(key: _keyOf(id), id: id)).toList()..sort())
+              .map((keyed) => keyed.id)
+              .toList(),
+        )
+        .toList();
   }
 
   /// [entries], sorted entries of one list, cut where [_cutsAfter] says,
   /// never between two entries of one key.
-  List<List<NodeId>> _chunks(List<NodeId> entries, {required int pageSize}) {
+  List<List<NodeId>> _chunks({required List<NodeId> entries, required int pageSize}) {
     final chunks = <List<NodeId>>[];
     var start = 0;
     for (var end = 1; end <= entries.length; end++) {
@@ -103,7 +101,7 @@ final class DocPageCuts {
   /// The page of the entries [entries], consecutive entries of one list,
   /// whose operations are [ops], counting those that are created and not
   /// removed.
-  NodePage _pageOf(List<NodeId> entries, {required List<NodeOp> ops}) {
+  NodePage _pageOf({required List<NodeId> entries, required List<NodeOp> ops}) {
     final place = _nodes[entries.first]!.place!;
     return NodePage.of(
       parent: place.parent,
@@ -143,14 +141,14 @@ bool _cutsAfter(NodeId last, {required int length, required int pageSize}) {
 
 /// An entry of a list and its key, looked up once before a sort.
 final class _KeyedEntry implements Comparable<_KeyedEntry> {
-  /// The entry [id] at [key].
-  _KeyedEntry(this.key, {required this.id});
-
   /// The key of the entry in its list.
   final String key;
 
   /// The id of the entry.
   final NodeId id;
+
+  /// The entry [id] at [key].
+  _KeyedEntry({required this.key, required this.id});
 
   /// Orders by key, then by id for two entries at one key.
   @override

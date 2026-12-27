@@ -47,11 +47,11 @@ import 'xml_model_follower.dart';
 /// engine sees, and is left as it is.
 ///
 /// ```dart
-/// followOpened(field.kind, holder: loan.book, model: book);
+/// followUnsealed(field.kind, holder: loan.book, model: book);
 /// book.author.set('Ray'); // loan.book is sealed again by the next save
 /// ```
-void followOpened<C extends Object>(
-  OdbModelKind<C> kind, {
+void followUnsealed<C extends Object>({
+  required OdbModelKind<C> kind,
   required SealedValue<C> holder,
   required C model,
 }) {
@@ -67,24 +67,24 @@ void followOpened<C extends Object>(
     if (identical(holder.clearValue, model)) type.visitFields(follower);
   }
 
-  follower = XmlModelFollower(model, edited: edited, grown: grown);
+  follower = XmlModelFollower(model: model, edited: edited, grown: grown);
   type.visitFields(follower);
 }
 
 /// The model each field sealed whole held before a refresh closed it,
-/// which [reuseOpened] fills again when the tree opens the new text, so
+/// which [reuseUnsealed] fills again when the tree opens the new text, so
 /// that the model a caller holds stays the one the field holds.
-final _opened = Expando<Object>('opened');
+final _unsealed = Expando<Object>('unsealed');
 
-/// Keeps the model [holder] holds in the clear, if any, for [reuseOpened],
+/// Keeps the model [holder] holds in the clear, if any, for [reuseUnsealed],
 /// before a refresh gives [holder] the new sealed text of another writer.
-void keepOpened(SealedValue<Object> holder) {
+void keepUnsealed(SealedValue<Object> holder) {
   final held = holder.clearValue;
-  if (held != null) _opened[holder] = held;
+  if (held != null) _unsealed[holder] = held;
 }
 
 /// The model to open [holder] with: [fresh], just read from its new sealed
-/// text, or the model [holder] held before a refresh ([keepOpened]), made
+/// text, or the model [holder] held before a refresh ([keepUnsealed]), made
 /// in place to hold what [fresh] holds, the objects of [fresh] taken over.
 ///
 /// Inside a field sealed whole no entry has a node of its own, so an entry
@@ -92,15 +92,15 @@ void keepOpened(SealedValue<Object> holder) {
 /// held stays the object the caller holds, wherever it moved, and one that
 /// changed is filled in place. A model held in a field or under a key of a
 /// map stays and is filled in turn.
-C reuseOpened<C extends Object>(
+C reuseUnsealed<C extends Object>(
   OdbModelKind<C> kind, {
   required SealedValue<C> holder,
   required C fresh,
 }) {
-  final kept = _opened[holder];
-  _opened[holder] = null;
+  final kept = _unsealed[holder];
+  _unsealed[holder] = null;
   final type = kind.asType;
   if (kept is! C || type == null) return fresh;
-  type.visitFields(XmlModelFiller(kept, fresh: fresh));
+  type.visitFields(XmlModelFiller(model: kept, fresh: fresh));
   return kept;
 }

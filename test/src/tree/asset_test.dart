@@ -49,9 +49,8 @@ void main() {
   tearDown(() => removeFolder(folder));
 
   Future<Museum> museum() async {
-    final tree = Museum();
+    final tree = await Museum.initialize(path: folder.path);
     addTearDown(tree.dispose);
-    expect(await tree.initialize(path: folder.path), isTrue);
     return tree;
   }
 
@@ -64,12 +63,9 @@ void main() {
     ]..sort();
   }
 
-  String journals() => [
-    for (final file in Directory(
-      p.join(folder.path, '.nodes'),
-    ).listSync().whereType<File>())
-      latin1.decode(file.readAsBytesSync()),
-  ].join();
+  String journals() => Directory(
+    p.join(folder.path, '.nodes'),
+  ).listSync().whereType<File>().map((file) => latin1.decode(file.readAsBytesSync())).toList().join();
 
   test('keeps the bytes of each file once, apart from the journals', () async {
     final tree = await museum();
@@ -78,19 +74,20 @@ void main() {
     )..writeAsBytesSync(bytesOf('a scanned page'));
     addTearDown(picture.deleteSync);
     final cover = OdbAsset.bytes(
-      bytesOf('the cover picture'),
+      bytes: bytesOf('the cover picture'),
       name: 'cover.png',
       type: 'image/png',
     );
     await tree.gallery.save(
       Gallery()
         ..cover.set(cover)
-        ..scans.addAll([OdbAsset.file(picture), cover]),
+        ..scans.append([OdbAsset.file(file: picture), cover]),
     );
+    await tree.flush();
     expect(
       assetsIn(folder),
       [
-        OdbAsset.file(picture).sha256,
+        OdbAsset.file(file: picture).sha256,
         cover.sha256,
       ]..sort(),
     );
@@ -106,7 +103,7 @@ void main() {
   test('writes nothing new for a save that keeps the same files', () async {
     final tree = await museum();
     await tree.gallery.save(
-      Gallery()..cover.set(OdbAsset.bytes(bytesOf('one'), name: 'one.bin')),
+      Gallery()..cover.set(OdbAsset.bytes(bytes: bytesOf('one'), name: 'one.bin')),
     );
     await tree.flush();
     final files = File(
@@ -126,7 +123,7 @@ void main() {
   test('exports a file as the attributes of its element', () async {
     final tree = await museum();
     final cover = OdbAsset.bytes(
-      bytesOf('x'),
+      bytes: bytesOf('x'),
       name: 'a b.png',
       type: 'image/png',
     );
@@ -157,24 +154,27 @@ void main() {
   test('exports the bytes of each file a tree names under assets', () async {
     final tree = await museum();
     final page = OdbAsset.bytes(
-      bytesOf('<p>${'launch ' * 2000}</p>'),
+      bytes: bytesOf('<p>${'launch ' * 2000}</p>'),
       name: 'page.html',
       type: 'text/html',
     );
-    final scan = OdbAsset.bytes(bytesOf('a scan'), name: 'scan.txt');
+    final scan = OdbAsset.bytes(bytes: bytesOf('a scan'), name: 'scan.txt');
     await tree.gallery.save(
       Gallery()
         ..cover.set(page)
-        ..scans.addAll([scan, page]),
+        ..scans.append([scan, page]),
     );
     final export = p.join(folder.parent.path, '${p.basename(folder.path)}.out');
     addTearDown(() => removeFolder(Directory(export)));
     await tree.exportXml(path: export);
     final assets = Directory(p.join(export, 'assets'));
     expect(
-      [
-        for (final file in assets.listSync(recursive: true).whereType<File>()) p.relative(file.path, from: assets.path),
-      ]..sort(),
+      assets
+          .listSync(recursive: true)
+          .whereType<File>()
+          .map((file) => p.relative(file.path, from: assets.path))
+          .toList()
+        ..sort(),
       [
         p.join(page.sha256, 'page.html'),
         p.join(scan.sha256, 'scan.txt'),
@@ -192,7 +192,7 @@ void main() {
       p.join(folder.parent.path, '${p.basename(folder.path)}.bin'),
     )..writeAsStringSync('before');
     addTearDown(picture.deleteSync);
-    final asset = OdbAsset.file(picture);
+    final asset = OdbAsset.file(file: picture);
     picture.writeAsStringSync('after, longer');
     await expectLater(
       tree.gallery.save(Gallery()..cover.set(asset)),
@@ -212,10 +212,11 @@ void main() {
       p.join(folder.parent.path, '${p.basename(folder.path)}.mp4'),
     )..writeAsBytesSync(content);
     addTearDown(video.deleteSync);
-    final asset = OdbAsset.file(video, type: 'video/mp4');
+    final asset = OdbAsset.file(file: video, type: 'video/mp4');
     expect(asset.size, content.length);
     await tree.gallery.save(Gallery()..cover.set(asset));
-    expect(assetsIn(folder), [asset.sha256]);
+    await tree.flush();
+    expect(assetsIn(folder), ['${asset.sha256}.zst']);
     final read = (await museum()).gallery.getSync().cover.value!;
     final streamed = await read.openRead().fold<List<int>>(
       [],
@@ -232,7 +233,7 @@ void main() {
       p.join(folder.parent.path, '${p.basename(folder.path)}.raw'),
     )..writeAsBytesSync(content);
     addTearDown(picture.deleteSync);
-    final asset = OdbAsset.file(picture);
+    final asset = OdbAsset.file(file: picture);
     content[2 * (1 << 20) + 5] = 1;
     picture.writeAsBytesSync(content);
     await expectLater(
@@ -245,7 +246,7 @@ void main() {
   test('tells a file whose bytes have not arrived yet', () async {
     final tree = await museum();
     await tree.gallery.save(
-      Gallery()..cover.set(OdbAsset.bytes(bytesOf('far'), name: 'far.bin')),
+      Gallery()..cover.set(OdbAsset.bytes(bytes: bytesOf('far'), name: 'far.bin')),
     );
     await tree.dispose();
     Directory(p.join(folder.path, '.assets')).deleteSync(recursive: true);
@@ -256,7 +257,7 @@ void main() {
 
   test('reads back the text form of an asset and refuses others', () {
     final asset = OdbAsset.bytes(
-      bytesOf('z'),
+      bytes: bytesOf('z'),
       name: 'a b%.txt',
       type: 'text/plain',
     );

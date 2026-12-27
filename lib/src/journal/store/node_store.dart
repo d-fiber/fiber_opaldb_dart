@@ -36,6 +36,7 @@ import 'dart:typed_data';
 import 'package:meta/meta.dart';
 import 'package:path/path.dart' as p;
 
+import '../../disk/git_folder.dart';
 import '../../disk/live_files.dart';
 import '../../disk/write_lock.dart';
 import '../../engine/odb_engine.dart';
@@ -102,106 +103,9 @@ part 'tree_file_journal.dart';
 /// ```dart
 /// final store = NodeStore('my.library', replica: 'kQ3f9xYv2LmA0pZc7rT1sw');
 /// store.append('bookstore.xml', ops: ops);
-/// store.doc('bookstore.xml').exists; // true
+/// store.doc('bookstore.xml').isExisting; // true
 /// ```
 final class NodeStore {
-  /// The journals of the tree in [folder], this writer being [replica],
-  /// whose clock reads the time from [now], the time of the machine by
-  /// default; a test gives its own to see a write from the future wait.
-  ///
-  /// The files a stop left plain in `.assets` are packed in the
-  /// background from here on, unless [packs] is `false`, which the store
-  /// of a sweep, read in a background isolate, gives.
-  ///
-  /// With an [author], the store keeps the journals of that author in this
-  /// clone safe from git ([WriterEpoch]): [replica] is then the epoch the
-  /// author last wrote in this clone, or a new one, and changes whenever
-  /// git took the journal of the epoch back. Without one, [replica] names
-  /// the journal for good, which a test of the journals gives.
-  NodeStore(
-    this.folder, {
-    required String replica,
-    int Function()? now,
-    bool packs = true,
-    this.author,
-  }) : _replica = replica,
-       _now = now ?? (() => DateTime.now().millisecondsSinceEpoch),
-       clock = OdbClock(replica, now: now),
-       assets = AssetStore(p.join(folder, '.assets'), replica: replica),
-       journals = JournalFolder(folder, replica: replica),
-       _knowledge = WriterKnowledge(replica),
-       section = '',
-       _medium = _FolderMedium() {
-    if (packs) assets.packer.scan();
-    assets.trash = _trash;
-  }
-
-  /// The store of the section [section] of the tree file at [folder], whose
-  /// state lives in [place], this writer being [replica].
-  NodeStore._inFile(
-    this.folder, {
-    required String replica,
-    required this.section,
-    required TreeFilePlace place,
-    required this.author,
-    int Function()? now,
-  }) : _replica = replica,
-       _now = now ?? (() => DateTime.now().millisecondsSinceEpoch),
-       clock = OdbClock(replica, now: now),
-       assets = AssetStore(place.assetsFolder, replica: replica),
-       journals = JournalFolder(place.folder, replica: replica),
-       _knowledge = WriterKnowledge(replica),
-       _medium = _TreeFileMedium(TreeFile(folder), place: place) {
-    assets
-      ..trash = _trash
-      ..recover = _recoverAssets;
-  }
-
-  /// The store of the section [section] of the tree file at [file], written
-  /// by [author] in this clone, whose epoch is the one this clone last
-  /// wrote that section in for that author, or a new one ([WriterEpoch]).
-  ///
-  /// The lock, the epochs and the plain bytes of the assets live in the
-  /// state of the clone ([TreeFilePlace]), never beside the file; [place]
-  /// puts them elsewhere, which a reading of a file outside of any tree
-  /// gives. Nothing is written before the first write.
-  factory NodeStore.inFile(
-    String file, {
-    required String section,
-    required String author,
-    TreeFilePlace? place,
-    int Function()? now,
-  }) {
-    final at = place ?? TreeFilePlace.of(file);
-    final epoch = WriterEpoch.read(at.epochFile(section: section, author: author));
-    return NodeStore._inFile(
-      file,
-      replica: epoch?.id ?? WriterEpoch.newId(),
-      section: section,
-      place: at,
-      author: author,
-      now: now,
-    );
-  }
-
-  /// The store of the tree in [folder] written by [author] in this clone,
-  /// whose journal is the epoch this clone last wrote for that author, or a
-  /// new one ([WriterEpoch]); nothing is written before the first write or
-  /// [join].
-  factory NodeStore.of(
-    String folder, {
-    required String author,
-    int Function()? now,
-  }) {
-    final epoch = WriterEpoch.read(_epochFileOf(folder, author: author));
-    return NodeStore(
-      folder,
-      replica: epoch?.id ?? WriterEpoch.newId(),
-      now: now,
-      author: author,
-    );
-  }
-
   /// The section of the tree file this store reads and writes, `''` for
   /// the section without a name or a store of a folder.
   final String section;
@@ -209,32 +113,6 @@ final class NodeStore {
   /// Where this store keeps its journals: a folder of journals, or a
   /// section of a tree file.
   final _StoreMedium _medium;
-
-  /// Whether this store keeps its journal in one tree file.
-  bool get isFile => _medium is _TreeFileMedium;
-
-  /// How many bytes the lines of [section] took at the last reading of the
-  /// tree file, its own appends since included.
-  int get sectionBytes => switch (_medium) {
-    _TreeFileMedium(:final sectionBytes) => sectionBytes,
-    _FolderMedium() => 0,
-  };
-
-  /// The lines of the tree file left out at its last reading, and why:
-  /// their checksum did not match, their shape was none of a tree file, or
-  /// their records did not read. A reader never fails on one, and
-  /// `OdbTreeFile.inspect` lists them.
-  List<OdbDamagedLine> get damaged => List.unmodifiable(switch (_medium) {
-    _TreeFileMedium(:final damaged) => damaged,
-    _FolderMedium() => const <OdbDamagedLine>[],
-  });
-
-  /// The folder whose changes tell that the journals moved: `.nodes` of a
-  /// folder, or the folder that holds a tree file.
-  String get followedFolder => switch (_medium) {
-    _TreeFileMedium(:final tree) => tree.file.parent.path,
-    _FolderMedium() => journals.directory.path,
-  };
 
   /// The author whose journals this store keeps safe from git, the id of
   /// the writer of a tree that merges, `default` for one that does not; or
@@ -244,10 +122,6 @@ final class NodeStore {
   /// The epoch of [author] this store last checked, or `null` before.
   WriterEpoch? _epoch;
 
-  /// The file of the epoch of [author] in the tree in [folder].
-  static File _epochFileOf(String folder, {required String author}) =>
-      File(p.join(folder, '.opaldb', 'local', 'writers', '$author.json'));
-
   /// Whether [_writeGitFiles] ran for this store.
   bool _isGitReady = false;
 
@@ -255,15 +129,6 @@ final class NodeStore {
   /// [TrashRecord] of its journal gives them; the store of the assets reads
   /// it to keep a copy of a file it names that another writer put aside.
   final _trash = <String, Map<String, OdbStamp>>{};
-
-  /// How long a writer may stay silent before it stops holding back the
-  /// removals every other writer read, thirty days; tests shorten it
-  /// ([RemovalRetention.retireAfter]).
-  @visibleForTesting
-  static Duration get retireAfter => RemovalRetention.retireAfter;
-
-  @visibleForTesting
-  static set retireAfter(Duration value) => RemovalRetention.retireAfter = value;
 
   /// The time of this machine, in milliseconds.
   final int Function() _now;
@@ -302,6 +167,195 @@ final class NodeStore {
   /// The timer of the next [flush], set by the first write after the last
   /// one, `null` while nothing waits.
   Timer? _syncTimer;
+  String _replica;
+
+  /// The clock of this writer, moved past every stamp read.
+  final OdbClock clock;
+
+  /// The operations and pages read whose latest stamp is too far ahead of
+  /// the time of this machine ([OdbClock.isAhead]), each with the path of
+  /// its file: kept in the journals, applied by [refresh] once the time
+  /// catches up, and written again by [compact], so that none is lost.
+  final _ahead = <FileRecord>[];
+
+  /// The document of each file, by its path in the tree.
+  final _docs = <String, NodeDoc>{};
+
+  /// The stamp of the journals when they were last read.
+  FileStamp _seen = FileStamp.missing;
+
+  /// When, in milliseconds, [refresh] first left a journal that went back unread because git
+  /// held its index then, or `null` while it reads what it finds.
+  int? _rewindHeldSince;
+
+  /// What this store knows of the writers of the tree.
+  final WriterKnowledge _knowledge;
+
+  /// What this store keeps of the removals it forgot, and when it may
+  /// forget one.
+  late final _retention = RemovalRetention(knowledge: _knowledge, now: _now);
+
+  /// The nodes the model of each document reaches, by its path, for the
+  /// files a tree opened, which a compaction keeps the writes of.
+  final _reached = <String, Set<NodeId> Function(NodeDoc doc)>{};
+
+  /// The generation of the journal of this writer, read from the disk on
+  /// first use, and followed when another program of the same writer
+  /// compacts ([_replaced]), so that a write never lands in a generation
+  /// that readers no longer read.
+  int? _generation;
+
+  /// The size of the journal of this writer when it was last compacted, or
+  /// written first in this run.
+  int _compactedSize = 0;
+  var _resets = 0;
+
+  /// How many [holding] calls run now, during which [refresh] reads
+  /// nothing.
+  var _holds = 0;
+
+  /// The appends [together] gathers, or `null` outside of it.
+  List<_Gathered>? _gathered;
+
+  /// The bytes of records a line of a compacted tree file holds at most,
+  /// so that a merge or a diff of the file deals in lines of a sane size.
+  static const _lineRecords = 64 * 1024;
+
+  /// The files git reads in `.nodes` and `.assets`, by their path in the
+  /// tree, all of them committed, the same in every clone.
+  static const gitFiles = {
+    '.nodes/.gitignore': '.*\n!/.gitignore\n!/.gitattributes\n',
+    '.nodes/.gitattributes': '* binary\n',
+    '.assets/.gitignore': '.*\n!/.gitignore\n!/.gitattributes\n*.preview\n*.writing\n',
+    '.assets/.gitattributes': '* binary\n',
+  };
+
+  /// The journals of the tree in [folder], this writer being [replica],
+  /// whose clock reads the time from [now], the time of the machine by
+  /// default; a test gives its own to see a write from the future wait.
+  ///
+  /// The files a stop left plain in `.assets` are packed in the
+  /// background from here on, unless [isPacking] is `false`, which the store
+  /// of a sweep, read in a background isolate, gives.
+  ///
+  /// With an [author], the store keeps the journals of that author in this
+  /// clone safe from git ([WriterEpoch]): [replica] is then the epoch the
+  /// author last wrote in this clone, or a new one, and changes whenever
+  /// git took the journal of the epoch back. Without one, [replica] names
+  /// the journal for good, which a test of the journals gives.
+  NodeStore({required this.folder, required String replica, int Function()? now, bool isPacking = true, this.author})
+    : _replica = replica,
+      _now = now ?? (() => DateTime.now().millisecondsSinceEpoch),
+      clock = OdbClock(replica: replica, now: now),
+      assets = AssetStore(folder: p.join(folder, '.assets'), replica: replica),
+      journals = JournalFolder(treeFolder: folder, replica: replica),
+      _knowledge = WriterKnowledge(replica),
+      section = '',
+      _medium = _FolderMedium() {
+    if (isPacking) assets.packer.scan();
+    assets.trash = _trash;
+  }
+
+  /// The store of the section [section] of the tree file at [folder], whose
+  /// state lives in [place], this writer being [replica].
+  NodeStore._inFile({
+    required this.folder,
+    required String replica,
+    required this.section,
+    required TreeFilePlace place,
+    required this.author,
+    int Function()? now,
+  }) : _replica = replica,
+       _now = now ?? (() => DateTime.now().millisecondsSinceEpoch),
+       clock = OdbClock(replica: replica, now: now),
+       assets = AssetStore(folder: place.assetsFolder, replica: replica),
+       journals = JournalFolder(treeFolder: place.folder, replica: replica),
+       _knowledge = WriterKnowledge(replica),
+       _medium = _TreeFileMedium(tree: TreeFile(folder), place: place) {
+    assets
+      ..trash = _trash
+      ..recover = _recoverAssets;
+  }
+
+  /// The store of the section [section] of the tree file at [file], written
+  /// by [author] in this clone, whose epoch is the one this clone last
+  /// wrote that section in for that author, or a new one ([WriterEpoch]).
+  ///
+  /// The lock, the epochs and the plain bytes of the assets live in the
+  /// state of the clone ([TreeFilePlace]), never beside the file; [place]
+  /// puts them elsewhere, which a reading of a file outside of any tree
+  /// gives. Nothing is written before the first write.
+  factory NodeStore.inFile({
+    required String file,
+    required String section,
+    required String author,
+    TreeFilePlace? place,
+    int Function()? now,
+  }) {
+    final at = place ?? TreeFilePlace.of(file);
+    final epoch = WriterEpoch.read(at.epochFile(section: section, author: author));
+    return NodeStore._inFile(
+      folder: file,
+      replica: epoch?.id ?? WriterEpoch.newId(),
+      section: section,
+      place: at,
+      author: author,
+      now: now,
+    );
+  }
+
+  /// The store of the tree in [folder] written by [author] in this clone,
+  /// whose journal is the epoch this clone last wrote for that author, or a
+  /// new one ([WriterEpoch]); nothing is written before the first write or
+  /// [join].
+  factory NodeStore.of({required String folder, required String author, int Function()? now}) {
+    final epoch = WriterEpoch.read(_epochFileOf(folder: folder, author: author));
+    return NodeStore(
+      folder: folder,
+      replica: epoch?.id ?? WriterEpoch.newId(),
+      now: now,
+      author: author,
+    );
+  }
+
+  /// Whether this store keeps its journal in one tree file.
+  bool get isFile => _medium is _TreeFileMedium;
+
+  /// How many bytes the lines of [section] took at the last reading of the
+  /// tree file, its own appends since included.
+  int get sectionBytes => switch (_medium) {
+    _TreeFileMedium(:final sectionBytes) => sectionBytes,
+    _FolderMedium() => 0,
+  };
+
+  /// The lines of the tree file left out at its last reading, and why:
+  /// their checksum did not match, their shape was none of a tree file, or
+  /// their records did not read. A reader never fails on one, and
+  /// `OdbTreeFile.inspect` lists them.
+  List<OdbDamagedLine> get damaged => List.unmodifiable(switch (_medium) {
+    _TreeFileMedium(:final damaged) => damaged,
+    _FolderMedium() => const <OdbDamagedLine>[],
+  });
+
+  /// The folder whose changes tell that the journals moved: `.nodes` of a
+  /// folder, or the folder that holds a tree file.
+  String get followedFolder => switch (_medium) {
+    _TreeFileMedium(:final tree) => tree.file.parent.path,
+    _FolderMedium() => journals.directory.path,
+  };
+
+  /// The file of the epoch of [author] in the tree in [folder].
+  static File _epochFileOf({required String folder, required String author}) =>
+      File(p.join(folder, '.opaldb', 'local', 'writers', '$author.json'));
+
+  /// How long a writer may stay silent before it stops holding back the
+  /// removals every other writer read, thirty days; tests shorten it
+  /// ([RemovalRetention.retireAfter]).
+  @visibleForTesting
+  static Duration get retireAfter => RemovalRetention.retireAfter;
+
+  @visibleForTesting
+  static set retireAfter(Duration value) => RemovalRetention.retireAfter = value;
 
   /// Forces to the disk every write of this writer's journal not forced yet,
   /// at once, which a program calls before it quits or goes to the
@@ -364,54 +418,17 @@ final class NodeStore {
   /// The id of this writer, which names its journal and every stamp it
   /// gives.
   String get replica => _replica;
-  String _replica;
 
-  /// The clock of this writer, moved past every stamp read.
-  final OdbClock clock;
-
-  /// The operations and pages read whose latest stamp is too far ahead of
-  /// the time of this machine ([OdbClock.isAhead]), each with the path of
-  /// its file: kept in the journals, applied by [refresh] once the time
-  /// catches up, and written again by [compact], so that none is lost.
-  final _ahead = <FileRecord>[];
-
-  /// The document of each file, by its path in the tree.
-  final _docs = <String, NodeDoc>{};
-
-  /// The stamp of the journals when they were last read.
-  FileStamp _seen = FileStamp.missing;
-
-  /// What this store knows of the writers of the tree.
-  final WriterKnowledge _knowledge;
-
-  /// What this store keeps of the removals it forgot, and when it may
-  /// forget one.
-  late final _retention = RemovalRetention(_knowledge, now: _now);
-
-  /// The nodes the model of each document reaches, by its path, for the
-  /// files a tree opened, which a compaction keeps the writes of.
-  final _reached = <String, Set<NodeId> Function(NodeDoc doc)>{};
-
-  /// The generation of the journal of this writer, read from the disk on
-  /// first use, and followed when another program of the same writer
-  /// compacts ([_replaced]), so that a write never lands in a generation
-  /// that readers no longer read.
-  int? _generation;
-
-  /// The size of the journal of this writer when it was last compacted, or
-  /// written first in this run.
-  int _compactedSize = 0;
+  /// Whether the last [refresh] left a journal that went back unread,
+  /// waiting for git to finish writing it: what a tree with live models
+  /// reads again a moment later, as no change of a journal may follow.
+  bool get isRewindHeld => _rewindHeldSince != null;
 
   /// How many times this store forgot every document it read, which a
   /// compaction, a generation another writer replaced, or a journal git took
   /// back makes it do ([refresh]): what was derived from its documents, as
   /// the indexes of a query, is stale once it moved, and is built again.
   int get resets => _resets;
-  var _resets = 0;
-
-  /// How many [holding] calls run now, during which [refresh] reads
-  /// nothing.
-  var _holds = 0;
 
   /// Runs [read] while [refresh] reads nothing new, and returns what it
   /// returns: a reader that refreshed once then reads many documents, as a
@@ -474,7 +491,7 @@ final class NodeStore {
   /// The paths of the files that exist, created and not removed since.
   Iterable<String> get paths => [
     for (final MapEntry(:key, :value) in _docs.entries)
-      if (value.exists) key,
+      if (value.isExisting) key,
   ];
 
   /// The paths of the files an operation reached, those removed since
@@ -483,14 +500,14 @@ final class NodeStore {
 
   /// Tells a compaction which nodes the model of the document at [path]
   /// reaches, by [reached], so that it drops the writes to the others.
-  void know(String path, {required Set<NodeId> Function(NodeDoc doc) reached}) => _reached[path] = reached;
+  void know({required String path, required Set<NodeId> Function(NodeDoc doc) reached}) => _reached[path] = reached;
 
   /// Adds [known], what another side told it held once this store received
   /// what that side sent, to what this store knows.
   void learn(Map<String, OdbStamp> known) {
     _observeOwn(known);
     for (final MapEntry(key: writer, value: stamp) in known.entries) {
-      _knowledge.know(writer, stamp: stamp);
+      _knowledge.know(writer: writer, stamp: stamp);
     }
   }
 
@@ -569,16 +586,13 @@ final class NodeStore {
     }
     if (ops.isEmpty) return;
     if (_gathered case final gathered?) {
-      gathered.add(_Gathered(path, ops: ops));
-      _applyOwn(path, ops: ops);
+      gathered.add(_Gathered(path: path, ops: ops));
+      _applyOwn(path: path, ops: ops);
       return;
     }
-    _keep(path, ops: ops);
+    _keep(path: path, ops: ops);
     _compactIfDue();
   }
-
-  /// The appends [together] gathers, or `null` outside of it.
-  List<_Gathered>? _gathered;
 
   /// Runs [writes], whose appends, on any files, are written as one batch
   /// once it returns: a reader of the journal sees all of them or, after a
@@ -660,7 +674,7 @@ final class NodeStore {
       refresh();
       if (_resets != resets) {
         for (final _Gathered(:path, :ops) in gathered) {
-          _applyOwn(path, ops: ops);
+          _applyOwn(path: path, ops: ops);
         }
       }
       final records = [
@@ -669,9 +683,9 @@ final class NodeStore {
       ];
       switch (_medium) {
         case final _TreeFileMedium file:
-          _appendRecords(records, file: file);
+          _appendRecords(records: records, file: file);
         case final _FolderMedium folder:
-          final from = _appendBatch(records, folder: folder);
+          final from = _appendBatch(records: records, folder: folder);
           if (_compactedSize == 0) _compactedSize = from;
       }
     } on Object {
@@ -739,7 +753,7 @@ final class NodeStore {
     unawaited(
       Isolate.run(() {
         OdbEngine.current = engine;
-        return NodeStore(folder, replica: replica, packs: false).sweepFacts();
+        return NodeStore(folder: folder, replica: replica, isPacking: false).sweepFacts();
       }).then(_sweepLocked, onError: (Object _) {}),
     );
   }
@@ -812,7 +826,7 @@ final class NodeStore {
   /// Removes every file whose path is under the folder [folder] of the
   /// tree, `members/ray` for instance, by a removal of each in the journal
   /// of this writer.
-  void removeUnder(String folder) {
+  void prune(String folder) {
     refresh();
     final prefix = '$folder/';
     for (final path in [...paths]) {
@@ -824,16 +838,16 @@ final class NodeStore {
   /// Writes [ops] on the file at [path] to the end of the journal of this
   /// writer, on the disk before it returns, and applies them; the caller
   /// compacts the journal next when it grew enough ([_compactIfDue]).
-  void _keep(String path, {required List<NodeOp> ops}) {
-    final from = _write(path, ops: ops);
+  void _keep({required String path, required List<NodeOp> ops}) {
+    final from = _write(path: path, ops: ops);
     switch (_medium) {
       case _TreeFileMedium():
-        _applyOwn(path, ops: ops);
+        _applyOwn(path: path, ops: ops);
       case _FolderMedium():
         final document = doc(path);
         for (final op in ops) {
           document.apply(op);
-          if (op.stamp.replica == replica) _knowledge.know(replica, stamp: op.latest);
+          if (op.stamp.replica == replica) _knowledge.know(writer: replica, stamp: op.latest);
         }
         if (_compactedSize == 0) _compactedSize = from;
     }
@@ -851,8 +865,8 @@ final class NodeStore {
     for (final MapEntry(key: path, value: document) in _docs.entries) {
       final NodeCompaction(:ops, :pages) = document.compactedInPages(pageSize: pageSize);
       records
-        ..addAll([for (final op in ops) OpRecord(path, op: op)])
-        ..addAll([for (final page in pages) PageRecord(path, page: page)]);
+        ..addAll(ops.map<FileRecord>((op) => OpRecord(path, op: op)).toList())
+        ..addAll(pages.map<FileRecord>((page) => PageRecord(path, page: page)).toList());
     }
     return records..addAll(_ahead);
   }
@@ -861,7 +875,11 @@ final class NodeStore {
   /// [records], written by the epoch [origin], each of at most
   /// [_lineRecords] bytes of records unless one record alone is larger,
   /// and each read alone.
-  static List<String> recordLines(List<FileRecord> records, {required String section, required String origin}) {
+  static List<String> recordLines({
+    required List<FileRecord> records,
+    required String section,
+    required String origin,
+  }) {
     final lines = <String>[];
     var out = NodeWriter();
     var tables = JournalTables();
@@ -873,16 +891,12 @@ final class NodeStore {
     }
 
     for (final record in records) {
-      record.writeTo(out, tables: tables);
+      record.writeTo(out: out, tables: tables);
       if (out.length >= _lineRecords) end();
     }
     end();
     return lines;
   }
-
-  /// The bytes of records a line of a compacted tree file holds at most,
-  /// so that a merge or a diff of the file deals in lines of a sane size.
-  static const _lineRecords = 64 * 1024;
 
   /// Compacts the journal of this writer when it holds at least [compactAt]
   /// bytes and twice what its last compaction wrote.
@@ -900,13 +914,13 @@ final class NodeStore {
   /// Writes [ops] on the file at [path] to the end of the journal of this
   /// writer, on the disk before it returns, without applying them, and
   /// returns the length the journal had before.
-  int _write(String path, {required List<NodeOp> ops}) {
+  int _write({required String path, required List<NodeOp> ops}) {
     _ensureEpoch();
     refresh();
-    final records = [for (final op in ops) OpRecord(path, op: op)];
+    final records = ops.map((op) => OpRecord(path, op: op)).toList();
     return switch (_medium) {
-      final _TreeFileMedium file => _appendRecords(records, file: file),
-      final _FolderMedium folder => _appendBatch(records, folder: folder),
+      final _TreeFileMedium file => _appendRecords(records: records, file: file),
+      final _FolderMedium folder => _appendBatch(records: records, folder: folder),
     };
   }
 
@@ -915,7 +929,7 @@ final class NodeStore {
   void _note(JournalRecord record) {
     _ensureEpoch();
     refresh();
-    if (_medium case final _FolderMedium folder) _appendBatch([record], folder: folder);
+    if (_medium case final _FolderMedium folder) _appendBatch(records: [record], folder: folder);
   }
 
   /// Makes sure the journal this writer appends to is the one its epoch
@@ -933,15 +947,6 @@ final class NodeStore {
   void ensureEpoch() {
     if (_gathered == null) _ensureEpoch();
   }
-
-  /// The files git reads in `.nodes` and `.assets`, by their path in the
-  /// tree, all of them committed, the same in every clone.
-  static const gitFiles = {
-    '.nodes/.gitignore': '.*\n!/.gitignore\n!/.gitattributes\n',
-    '.nodes/.gitattributes': '* binary\n',
-    '.assets/.gitignore': '.*\n!/.gitignore\n!/.gitattributes\n*.preview\n*.writing\n',
-    '.assets/.gitattributes': '* binary\n',
-  };
 
   /// The SHA-256 of each asset the tree file holds whole, as it reads now.
   List<String> get fileAssets {
@@ -963,7 +968,7 @@ final class NodeStore {
   /// Brings the assets [sha256s] back into the tree file from the history
   /// of git, and reads it again; gives those it brought back.
   Future<List<String>> _recoverAssets(List<String> sha256s) async {
-    final back = await restoreTreeFileAssets(folder, sha256s: sha256s, lockPath: lockPath);
+    final back = await restoreTreeFileAssets(file: folder, sha256s: sha256s, lockPath: lockPath);
     if (back.isNotEmpty) refresh();
     return back;
   }
@@ -985,20 +990,23 @@ final class NodeStore {
     refresh();
     final file = _medium as _TreeFileMedium;
     if (file.keyTexts.contains(text)) return;
-    _appendLines([
-      TreeFile.lineOf(['k1', TreeFile.wordOf(section), TreeFile.encode(Uint8List.fromList(utf8.encode(text)))]),
-    ], file: file);
+    _appendLines(
+      lines: [
+        TreeFile.lineOf(['k1', TreeFile.wordOf(section), TreeFile.encode(Uint8List.fromList(utf8.encode(text)))]),
+      ],
+      file: file,
+    );
     file.keyTexts.add(text);
   }
 
   /// Removes every public key of [section] from the tree file, which a
   /// reset of the keys does; the caller holds [lockPath].
-  void clearKeys() {
+  void dropRing() {
     _ensureEpoch();
     final tree = (_medium as _TreeFileMedium).tree;
     final length = tree.length;
     if (length <= 0) return;
-    final lines = TreeFile.scan(tree.range(0, end: length), first: 1).lines;
+    final lines = TreeFile.scan(tree.range(start: 0, end: length), first: 1).lines;
     tree.replace([
       for (final line in lines)
         if (!line.isComment && !(line.kind == TreeLineKind.key && line.section == section)) line.text,
@@ -1009,12 +1017,12 @@ final class NodeStore {
 
 /// The operations of one append [NodeStore.together] gathers.
 final class _Gathered {
-  /// The operations [ops] on the file at [path].
-  const _Gathered(this.path, {required this.ops});
-
   /// The path of the file.
   final String path;
 
   /// The operations.
   final List<NodeOp> ops;
+
+  /// The operations [ops] on the file at [path].
+  const _Gathered({required this.path, required this.ops});
 }

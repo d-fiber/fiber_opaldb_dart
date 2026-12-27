@@ -51,9 +51,6 @@ import 'doc_node.dart';
 /// fields.slotOf(store, field: 'owner', key: ''); // the latest owner, or null
 /// ```
 final class DocFields {
-  /// The fields of the nodes of [_nodes], none placed yet.
-  DocFields(this._nodes);
-
   /// The nodes of the document, by id, which every id held here names.
   final Map<NodeId, DocNode> _nodes;
 
@@ -67,8 +64,11 @@ final class DocFields {
   /// each read; the names are few, their hash kept by their text.
   final _held = <String, Map<NodeId, Object>>{};
 
+  /// The fields of the nodes of [_nodes], none placed yet.
+  DocFields(this._nodes);
+
   /// What the field [field] of [node] holds, or `null`.
-  Object? _heldIn(NodeId node, {required String field}) => _held[field]?[node];
+  Object? _heldIn({required NodeId node, required String field}) => _held[field]?[node];
 
   /// The fields that hold at least [count] nodes, lists every one, in one
   /// walk of the fields: a compaction writes them in pages, and never a
@@ -78,7 +78,7 @@ final class DocFields {
     for (final MapEntry(key: name, value: byNode) in _held.entries) {
       for (final MapEntry(key: node, :value) in byNode.entries) {
         if (value is _Field && value.ids.length >= count) {
-          yield NodeField(node, name: name);
+          yield NodeField(node: node, name: name);
         }
       }
     }
@@ -87,7 +87,7 @@ final class DocFields {
   /// The nodes [node] holds, not removed, under each field but those named
   /// in [known]: what a model that does not know these fields reaches
   /// below its node, which a newer program wrote.
-  List<NodeId> heldOutside(NodeId node, {required Set<String> known}) => [
+  List<NodeId> heldOutside({required NodeId node, required Set<String> known}) => [
     for (final MapEntry(key: name, value: byNode) in _held.entries)
       if (!known.contains(name))
         for (final id in switch (byNode[node]) {
@@ -103,7 +103,7 @@ final class DocFields {
   ///
   /// The list handed out never changes: the next change of the field
   /// copies it first, so a view keeps the order it took.
-  List<NodeEntry> orderOf(NodeId node, {required String field}) {
+  List<NodeEntry> orderOf({required NodeId node, required String field}) {
     final byNode = _held[field];
     final held = byNode?[node];
     if (held == null) return const [];
@@ -116,12 +116,12 @@ final class DocFields {
   /// The node the object field [field] of [node] holds, or the key [key] of
   /// the map [field]: the one placed there last, `null` when it was
   /// removed or none was.
-  NodeId? slotOf(NodeId node, {required String field, required String key}) {
-    switch (_heldIn(node, field: field)) {
+  NodeId? slotOf({required NodeId node, required String field, required String key}) {
+    switch (_heldIn(node: node, field: field)) {
       case null:
         return null;
       case final _Field many:
-        return many.slotAt(_nodes, key: key);
+        return many.slotAt(nodes: _nodes, key: key);
       case final only:
         final held = _nodes[only as NodeId]!;
         return held.key! == key && !held.isRemoved ? only : null;
@@ -131,7 +131,7 @@ final class DocFields {
   /// The keys of the map [field] of [node] that hold a value, each with
   /// its node, in the order of the writes that placed them.
   List<NodeEntry> keysOf(NodeId node, {required String field}) {
-    final held = _heldIn(node, field: field);
+    final held = _heldIn(node: node, field: field);
     if (held == null) return const [];
     final keys = <String>{
       if (held is _Field)
@@ -141,13 +141,13 @@ final class DocFields {
     };
     final placed = <_PlacedEntry>[];
     for (final key in keys) {
-      final winner = slotOf(node, field: field, key: key);
+      final winner = slotOf(node: node, field: field, key: key);
       if (winner == null) continue;
-      final entry = NodeEntry(winner, key: key);
-      placed.add(_PlacedEntry(entry, stamp: _nodes[winner]!.placedAt!));
+      final entry = NodeEntry(id: winner, key: key);
+      placed.add(_PlacedEntry(entry: entry, stamp: _nodes[winner]!.placedAt!));
     }
     placed.sort((a, b) => a.stamp.compareTo(b.stamp));
-    return [for (final key in placed) key.entry];
+    return placed.map((key) => key.entry).toList();
   }
 
   /// Whether a node of the field of [page], removed or not, lies between
@@ -156,9 +156,9 @@ final class DocFields {
   /// A page from a journal that has not read a removal yet holds the entry
   /// alive, and left undecoded it would count it, and bring it back once
   /// the removal is forgotten, so a document decodes such a page at once.
-  bool meets(NodePage page) => switch (_heldIn(page.parent, field: page.field)) {
+  bool meets(NodePage page) => switch (_heldIn(node: page.parent, field: page.field)) {
     null => false,
-    final _Field many => many.meets(_nodes, page: page),
+    final _Field many => many.meets(nodes: _nodes, page: page),
     final only => page.covers(_nodes[only as NodeId]!.key!),
   };
 
@@ -199,7 +199,7 @@ final class DocFields {
   void unorder(DocNode node) {
     final parent = node.parent;
     if (parent == null) return;
-    if (_heldIn(parent, field: node.fieldName!) case final _Field many) {
+    if (_heldIn(node: parent, field: node.fieldName!) case final _Field many) {
       many.unorder(node);
     }
   }
@@ -222,7 +222,7 @@ int compareEntries(NodeEntry a, NodeEntry b) {
 /// It compares with the key and the id sought rather than through
 /// [compareEntries], which would need a [NodeEntry] built for the node sought
 /// at every insertion into a long list.
-int _entryIndex(List<NodeEntry> entries, {required String key, required NodeId id}) {
+int _entryIndex({required List<NodeEntry> entries, required String key, required NodeId id}) {
   var low = 0;
   var high = entries.length;
   while (low < high) {
@@ -245,9 +245,6 @@ int _entryIndex(List<NodeEntry> entries, {required String key, required NodeId i
 /// object field or a map never pays for the order of a list, and a list
 /// read once is never sorted again.
 final class _Field {
-  /// The field whose first node is [first].
-  _Field(NodeId first) : ids = [first];
-
   /// Every node placed here, created, removed ones included, in the order
   /// they came.
   final List<NodeId> ids;
@@ -263,16 +260,19 @@ final class _Field {
   /// The nodes at each key, or `null` until [_atKey] builds it.
   Map<String, List<NodeId>>? _byKey;
 
+  /// The field whose first node is [first].
+  _Field(NodeId first) : ids = [first];
+
   /// The live entries in order, each with its key, [nodes] holding each
   /// node placed here.
   List<NodeEntry> orderIn(Map<NodeId, DocNode> nodes) => _order ??= [
     for (final id in ids)
-      if (nodes[id]! case final node when !node.isRemoved) NodeEntry(id, key: node.key!),
+      if (nodes[id]! case final node when !node.isRemoved) NodeEntry(id: id, key: node.key!),
   ]..sort(compareEntries);
 
   /// The node placed at [key] last, or `null` when that one was removed or
   /// none was.
-  NodeId? slotAt(Map<NodeId, DocNode> nodes, {required String key}) {
+  NodeId? slotAt({required Map<NodeId, DocNode> nodes, required String key}) {
     NodeId? winner;
     OdbStamp? stamp;
     for (final id in _atKey(nodes, key: key)) {
@@ -287,12 +287,10 @@ final class _Field {
 
   /// Whether a node placed here, removed or not, lies between the first
   /// and the last key of [page] ([DocFields.meets]).
-  bool meets(Map<NodeId, DocNode> nodes, {required NodePage page}) {
+  bool meets({required Map<NodeId, DocNode> nodes, required NodePage page}) {
     final order = orderIn(nodes);
-    final at = _entryIndex(order, key: page.first, id: OdbStamp.zero);
-    if (at < order.length && order[at].key.compareTo(page.last) <= 0) {
-      return true;
-    }
+    final at = _entryIndex(entries: order, key: page.first, id: OdbStamp.zero);
+    if (at < order.length && order[at].key.compareTo(page.last) <= 0) return true;
     return ids.any((id) {
       final node = nodes[id]!;
       return node.isRemoved && page.covers(node.key!);
@@ -318,7 +316,7 @@ final class _Field {
     if (_byKey case final byKey?) (byKey[key] ??= []).add(node.id);
     if (_order != null && !node.isRemoved) {
       final order = _writable();
-      order.insert(_entryIndex(order, key: key, id: node.id), NodeEntry(node.id, key: key));
+      order.insert(_entryIndex(entries: order, key: key, id: node.id), NodeEntry(id: node.id, key: key));
     }
   }
 
@@ -333,7 +331,7 @@ final class _Field {
   void unorder(DocNode node) {
     final current = _order;
     if (current == null) return;
-    final at = _entryIndex(current, key: node.key!, id: node.id);
+    final at = _entryIndex(entries: current, key: node.key!, id: node.id);
     if (at >= current.length || current[at].id != node.id) return;
     _writable().removeAt(at);
   }
@@ -352,12 +350,12 @@ final class _Field {
 /// The stamp is read once per key rather than looked up among the nodes
 /// at each comparison of the sort.
 final class _PlacedEntry {
-  /// The key [entry], placed at [stamp].
-  const _PlacedEntry(this.entry, {required this.stamp});
-
   /// The key and the node that holds its value.
   final NodeEntry entry;
 
   /// The stamp of the write that placed the node at its key.
   final OdbStamp stamp;
+
+  /// The key [entry], placed at [stamp].
+  const _PlacedEntry({required this.entry, required this.stamp});
 }

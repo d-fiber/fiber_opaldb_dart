@@ -51,10 +51,9 @@ const twoBooks = BookstoreOf(
   ],
 );
 
-Future<Library> opened(String path) async {
-  final library = Library();
+Future<Library> createLibrary(String path) async {
+  final library = await Library.initialize(path: path);
   addTearDown(library.dispose);
-  expect(await library.initialize(path: path), isTrue);
   return library;
 }
 
@@ -65,7 +64,7 @@ void main() {
 
   setUp(() async {
     folder = Directory.systemTemp.createTempSync('opaldb_autosave');
-    library = await opened(folder.path);
+    library = await createLibrary(folder.path);
     await library.create(
       bookstore: twoBooks,
       shelves: const ShelvesOf(main: ShelfOf(label: 'A')),
@@ -74,7 +73,7 @@ void main() {
 
   tearDown(() => folder.deleteSync(recursive: true));
 
-  Future<Bookstore> reread() async => (await opened(folder.path)).bookstore.getSync();
+  Future<Bookstore> reread() async => (await createLibrary(folder.path)).bookstore.getSync();
 
   test('saves a change of a model read from a file without any call', () async {
     library.bookstore.getSync().name.set('Uptown');
@@ -146,7 +145,7 @@ void main() {
     final content = library.getSync();
     content.shelves.main.value.label.set('B');
     await library.flush();
-    expect((await opened(folder.path)).shelves.main.getSync().label.value, 'B');
+    expect((await createLibrary(folder.path)).shelves.main.getSync().label.value, 'B');
   });
 
   test('saves nothing for a model the caller built', () async {

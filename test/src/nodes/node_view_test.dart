@@ -43,13 +43,13 @@ import 'node_convergence_test.dart' show created, paged, store;
 NodeDoc docOf(int count) {
   final doc = NodeDoc();
   created(
-    $BookstoreOdb.odbType,
+    type: $BookstoreOdb.odbType,
     model: store([for (var i = 0; i < count; i++) 'b$i']),
   ).forEach(doc.apply);
   return doc;
 }
 
-NodeView<Bookstore> viewOf(NodeDoc doc) => NodeView.of($BookstoreOdb.odbType, doc: doc)!;
+NodeView<Bookstore> viewOf(NodeDoc doc) => NodeView.of(type: $BookstoreOdb.odbType, doc: doc)!;
 
 int builtBooks(Bookstore store) => store.books.builtEntries.length;
 
@@ -57,7 +57,7 @@ void main() {
   useTestEngine();
   group('a model read through a view', () {
     test('builds the one book read of a list of a million', () {
-      final doc = paged(docOf(1000000), pageSize: 1000);
+      final doc = paged(doc: docOf(1000000), pageSize: 1000);
       final read = viewOf(doc).read();
       expect(read.books.length, 1000000);
       expect(builtBooks(read), 0, reason: 'opening the store builds no book');
@@ -71,8 +71,8 @@ void main() {
       final view = viewOf(doc);
       final read = view.read();
       final book = read.books[3];
-      final books = view.entriesOf(view.rootId, field: 'books');
-      final other = OdbClock('other', now: () => 9000);
+      final books = view.entriesOf(node: view.rootId, field: 'books');
+      final other = OdbClock(replica: 'other', now: () => 9000);
       [
         NodeSetOp(other.next(), node: books[3].id, field: 'author', value: 'Someone else'),
         NodeSetOp(other.next(), node: view.rootId, field: 'name', value: 'Uptown'),
@@ -90,12 +90,12 @@ void main() {
 
     test('saves only what changed, then only what changed since', () {
       final doc = docOf(1000);
-      final clock = OdbClock('a', now: () => 5000);
+      final clock = OdbClock(replica: 'a', now: () => 5000);
       final view = viewOf(doc);
       final read = view.read();
-      final books = view.entriesOf(view.rootId, field: 'books');
+      final books = view.entriesOf(node: view.rootId, field: 'books');
       read.books[700].author.set('Ray');
-      final ops = diffNodes($BookstoreOdb.odbType, view: view, model: read, clock: clock);
+      final ops = diffNodes(type: $BookstoreOdb.odbType, view: view, model: read, clock: clock);
       expect(ops, hasLength(1));
       final write = ops.single as NodeSetOp;
       expect(write.node, books[700].id);
@@ -105,9 +105,9 @@ void main() {
       ops.forEach(doc.apply);
       final after = viewOf(doc);
       rebaseModel($BookstoreOdb.odbType, model: read, view: after);
-      expect(diffNodes($BookstoreOdb.odbType, view: after, model: read, clock: clock), isEmpty);
+      expect(diffNodes(type: $BookstoreOdb.odbType, view: after, model: read, clock: clock), isEmpty);
       read.name.set('Uptown');
-      final next = diffNodes($BookstoreOdb.odbType, view: after, model: read, clock: clock);
+      final next = diffNodes(type: $BookstoreOdb.odbType, view: after, model: read, clock: clock);
       expect(next, hasLength(1));
       expect((next.single as NodeSetOp).node, after.rootId);
     });
@@ -117,16 +117,16 @@ void main() {
       final doc = docOf(10);
       final view = viewOf(doc);
       final read = view.read();
-      final books = view.entriesOf(view.rootId, field: 'books');
-      final other = OdbClock('other', now: () => 9000);
+      final books = view.entriesOf(node: view.rootId, field: 'books');
+      final other = OdbClock(replica: 'other', now: () => 9000);
       [
         NodeSetOp(other.next(), node: view.rootId, field: 'name', value: 'Uptown'),
         NodeSetOp(other.next(), node: books[2].id, field: 'author', value: 'Someone else'),
       ].forEach(doc.apply);
-      final clock = OdbClock('a', now: () => 9500);
+      final clock = OdbClock(replica: 'a', now: () => 9500);
       read.name.set('Downtown');
       read.books[2].author.set('Someone else');
-      final ops = diffNodes($BookstoreOdb.odbType, view: view, model: read, clock: clock);
+      final ops = diffNodes(type: $BookstoreOdb.odbType, view: view, model: read, clock: clock);
       expect(
         ops,
         hasLength(1),

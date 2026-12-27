@@ -45,11 +45,11 @@ Book book(String title) => Book()
   ..author.set('x');
 
 List<String> titlesOf(Library library) => [
-  if (library.bookstore.exists)
+  if (library.bookstore.isExisting)
     for (final entry in library.bookstore.getSync().books) entry.title.value.text.value,
 ];
 
-Future<void> add(Library library, {required String title}) => library.bookstore.exists
+Future<void> add({required Library library, required String title}) => library.bookstore.isExisting
     ? library.bookstore.update((store) => store.books.addModel(book(title)))
     : library.bookstore.save(Bookstore()..books.addModel(book(title)));
 
@@ -71,58 +71,57 @@ void main() {
 
   String fileOf(GitClone clone) => p.join(clone.path, 'shop.library');
 
-  Future<Library> open(GitClone clone, {required OdbWriter writer, String? at}) async {
+  Future<Library> open({required GitClone clone, required OdbWriter writer, String? at}) async {
     final path = at ?? fileOf(clone);
     if (!File(path).existsSync()) File(path).createSync(recursive: true);
-    final library = Library();
+    final library = await Library.initialize(path: path, writer: writer, storage: const OdbStorage.file());
     addTearDown(library.dispose);
-    expect(await library.initialize(path: path, writer: writer, storage: const OdbStorage.file()), isTrue);
     return library;
   }
 
-  Future<void> sync(Library library, {required GitClone clone, bool isRebase = false}) async {
+  Future<void> sync({required Library library, required GitClone clone, bool isRebase = false}) async {
     await library.flush();
-    clone.sync('save', isRebase: isRebase);
+    clone.sync(message: 'save', isRebase: isRebase);
   }
 
-  bool isClean(GitClone clone) => clone.git(['status', '--porcelain']).trim().isEmpty;
+  bool isClean(GitClone clone) => clone.git(arguments: ['status', '--porcelain']).trim().isEmpty;
 
   test('commits the file and the line of .gitattributes, and nothing else', () async {
     // Arrange
-    final a = sandbox.clone('a');
-    final library = await open(a, writer: ana);
+    final a = sandbox.clone(name: 'a');
+    final library = await open(clone: a, writer: ana);
 
     // Act
-    await add(library, title: 'one');
-    await sync(library, clone: a);
+    await add(library: library, title: 'one');
+    await sync(library: library, clone: a);
 
     // Assert
-    expect(a.git(['ls-files']).trim().split('\n')..sort(), ['.gitattributes', 'shop.library']);
+    expect(a.git(arguments: ['ls-files']).trim().split('\n')..sort(), ['.gitattributes', 'shop.library']);
     expect(File(p.join(a.path, '.gitattributes')).readAsStringSync(), '/shop.library merge=union text eol=lf\n');
-    expect(a.git(['check-attr', 'merge', 'eol', '--', 'shop.library']), contains('merge: union'));
+    expect(a.git(arguments: ['check-attr', 'merge', 'eol', '--', 'shop.library']), contains('merge: union'));
     expect(Directory(p.join(a.path, '.git', 'opaldb')).existsSync(), isTrue);
     expect(isClean(a), isTrue);
   });
 
   test('merges and rebases the writes of two clones with no conflict', () async {
     // Arrange
-    final a = sandbox.clone('a');
-    final first = await open(a, writer: ana);
-    await add(first, title: 'one');
-    await sync(first, clone: a);
-    final b = sandbox.clone('b');
-    final second = await open(b, writer: ray);
+    final a = sandbox.clone(name: 'a');
+    final first = await open(clone: a, writer: ana);
+    await add(library: first, title: 'one');
+    await sync(library: first, clone: a);
+    final b = sandbox.clone(name: 'b');
+    final second = await open(clone: b, writer: ray);
 
     // Act
-    await add(first, title: 'ana');
-    await add(second, title: 'ray');
-    await sync(first, clone: a);
-    await sync(second, clone: b);
-    await add(first, title: 'ana again');
-    await add(second, title: 'ray again');
-    await sync(second, clone: b, isRebase: true);
-    await sync(first, clone: a, isRebase: true);
-    await sync(second, clone: b);
+    await add(library: first, title: 'ana');
+    await add(library: second, title: 'ray');
+    await sync(library: first, clone: a);
+    await sync(library: second, clone: b);
+    await add(library: first, title: 'ana again');
+    await add(library: second, title: 'ray again');
+    await sync(library: second, clone: b, isRebase: true);
+    await sync(library: first, clone: a, isRebase: true);
+    await sync(library: second, clone: b);
 
     // Assert
     expect(titlesOf(first)..sort(), ['ana', 'ana again', 'one', 'ray', 'ray again']);
@@ -133,15 +132,17 @@ void main() {
 
   test('converges on three clones that each write before they pull', () async {
     // Arrange
-    final clones = [sandbox.clone('a'), sandbox.clone('b'), sandbox.clone('c')];
+    final clones = [sandbox.clone(name: 'a'), sandbox.clone(name: 'b'), sandbox.clone(name: 'c')];
     final writers = [ana, ray, eve];
-    final libraries = [for (var index = 0; index < 3; index++) await open(clones[index], writer: writers[index])];
+    final libraries = [
+      for (var index = 0; index < 3; index++) await open(clone: clones[index], writer: writers[index]),
+    ];
 
     // Act
     for (var round = 0; round < 3; round++) {
       for (var index = 0; index < 3; index++) {
-        await add(libraries[index], title: 'w$index r$round');
-        await sync(libraries[index], clone: clones[index], isRebase: round.isOdd);
+        await add(library: libraries[index], title: 'w$index r$round');
+        await sync(library: libraries[index], clone: clones[index], isRebase: round.isOdd);
       }
     }
     for (var index = 0; index < 3; index++) {
@@ -158,17 +159,17 @@ void main() {
 
   test('keeps what two clones that both created the file wrote', () async {
     // Arrange
-    final a = sandbox.clone('a');
-    final b = sandbox.clone('b');
-    final first = await open(a, writer: ana);
-    final second = await open(b, writer: ray);
+    final a = sandbox.clone(name: 'a');
+    final b = sandbox.clone(name: 'b');
+    final first = await open(clone: a, writer: ana);
+    final second = await open(clone: b, writer: ray);
 
     // Act
-    await add(first, title: 'ana');
-    await add(second, title: 'ray');
-    await sync(first, clone: a);
-    await sync(second, clone: b);
-    await sync(first, clone: a);
+    await add(library: first, title: 'ana');
+    await add(library: second, title: 'ray');
+    await sync(library: first, clone: a);
+    await sync(library: second, clone: b);
+    await sync(library: first, clone: a);
 
     // Assert
     expect(titlesOf(first)..sort(), ['ana', 'ray']);
@@ -177,85 +178,88 @@ void main() {
 
   test('follows checkout, reset, stash, cherry-pick and the revert of the last commit, the tree open', () async {
     // Arrange
-    final a = sandbox.clone('a');
-    final library = await open(a, writer: ana);
-    await add(library, title: 'one');
-    await sync(library, clone: a);
+    final a = sandbox.clone(name: 'a');
+    final library = await open(clone: a, writer: ana);
+    await add(library: library, title: 'one');
+    await sync(library: library, clone: a);
 
     // Act and assert
-    a.git(['checkout', '--quiet', '-b', 'side']);
-    await add(library, title: 'side');
+    a.git(arguments: ['checkout', '--quiet', '-b', 'side']);
+    await add(library: library, title: 'side');
     await library.flush();
     a
-      ..commitAll('side')
-      ..git(['checkout', '--quiet', 'main']);
+      ..record('side')
+      ..git(arguments: ['checkout', '--quiet', 'main']);
     expect(titlesOf(library), ['one']);
-    await add(library, title: 'two');
+    await add(library: library, title: 'two');
     await library.flush();
     a
-      ..commitAll('two')
-      ..git(['cherry-pick', 'side']);
+      ..record('two')
+      ..git(arguments: ['cherry-pick', 'side']);
     expect(titlesOf(library)..sort(), ['one', 'side', 'two']);
-    a.git(['revert', '--no-edit', 'HEAD']);
+    a.git(arguments: ['revert', '--no-edit', 'HEAD']);
     expect(titlesOf(library)..sort(), ['one', 'two']);
-    await add(library, title: 'three');
+    await add(library: library, title: 'three');
     await library.flush();
-    a.git(['stash']);
+    a.git(arguments: ['stash']);
     expect(titlesOf(library)..sort(), ['one', 'two']);
-    a.git(['stash', 'pop']);
+    a.git(arguments: ['stash', 'pop']);
     expect(titlesOf(library)..sort(), ['one', 'three', 'two']);
     a
-      ..commitAll('three')
-      ..git(['reset', '--quiet', '--hard', 'HEAD~1']);
+      ..record('three')
+      ..git(arguments: ['reset', '--quiet', '--hard', 'HEAD~1']);
     expect(titlesOf(library)..sort(), ['one', 'two']);
-    await add(library, title: 'four');
+    await add(library: library, title: 'four');
     await library.flush();
     a
-      ..commitAll('four')
-      ..git(['merge', '--quiet', '--no-edit', 'side']);
+      ..record('four')
+      ..git(arguments: ['merge', '--quiet', '--no-edit', 'side']);
     expect(titlesOf(library)..sort(), ['four', 'one', 'side', 'two']);
   });
 
   test('writes on after git clean -fdx, whose state lives in the git folder', () async {
     // Arrange
-    final a = sandbox.clone('a');
-    final library = await open(a, writer: ana);
-    await add(library, title: 'one');
-    await sync(library, clone: a);
+    final a = sandbox.clone(name: 'a');
+    final library = await open(clone: a, writer: ana);
+    await add(library: library, title: 'one');
+    await sync(library: library, clone: a);
     final place = TreeFilePlace.of(fileOf(a));
 
     // Act
-    a.git(['clean', '-fdxq']);
-    await add(library, title: 'two');
-    await sync(library, clone: a);
+    a.git(arguments: ['clean', '-fdxq']);
+    await add(library: library, title: 'two');
+    await sync(library: library, clone: a);
 
     // Assert
     expect(p.isWithin(TreeFilePlace.canonicalOf(p.join(a.path, '.git')), place.folder), isTrue);
     expect(File(place.lockPath).existsSync(), isTrue);
-    final reader = await open(sandbox.clone('b'), writer: ray);
+    final reader = await open(
+      clone: sandbox.clone(name: 'b'),
+      writer: ray,
+    );
     expect(titlesOf(reader), ['one', 'two']);
   });
 
   test('gives a worktree a state of its own, and merges its writes', () async {
     // Arrange
-    final a = sandbox.clone('a');
-    final library = await open(a, writer: ana);
-    await add(library, title: 'one');
-    await sync(library, clone: a);
+    final a = sandbox.clone(name: 'a');
+    final library = await open(clone: a, writer: ana);
+    await add(library: library, title: 'one');
+    await sync(library: library, clone: a);
     final worktree = p.join(sandbox.root.path, 'work');
-    a.git(['worktree', 'add', '--quiet', '-b', 'other', worktree]);
+    a.git(arguments: ['worktree', 'add', '--quiet', '-b', 'other', worktree]);
     final other = GitClone(worktree);
 
     // Act
-    final second = await open(other, writer: ana);
-    await add(second, title: 'other');
+    final second = await open(clone: other, writer: ana);
+    await add(library: second, title: 'other');
     await second.flush();
-    other.commitAll('other');
-    await add(library, title: 'main');
+    other.record('other');
+    await add(library: library, title: 'main');
     await library.flush();
     a
-      ..commitAll('main')
-      ..git(['merge', '--quiet', '--no-edit', 'other']);
+      ..record('main')
+      ..git(arguments: ['merge', '--quiet', '--no-edit', 'other']);
 
     // Assert
     final here = TreeFilePlace.of(fileOf(a)).folder;
@@ -267,19 +271,19 @@ void main() {
 
   test('keeps lines ending with a line feed under core.autocrlf, and merges them', () async {
     // Arrange
-    final a = sandbox.clone('a', settings: {'core.autocrlf': 'true'});
-    final first = await open(a, writer: ana);
-    await add(first, title: 'one');
-    await sync(first, clone: a);
-    final b = sandbox.clone('b', settings: {'core.autocrlf': 'true'});
-    final second = await open(b, writer: ray);
+    final a = sandbox.clone(name: 'a', settings: {'core.autocrlf': 'true'});
+    final first = await open(clone: a, writer: ana);
+    await add(library: first, title: 'one');
+    await sync(library: first, clone: a);
+    final b = sandbox.clone(name: 'b', settings: {'core.autocrlf': 'true'});
+    final second = await open(clone: b, writer: ray);
 
     // Act
-    await add(first, title: 'ana');
-    await add(second, title: 'ray');
-    await sync(first, clone: a);
-    await sync(second, clone: b);
-    await sync(first, clone: a);
+    await add(library: first, title: 'ana');
+    await add(library: second, title: 'ray');
+    await sync(library: first, clone: a);
+    await sync(library: second, clone: b);
+    await sync(library: first, clone: a);
 
     // Assert
     for (final clone in [a, b]) {
@@ -292,21 +296,21 @@ void main() {
 
   test('starts a new epoch in a copy of the clone, git folder included', () async {
     // Arrange
-    final a = sandbox.clone('a');
-    final library = await open(a, writer: ana);
-    await add(library, title: 'one');
-    await sync(library, clone: a);
+    final a = sandbox.clone(name: 'a');
+    final library = await open(clone: a, writer: ana);
+    await add(library: library, title: 'one');
+    await sync(library: library, clone: a);
     final copy = p.join(sandbox.root.path, 'copy');
     Process.runSync('cp', ['-R', a.path, copy]);
 
     // Act
-    final copied = await open(GitClone(copy), writer: ana);
-    await add(copied, title: 'copy');
+    final copied = await open(clone: GitClone(copy), writer: ana);
+    await add(library: copied, title: 'copy');
     await copied.flush();
 
     // Assert
     final lines = File(p.join(copy, 'shop.library')).readAsLinesSync().where((line) => line.startsWith('j1')).toList();
-    final origins = {for (final line in lines) line.split(' ')[2]};
+    final origins = lines.map((line) => line.split(' ')[2]).toSet();
     expect(origins, hasLength(2));
   }, testOn: '!windows');
 }

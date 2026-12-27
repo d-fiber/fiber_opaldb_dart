@@ -37,7 +37,7 @@ import '../builder/models/catalog_tree.dart';
 import '../support/git_sandbox.dart';
 import '../support/test_engine.dart';
 
-Novel novel(String title, {required int year}) => Novel()
+Novel novel({required String title, required int year}) => Novel()
   ..title.set(title)
   ..year.set(year)
   ..genre.set(Genre.novel)
@@ -61,17 +61,16 @@ void main() {
     sandbox.delete();
   });
 
-  Future<Catalog> open(GitClone clone, {required OdbWriter writer}) async {
+  Future<Catalog> open({required GitClone clone, required OdbWriter writer}) async {
     Directory(clone.tree).createSync(recursive: true);
-    final catalog = Catalog();
+    final catalog = await Catalog.initialize(path: clone.tree, writer: writer);
     addTearDown(catalog.dispose);
-    expect(await catalog.initialize(path: clone.tree, writer: writer), isTrue);
     return catalog;
   }
 
-  Future<void> sync(Catalog catalog, {required GitClone clone}) async {
+  Future<void> sync({required Catalog catalog, required GitClone clone}) async {
     await catalog.flush();
-    clone.sync('save');
+    clone.sync(message: 'save');
   }
 
   List<String> recentIn(Catalog catalog) =>
@@ -79,24 +78,24 @@ void main() {
 
   test('a pull brings the files of another clone into a query, merged with those of this one', () async {
     // Arrange
-    final a = sandbox.clone('a');
-    final b = sandbox.clone('b');
-    final first = await open(a, writer: ana);
-    await first.novels['dune'].save(novel('Dune', year: 1965));
-    await first.novels['drift'].save(novel('Drift', year: 2012));
-    await sync(first, clone: a);
+    final a = sandbox.clone(name: 'a');
+    final b = sandbox.clone(name: 'b');
+    final first = await open(clone: a, writer: ana);
+    await first.novels.key('dune').save(novel(title: 'Dune', year: 1965));
+    await first.novels.key('drift').save(novel(title: 'Drift', year: 2012));
+    await sync(catalog: first, clone: a);
     b.pull();
-    final second = await open(b, writer: ray);
-    await second.novels['essays'].save(novel('Essays', year: 2001));
+    final second = await open(clone: b, writer: ray);
+    await second.novels.key('essays').save(novel(title: 'Essays', year: 2001));
     expect(recentIn(second), ['essays', 'drift']);
     final index = second.novels.queryIndex;
     final builds = index.builds;
-    await first.novels['tide'].save(novel('Tide', year: 2020));
-    await sync(first, clone: a);
+    await first.novels.key('tide').save(novel(title: 'Tide', year: 2020));
+    await sync(catalog: first, clone: a);
 
     // Act
     await second.flush();
-    b.sync('save');
+    b.sync(message: 'save');
 
     // Assert
     expect(recentIn(second), ['essays', 'drift', 'tide']);
@@ -105,24 +104,24 @@ void main() {
 
   test('a hard reset takes the files back out of a query, whose index is built again', () async {
     // Arrange
-    final a = sandbox.clone('a');
-    final b = sandbox.clone('b');
-    final first = await open(a, writer: ana);
-    await first.novels['drift'].save(novel('Drift', year: 2012));
-    await sync(first, clone: a);
+    final a = sandbox.clone(name: 'a');
+    final b = sandbox.clone(name: 'b');
+    final first = await open(clone: a, writer: ana);
+    await first.novels.key('drift').save(novel(title: 'Drift', year: 2012));
+    await sync(catalog: first, clone: a);
     b.pull();
-    final second = await open(b, writer: ray);
+    final second = await open(clone: b, writer: ray);
     expect(recentIn(second), ['drift']);
-    await first.novels['tide'].save(novel('Tide', year: 2020));
-    await first.novels['drift'].update((novel) => novel!.year.set(1999));
-    await sync(first, clone: a);
+    await first.novels.key('tide').save(novel(title: 'Tide', year: 2020));
+    await first.novels.key('drift').update((novel) => novel!.year.set(1999));
+    await sync(catalog: first, clone: a);
     b.pull();
     expect(recentIn(second), ['tide']);
     final index = second.novels.queryIndex;
     final builds = index.builds;
 
     // Act
-    b.git(['reset', '--quiet', '--hard', 'HEAD~1']);
+    b.git(arguments: ['reset', '--quiet', '--hard', 'HEAD~1']);
 
     // Assert
     expect(recentIn(second), ['drift']);
@@ -131,22 +130,22 @@ void main() {
 
   test('a compaction another clone pushed replaces a generation, and the index is built again', () async {
     // Arrange
-    final a = sandbox.clone('a');
-    final b = sandbox.clone('b');
-    final first = await open(a, writer: ana);
-    await first.novels['drift'].save(novel('Drift', year: 2012));
-    await sync(first, clone: a);
+    final a = sandbox.clone(name: 'a');
+    final b = sandbox.clone(name: 'b');
+    final first = await open(clone: a, writer: ana);
+    await first.novels.key('drift').save(novel(title: 'Drift', year: 2012));
+    await sync(catalog: first, clone: a);
     b.pull();
-    final second = await open(b, writer: ray);
+    final second = await open(clone: b, writer: ray);
     expect(recentIn(second), ['drift']);
     final index = second.novels.queryIndex;
     final builds = index.builds;
     NodeStore.compactAt = 1;
     for (var year = 2001; year < 2006; year++) {
-      await first.novels['year$year'].save(novel('Year $year', year: year));
+      await first.novels.key('year$year').save(novel(title: 'Year $year', year: year));
     }
-    await first.novels['drift'].update((novel) => novel!.year.set(1999));
-    await sync(first, clone: a);
+    await first.novels.key('drift').update((novel) => novel!.year.set(1999));
+    await sync(catalog: first, clone: a);
 
     // Act
     b.pull();
@@ -160,26 +159,30 @@ void main() {
     'two clones that create a file at once, each filling the model of a field, merge that model field by field',
     () async {
       // Arrange
-      final a = sandbox.clone('a');
-      final b = sandbox.clone('b');
-      final first = await open(a, writer: ana);
-      final second = await open(b, writer: ray);
-      await second.novels['dune'].save(
-        novel('Dune', year: 1965)
-          ..author.setModel(
-            Writer()
-              ..name.set('Ray')
-              ..born.set(DateTime.utc(1920, 10, 8)),
-          ),
-      );
-      await first.novels['dune'].save(novel('Dune', year: 1966)..author.setModel(Writer()..name.set('Frank')));
+      final a = sandbox.clone(name: 'a');
+      final b = sandbox.clone(name: 'b');
+      final first = await open(clone: a, writer: ana);
+      final second = await open(clone: b, writer: ray);
+      await second.novels
+          .key('dune')
+          .save(
+            novel(title: 'Dune', year: 1965)
+              ..author.setModel(
+                Writer()
+                  ..name.set('Ray')
+                  ..born.set(DateTime.utc(1920, 10, 8)),
+              ),
+          );
+      await first.novels
+          .key('dune')
+          .save(novel(title: 'Dune', year: 1966)..author.setModel(Writer()..name.set('Frank')));
 
       // Act
-      await sync(second, clone: b);
-      await sync(first, clone: a);
-      await sync(second, clone: b);
-      final merged = first.novels['dune'].getSync()!;
-      final there = second.novels['dune'].getSync()!;
+      await sync(catalog: second, clone: b);
+      await sync(catalog: first, clone: a);
+      await sync(catalog: second, clone: b);
+      final merged = first.novels.key('dune').getSync()!;
+      final there = second.novels.key('dune').getSync()!;
 
       // Assert
       expect(merged.year.value, 1966);

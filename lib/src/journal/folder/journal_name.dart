@@ -39,21 +39,21 @@ import 'package:path/path.dart' as p;
 /// JournalName.of(File('.nodes/notes.txt')); // null
 /// ```
 final class JournalName {
-  /// The name of the journal of [writer] at [generation].
-  const JournalName(this.writer, {required this.generation});
-
-  /// The name of [log], or `null` for a file named otherwise.
-  static JournalName? of(File log) {
-    final parts = p.basename(log.path).split('.');
-    if (parts.length != 3) return null;
-    final generation = int.tryParse(parts[1]);
-    return generation == null ? null : JournalName(parts.first, generation: generation);
-  }
-
   /// The id of the writer of the journal.
   final String writer;
 
   /// The generation of the journal, 1 for the first, one more at each
   /// compaction.
   final int generation;
+
+  /// The name of the journal of [writer] at [generation].
+  const JournalName({required this.writer, required this.generation});
+
+  /// The name of [log], or `null` for a file named otherwise.
+  static JournalName? of(File log) {
+    final parts = p.basename(log.path).split('.');
+    if (parts.length != 3) return null;
+    final generation = int.tryParse(parts[1]);
+    return generation == null ? null : JournalName(writer: parts.first, generation: generation);
+  }
 }

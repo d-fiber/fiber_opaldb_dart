@@ -34,19 +34,19 @@ import 'xml_model_writing.dart';
 /// Makes each field of a model hold what the same field of a fresh model
 /// holds, taking its objects, without telling a change.
 final class XmlModelFiller<M extends Object> implements OdbFieldVisitor<M, void> {
-  /// The filler of [model] from [fresh], a model read now and dropped after.
-  XmlModelFiller(this.model, {required this.fresh});
-
   /// The model filled.
   final M model;
 
   /// The model read from the new sealed text.
   final M fresh;
 
+  /// The filler of [model] from [fresh], a model read now and dropped after.
+  XmlModelFiller({required this.model, required this.fresh});
+
   @override
   void value<T extends Object>(OdbValueField<M, T> field) {
     final from = field.holderOf(fresh);
-    field.holderOf(model).copyOf(from, value: from.clearValue);
+    field.holderOf(model).copyOf(source: from, value: from.clearValue);
   }
 
   @override
@@ -57,23 +57,23 @@ final class XmlModelFiller<M extends Object> implements OdbFieldVisitor<M, void>
     final held = to.clearValue;
     final type = field.kind.asType;
     if (given != null && held != null && type != null) {
-      type.visitFields(XmlModelFiller(held, fresh: given));
-      to.copyOf(from, value: held);
+      type.visitFields(XmlModelFiller(model: held, fresh: given));
+      to.copyOf(source: from, value: held);
       return;
     }
-    to.copyOf(from, value: given);
+    to.copyOf(source: from, value: given);
   }
 
   @override
   void valueList<V extends Object>(OdbValueListField<M, V> field) =>
-      field.holderOf(model).readAll([...field.holderOf(fresh)]);
+      field.holderOf(model).hold([...field.holderOf(fresh)]);
 
   @override
   void modelList<C extends Object>(OdbModelListField<M, C> field) => field
       .holderOf(model)
-      .readAll(
+      .hold(
         _matched(
-          field.kind,
+          kind: field.kind,
           name: field.xmlName,
           held: [...field.holderOf(model)],
           fresh: [...field.holderOf(fresh)],
@@ -83,9 +83,13 @@ final class XmlModelFiller<M extends Object> implements OdbFieldVisitor<M, void>
   @override
   void valueMap<K extends Object, V extends Object>(
     OdbValueMapField<M, K, V> field,
-  ) => field.holderOf(model).readFrom({
-    for (final MapEntry(:key, :value) in field.holderOf(fresh).entries) key: value,
-  });
+  ) => field
+      .holderOf(model)
+      .readFrom(
+        entries: {
+          for (final MapEntry(:key, :value) in field.holderOf(fresh).entries) key: value,
+        },
+      );
 
   @override
   void modelMap<K extends Object, V extends Object>(
@@ -101,11 +105,11 @@ final class XmlModelFiller<M extends Object> implements OdbFieldVisitor<M, void>
       if (kept == null || type == null) {
         filled[key] = value;
       } else {
-        type.visitFields(XmlModelFiller(kept, fresh: value));
+        type.visitFields(XmlModelFiller(model: kept, fresh: value));
         filled[key] = kept;
       }
     }
-    to.readFrom(filled, movesReplaced: true);
+    to.readFrom(entries: filled, isMovingReplaced: true);
   }
 }
 
@@ -128,22 +132,22 @@ final class XmlModelFiller<M extends Object> implements OdbFieldVisitor<M, void>
 /// ```dart
 /// _matched(kind, name: 'items', held: [pen, ink], fresh: [inkRead, tapeRead]); // [ink, pen filled as tape]
 /// ```
-List<C> _matched<C extends Object>(
-  OdbModelKind<C> kind, {
+List<C> _matched<C extends Object>({
+  required OdbModelKind<C> kind,
   required String name,
   required List<C> held,
   required List<C> fresh,
 }) {
   final waiting = <String, List<int>>{};
   for (var index = held.length - 1; index >= 0; index--) {
-    if (_textOf(kind, entry: held[index], name: name) case final text?) {
+    if (_textOf(kind: kind, entry: held[index], name: name) case final text?) {
       (waiting[text] ??= []).add(index);
     }
   }
   final taken = List<bool>.filled(held.length, false);
   final matched = List<C?>.filled(fresh.length, null);
   for (var index = 0; index < fresh.length; index++) {
-    final text = _textOf(kind, entry: fresh[index], name: name);
+    final text = _textOf(kind: kind, entry: fresh[index], name: name);
     final same = text == null ? null : waiting[text];
     if (same == null || same.isEmpty) continue;
     final at = same.removeLast();
@@ -162,24 +166,25 @@ List<C> _matched<C extends Object>(
       continue;
     }
     final kept = held[left++];
-    type.visitFields(XmlModelFiller(kept, fresh: fresh[index]));
+    type.visitFields(XmlModelFiller(model: kept, fresh: fresh[index]));
     matched[index] = kept;
   }
-  return [for (final entry in matched) entry!];
+  return matched.map((entry) => entry!).toList();
 }
 
 /// The XML [entry], of [kind], writes as an entry named [name], or `null`
 /// for one that misses a required value and does not write, which then
 /// pairs by rank only.
-String? _textOf<C extends Object>(OdbModelKind<C> kind, {required C entry, required String name}) {
+String? _textOf<C extends Object>({required OdbModelKind<C> kind, required C entry, required String name}) {
   try {
     return writeKind(
-      kind,
+      kind: kind,
       model: entry,
       name: name,
     ).toXmlString(entityMapping: odbEntityMapping);
-    // ignore: avoid_catching_errors
-  } on StateError {
+  } on Object catch (error) {
+    // An entry that misses a required value refuses to render with a StateError.
+    if (error is! StateError) rethrow;
     return null;
   }
 }

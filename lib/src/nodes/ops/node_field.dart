@@ -46,14 +46,14 @@ import 'node_value.dart';
 /// ```
 @immutable
 final class NodeField {
-  /// The field [name] of [node].
-  const NodeField(this.node, {required this.name});
-
   /// The node that holds the field.
   final NodeId node;
 
   /// The name of the field, as the XML names it.
   final String name;
+
+  /// The field [name] of [node].
+  const NodeField({required this.node, required this.name});
 
   @override
   bool operator ==(Object other) => other is NodeField && other.node == node && other.name == name;

@@ -37,7 +37,7 @@ import 'package:source_gen/source_gen.dart';
 /// refuse(field, reason: 'holds a file, which is not sealed: remove `.sealed()`');
 /// // `Book.cover` holds a file, which is not sealed: remove `.sealed()`.
 /// ```
-Never refuse(Element member, {required String reason}) => throw InvalidGenerationSourceError(
+Never refuse({required Element member, required String reason}) => throw InvalidGenerationSourceError(
   '`${member.enclosingElement!.name}.${member.name}` $reason.',
   element: member,
 );

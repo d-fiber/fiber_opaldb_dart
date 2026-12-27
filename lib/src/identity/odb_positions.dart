@@ -68,27 +68,25 @@ abstract final class OdbPositions {
   /// Throws an [ArgumentError] when [before] is not before [after], or when
   /// one is no key.
   static String between(String? before, {required String? after}) {
-    _checkNeighbours(before, after: after);
+    _checkNeighbours(before: before, after: after);
     if (before == null) {
       if (after == null) return 'a0';
       final whole = PositionNumbers.wholeOf(after);
       final fraction = after.substring(whole.length);
-      if (whole == PositionNumbers.smallest) return whole + PositionNumbers.middle('', high: fraction);
+      if (whole == PositionNumbers.smallest) return whole + PositionNumbers.middle(low: '', high: fraction);
       if (fraction.isNotEmpty) return whole;
       return PositionNumbers.previous(whole)!;
     }
     final whole = PositionNumbers.wholeOf(before);
     final fraction = before.substring(whole.length);
-    if (after == null) {
-      return PositionNumbers.next(whole) ?? whole + PositionNumbers.middle(fraction, high: null);
-    }
+    if (after == null) return PositionNumbers.next(whole) ?? whole + PositionNumbers.middle(low: fraction, high: null);
     final afterWhole = PositionNumbers.wholeOf(after);
     if (whole == afterWhole) {
-      return whole + PositionNumbers.middle(fraction, high: after.substring(afterWhole.length));
+      return whole + PositionNumbers.middle(low: fraction, high: after.substring(afterWhole.length));
     }
     final next = PositionNumbers.next(whole);
     if (next != null && next.compareTo(after) < 0) return next;
-    return whole + PositionNumbers.middle(fraction, high: null);
+    return whole + PositionNumbers.middle(low: fraction, high: null);
   }
 
   /// [count] keys in order strictly between [before] and [after], for the
@@ -127,30 +125,28 @@ abstract final class OdbPositions {
   /// OdbPositions.run('a0V4xMba1V', after: 'a1', count: 1, writer: 'kQ3f9xYv2LmA0pZc7rT1sw');
   /// // ['a0V4xMba2V'], the chain carried on
   /// ```
-  static List<String> run(
-    String? before, {
+  static List<String> run({
+    required String? before,
     required String? after,
     required int count,
     required String writer,
   }) {
-    _checkNeighbours(before, after: after);
+    _checkNeighbours(before: before, after: after);
     if (count == 0) return [];
     final tag = PositionChain.tagOf(writer);
     if (before != null) {
-      if (PositionChain.of(before, tag: tag) case PositionChain(:final stem, :final whole)) {
+      if (PositionChain.of(key: before, tag: tag) case PositionChain(:final stem, :final whole)) {
         final keys = <String>[];
         String? next = whole;
         for (var index = 0; index < count && next != null; index++) {
           next = PositionNumbers.next(next);
           if (next != null) keys.add('$stem${next}V');
         }
-        if (keys.length == count && (after == null || keys.last.compareTo(after) < 0)) {
-          return keys;
-        }
+        if (keys.length == count && (after == null || keys.last.compareTo(after) < 0)) return keys;
       }
     }
     if (after != null) {
-      if (PositionChain.of(after, tag: tag)
+      if (PositionChain.of(key: after, tag: tag)
           case PositionChain(
             :final stem,
             :final whole,
@@ -162,9 +158,7 @@ abstract final class OdbPositions {
           previous = PositionNumbers.previous(previous);
           if (previous != null) keys.add('$stem${previous}V');
         }
-        if (keys.length == count && (before == null || before.compareTo(keys.last) < 0)) {
-          return keys.reversed.toList();
-        }
+        if (keys.length == count && (before == null || before.compareTo(keys.last) < 0)) return keys.reversed.toList();
       }
     }
     var prefix = between(before, after: after);
@@ -178,7 +172,7 @@ abstract final class OdbPositions {
 
   /// Throws an [ArgumentError] when [before] or [after] is no key, or when
   /// [before] is not before [after].
-  static void _checkNeighbours(String? before, {required String? after}) {
+  static void _checkNeighbours({required String? before, required String? after}) {
     for (final key in [?before, ?after]) {
       if (!isValid(key)) throw ArgumentError.value(key, 'key', 'is no key');
     }

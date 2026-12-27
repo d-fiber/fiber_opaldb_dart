@@ -45,10 +45,13 @@ import 'snapshot_docs.dart';
 ///
 /// ```dart
 /// final before = TreeFileSnapshot(await gitBlob(folder, blob: blob));
-/// before.read('theme').doc('theme.xml').exists;
+/// before.read('theme').doc('theme.xml').isExisting;
 /// ```
 @internal
 final class TreeFileSnapshot {
+  /// The bytes of the file.
+  final Uint8List bytes;
+
   /// The tree file of [bytes].
   const TreeFileSnapshot(this.bytes);
 
@@ -57,9 +60,6 @@ final class TreeFileSnapshot {
     final file = File(path);
     return TreeFileSnapshot(file.existsSync() ? file.readAsBytesSync() : Uint8List(0));
   }
-
-  /// The bytes of the file.
-  final Uint8List bytes;
 
   /// The sections of the file that hold records or keys, sorted.
   List<String> sections() {
@@ -74,27 +74,27 @@ final class TreeFileSnapshot {
   /// The documents [section] makes, every page of each read, and the latest
   /// stamp it holds.
   SnapshotDocs read(String section) => _reading(
-    section,
+    section: section,
     reading: (store) {
       store.refresh();
       final docs = <String, NodeDoc>{};
       for (final path in store.documentPaths) {
         docs[path] = store.doc(path)..nodes;
       }
-      return SnapshotDocs(docs, latest: store.clock.latest);
+      return SnapshotDocs(docs: docs, latest: store.clock.latest);
     },
   );
 
   /// The SHA-256 of each asset a document of any section names now, and
   /// those the operations still waiting for the clock name too.
   Set<String> referencedAssets() => {
-    for (final section in sections()) ..._reading(section, reading: (store) => store.sweepFacts().referenced),
+    for (final section in sections()) ..._reading(section: section, reading: (store) => store.sweepFacts().referenced),
   };
 
   /// What [reading] gives of a store of [section] that writes nothing, over
   /// the lines of the file but those of its assets, written to a folder of
   /// their own, which is removed after.
-  T _reading<T>(String section, {required T Function(NodeStore store) reading}) {
+  T _reading<T>({required String section, required T Function(NodeStore store) reading}) {
     final folder = Directory.systemTemp.createTempSync('opaldb_snapshot');
     try {
       final path = p.join(folder.path, 'snapshot.tree');
@@ -106,10 +106,10 @@ final class TreeFileSnapshot {
       );
       return reading(
         NodeStore.inFile(
-          path,
+          file: path,
           section: section,
           author: 'snapshot',
-          place: TreeFilePlace.inside(path, folder: p.join(folder.path, 'state')),
+          place: TreeFilePlace.inside(path: path, folder: p.join(folder.path, 'state')),
         ),
       );
     } finally {

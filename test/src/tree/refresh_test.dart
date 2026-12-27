@@ -38,9 +38,7 @@ import '../support/test_engine.dart';
 
 Item item(String name) => Item()..name.set(name);
 
-List<String> namesIn(Desk desk) => [
-  for (final item in desk.drawer.value!.items) item.name.value,
-];
+List<String> namesIn(Desk desk) => desk.drawer.value!.items.map((item) => item.name.value).toList();
 
 void main() {
   useTestEngine();
@@ -50,17 +48,16 @@ void main() {
 
   setUp(() async {
     folder = Directory.systemTemp.createTempSync('opaldb_refresh');
-    office = Office();
+    office = await Office.initialize(path: folder.path, privateKey: key);
     addTearDown(office.dispose);
-    expect(await office.initialize(path: folder.path, privateKey: key), isTrue);
     await office.desk.save(
       Desk()
         ..code.setModel(Code('a'))
-        ..codes.addAllModels([Code('b'), Code('c')])
+        ..codes.appendModels([Code('b'), Code('c')])
         ..drawer.setModel(
           Drawer()
             ..label.set('top')
-            ..items.addAllModels([item('pen'), item('ink'), item('clip')]),
+            ..items.appendModels([item('pen'), item('ink'), item('clip')]),
         ),
     );
   });
@@ -95,7 +92,7 @@ void main() {
       // Arrange
       await office.desk.update(
         (desk) => desk.drawer.value!
-          ..tags.addAll(['oak', 'old'])
+          ..tags.append(['oak', 'old'])
           ..counts.setModels({'pen': 2})
           ..boxes.setModels({'left': item('stamp')}),
       );

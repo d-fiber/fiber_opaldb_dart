@@ -43,11 +43,11 @@ import 'odb_path.dart';
 /// library.books.where((book) => book.author.isEqualTo('Ray'));
 /// ```
 base class OdbColumn<R extends Object, T extends Object> {
-  /// The value [path] leads to.
-  OdbColumn(this.path);
-
   /// The way from the model of the file to the value.
   final OdbPath<R, T> path;
+
+  /// The value [path] leads to.
+  OdbColumn(this.path);
 
   /// The files whose value is [value].
   OdbCondition<R> isEqualTo(T value) => OdbCondition.on(path, test: (held) => held == value);
@@ -76,15 +76,15 @@ base class OdbColumn<R extends Object, T extends Object> {
 /// library.books.where((book) => book.year.isBetween(from: 1990, to: 1999)).orderBy((book) => book.year.descending);
 /// ```
 base class OdbSortedColumn<R extends Object, T extends Object> extends OdbColumn<R, T> implements OdbOrder<R> {
-  /// The value [path] leads to, whose order [compare] gives.
-  OdbSortedColumn(super.path, {required this.compare});
-
   /// Compares two values: below zero when the first comes first.
   final int Function(T first, T second) compare;
 
+  /// The value [path] leads to, whose order [compare] gives.
+  OdbSortedColumn(super.path, {required this.compare});
+
   /// The order that is the other way round: the greatest value first, a
   /// file without a value still last.
-  OdbOrder<R> get descending => DescendingOrder(path, compare: compare);
+  OdbOrder<R> get descending => DescendingOrder(path: path, compare: compare);
 
   @override
   OdbCondition<R> isEqualTo(T value) => _range(from: value, to: value, test: (held) => compare(held, value) == 0);
@@ -119,7 +119,7 @@ base class OdbSortedColumn<R extends Object, T extends Object> extends OdbColumn
     path,
     test: (held) => held != null && test(held),
     select: (rows) => rows.keysBetween(
-      path,
+      path: path,
       compare: compare,
       from: from,
       to: to,
@@ -132,9 +132,9 @@ base class OdbSortedColumn<R extends Object, T extends Object> extends OdbColumn
   List<OdbPath<R, Object>> get paths => [path];
 
   @override
-  int compareIn(OdbRows<R> rows, {required String first, required String second}) => compareMissingLast(
-    rows.valueOf(path, key: first),
-    second: rows.valueOf(path, key: second),
+  int compareIn({required OdbRows<R> rows, required String first, required String second}) => compareMissingLast(
+    first: rows.valueOf(path: path, key: first),
+    second: rows.valueOf(path: path, key: second),
     compare: compare,
   );
 }
@@ -148,9 +148,7 @@ final class OdbStringColumn<R extends Object> extends OdbSortedColumn<R, String>
   /// the range of the texts from [prefix] up to the next prefix.
   OdbCondition<R> startsWith(String prefix) {
     final last = prefix.isEmpty ? 0xFFFF : prefix.codeUnitAt(prefix.length - 1);
-    if (last == 0xFFFF) {
-      return OdbCondition.on(path, test: (held) => held != null && held.startsWith(prefix));
-    }
+    if (last == 0xFFFF) return OdbCondition.on(path, test: (held) => held != null && held.startsWith(prefix));
     return _range(
       from: prefix,
       to: prefix.substring(0, prefix.length - 1) + String.fromCharCode(last + 1),
@@ -189,7 +187,7 @@ final class OdbEnumColumn<R extends Object, E extends Enum> extends OdbSortedCol
 int _compareStrings(String first, String second) => first.compareTo(second);
 
 /// Compares two flags, `false` first.
-int _compareFlags(bool first, bool second) => first == second ? 0 : (first ? 1 : -1);
+int _compareFlags(bool isFirst, bool isSecond) => isFirst == isSecond ? 0 : (isFirst ? 1 : -1);
 
 /// Compares two values of an enum by their place in its declaration.
 int _compareEnums(Enum first, Enum second) => first.index.compareTo(second.index);

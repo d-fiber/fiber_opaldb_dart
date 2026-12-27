@@ -41,15 +41,15 @@ import 'doc_node.dart';
 /// of one page at a time, rather than two million creations held at once
 /// beside the document, which made the peak of the save of such a list.
 final class KeptOps {
-  /// The nodes [nodes] kept, in the order of the document, and the ids of
-  /// those [left] out.
-  KeptOps(this.nodes, {required this.left});
-
   /// The nodes kept, in the order of the document.
   final List<DocNode> nodes;
 
   /// The ids of the nodes decoded the compaction leaves out.
   final List<NodeId> left;
+
+  /// The nodes [nodes] kept, in the order of the document, and the ids of
+  /// those [left] out.
+  KeptOps({required this.nodes, required this.left});
 
   /// The creation of [node], kept, without what it holds: with the values
   /// written by it for a live node, without values for a removed one, or
@@ -69,9 +69,7 @@ final class KeptOps {
   /// latest move.
   static List<NodeOp> othersOf(DocNode node) {
     final moved = latestMove(node);
-    if (node.removed case final removed?) {
-      return [NodeRemoveOp(removed, node: node.id), ?moved];
-    }
+    if (node.removed case final removed?) return [NodeRemoveOp(removed, node: node.id), ?moved];
     final ops = <NodeOp>[];
     node.forEachWrite((field, value, stamp) {
       if (!node.isCreated || stamp != node.id) {
@@ -123,11 +121,9 @@ List<NodeCreateOp> _nested(Map<NodeId, NodeCreateOp> creates) {
       create.stamp,
       place: create.place,
       values: create.values,
-      inner: [
-        for (final child in held) build(child),
-      ],
+      inner: held.map(build).toList(),
     );
   }
 
-  return [for (final id in tops) build(id)];
+  return tops.map(build).toList();
 }

@@ -38,7 +38,10 @@ extension _FolderJournals on NodeStore {
     final logs = journals.latest();
     final now = FileStamp.of(logs);
     if (now == _seen) return;
-    if (folder.isRewound(logs)) {
+    final isRewound = folder.isRewound(logs);
+    if (isRewound && _isRewindHeld()) return;
+    _rewindHeldSince = null;
+    if (isRewound) {
       _restart(folder);
       _replaced(logs, folder: folder);
     } else if (_replaced(logs, folder: folder)) {
@@ -54,9 +57,26 @@ extension _FolderJournals on NodeStore {
       for (final log in logs)
         if (absorbed.containsKey(JournalName.of(log)?.writer)) log,
     ]) {
-      _readJournal(log, folder: folder);
+      _readJournal(log: log, folder: folder);
     }
     _seen = now;
+  }
+
+  /// Whether a journal that went back is left unread for now: git holds the
+  /// index of the work tree of the journals while it writes them, in a
+  /// checkout, a pull or a reset, and writes a file it changes anew, so that
+  /// a journal it is writing reads empty or cut short for a moment. Reading
+  /// it then would drop the operations of that writer from every document
+  /// until the next change of the journals: a live model would go back to
+  /// what it was before them, and show it while git goes on writing.
+  ///
+  /// A rewind is left unread for at most [_rewindHeldFor], so that a lock
+  /// git left behind as it stopped never hides one for good.
+  bool _isRewindHeld() {
+    final gitFolder = gitFolderOf(journals.directory.path);
+    if (gitFolder == null || !File(p.join(gitFolder, 'index.lock')).existsSync()) return false;
+    final since = _rewindHeldSince ??= _now();
+    return _now() - since < _rewindHeldFor.inMilliseconds;
   }
 
   /// Forgets every journal read and everything learned from them, so that
@@ -78,13 +98,13 @@ extension _FolderJournals on NodeStore {
   /// same writer compacted, becomes the one [NodeStore.own] names:
   /// appending to the older one would write where no reader reads.
   bool _replaced(List<File> logs, {required _FolderMedium folder}) {
-    var replaced = false;
+    var isReplaced = false;
     for (final log in logs) {
       final named = JournalName.of(log);
       if (named == null) continue;
       final JournalName(:writer, :generation) = named;
       final was = folder.generations[writer];
-      if (was != null && was != generation) replaced = true;
+      if (was != null && was != generation) isReplaced = true;
       folder.generations[writer] = generation;
       final own = _generation;
       if (writer == replica && own != null && own != generation) {
@@ -92,25 +112,25 @@ extension _FolderJournals on NodeStore {
         _compactedSize = 0;
       }
     }
-    return replaced;
+    return isReplaced;
   }
 
   /// Reads the records [log] gained since it was last read.
-  void _readJournal(File log, {required _FolderMedium folder}) {
+  void _readJournal({required File log, required _FolderMedium folder}) {
     final named = JournalName.of(log);
     final read = folder.reads[log.path] ??= JournalRead(
-      isOrdered: named?.generation == 1,
+      named?.generation == 1,
     );
     final startedAt = read.at;
     final length = log.lengthSync();
     if (length < read.at) {
       folder.reads.remove(log.path);
-      _readJournal(log, folder: folder);
+      _readJournal(log: log, folder: folder);
       return;
     }
     if (length == read.at) return;
-    final bytes = JournalFolder.range(log, start: read.at, end: length);
-    final input = NodeReader(bytes);
+    final bytes = JournalFolder.range(file: log, start: read.at, end: length);
+    final input = NodeReader(bytes: bytes);
     final writer = named?.writer;
     if (writer != null) _knowledge.meet(writer);
     final source = p.basename(log.path);
@@ -120,35 +140,35 @@ extension _FolderJournals on NodeStore {
       final isBatch = body != null && JournalFrames.isBatchHead(body);
       if (read.isBatched && !isBatch || body == null) {
         if (read.isBatched
-            ? !JournalFrames.hasBatchAfter(bytes, from: start + 1)
-            : JournalFrames.isTail(bytes, start: start)) {
+            ? !JournalFrames.hasBatchAfter(bytes: bytes, from: start + 1)
+            : JournalFrames.isTail(bytes: bytes, start: start)) {
           break;
         }
         throw JournalFrames.changed(source);
       }
-      final record = JournalFrames.recordOf(body, tables: read.tables, source: source);
+      final record = JournalFrames.recordOf(body: body, tables: read.tables, source: source);
       if (record is! BatchRecord) {
-        _applyRecord(record, read: read, writer: writer);
+        _applyRecord(record: record, read: read, writer: writer);
         read.at += input.at - start;
         continue;
       }
       read.isBatched = true;
       final from = input.at;
       if (record.length < 0 || record.length > bytes.length - from) {
-        if (!record.isWhole && !JournalFrames.hasBatchAfter(bytes, from: start + 1)) break;
+        if (!record.isWhole && !JournalFrames.hasBatchAfter(bytes: bytes, from: start + 1)) break;
         throw JournalFrames.changed(source);
       }
       final end = from + record.length;
-      if (crc32(bytes, start: from, end: end) != record.crc) {
-        if (!record.isWhole && !JournalFrames.hasBatchAfter(bytes, from: start + 1)) break;
+      if (crc32(bytes: bytes, start: from, end: end) != record.crc) {
+        if (!record.isWhole && !JournalFrames.hasBatchAfter(bytes: bytes, from: start + 1)) break;
         throw JournalFrames.changed(source);
       }
-      final batch = NodeReader(Uint8List.sublistView(bytes, from, end));
+      final batch = NodeReader(bytes: Uint8List.sublistView(bytes, from, end));
       while (!batch.isDone) {
         final held = JournalFrames.frameOf(batch);
         if (held == null) throw JournalFrames.notRecord(source);
         _applyRecord(
-          JournalFrames.recordOf(held, tables: read.tables, source: source),
+          record: JournalFrames.recordOf(body: held, tables: read.tables, source: source),
           read: read,
           writer: writer,
         );
@@ -163,14 +183,14 @@ extension _FolderJournals on NodeStore {
 
   /// Writes [records] as one batch to the end of the journal of this
   /// writer in [folder], and returns the length the journal had before.
-  int _appendBatch(List<JournalRecord> records, {required _FolderMedium folder}) {
+  int _appendBatch({required List<JournalRecord> records, required _FolderMedium folder}) {
     final journal = own;
-    final read = folder.reads[journal.path] ??= JournalRead(isOrdered: true);
+    final read = folder.reads[journal.path] ??= JournalRead(true);
     final out = NodeWriter();
     for (final record in records) {
-      record.writeTo(out, tables: read.tables);
+      record.writeTo(out: out, tables: read.tables);
     }
-    return _appendTo(journal, parts: JournalFrames.batched(out.written), read: read);
+    return _appendTo(journal: journal, parts: JournalFrames.batched(out.written), read: read);
   }
 
   /// Adds [parts] to the end of [journal], and notes them as read in
@@ -181,9 +201,9 @@ extension _FolderJournals on NodeStore {
   /// left, a batch cut short or zeros ([BatchRecord]): every save holds the
   /// lock of the tree, so no other program is writing them. They are cut
   /// off first, since a batch appended after them would never be read.
-  int _appendTo(File journal, {required List<Uint8List> parts, required JournalRead read}) {
+  int _appendTo({required File journal, required List<Uint8List> parts, required JournalRead read}) {
     if (author == null && journal.existsSync() && journal.lengthSync() > read.at) {
-      journals.truncate(journal, length: read.at);
+      journals.truncate(journal: journal, length: read.at);
     }
     final from = journals.append(journal, parts: parts);
     _syncSoon();
@@ -220,7 +240,7 @@ extension _FolderJournals on NodeStore {
         reach: reach == null
             ? null
             : () {
-                if (!document.exists) return null;
+                if (!document.isExisting) return null;
                 try {
                   return reach(document);
                 } on OdbReadError {
@@ -230,20 +250,20 @@ extension _FolderJournals on NodeStore {
         forget: (removal) => _retention.isForgotten(removal, path: path),
       );
       for (final op in ops) {
-        OpRecord(path, op: op).writeTo(out, tables: tables);
+        OpRecord(path, op: op).writeTo(out: out, tables: tables);
       }
       for (final page in pages) {
-        PageRecord(path, page: page).writeTo(out, tables: tables);
+        PageRecord(path, page: page).writeTo(out: out, tables: tables);
       }
     }
     for (final record in _ahead) {
-      record.writeTo(out, tables: tables);
+      record.writeTo(out: out, tables: tables);
     }
-    WritersRecord(_knowledge.writers).writeTo(out, tables: tables);
+    WritersRecord(_knowledge.writers).writeTo(out: out, tables: tables);
     if (_trash[replica] case final trashed? when trashed.isNotEmpty) {
-      TrashRecord(trashed).writeTo(out, tables: tables);
+      TrashRecord(trashed).writeTo(out: out, tables: tables);
     }
-    KnownRecord(_knowledge.known).writeTo(out, tables: tables);
+    KnownRecord(_knowledge.known).writeTo(out: out, tables: tables);
     final older = [...journals.ownGenerations()];
     final next = (_generation ??= journals.latestGeneration()) + 1;
     final head = NodeWriter();
@@ -254,27 +274,29 @@ extension _FolderJournals on NodeStore {
       forgotten: _retention.forgotten,
       recent: _retention.recent,
     );
-    if (!record.isEmpty) record.writeTo(head, tables: JournalTables());
+    if (!record.isEmpty) record.writeTo(out: head, tables: JournalTables());
     final records = out.toBytes();
     BatchRecord(
-      records.length,
-      crc: crc32(records),
+      length: records.length,
+      crc: crc32(bytes: records),
       isWhole: true,
-    ).writeTo(head, tables: JournalTables());
+    ).writeTo(out: head, tables: JournalTables());
     final bytes =
         (BytesBuilder(copy: false)
               ..add(head.toBytes())
               ..add(records))
             .takeBytes();
-    journals.replace(journals.journalOf(next), bytes: bytes);
+    journals.replace(journal: journals.journalOf(next), bytes: bytes);
     _generation = next;
     _compactedSize = bytes.length;
     _noteEpoch(length: bytes.length, end: bytes);
-    journals.removeAll([
-      for (final generation in older) journals.journalOf(generation),
-    ]);
+    journals.discard(older.map(journals.journalOf).toList());
     _knowledge.writers[replica] = {..._knowledge.known};
     _forgetRead();
     refresh();
   }
 }
+
+/// How long a journal that went back stays unread while git holds its index
+/// ([_FolderJournals._isRewindHeld]).
+const _rewindHeldFor = Duration(seconds: 5);

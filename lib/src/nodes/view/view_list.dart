@@ -48,9 +48,6 @@ import '../ops/node_value.dart';
 /// books.idAt(0); // the node of the first book
 /// ```
 final class ViewList {
-  /// The entries of the list [_field] of [_node] of [_doc].
-  ViewList(this._doc, {required this._node, required this._field});
-
   /// The document read.
   final NodeSource _doc;
 
@@ -66,6 +63,9 @@ final class ViewList {
 
   /// The window of entries read last, or `null` before one.
   _ViewWindow? _window;
+
+  /// The entries of the list [_field] of [_node] of [_doc].
+  ViewList({required this._doc, required this._node, required this._field});
 
   /// The number of entries.
   int get length => entries.length;
@@ -89,9 +89,9 @@ final class ViewList {
     if (count == 1) return _doc.readNode(id, shape: shape);
     final length = _doc.length;
     var window = _window;
-    if (window == null || !window.holds(origin, shape: shape, now: length)) {
+    if (window == null || !window.holds(origin: origin, shape: shape, now: length)) {
       window = _window = _ViewWindow(
-        origin,
+        from: origin,
         shape: shape,
         length: length,
         reads: _doc.readEntries(_node, field: _field, from: origin, count: count, shape: shape),
@@ -105,10 +105,6 @@ final class ViewList {
 
 /// The entries of a [ViewList] read at once, by [ViewList.readAt].
 final class _ViewWindow {
-  /// The entries [reads] from the rank [from], read by [shape] from a
-  /// document of [length] operations.
-  _ViewWindow(this.from, {required this.shape, required this.length, required this.reads});
-
   /// The rank of the first entry.
   final int from;
 
@@ -121,9 +117,13 @@ final class _ViewWindow {
   /// The entries read, in order.
   final List<NodeRead> reads;
 
+  /// The entries [reads] from the rank [from], read by [shape] from a
+  /// document of [length] operations.
+  _ViewWindow({required this.from, required this.shape, required this.length, required this.reads});
+
   /// Whether this window holds the entry at [origin] read by [shape], from
   /// a document still of [now] operations.
-  bool holds(int origin, {required NodeShape shape, required int now}) =>
+  bool holds({required int origin, required NodeShape shape, required int now}) =>
       now == length && identical(shape, this.shape) && origin >= from && origin < from + reads.length;
 }
 
@@ -142,14 +142,14 @@ final class _ViewWindow {
 /// viewListOf(tags); // finds the list of the book now
 /// ```
 final class ViewListLater {
-  /// The entries [_find] finds the first time they are needed.
-  ViewListLater(this._find);
-
   /// What finds the entries.
   final ViewList Function() _find;
 
   /// The entries, found the first time.
   late final ViewList target = _find();
+
+  /// The entries [_find] finds the first time they are needed.
+  ViewListLater(this._find);
 }
 
 /// The entries a list reads, given as its [ListOdb.source]: the entries

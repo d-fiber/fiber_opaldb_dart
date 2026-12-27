@@ -52,6 +52,12 @@ import '../identity/hex_text.dart';
 /// again.publicKey == pair.publicKey; // true
 /// ```
 final class OdbKeyPair {
+  /// The key that seals, which a tree writes in its files.
+  final String publicKey;
+
+  /// The key that opens, which never goes into a file.
+  final String privateKey;
+
   /// The pair of [privateKey] and [publicKey], which the caller vouches for.
   const OdbKeyPair({required this.publicKey, required this.privateKey});
 
@@ -63,25 +69,19 @@ final class OdbKeyPair {
   /// Throws a [FormatException] when [privateKey] is not 32 bytes of
   /// base64url.
   factory OdbKeyPair.of(String privateKey) => OdbKeyPair(
-    publicKey: _encoded(_publicOf(_key(privateKey, what: 'private key'))),
+    publicKey: _encoded(_publicOf(_key(text: privateKey, what: 'private key'))),
     privateKey: privateKey,
   );
-
-  /// The key that seals, which a tree writes in its files.
-  final String publicKey;
-
-  /// The key that opens, which never goes into a file.
-  final String privateKey;
 }
 
 /// A sealed text that does not open: another key, another place, or a text
 /// changed since it was sealed.
 final class OdbSealError implements Exception {
-  /// A refusal said by [message].
-  const OdbSealError(this.message);
-
   /// The sentence that says what does not open.
   final String message;
+
+  /// A refusal said by [message].
+  const OdbSealError(this.message);
 
   @override
   String toString() => message;
@@ -102,18 +102,19 @@ const sealedPrefix = 'opaldb:v1:';
 /// or gives no shared secret.
 ///
 /// ```dart
-/// final text = sealText('secret', publicKey: pair.publicKey, binding: 'loan/book');
-/// openText(text, privateKey: pair.privateKey, binding: 'loan/book'); // 'secret'
+/// final text = sealText(clear: 'secret', publicKey: pair.publicKey, binding: 'loan/book');
+/// unsealText(sealed: text, privateKey: pair.privateKey, binding: 'loan/book'); // 'secret'
 /// ```
-String sealText(
-  String clear, {
-  required String publicKey,
-  required String binding,
-}) {
-  final recipient = _key(publicKey, what: 'public key');
+String sealText({required String clear, required String publicKey, required String binding}) {
+  final recipient = _key(text: publicKey, what: 'public key');
   final ephemeral = _randomBytes(_keyLength);
   final ephemeralPublic = _publicOf(ephemeral);
-  final key = _sharedKey(ephemeral, peer: recipient, ephemeralPublic: ephemeralPublic, recipientPublic: recipient);
+  final key = _sharedKey(
+    private: ephemeral,
+    peer: recipient,
+    ephemeralPublic: ephemeralPublic,
+    recipientPublic: recipient,
+  );
   if (key == null) {
     throw const FormatException('The public key gives no shared secret.');
   }
@@ -131,11 +132,7 @@ String sealText(
 ///
 /// Throws an [OdbSealError] naming [binding] when the text is not sealed by
 /// this scheme, was sealed for another key or another place, or was changed.
-String openText(
-  String sealed, {
-  required String privateKey,
-  required String binding,
-}) {
+String unsealText({required String sealed, required String privateKey, required String binding}) {
   final refusal = OdbSealError(
     'The sealed value at $binding does not open with this key.',
   );
@@ -144,7 +141,7 @@ String openText(
   final List<int> private;
   try {
     bytes = _decoded(sealed.substring(sealedPrefix.length));
-    private = _key(privateKey, what: 'private key');
+    private = _key(text: privateKey, what: 'private key');
   } on FormatException {
     throw refusal;
   }
@@ -153,7 +150,7 @@ String openText(
   final nonce = bytes.sublist(_keyLength, _keyLength + _nonceLength);
   final body = bytes.sublist(_keyLength + _nonceLength);
   final key = _sharedKey(
-    private,
+    private: private,
     peer: ephemeralPublic,
     ephemeralPublic: ephemeralPublic,
     recipientPublic: _publicOf(private),
@@ -201,10 +198,10 @@ List<int> _randomBytes(int length) => [
 
 /// The public key of the X25519 [private] key: its product with the base
 /// point 9.
-List<int> _publicOf(List<int> private) => _x25519(private, public: [9, ...List<int>.filled(31, 0)]);
+List<int> _publicOf(List<int> private) => _x25519(private: private, public: [9, ...List<int>.filled(31, 0)]);
 
 /// The X25519 product of [private] and [public].
-List<int> _x25519(List<int> private, {required List<int> public}) {
+List<int> _x25519({required List<int> private, required List<int> public}) {
   final secret = const DartX25519().sharedSecretSync(
     keyPairData: SimpleKeyPairData(
       private,
@@ -219,13 +216,13 @@ List<int> _x25519(List<int> private, {required List<int> public}) {
 /// The AES key of [private] and [peer], derived by HKDF-SHA256 salted by
 /// [ephemeralPublic] then [recipientPublic], or `null` when the X25519 secret
 /// is all zeros, which a bad public key gives.
-List<int>? _sharedKey(
-  List<int> private, {
+List<int>? _sharedKey({
+  required List<int> private,
   required List<int> peer,
   required List<int> ephemeralPublic,
   required List<int> recipientPublic,
 }) {
-  final secret = _x25519(private, public: peer);
+  final secret = _x25519(private: private, public: peer);
   if (secret.every((byte) => byte == 0)) return null;
   final extracted = hashes.Hmac(
     hashes.sha256,
@@ -246,10 +243,10 @@ List<int>? _sharedKey(
 /// hexOfKey(OdbKeyPair.generate().publicKey); // 64 digits of 0-9 and a-f
 /// ```
 @internal
-String hexOfKey(String publicKey) => hexOf(_key(publicKey, what: 'public key'));
+String hexOfKey(String publicKey) => hexOf(_key(text: publicKey, what: 'public key'));
 
 /// The 32 bytes of the key [text], named [what] in the error.
-List<int> _key(String text, {required String what}) {
+List<int> _key({required String text, required String what}) {
   final Uint8List bytes;
   try {
     bytes = _decoded(text);

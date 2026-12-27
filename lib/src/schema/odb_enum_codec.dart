@@ -38,19 +38,19 @@ part of 'odb_value_codec.dart';
 /// A read takes either, and every earlier text.
 ///
 /// ```dart
-/// const OdbEnumCodec(Shade.values).format(Shade.dark); // 'dark'
-/// const OdbEnumCodec(Shade.values, names: Shade.names).parse('grey');
+/// const OdbEnumCodec(values: Shade.values).format(Shade.dark); // 'dark'
+/// const OdbEnumCodec(values: Shade.values, names: Shade.names).parse('grey');
 /// ```
 final class OdbEnumCodec<E extends Enum> extends OdbValueCodec<E> {
-  /// The codec of the enum of [values], whose texts [names] gives.
-  const OdbEnumCodec(this.values, {this.names});
-
   /// Every value of the enum, in declaration order.
   final List<E> values;
 
   /// The texts of the values that are not their names, and the value of a
   /// text no value holds, or `null` for an enum written by its names.
   final OdbEnumNames<E>? names;
+
+  /// The codec of the enum of [values], whose texts [names] gives.
+  const OdbEnumCodec({required this.values, this.names});
 
   @override
   String format(E value) {

@@ -39,10 +39,6 @@ import '../records/read_tail.dart';
 /// OpRecord(path, op: op).writeTo(out, tables: read.tables);
 /// ```
 final class JournalRead with ReadTail {
-  /// The reading of a journal from its start; [isOrdered] for one whose
-  /// operations of its writer come in the order it made them from there.
-  JournalRead({required this.isOrdered});
-
   /// The writers and the paths the journal named so far.
   final tables = JournalTables();
 
@@ -54,4 +50,8 @@ final class JournalRead with ReadTail {
   /// Whether the operations of its writer read from here come in the
   /// order it made them: past the end of its compacted part.
   bool isOrdered;
+
+  /// The reading of a journal from its start; [isOrdered] for one whose
+  /// operations of its writer come in the order it made them from there.
+  JournalRead(this.isOrdered);
 }

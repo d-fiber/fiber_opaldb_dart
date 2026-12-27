@@ -46,15 +46,15 @@ Book book(String title) => Book()
   ..author.set('x');
 
 List<String> titlesOf(Library library) => [
-  if (library.bookstore.exists)
+  if (library.bookstore.isExisting)
     for (final entry in library.bookstore.getSync().books) entry.title.value.text.value,
 ];
 
-Future<void> add(Library library, {required String title}) => library.bookstore.exists
+Future<void> add({required Library library, required String title}) => library.bookstore.isExisting
     ? library.bookstore.update((store) => store.books.addModel(book(title)))
     : library.bookstore.save(Bookstore()..books.addModel(book(title)));
 
-Future<void> remove(Library library, {required String title}) => library.bookstore.update(
+Future<void> remove({required Library library, required String title}) => library.bookstore.update(
   (store) => store.books.removeWhere((entry) => entry.title.value.text.value == title),
 );
 
@@ -85,33 +85,32 @@ void main() {
 
   String fileOf(GitClone clone) => p.join(clone.path, 'shop.library');
 
-  Future<Library> open(GitClone clone, {required OdbWriter writer, String section = ''}) async {
+  Future<Library> open({required GitClone clone, required OdbWriter writer, String section = ''}) async {
     final path = fileOf(clone);
     if (!File(path).existsSync()) File(path).createSync(recursive: true);
-    final library = Library();
-    addTearDown(library.dispose);
-    await library.initialize(
+    final library = await Library.initialize(
       path: path,
       writer: writer,
       storage: OdbStorage.file(section: section),
     );
+    addTearDown(library.dispose);
     return library;
   }
 
-  Future<void> rename(Library library, {required String title}) =>
+  Future<void> rename({required Library library, required String title}) =>
       library.bookstore.update((store) => store.books.first.title.value.text.set(title));
 
   test('compacts the file once it grew, which reads the same and stays small', () async {
     // Arrange
-    final a = sandbox.clone('a');
-    final library = await open(a, writer: ana);
-    final other = await open(a, writer: ana, section: 'other');
-    await add(library, title: 'first');
-    await add(other, title: 'kept');
+    final a = sandbox.clone(name: 'a');
+    final library = await open(clone: a, writer: ana);
+    final other = await open(clone: a, writer: ana, section: 'other');
+    await add(library: library, title: 'first');
+    await add(library: other, title: 'kept');
 
     // Act
     for (var index = 0; index < 400; index++) {
-      await rename(library, title: 'title $index');
+      await rename(library: library, title: 'title $index');
     }
     await library.flush();
 
@@ -119,35 +118,34 @@ void main() {
     expect(File(fileOf(a)).lengthSync(), lessThan(40 * 1024));
     expect(titlesOf(library), ['title 399']);
     expect(titlesOf(other), ['kept']);
-    final again = Library();
+    final again = await Library.initialize(path: fileOf(a), writer: ray, storage: const OdbStorage.file());
     addTearDown(again.dispose);
-    await again.initialize(path: fileOf(a), writer: ray, storage: const OdbStorage.file());
     expect(titlesOf(again), ['title 399']);
   });
 
   test('merges a compaction with the writes of another clone, a removal of either never coming back', () async {
     // Arrange
-    final a = sandbox.clone('a');
-    final first = await open(a, writer: ana);
+    final a = sandbox.clone(name: 'a');
+    final first = await open(clone: a, writer: ana);
     for (final title in ['one', 'two', 'three', 'four']) {
-      await add(first, title: title);
+      await add(library: first, title: title);
     }
     await first.flush();
-    a.sync('start');
-    final b = sandbox.clone('b');
-    final second = await open(b, writer: ray);
+    a.sync(message: 'start');
+    final b = sandbox.clone(name: 'b');
+    final second = await open(clone: b, writer: ray);
 
     // Act
-    await remove(first, title: 'one');
+    await remove(library: first, title: 'one');
     for (var index = 0; index < 400; index++) {
       await first.bookstore.update((store) => store.books.last.author.set('ana $index'));
     }
     await first.flush();
-    await remove(second, title: 'two');
-    await add(second, title: 'ray');
+    await remove(library: second, title: 'two');
+    await add(library: second, title: 'ray');
     await second.flush();
-    b.sync('ray');
-    a.sync('ana');
+    b.sync(message: 'ray');
+    a.sync(message: 'ana');
     b.pull(isRebase: true);
 
     // Assert
@@ -160,24 +158,24 @@ void main() {
 
   test('keeps the state when both clones compact before they merge', () async {
     // Arrange
-    final a = sandbox.clone('a');
-    final first = await open(a, writer: ana);
-    await add(first, title: 'one');
+    final a = sandbox.clone(name: 'a');
+    final first = await open(clone: a, writer: ana);
+    await add(library: first, title: 'one');
     await first.flush();
-    a.sync('start');
-    final b = sandbox.clone('b');
-    final second = await open(b, writer: ray);
+    a.sync(message: 'start');
+    final b = sandbox.clone(name: 'b');
+    final second = await open(clone: b, writer: ray);
 
     // Act
     for (var index = 0; index < 300; index++) {
-      await rename(first, title: 'ana $index');
+      await rename(library: first, title: 'ana $index');
       await second.bookstore.update((store) => store.books.first.author.set('ray $index'));
     }
-    await add(second, title: 'two');
+    await add(library: second, title: 'two');
     await first.flush();
     await second.flush();
-    a.sync('ana');
-    b.sync('ray');
+    a.sync(message: 'ana');
+    b.sync(message: 'ray');
     a.pull();
 
     // Assert
@@ -188,16 +186,16 @@ void main() {
 
   test('keeps a line of a later version and leaves out a damaged one when it compacts', () async {
     // Arrange
-    final a = sandbox.clone('a');
-    final library = await open(a, writer: ana);
-    await add(library, title: 'first');
+    final a = sandbox.clone(name: 'a');
+    final library = await open(clone: a, writer: ana);
+    await add(library: library, title: 'first');
     await library.flush();
     final later = TreeFile.lineOf(['z9', 'later']);
     File(fileOf(a)).writeAsStringSync('$later\n${later}0\n', mode: FileMode.append);
 
     // Act
     for (var index = 0; index < 400; index++) {
-      await rename(library, title: 'title $index');
+      await rename(library: library, title: 'title $index');
     }
     await library.flush();
 

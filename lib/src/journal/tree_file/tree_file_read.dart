@@ -46,7 +46,7 @@ final class TreeFileRead with ReadTail {
   bool isOn(TreeFile tree) {
     if (tailLength == 0) return true;
     try {
-      return matchesTail(tree.range(tailStart, end: at));
+      return matchesTail(tree.range(start: tailStart, end: at));
     } on FileSystemException {
       return false;
     }

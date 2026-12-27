@@ -74,14 +74,14 @@ import 'tree_owners.dart';
 /// class two trees share is held per key by both or by neither, since its
 /// description carries the key only when it is.
 final class OpaldbGenerator extends Generator {
-  /// The generator, whose code imports the API of opaldb from [library].
-  const OpaldbGenerator({this.library = defaultOpaldbLibrary});
-
   /// The library the generated code imports the API of opaldb from: that
   /// of `fiber_opaldb_dart`, or that of a package which exports it and
   /// which the project depends on instead, so that the import names a
   /// package of the project.
   final String library;
+
+  /// The generator, whose code imports the API of opaldb from [library].
+  const OpaldbGenerator({this.library = defaultOpaldbLibrary});
 
   @override
   Future<String?> generate(LibraryReader library, BuildStep buildStep) async {
@@ -91,13 +91,13 @@ final class OpaldbGenerator extends Generator {
     final trees = readTrees(roots);
     final byName = {for (final tree in trees) tree.className: tree};
     final reached = readModelsOf(trees);
-    checkNames(reached, trees: trees);
+    checkNames(models: reached, trees: trees);
     final others = await otherTrees(buildStep);
     final shared = <String, List<String>>{};
     final models = <ModelSpec>[];
     for (final model in reached) {
       final owner = ownerOf(
-        model.element,
+        element: model.element,
         extension: '\$${model.className}Odb',
         input: input,
         others: others,
@@ -114,7 +114,7 @@ final class OpaldbGenerator extends Generator {
       final owner = tree.isRoot
           ? null
           : ownerOf(
-              tree.element,
+              element: tree.element,
               extension: '\$${tree.className}Tree',
               input: input,
               others: others,
@@ -124,7 +124,7 @@ final class OpaldbGenerator extends Generator {
         written.add(tree);
         continue;
       }
-      checkHeldAlike(tree, trees: byName, owner: owner);
+      checkHeldAlike(tree: tree, trees: byName, owner: owner);
       (shared[owner.uri] ??= []).addAll(folderPublicNames(tree));
     }
     final libraries = {
@@ -141,15 +141,15 @@ final class OpaldbGenerator extends Generator {
     };
     return [
       writeImports(
-        libraries,
+        libraries: libraries,
         shared: shared,
-        isReexported: _isReexported(library.element, input: input),
+        isReexported: _isReexported(library: library.element, input: input),
         input: input,
         library: this.library,
       ),
       for (final model in models) ...[writeModel(model), writeBuilder(model), writeQueries(model)],
-      for (final tree in written) writeTree(tree, trees: byName),
-      ...writeEntryClasses(library.element, trees: written),
+      for (final tree in written) writeTree(tree: tree, trees: byName),
+      ...writeEntryClasses(library: library.element, trees: written),
       for (final tree in trees)
         if (tree.isRoot) writeSchema(tree, trees: byName, models: reached),
     ].join('\n\n');
@@ -159,7 +159,7 @@ final class OpaldbGenerator extends Generator {
 /// Whether [library], the library of the trees of [input], exports the
 /// library generated for it, which then gives the generated library back
 /// every name it exports.
-bool _isReexported(LibraryElement library, {required AssetId input}) {
+bool _isReexported({required LibraryElement library, required AssetId input}) {
   final generated = input.changeExtension('.g.dart').uri;
   return library.firstFragment.libraryExports.any(
     (export) => switch (export.uri) {

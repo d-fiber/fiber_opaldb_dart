@@ -36,9 +36,6 @@
 /// sorted.keysBetween<int>(compare: (a, b) => a.compareTo(b), from: 2); // ['a']
 /// ```
 final class SortedKeys {
-  /// The [keys] and their [values], in order, built at [version].
-  SortedKeys({required this.version, required this.keys, required this.values});
-
   /// The version of the rows of the index it was built at.
   final int version;
 
@@ -47,6 +44,9 @@ final class SortedKeys {
 
   /// The value of each key.
   final List<Object> values;
+
+  /// The [keys] and their [values], in order, built at [version].
+  SortedKeys({required this.version, required this.keys, required this.values});
 
   /// The keys whose values sorted by [compare] lie from [from] to [to], each
   /// bound left out when it is excluded, and no bound where it is `null`.
@@ -61,13 +61,16 @@ final class SortedKeys {
     var start = 0;
     if (from != null) {
       start = _firstWhere(
-        values,
+        values: values,
         test: (value) => isFromExcluded ? compare(value, from) > 0 : compare(value, from) >= 0,
       );
     }
     var end = values.length;
     if (to != null) {
-      end = _firstWhere(values, test: (value) => isToExcluded ? compare(value, to) >= 0 : compare(value, to) > 0);
+      end = _firstWhere(
+        values: values,
+        test: (value) => isToExcluded ? compare(value, to) >= 0 : compare(value, to) > 0,
+      );
     }
     return start >= end ? const [] : keys.sublist(start, end);
   }
@@ -75,7 +78,7 @@ final class SortedKeys {
   /// The first index of [values] whose value passes [test], or its length:
   /// a binary search, [test] failing for a first part of [values] and
   /// holding for the rest.
-  static int _firstWhere<T>(List<T> values, {required bool Function(T value) test}) {
+  static int _firstWhere<T>({required List<T> values, required bool Function(T value) test}) {
     var low = 0;
     var high = values.length;
     while (low < high) {

@@ -38,9 +38,9 @@ import 'unset_field_error.dart';
 /// An empty [text] gives `<author/>`, which reads back as `''`.
 ///
 /// ```dart
-/// textElement('author', text: 'Erik T. Ray').toXmlString(); // <author>Erik T. Ray</author>
+/// textElement(name: 'author', text: 'Erik T. Ray').toXmlString(); // <author>Erik T. Ray</author>
 /// ```
-XmlElement textElement(String name, {required String text}) =>
+XmlElement textElement({required String name, required String text}) =>
     XmlElement.tag(name, children: [if (text.isNotEmpty) XmlText(text)]);
 
 /// [element] under the name [name], its attributes and children kept.
@@ -54,9 +54,9 @@ XmlElement textElement(String name, {required String text}) =>
 /// element, so [element] must be one `toXml()` has just built.
 ///
 /// ```dart
-/// renamed(XmlElement.tag('title'), name: 'first').toXmlString(); // <first/>
+/// renamed(element: XmlElement.tag('title'), name: 'first').toXmlString(); // <first/>
 /// ```
-XmlElement renamed(XmlElement element, {required String name}) {
+XmlElement renamed({required XmlElement element, required String name}) {
   if (element.name.qualified == name) return element;
   final attributes = element.attributes.toList();
   final children = element.children.toList();
@@ -80,10 +80,10 @@ XmlElement renamed(XmlElement element, {required String name}) {
 /// Throws a [StateError] when [field] holds no value.
 ///
 /// ```dart
-/// requireValue(StringOdb('Erik'), name: 'Book.author'); // 'Erik'
-/// requireValue(StringOdb(), name: 'Book.author'); // StateError
+/// requireValue(field: StringOdb('Erik'), name: 'Book.author'); // 'Erik'
+/// requireValue(field: StringOdb(), name: 'Book.author'); // StateError
 /// ```
-T requireValue<T extends Object>(SealedValue<T> field, {required String name}) =>
+T requireValue<T extends Object>({required SealedValue<T> field, required String name}) =>
     field.clearValue ?? (throw unsetFieldError(name));
 
 /// The sealed text [field] writes, named [name] (`Loan.book`) in the error, or
@@ -96,10 +96,10 @@ T requireValue<T extends Object>(SealedValue<T> field, {required String name}) =
 /// Throws a [StateError] when [field] holds a value not sealed yet.
 ///
 /// ```dart
-/// sealedTextOf(StringOdb(), name: 'Loan.token'); // null
-/// sealedTextOf(StringOdb('secret'), name: 'Loan.token'); // StateError
+/// sealedTextOf(field: StringOdb(), name: 'Loan.token'); // null
+/// sealedTextOf(field: StringOdb('secret'), name: 'Loan.token'); // StateError
 /// ```
-String? sealedTextOf(SealedValue<Object> field, {required String name}) {
+String? sealedTextOf({required SealedValue<Object> field, required String name}) {
   if (field.sealedText case final text?) return text;
   if (field.clearValue != null) {
     throw StateError(

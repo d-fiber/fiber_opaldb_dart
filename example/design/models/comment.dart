@@ -35,9 +35,6 @@ import 'package:fiber_opaldb_dart/fiber_opaldb_dart.dart';
 /// people answering two threads never write the same file, and resolving a
 /// thread changes one attribute.
 final class Comment {
-  /// A comment without text yet.
-  Comment();
-
   /// The name of the person who wrote it.
   final author = StringOdb().attribute();
 
@@ -61,6 +58,9 @@ final class Comment {
 
   /// The answers, in the order they were written.
   final replies = ListOdb<Reply>();
+
+  /// A comment without text yet.
+  Comment();
 }
 
 /// An answer in the thread of a comment.

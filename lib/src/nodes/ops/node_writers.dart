@@ -87,7 +87,7 @@ final class NodeWriters {
       if (index > _ids.length) throw const FormatException('No writer');
       replica = _ids[index - 1];
     }
-    return OdbStamp(input.uint(), counter: input.uint(), replica: replica);
+    return OdbStamp(wall: input.uint(), counter: input.uint(), replica: replica);
   }
 
   /// Writes [name], the name of a field: in full the first time, then by

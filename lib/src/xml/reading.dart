@@ -46,11 +46,11 @@ import '../fields/values/sealed_value.dart';
 /// }
 /// ```
 final class OdbReadError implements Exception {
-  /// Reports [message], a sentence that ends with a period.
-  OdbReadError(this.message);
-
   /// What is wrong, naming the element, for a person to read.
   final String message;
+
+  /// Reports [message], a sentence that ends with a period.
+  OdbReadError(this.message);
 
   @override
   String toString() => message;
@@ -63,18 +63,18 @@ final class OdbReadError implements Exception {
 /// `element.getAttribute(name)` instead.
 ///
 /// ```dart
-/// requireAttribute(XmlDocument.parse('<a x="1"/>').rootElement, name: 'x'); // '1'
+/// requireAttribute(element: XmlDocument.parse('<a x="1"/>').rootElement, name: 'x'); // '1'
 /// ```
-String requireAttribute(XmlElement element, {required String name}) =>
+String requireAttribute({required XmlElement element, required String name}) =>
     element.getAttribute(name) ?? (throw OdbReadError('<${element.localName}> has no attribute $name.'));
 
 /// Reads the first child element of [element] named [name], which must be
 /// there.
 ///
 /// ```dart
-/// requireChild(XmlDocument.parse('<a><b/></a>').rootElement, name: 'b'); // <b/>
+/// requireChild(element: XmlDocument.parse('<a><b/></a>').rootElement, name: 'b'); // <b/>
 /// ```
-XmlElement requireChild(XmlElement element, {required String name}) =>
+XmlElement requireChild({required XmlElement element, required String name}) =>
     element.getElement(name) ?? (throw OdbReadError('<${element.localName}> has no <$name> element.'));
 
 /// The text directly under [element]: its text and CDATA nodes joined, child
@@ -128,10 +128,10 @@ bool parseBool(String text) => switch (text) {
 /// element or under its wrapper.
 ///
 /// ```dart
-/// childrenNamed(XmlDocument.parse('<s><b/><x/><b/></s>').rootElement, name: 'b');
+/// childrenNamed(element: XmlDocument.parse('<s><b/><x/><b/></s>').rootElement, name: 'b');
 /// // (<b/>, <b/>)
 /// ```
-Iterable<XmlElement> childrenNamed(XmlElement element, {required String name}) =>
+Iterable<XmlElement> childrenNamed({required XmlElement element, required String name}) =>
     element.childElements.where((child) => child.name.qualified == name);
 
 /// The parser of an enum whose [values] are written by their names, which
@@ -157,14 +157,14 @@ T Function(String text) enumParser<T extends Enum>(List<T> values) =>
 /// The field stays closed until its tree opens it.
 ///
 /// ```dart
-/// readSealed(loan.book, text: 'opaldb:v1:...');
-/// loan.book.isOpen; // false
+/// readSealed(field: loan.book, text: 'opaldb:v1:...');
+/// loan.book.isUnsealed; // false
 /// ```
-void readSealed(SealedValue<Object> field, {required String text}) => field.keepSealed(text);
+void readSealed({required SealedValue<Object> field, required String text}) => field.keepSealed(text);
 
 /// Gives [field] its [value], opened from its sealed text, which the engine
 /// calls when the tree opens it.
-void openSealed<T extends Object>(SealedValue<T> field, {required T? value}) => field.openWith(value);
+void unsealField<T extends Object>({required SealedValue<T> field, required T? value}) => field.unsealWith(value);
 
 /// The value [field] holds in the clear, or `null` when it holds none or is
 /// not open, which the engine seals.

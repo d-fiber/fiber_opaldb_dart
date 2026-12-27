@@ -42,9 +42,7 @@ import 'held_field.dart';
 String? modelName(DartType type) {
   if (type is! InterfaceType || type.typeArguments.isNotEmpty) return null;
   final element = type.element;
-  if (element is! ClassElement || element.library.isInSdk || isOpaldbLibrary(element.library)) {
-    return null;
-  }
+  if (element is! ClassElement || element.library.isInSdk || isOpaldbLibrary(element.library)) return null;
   return element.name;
 }
 
@@ -52,9 +50,10 @@ String? modelName(DartType type) {
 /// static method and a `toXml` method of its own, which the generated code
 /// calls instead of writing a reader and a writer for it.
 bool isHandWritten(InterfaceElement element) {
-  final hasReader = element.getNamedConstructor('fromXml') != null || (element.getMethod('fromXml')?.isStatic ?? false);
-  final hasWriter = element.thisType.lookUpMethod('toXml', element.library) != null;
-  return hasReader && hasWriter;
+  final isReaderDeclared =
+      element.getNamedConstructor('fromXml') != null || (element.getMethod('fromXml')?.isStatic ?? false);
+  final isWriterDeclared = element.thisType.lookUpMethod('toXml', element.library) != null;
+  return isReaderDeclared && isWriterDeclared;
 }
 
 /// Whether [element] holds a field marked `.sealed()`, itself, in a superclass,
@@ -63,7 +62,7 @@ bool isHandWritten(InterfaceElement element) {
 ///
 /// [visiting] holds the classes being looked at, so a class that holds
 /// itself is looked at once.
-bool hasSealedFields(ClassElement element, {Set<ClassElement>? visiting}) {
+bool hasSealedFields({required ClassElement element, Set<ClassElement>? visiting}) {
   final seen = visiting ?? <ClassElement>{};
   if (!seen.add(element)) return false;
   for (final field in declaredFields(element)) {
@@ -76,7 +75,7 @@ bool hasSealedFields(ClassElement element, {Set<ClassElement>? visiting}) {
         held is ClassElement &&
         !held.library.isInSdk &&
         !isHandWritten(held) &&
-        hasSealedFields(held, visiting: seen)) {
+        hasSealedFields(element: held, visiting: seen)) {
       return true;
     }
   }
@@ -87,7 +86,7 @@ bool hasSealedFields(ClassElement element, {Set<ClassElement>? visiting}) {
 /// it is private: the generated code is a library of its own, which can not
 /// reach it. [owner], `Book.shade`, names the field that holds it, where
 /// the error points.
-void checkPublic(InterfaceElement element, {FieldElement? owner}) {
+void checkPublic({required InterfaceElement element, FieldElement? owner}) {
   final name = element.name!;
   if (!name.startsWith('_')) return;
   final subject = owner == null ? '`$name`' : '`${owner.enclosingElement.name}.${owner.name}` holds `$name`, which';

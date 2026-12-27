@@ -68,33 +68,6 @@ part of 'odb_tree_root.dart';
 /// await library.bookstore.exportXml(path: 'export/bookstore.xml');
 /// ```
 final class FileOdb<T> {
-  /// The node of the file at [path], relative to [folder] and written with
-  /// `/`, read by `read`, written by `write`, and read as `empty` gives when
-  /// the file is missing.
-  ///
-  /// With `codec`, the codec of the root of the file, each model is a node
-  /// and each change a change of the nodes it touches: the tree gives one
-  /// for a model the generator describes. Without it, a class written by hand, the file
-  /// is one node holding its XML, read by `read` and written by `write`.
-  ///
-  /// `beforeCreate` runs before a save creates the file, and refuses it by
-  /// throwing: a part of keys refuses there a key that another one spells
-  /// otherwise.
-  FileOdb(
-    this.folder, {
-    required this.path,
-    required this._read,
-    required this._write,
-    required this._empty,
-    OdbTreeRoot? root,
-    this._sealed,
-    this._codec,
-    this._beforeCreate,
-  }) : file = File(p.joinAll([folder, ...p.posix.split(path)])),
-       _root = root ?? OdbTreeRoot(folder) {
-    _root.onDispose(_release);
-  }
-
   /// The folder of the tree.
   final String folder;
 
@@ -119,9 +92,6 @@ final class FileOdb<T> {
   /// nodes and whose keys open and seal.
   final OdbTreeRoot _root;
 
-  /// The keys of the tree.
-  OdbCrypto get _crypto => _root.crypto;
-
   /// The sealed fields of the models of the file, which a read opens and
   /// a save seals.
   late final _seals = FileSeals<T>(path: path, crypto: _crypto, sealed: _sealed, codec: _codec);
@@ -135,9 +105,6 @@ final class FileOdb<T> {
 
   /// What runs before a save creates the file, or `null`.
   final void Function()? _beforeCreate;
-
-  /// The store of the tree.
-  NodeStore get _store => _root.store;
 
   /// The path of the document of the file in the store: its path from the
   /// folder of the tree, with `/`.
@@ -171,7 +138,40 @@ final class FileOdb<T> {
   var _isFollowed = false;
 
   /// The live value behind [stream].
-  late final _liveValue = _root.liveOf<T>(() => stampNow, build: getSync);
+  late final _liveValue = _root.liveOf<T>(stamp: () => stampNow, build: getSync);
+
+  /// The node of the file at [path], relative to [folder] and written with
+  /// `/`, read by `read`, written by `write`, and read as `empty` gives when
+  /// the file is missing.
+  ///
+  /// With `codec`, the codec of the root of the file, each model is a node
+  /// and each change a change of the nodes it touches: the tree gives one
+  /// for a model the generator describes. Without it, a class written by hand, the file
+  /// is one node holding its XML, read by `read` and written by `write`.
+  ///
+  /// `beforeCreate` runs before a save creates the file, and refuses it by
+  /// throwing: a part of keys refuses there a key that another one spells
+  /// otherwise.
+  FileOdb({
+    required this.folder,
+    required this.path,
+    required this._read,
+    required this._write,
+    required this._empty,
+    OdbTreeRoot? root,
+    this._sealed,
+    this._codec,
+    this._beforeCreate,
+  }) : file = File(p.joinAll([folder, ...p.posix.split(path)])),
+       _root = root ?? OdbTreeRoot(folder: folder) {
+    _root.onDispose(_release);
+  }
+
+  /// The keys of the tree.
+  OdbCrypto get _crypto => _root.crypto;
+
+  /// The store of the tree.
+  NodeStore get _store => _root.store;
 
   /// Lets go of the view read last and of the live models handed out,
   /// which the tree calls once it is disposed.
@@ -209,7 +209,7 @@ final class FileOdb<T> {
     _root.requireExists();
     late final T model;
     return model = _copy(
-      open: true,
+      isUnsealed: true,
       onEdited: () => _root.autosave.edited(model as Object, save: () => save(model)),
     );
   }
@@ -222,14 +222,14 @@ final class FileOdb<T> {
   @internal
   T readLive(void Function() onEdited) {
     _root.requireExists();
-    return _copy(open: true, onEdited: onEdited);
+    return _copy(isUnsealed: true, onEdited: onEdited);
   }
 
   /// Makes [model], which the write of a whole tree is about to save, call
   /// [onEdited] at each next change, a model the caller built and set
   /// included.
   @internal
-  void own(T model, {required void Function() onEdited}) {
+  void own({required T model, required void Function() onEdited}) {
     if (model != null) _onEditedOf[model as Object] = onEdited;
   }
 
@@ -259,7 +259,7 @@ final class FileOdb<T> {
   Future<void> save(T model) async {
     _root.requireExists();
     if (needsSeal(model)) await _crypto.ensurePublicKey();
-    await WriteLock(_store.lockPath).hold(() => _put(model, refuse: true));
+    await WriteLock(_store.lockPath).hold(() => _put(model, isRefusing: true));
   }
 
   /// Reads the file, lets [change] change its model in place, and writes it,
@@ -272,10 +272,10 @@ final class FileOdb<T> {
     _root.requireExists();
     return WriteLock(_store.lockPath).hold(() async {
       _root.requireExists();
-      final model = _copy(open: true);
+      final model = _copy(isUnsealed: true);
       await change(model);
       if (needsSeal(model)) await _crypto.ensurePublicKey();
-      await _put(model, refuse: false);
+      await _put(model, isRefusing: false);
       return model;
     });
   }
@@ -307,7 +307,7 @@ final class FileOdb<T> {
       throw ArgumentError.notNull('path: a tree kept in one file has no folder to export into');
     }
     final target = File(path ?? file.path);
-    final model = _copy(open: false);
+    final model = _copy(isUnsealed: false);
     if (model == null) {
       if (target.existsSync()) target.deleteSync();
       return;
@@ -317,8 +317,8 @@ final class FileOdb<T> {
     final version = _root.storedVersion;
     final text = version == 0 ? written : written.replaceFirst('?>\n', '?>\n<?opaldb schema="$version"?>\n');
     target.parent.createSync(recursive: true);
-    writeFileAtomically(target, text: text);
-    await exportAssets(_store, docPath: docPath, folder: assets ?? p.join(target.parent.path, 'assets'));
+    writeFileAtomically(file: target, text: text);
+    await exportAssets(store: _store, docPath: docPath, folder: assets ?? p.join(target.parent.path, 'assets'));
   }
 
   /// The stamp of the file at the read of [model], or [FileStamp.missing]
@@ -334,9 +334,9 @@ final class FileOdb<T> {
   /// still missing and the model is still what a missing file reads as.
   @internal
   bool isUnchanged(T model) {
-    if (model == null) return !exists;
+    if (model == null) return !isExisting;
     final view = _viewOf[model as Object];
-    if (view == null) return !exists && isEmpty(model);
+    if (view == null) return !isExisting && isEmpty(model);
     final codec = _codec;
     return codec != null && codec.isClean(model);
   }
@@ -359,7 +359,7 @@ final class FileOdb<T> {
   FileStamp get stampNow {
     _store.refresh();
     final doc = _store.doc(docPath);
-    if (!doc.exists) return FileStamp.missing;
+    if (!doc.isExisting) return FileStamp.missing;
     return FileStamp.ofNames([
       '$docPath:${identityHashCode(doc)}:${doc.length}',
     ]);
@@ -367,9 +367,9 @@ final class FileOdb<T> {
 
   /// Whether the file exists.
   @internal
-  bool get exists {
+  bool get isExisting {
     _store.refresh();
-    return _store.doc(docPath).exists;
+    return _store.doc(docPath).isExisting;
   }
 
   /// The path of the lock every save of the tree holds, which the write of
@@ -380,7 +380,7 @@ final class FileOdb<T> {
   /// Whether the tree merges the writers of this file, so that the write of
   /// a whole tree does not refuse a file another writer changed.
   @internal
-  bool get merges => _root.merges;
+  bool get isMerging => _root.isMerging;
 
   /// The document of this file in the journals, which a migration reads
   /// the values of its nodes from.
@@ -401,7 +401,7 @@ final class FileOdb<T> {
   /// whole tree takes first, and without refusing a conflict, which it
   /// refused already.
   @internal
-  Future<void> putUnlocked(T model) => _put(model, refuse: false);
+  Future<void> putUnlocked(T model) => _put(model, isRefusing: false);
 
   /// The sealed fields of [model], which the key operations of the tree
   /// walk.
@@ -414,14 +414,14 @@ final class FileOdb<T> {
   ///
   /// Throws as [getSync] does.
   @internal
-  T readQueried() => _copy(open: true);
+  T readQueried() => _copy(isUnsealed: true);
 
   /// A model of the file whose sealed fields stay closed, which a reset of
   /// the tree reads without any key.
   @internal
-  T getUnopened() {
+  T getSealed() {
     _root.requireExists();
-    return _copy(open: false);
+    return _copy(isUnsealed: false);
   }
 
   /// The view of the document of the file as it is now, built again only
@@ -432,9 +432,9 @@ final class FileOdb<T> {
     _store.refresh();
     final doc = _store.doc(docPath);
     if (_codec case final codec?) {
-      _store.know(docPath, reached: codec.reached);
+      _store.know(path: docPath, reached: codec.reached);
     }
-    if (!doc.exists) {
+    if (!doc.isExisting) {
       _view = null;
       return null;
     }
@@ -448,7 +448,7 @@ final class FileOdb<T> {
     } on OdbReadError catch (error) {
       throw OdbReadError('$path: ${error.message}');
     }
-    _view = _HeldView(view, doc: doc, length: doc.length);
+    _view = _HeldView(view: view, doc: doc, length: doc.length);
     return view;
   }
 
@@ -471,14 +471,14 @@ final class FileOdb<T> {
 
   /// A model of the file for a caller, of its own, a view on the
   /// document of the file ([NodeView.read]), or the empty model for a
-  /// missing file; a sealed field stays closed unless [open], and each
+  /// missing file; a sealed field stays sealed unless [isUnsealed], and each
   /// field of a model of a file of nodes calls [onEdited] at a change.
-  T _copy({required bool open, void Function()? onEdited}) {
+  T _copy({required bool isUnsealed, void Function()? onEdited}) {
     final codec = _codec;
     final stamp = stampNow;
     if (codec == null) {
       final model = _handModel();
-      if (open) _seals.open(model);
+      if (isUnsealed) _seals.unseal(model);
       if (model != null) _readAt[model] = stamp;
       return model;
     }
@@ -488,12 +488,12 @@ final class FileOdb<T> {
       if (model != null) _readAt[model] = FileStamp.missing;
       return model;
     }
-    final model = codec.read(view, onEdited: onEdited) as T;
+    final model = codec.read(view: view, onEdited: onEdited) as T;
     if (onEdited != null) {
       _onEditedOf[model as Object] = onEdited;
       _keepLive(model);
     }
-    if (open) _seals.open(model);
+    if (isUnsealed) _seals.unseal(model);
     _viewOf[model as Object] = view;
     _readAt[model] = stamp;
     return model;
@@ -502,14 +502,14 @@ final class FileOdb<T> {
   /// Adds to the journal of this writer the changes of [model], `null` to
   /// remove the file.
   ///
-  /// With [refuse], in a tree that does not merge, a model read before the
+  /// With [isRefusing], in a tree that does not merge, a model read before the
   /// file changed, or built while it exists, is refused. In a tree that
   /// merges, the changes of [model] since its read merge with those of
   /// other writers made meanwhile.
   ///
   /// Throws an [OdbConflict] for a refused save.
-  Future<void> _put(T model, {required bool refuse}) async {
-    final change = prepare(model, refuse: refuse);
+  Future<void> _put(T model, {required bool isRefusing}) async {
+    final change = prepare(model, isRefusing: isRefusing);
     if (change != null) apply(change);
   }
 
@@ -521,14 +521,14 @@ final class FileOdb<T> {
   /// Throws as [_put] does, and a [StateError] for a model that misses a
   /// required value.
   @internal
-  FileChange<T>? prepare(T model, {required bool refuse}) {
+  FileChange<T>? prepare(T model, {required bool isRefusing}) {
     final store = _store
       ..ensureEpoch()
       ..refresh();
     _root.requireWritable();
     final doc = store.doc(docPath);
-    if (model != null && !doc.exists) _beforeCreate?.call();
-    if (refuse && !merges) {
+    if (model != null && !doc.isExisting) _beforeCreate?.call();
+    if (isRefusing && !isMerging) {
       final readAt = model == null ? null : _readAt[model as Object] ?? FileStamp.missing;
       if (readAt != null && readAt != stampNow) {
         throw OdbConflict(
@@ -541,14 +541,14 @@ final class FileOdb<T> {
     final List<NodeOp> ops;
     var isForeign = false;
     if (model == null) {
-      if (!doc.exists) return null;
+      if (!doc.isExisting) return null;
       ops = [NodeRootOp(store.clock.next(), root: null)];
     } else {
       _seals.seal(model);
       final view = _viewOf[model as Object];
       final current = _view;
       isForeign = view != null && (current == null || !identical(current.view, view) || current.length != doc.length);
-      if (view == null || !doc.exists || codec == null) {
+      if (view == null || !doc.isExisting || codec == null) {
         final created = codec == null
             ? [
                 NodeCreateOp(
@@ -561,17 +561,17 @@ final class FileOdb<T> {
                   },
                 ),
               ]
-            : codec.flatten(model, clock: store.clock);
+            : codec.flatten(model: model, clock: store.clock);
         ops = anchoredCreation(
           created.single as NodeCreateOp,
           last: doc.rootOp,
           clock: store.clock,
         );
       } else {
-        ops = codec.diff(view, model: model, clock: store.clock);
+        ops = codec.diff(view: view, model: model, clock: store.clock);
       }
     }
-    return FileChange._(model, ops: ops, isForeign: isForeign);
+    return FileChange._(model: model, ops: ops, isForeign: isForeign);
   }
 
   /// Writes the operations of [change] to the journal of this writer, and
@@ -593,9 +593,9 @@ final class FileOdb<T> {
     final after = _viewNow();
     if (model != null && after != null && codec != null) {
       if (change._isForeign) {
-        _refresh(model as Object, view: after);
+        _refresh(model: model as Object, view: after);
       } else {
-        codec.rebase(model as Object, view: after, onEdited: _onEditedOf[model]);
+        codec.rebase(model: model as Object, view: after, onEdited: _onEditedOf[model]);
         _viewOf[model] = after;
         _readAt[model] = stampNow;
       }
@@ -626,10 +626,8 @@ final class FileOdb<T> {
     if (now == null) return;
     for (final model in _live.alive) {
       final view = _viewOf[model];
-      if (view == null || identical(view, now) || !codec.isClean(model)) {
-        continue;
-      }
-      _refresh(model, view: now);
+      if (view == null || identical(view, now) || !codec.isClean(model)) continue;
+      _refresh(model: model, view: now);
     }
   }
 
@@ -644,16 +642,16 @@ final class FileOdb<T> {
     if (now == null) return;
     for (final model in _live.alive) {
       if (_viewOf[model] == null) continue;
-      _refresh(model, view: now);
+      _refresh(model: model, view: now);
     }
   }
 
   /// Makes [model], which holds no change unsaved, a model read from
   /// [view] in place, its sealed fields opened again and its stamp the one of the
   /// file now.
-  void _refresh(Object model, {required NodeView<Object> view}) {
-    _codec!.refresh(model, view: view, onEdited: _onEditedOf[model]);
-    _seals.open(model as T);
+  void _refresh({required Object model, required NodeView<Object> view}) {
+    _codec!.refresh(model: model, view: view, onEdited: _onEditedOf[model]);
+    _seals.unseal(model as T);
     _viewOf[model] = view;
     _readAt[model] = stampNow;
   }
@@ -682,7 +680,7 @@ final class FileOdb<T> {
     final written = _rendered(model);
     final missing = _rendered(empty);
     if (written == null || missing == null) return written == missing;
-    return sameBytes(written, second: missing);
+    return sameBytes(first: written, second: missing);
   }
 
   /// The XML [model] writes, or `null` for a model that misses a required
@@ -691,8 +689,9 @@ final class FileOdb<T> {
     final codec = _codec;
     try {
       return codec == null ? utf8.encode(xmlFileText(_write(model))) : codec.render(model as Object);
-      // ignore: avoid_catching_errors
-    } on StateError {
+    } on Object catch (error) {
+      // A model that misses a required value refuses to render with a StateError.
+      if (error is! StateError) rethrow;
       return null;
     }
   }
@@ -705,9 +704,6 @@ final class FileOdb<T> {
 /// from the same document object at the same point, so a view is rebuilt
 /// exactly when the file changed.
 final class _HeldView {
-  /// The view [view] built from [doc] when it held [length] operations.
-  const _HeldView(this.view, {required this.doc, required this.length});
-
   /// The view built.
   final NodeView<Object> view;
 
@@ -716,6 +712,9 @@ final class _HeldView {
 
   /// The length of [doc] when the view was built.
   final int length;
+
+  /// The view [view] built from [doc] when it held [length] operations.
+  const _HeldView({required this.view, required this.doc, required this.length});
 
   /// Whether this view is still the one of [now], the document of the file
   /// now: the same document, of the same length.

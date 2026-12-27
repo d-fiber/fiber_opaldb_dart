@@ -59,31 +59,9 @@ final class OdbSnapshot {
   /// handed out, `null` for a missing file a tree may lack.
   final _seen = Map<FileOdb<Object?>, _SeenFile>.identity();
 
-  /// Each file read, with the model it gave, `null` for a missing file.
-  @internal
-  Map<FileOdb<Object?>, Object?> get models => {
-    for (final MapEntry(:key, :value) in _seen.entries) key: value.model,
-  };
-
   /// The keys of each file per key and folder per key at the read, or after
   /// the last apply.
   final _keys = Map<Object, Set<String>>.identity();
-
-  /// A model of the file of [node], whose stamp and model this snapshot
-  /// keeps.
-  ///
-  /// Throws an `OdbReadError` naming the file when it does not read.
-  T read<T>(FileOdb<T> node) {
-    final model = node.readLive(edited);
-    _seen[node] = _SeenFile(node.readStampOf(model), model: model);
-    return model;
-  }
-
-  /// [keys], the keys of [part] now, which this snapshot keeps.
-  List<String> keysOf(Object part, {required List<String> keys}) {
-    _keys[part] = keys.toSet();
-    return keys;
-  }
 
   /// The autosave of the tree, which [edited] asks to save the content, or
   /// `null` until [saveWith].
@@ -92,6 +70,28 @@ final class OdbSnapshot {
   /// What gives a write the files and folders the content holds now, or
   /// `null` until [saveWith].
   void Function(OdbTreeWrite write)? _collect;
+
+  /// Each file read, with the model it gave, `null` for a missing file.
+  @internal
+  Map<FileOdb<Object?>, Object?> get models => {
+    for (final MapEntry(:key, :value) in _seen.entries) key: value.model,
+  };
+
+  /// A model of the file of [node], whose stamp and model this snapshot
+  /// keeps.
+  ///
+  /// Throws an `OdbReadError` naming the file when it does not read.
+  T read<T>(FileOdb<T> node) {
+    final model = node.readLive(edited);
+    _seen[node] = _SeenFile(stamp: node.readStampOf(model), model: model);
+    return model;
+  }
+
+  /// [keys], the keys of [part] now, which this snapshot keeps.
+  List<String> keysOf(Object part, {required List<String> keys}) {
+    _keys[part] = keys.toSet();
+    return keys;
+  }
 
   /// Makes the content read through this snapshot live: each change of one
   /// of its models or parts asks [autosave] to write what [collect] gives;
@@ -125,12 +125,12 @@ final class OdbSnapshot {
     _collect!(tree);
     final files = [
       for (final file in tree._files)
-        if (file.needsSeal || !_isUnchanged(file)) file,
+        if (file.isSealNeeded || !_isUnchanged(file)) file,
     ];
     for (final file in files) {
-      if (file.needsSeal) await file.node.ensurePublicKey();
+      if (file.isSealNeeded) await file.node.ensurePublicKey();
     }
-    write(() => _write(files, folders: tree._folders));
+    write(() => _write(files: files, folders: tree._folders));
     _keys.addAll(tree._keys);
   }
 
@@ -152,18 +152,21 @@ final class OdbSnapshot {
     collect(write);
     final files = [
       for (final file in write._files)
-        if (file.needsSeal || !_isUnchanged(file)) file,
+        if (file.isSealNeeded || !_isUnchanged(file)) file,
     ];
     final folders = write._folders;
     if (files.isNotEmpty || folders.isNotEmpty) {
       for (final file in files) {
-        if (file.needsSeal) await file.node.ensurePublicKey();
+        if (file.isSealNeeded) await file.node.ensurePublicKey();
       }
       final locks = {
         for (final file in files) file.node.lockPath,
         for (final folder in folders) folder.part.lockPath,
       }.toList()..sort();
-      await _holdAll(locks, action: () async => _write(files, folders: folders));
+      await _serialize(
+        paths: locks,
+        action: () async => _write(files: files, folders: folders),
+      );
     }
     _keys.addAll(write._keys);
   }
@@ -174,19 +177,16 @@ final class OdbSnapshot {
   ///
   /// The operations of every file are made before any is written, so that
   /// a model that misses a required value leaves every file as it was.
-  void _write(
-    List<_FileWrite<Object?>> files, {
-    required List<_RemovedFolder> folders,
-  }) {
+  void _write({required List<_FileWrite<Object?>> files, required List<_RemovedFolder> folders}) {
     for (final file in files) {
-      if (!file.node.merges && file.node.stampNow != _stampOf(file.node)) {
+      if (!file.node.isMerging && file.node.stampNow != _stampOf(file.node)) {
         throw _conflict(file.node.path);
       }
     }
     for (final removed in folders) {
       final folder = removed.path;
       for (final MapEntry(key: node, value: seen) in _seen.entries) {
-        if (!node.merges && p.isWithin(folder, node.file.path) && node.stampNow != seen.stampOf(node)) {
+        if (!node.isMerging && p.isWithin(folder, node.file.path) && node.stampNow != seen.stampOf(node)) {
           throw _conflict(node.path);
         }
       }
@@ -200,7 +200,7 @@ final class OdbSnapshot {
       file.apply();
     }
     for (final file in files) {
-      _seen[file.node] = _SeenFile(file.node.stampNow, model: file.model);
+      _seen[file.node] = _SeenFile(stamp: file.node.stampNow, model: file.model);
     }
     for (final removed in folders) {
       final folder = removed.path;
@@ -214,9 +214,7 @@ final class OdbSnapshot {
   /// a missing file for a file never read that does not exist.
   bool _isUnchanged(_FileWrite<Object?> file) {
     final seen = _seen[file.node];
-    if (seen == null) {
-      return !file.node.exists && file.node.isEmpty(file.model);
-    }
+    if (seen == null) return !file.node.isExisting && file.node.isEmpty(file.model);
     return identical(seen.model, file.model) && file.node.isUnchanged(file.model);
   }
 
@@ -226,12 +224,10 @@ final class OdbSnapshot {
 
   /// Runs [action] while holding the lock of each of [paths], taken in
   /// order so that two writes of one tree never wait on each other.
-  static Future<void> _holdAll(
-    List<String> paths, {
-    required Future<void> Function() action,
-  }) => paths.isEmpty
+  static Future<void> _serialize({required List<String> paths, required Future<void> Function() action}) =>
+      paths.isEmpty
       ? Future.sync(action)
-      : WriteLock(paths.first).hold(() => _holdAll(paths.sublist(1), action: action));
+      : WriteLock(paths.first).hold(() => _serialize(paths: paths.sublist(1), action: action));
 
   /// The conflict of the file at [path].
   static OdbConflict _conflict(String path) => OdbConflict(
@@ -243,14 +239,14 @@ final class OdbSnapshot {
 /// What a read of a snapshot saw of one file: its stamp and the model it
 /// handed out, which a write compares with the file and the model it gets.
 final class _SeenFile {
-  /// The file stamped [stamp] that gave [model].
-  const _SeenFile(this.stamp, {required this.model});
-
   /// The stamp of the file at the read, or after the last write.
   final FileStamp stamp;
 
   /// The model handed out, `null` for a missing file a tree may lack.
   final Object? model;
+
+  /// The file stamped [stamp] that gave [model].
+  const _SeenFile({required this.stamp, required this.model});
 
   /// The stamp of the file of [node] the model stands at: the one [node]
   /// keeps for it, which a refresh of a live model moves with the changes

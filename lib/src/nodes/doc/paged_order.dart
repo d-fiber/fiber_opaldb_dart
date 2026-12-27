@@ -48,25 +48,6 @@ import '../pages/node_page.dart';
 /// order[1500]; // decodes the page that holds it, and no other
 /// ```
 final class PagedOrder extends ListBase<NodeEntry> {
-  /// The order of [decoded] and [pages], whose keys never meet, which
-  /// [_decode] decodes a page of when it is read.
-  PagedOrder(
-    List<NodeEntry> decoded, {
-    required List<NodePage> pages,
-    required this._decode,
-  }) {
-    var at = 0;
-    for (final page in pages) {
-      final start = at;
-      while (at < decoded.length && decoded[at].key.compareTo(page.first) < 0) {
-        at++;
-      }
-      if (at > start) _add(_DecodedPart(decoded.sublist(start, at)));
-      _add(_PagePart(page));
-    }
-    if (at < decoded.length) _add(_DecodedPart(decoded.sublist(at)));
-  }
-
   /// Decodes a page in the document this order comes from, which fills its
   /// entries.
   final void Function(NodePage page) _decode;
@@ -79,6 +60,21 @@ final class PagedOrder extends ListBase<NodeEntry> {
 
   /// The number of entries.
   int _length = 0;
+
+  /// The order of [decoded] and [pages], whose keys never meet, which
+  /// [_decode] decodes a page of when it is read.
+  PagedOrder({required List<NodeEntry> decoded, required List<NodePage> pages, required this._decode}) {
+    var at = 0;
+    for (final page in pages) {
+      final start = at;
+      while (at < decoded.length && decoded[at].key.compareTo(page.first) < 0) {
+        at++;
+      }
+      if (at > start) _add(_DecodedPart(decoded.sublist(start, at)));
+      _add(_PagePart(page));
+    }
+    if (at < decoded.length) _add(_DecodedPart(decoded.sublist(at)));
+  }
 
   /// Adds [part] at the end.
   void _add(_OrderPart part) {
@@ -106,7 +102,7 @@ final class PagedOrder extends ListBase<NodeEntry> {
         high = middle - 1;
       }
     }
-    return _parts[low].entryAt(index - _starts[low], decode: _decode);
+    return _parts[low].entryAt(at: index - _starts[low], decode: _decode);
   }
 
   @override
@@ -121,31 +117,31 @@ sealed class _OrderPart {
 
   /// The entry at [at] in this part, [decode] decoding the page that holds
   /// it first when it is not.
-  NodeEntry entryAt(int at, {required void Function(NodePage page) decode});
+  NodeEntry entryAt({required int at, required void Function(NodePage page) decode});
 }
 
 /// Entries decoded, as the document ordered them.
 final class _DecodedPart extends _OrderPart {
-  /// The part of [entries].
-  _DecodedPart(this.entries);
-
   /// The entries, in order, each with its key.
   final List<NodeEntry> entries;
+
+  /// The part of [entries].
+  _DecodedPart(this.entries);
 
   @override
   int get count => entries.length;
 
   @override
-  NodeEntry entryAt(int at, {required void Function(NodePage page) decode}) => entries[at];
+  NodeEntry entryAt({required int at, required void Function(NodePage page) decode}) => entries[at];
 }
 
 /// A page, counted by its head.
 final class _PagePart extends _OrderPart {
-  /// The part of [page].
-  _PagePart(this.page);
-
   /// The page.
   final NodePage page;
+
+  /// The part of [page].
+  _PagePart(this.page);
 
   @override
   int get count => page.count;
@@ -157,7 +153,7 @@ final class _PagePart extends _OrderPart {
   /// page a compaction wrote does: the head changed on the disk, its digest
   /// covering the body only.
   @override
-  NodeEntry entryAt(int at, {required void Function(NodePage page) decode}) {
+  NodeEntry entryAt({required int at, required void Function(NodePage page) decode}) {
     if (!page.isRead) decode(page);
     final entries = page.entries!;
     if (entries.length != page.count) {

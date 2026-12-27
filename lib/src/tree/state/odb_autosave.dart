@@ -52,9 +52,6 @@ import 'odb_save_state.dart';
 /// await library.flush(); // saved and on the disk
 /// ```
 final class OdbAutosave {
-  /// The saves of the tree whose journals [_store] holds.
-  OdbAutosave(this._store);
-
   /// The journals of the tree, which [flush] forces to the disk.
   final NodeStore _store;
 
@@ -72,15 +69,36 @@ final class OdbAutosave {
     sync: true,
   );
 
+  /// What a change of a live model throws once [dispose] ran, `null` before.
+  Error Function()? _refusal;
+
+  /// The key under which the zone of the body of a transaction keeps the
+  /// transaction, which tells its changes apart from those of the rest of
+  /// the program.
+  static final transactionKey = Object();
+
+  /// The transaction whose body runs, or `null`.
+  Object? _transaction;
+
+  /// What saves each live model the body of the transaction changed since
+  /// its run took the last ones.
+  final _transactionWaiting = <Object, Future<void> Function()>{};
+
+  /// The run of the saves of the transaction going on, or `null`.
+  Future<void>? _transactionRunning;
+
+  /// The first save of the transaction that failed, or `null`.
+  OdbSaveFailed? _transactionFailure;
+
+  /// The saves of the tree whose journals [_store] holds.
+  OdbAutosave(this._store);
+
   /// Where the changes stand: once as soon as a listener listens, then at
   /// each change.
   Stream<OdbSaveState> get states => _state.stream;
 
   /// Where the changes stand now.
   OdbSaveState get state => _state.value;
-
-  /// What a change of a live model throws once [dispose] ran, `null` before.
-  Error Function()? _refusal;
 
   /// Hears that [model] changed, which [save] writes, and starts a run of
   /// saves unless one is going on.
@@ -105,24 +123,6 @@ final class OdbAutosave {
     _tell(const OdbUnsaved());
     _running = _run();
   }
-
-  /// The key under which the zone of the body of a transaction keeps the
-  /// transaction, which tells its changes apart from those of the rest of
-  /// the program.
-  static final transactionKey = Object();
-
-  /// The transaction whose body runs, or `null`.
-  Object? _transaction;
-
-  /// What saves each live model the body of the transaction changed since
-  /// its run took the last ones.
-  final _transactionWaiting = <Object, Future<void> Function()>{};
-
-  /// The run of the saves of the transaction going on, or `null`.
-  Future<void>? _transactionRunning;
-
-  /// The first save of the transaction that failed, or `null`.
-  OdbSaveFailed? _transactionFailure;
 
   /// Makes the changes made in a zone that holds [transaction] under
   /// [transactionKey] saves of that transaction: they run at the end of
@@ -174,7 +174,7 @@ final class OdbAutosave {
         try {
           await save();
         } on Object catch (error, stackTrace) {
-          _transactionFailure ??= OdbSaveFailed(error, stackTrace: stackTrace);
+          _transactionFailure ??= OdbSaveFailed(error: error, stackTrace: stackTrace);
         }
       }
     }
@@ -194,7 +194,7 @@ final class OdbAutosave {
         try {
           await save();
         } on Object catch (error, stackTrace) {
-          failure = OdbSaveFailed(error, stackTrace: stackTrace);
+          failure = OdbSaveFailed(error: error, stackTrace: stackTrace);
         }
       }
     }

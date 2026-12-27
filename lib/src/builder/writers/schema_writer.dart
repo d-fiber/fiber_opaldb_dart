@@ -83,7 +83,7 @@ String writeSchema(
   required Map<String, TreeSpec> trees,
   required List<ModelSpec> models,
 }) {
-  final reached = reachedModels(root, trees: trees, models: models);
+  final reached = reachedModels(root: root, trees: trees, models: models);
   final index = {
     for (var position = 0; position < reached.length; position++) reached[position].className: position,
   };
@@ -96,12 +96,10 @@ String writeSchema(
       ..text(model.rootName)
       ..uint(model.fields.length);
     for (final field in model.fields) {
-      _writeField(field, out: out, index: index);
+      _writeField(field: field, out: out, index: index);
     }
   }
-  final hex = [
-    for (final byte in out.bytes) byte.toRadixString(16).padLeft(2, '0'),
-  ].join();
+  final hex = out.bytes.map((byte) => byte.toRadixString(16).padLeft(2, '0')).toList().join();
   final lines = [
     for (var start = 0; start < hex.length; start += _hexPerLine)
       "'${hex.substring(start, (start + _hexPerLine).clamp(0, hex.length))}'",
@@ -151,7 +149,7 @@ const _sealedFlag = 4;
 /// Writes [field] into [out], naming the models it holds by their place in
 /// [index]: its kind and names, then its flags, the element of its entries
 /// or the codec of its keys, then its codec or the class it holds.
-void _writeField(FieldSpec field, {required SchemaBytes out, required Map<String, int> index}) {
+void _writeField({required FieldSpec field, required SchemaBytes out, required Map<String, int> index}) {
   final kind = switch (field.entry) {
     ValueEntry() => switch (field.holder) {
       Holder.list => _FieldKind.valueList,
@@ -184,12 +182,11 @@ void _writeField(FieldSpec field, {required SchemaBytes out, required Map<String
     case ValueEntry(:final codec):
       out.codec(codec);
     case ModelEntry(:final model):
-      _writeHeld(model, out: out, index: index);
+      _writeHeld(model: model, out: out, index: index);
   }
 }
 
 /// Writes the class [model] a field holds into [out]: 0 for a class
 /// written by hand, its place in [index] plus one for a model.
-void _writeHeld(ModelRef model, {required SchemaBytes out, required Map<String, int> index}) {
-  out.uint(model.hasOwnMethods ? 0 : index[model.className]! + 1);
-}
+void _writeHeld({required ModelRef model, required SchemaBytes out, required Map<String, int> index}) =>
+    out.uint(model.isDeclaringMethods ? 0 : index[model.className]! + 1);

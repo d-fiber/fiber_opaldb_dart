@@ -43,22 +43,6 @@ import '../../disk/write_lock.dart';
 /// side wrote.
 @internal
 final class TakenBackJournal {
-  /// The journal [kept], [short] and [base] hold.
-  const TakenBackJournal({required this.kept, required this.short, required this.base});
-
-  /// The side that took bytes back, and the one that grew, when one of
-  /// [ours] and [theirs] is a part of [base] cut short and [base] a part of
-  /// the other; `null` for any other conflict.
-  static TakenBackJournal? of({required Uint8List ours, required Uint8List theirs, required Uint8List base}) {
-    if (ours.length < base.length && _startsWith(base, prefix: ours) && _startsWith(theirs, prefix: base)) {
-      return TakenBackJournal(kept: theirs, short: ours, base: base);
-    }
-    if (theirs.length < base.length && _startsWith(base, prefix: theirs) && _startsWith(ours, prefix: base)) {
-      return TakenBackJournal(kept: ours, short: theirs, base: base);
-    }
-    return null;
-  }
-
   /// The bytes the journal keeps.
   final Uint8List kept;
 
@@ -68,7 +52,27 @@ final class TakenBackJournal {
   /// The common ancestor.
   final Uint8List base;
 
+  /// The journal [kept], [short] and [base] hold.
+  const TakenBackJournal({required this.kept, required this.short, required this.base});
+
+  /// The side that took bytes back, and the one that grew, when one of
+  /// [ours] and [theirs] is a part of [base] cut short and [base] a part of
+  /// the other; `null` for any other conflict.
+  static TakenBackJournal? of({required Uint8List ours, required Uint8List theirs, required Uint8List base}) {
+    if (ours.length < base.length &&
+        _startsWith(bytes: base, prefix: ours) &&
+        _startsWith(bytes: theirs, prefix: base)) {
+      return TakenBackJournal(kept: theirs, short: ours, base: base);
+    }
+    if (theirs.length < base.length &&
+        _startsWith(bytes: base, prefix: theirs) &&
+        _startsWith(bytes: ours, prefix: base)) {
+      return TakenBackJournal(kept: ours, short: theirs, base: base);
+    }
+    return null;
+  }
+
   /// Whether [bytes] starts with [prefix].
-  static bool _startsWith(Uint8List bytes, {required Uint8List prefix}) =>
-      bytes.length >= prefix.length && sameBytes(Uint8List.sublistView(bytes, 0, prefix.length), second: prefix);
+  static bool _startsWith({required Uint8List bytes, required Uint8List prefix}) =>
+      bytes.length >= prefix.length && sameBytes(first: Uint8List.sublistView(bytes, 0, prefix.length), second: prefix);
 }

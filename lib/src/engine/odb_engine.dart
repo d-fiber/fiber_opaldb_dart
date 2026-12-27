@@ -61,7 +61,7 @@ abstract interface class OdbEngine {
   /// missing, when no other holder has it, writes the number that names it
   /// into the first item of [held] and gives one; gives zero when another
   /// holder has it, and a negative code for a failure.
-  int takeLock(String path, {required Uint64List held});
+  int takeLock({required String path, required Uint64List held});
 
   /// Gives back the lock [held] names, and gives zero, or a negative code
   /// for a number the engine never gave or took back already.
@@ -108,7 +108,7 @@ abstract interface class OdbEngine {
 
   /// Gives one when the file [path] is a preview the engine would have
   /// made, at most [largestSide] pixels on each side, and zero otherwise.
-  int checkPreview(String path, {required int largestSide});
+  int checkPreview({required String path, required int largestSide});
 
   /// Whether [target] was made a hard link of [source]; `false`, without
   /// writing, when the system refuses.

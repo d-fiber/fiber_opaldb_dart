@@ -44,15 +44,16 @@ void main() {
 
   test('forces a file and its folder to the disk by the C library', () {
     final file = File(p.join(folder.path, 'a.log'))..writeAsBytesSync([1, 2]);
-    final reached = !Platform.isWindows;
-    expect(DiskSync.file(file), reached);
-    expect(DiskSync.folder(folder), reached);
+    final isReached = !Platform.isWindows;
+    expect(DiskSync.file(file), isReached);
+    expect(DiskSync.folder(folder), isReached);
     expect(file.readAsBytesSync(), [1, 2]);
   });
 
-  test('says it forced nothing for a folder that does not exist', () {
-    expect(DiskSync.folder(Directory(p.join(folder.path, 'none'))), isFalse);
-  });
+  test(
+    'says it forced nothing for a folder that does not exist',
+    () => expect(DiskSync.folder(Directory(p.join(folder.path, 'none'))), isFalse),
+  );
 
   test('forces a file whose path holds letters beyond ASCII', () {
     final file = File(p.join(folder.path, 'élan ünï.log'))..writeAsBytesSync([3]);

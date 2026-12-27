@@ -60,10 +60,12 @@ void main() {
   tearDown(() => folder.deleteSync(recursive: true));
 
   group('folders per key declared by a method and by a getter', () {
-    test('describe the same layout', () {
+    test('describe the same layout', () async {
       // Arrange
-      final annex = Annex() as $Annex;
-      final hall = Hall() as $Hall;
+      final annex = await Annex.initialize(path: p.join(folder.path, 'annex')) as $Annex;
+      addTearDown(annex.dispose);
+      final hall = await Hall.initialize(path: p.join(folder.path, 'hall')) as $Hall;
+      addTearDown(hall.dispose);
 
       // Act
       final annexFiles = annex.layout.files.map((file) => '${file.path} ${file.model} ${file.isOptional}');
@@ -80,20 +82,18 @@ void main() {
       final hallFolder = p.join(folder.path, 'hall');
       Directory(annexFolder).createSync();
       Directory(hallFolder).createSync();
-      final annex = Annex();
+      final annex = await Annex.initialize(path: annexFolder, privateKey: key);
       addTearDown(annex.dispose);
-      final hall = Hall();
+      final hall = await Hall.initialize(path: hallFolder, privateKey: key);
       addTearDown(hall.dispose);
-      await annex.initialize(path: annexFolder, privateKey: key);
-      await hall.initialize(path: hallFolder, privateKey: key);
 
       // Act
       await annex.desk.save(deskWithFront(90));
       await annex.wing('east').desk.save(deskWithFront(70));
       await annex.wing('west').desk.save(deskWithFront(80));
       await hall.desk.save(deskWithFront(90));
-      await hall.wings['east'].desk.save(deskWithFront(70));
-      await hall.wings['west'].desk.save(deskWithFront(80));
+      await hall.wings.key('east').desk.save(deskWithFront(70));
+      await hall.wings.key('west').desk.save(deskWithFront(80));
       await annex.exportXml(path: p.join(folder.path, 'annex_xml'));
       await hall.exportXml(path: p.join(folder.path, 'hall_xml'));
 
@@ -102,27 +102,25 @@ void main() {
       final hallXml = filesUnder(p.join(folder.path, 'hall_xml'));
       expect(annexXml.keys, unorderedEquals(['desk.xml', 'wings/east/desk.xml', 'wings/west/desk.xml']));
       expect(hallXml, annexXml);
-      expect(hall.wings.keys, annex.wings.keys);
+      expect(hall.wings.all.get(), annex.wings.all.get());
     });
 
     test('read the folders the other form wrote', () async {
       // Arrange
-      final annex = Annex();
+      final annex = await Annex.initialize(path: folder.path, privateKey: key);
       addTearDown(annex.dispose);
-      final hall = Hall();
+      final hall = await Hall.initialize(path: folder.path, privateKey: key);
       addTearDown(hall.dispose);
-      await annex.initialize(path: folder.path, privateKey: key);
-      await hall.initialize(path: folder.path, privateKey: key);
 
       // Act
       await annex.wing('east').desk.save(deskWithFront(70));
-      await hall.wings['west'].desk.save(deskWithFront(80));
+      await hall.wings.key('west').desk.save(deskWithFront(80));
 
       // Assert
-      expect(frontOf(hall.wings['east'].desk.getSync()), 70);
+      expect(frontOf(hall.wings.key('east').desk.getSync()), 70);
       expect(frontOf(annex.wing('west').desk.getSync()), 80);
-      expect(hall.wings.keys, unorderedEquals(['east', 'west']));
-      expect(annex.wings.keys, unorderedEquals(['east', 'west']));
+      expect(hall.wings.all.get(), unorderedEquals(['east', 'west']));
+      expect(annex.wings.all.get(), unorderedEquals(['east', 'west']));
     });
   });
 }

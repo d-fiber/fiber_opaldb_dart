@@ -96,7 +96,7 @@ final class ListPieces<E> {
 
   /// The offset of the entry at [index] in the piece [piece], which holds it
   /// as [pieceOf] says.
-  int offsetIn(int piece, {required int index}) => index - (_offsets ??= _offsetsOfPieces())[piece];
+  int offsetIn({required int piece, required int index}) => index - (_offsets ??= _offsetsOfPieces())[piece];
 
   /// Adds [entry], added here, at the end: to the last piece when it holds
   /// entries added here, in a piece of its own otherwise.
@@ -133,19 +133,19 @@ final class ListPieces<E> {
   }
 
   /// Adds a piece of [entries], added here, at the end.
-  void addAdded(List<E> entries) => insertAdded(entries, at: _starts.length);
+  void addAdded(List<E> entries) => insertAdded(entries: entries, at: _starts.length);
 
   /// Adds a piece of the [length] entries of the document from [start] at
   /// the end.
   void addTaken({required int start, required int length}) =>
-      _insert(_starts.length, start: start, entries: null, count: length);
+      _insert(piece: _starts.length, start: start, entries: null, count: length);
 
   /// Inserts a piece of [entries], added here, at the piece [at].
-  void insertAdded(List<E> entries, {required int at}) =>
-      _insert(at, start: addedHere, entries: entries, count: entries.length);
+  void insertAdded({required List<E> entries, required int at}) =>
+      _insert(piece: at, start: addedHere, entries: entries, count: entries.length);
 
   /// Inserts [entry] at [offset] of the piece [piece] of entries added here.
-  void insertInto(int piece, {required int offset, required E entry}) {
+  void insertInto({required int piece, required int offset, required E entry}) {
     _entries[piece]!.insert(offset, entry);
     _lengths[piece]++;
     _length++;
@@ -154,7 +154,7 @@ final class ListPieces<E> {
 
   /// Removes the entry at [offset] of the piece [piece] of entries added
   /// here, and the piece once empty.
-  void removeFrom(int piece, {required int offset}) {
+  void removeFrom({required int piece, required int offset}) {
     _entries[piece]!.removeAt(offset);
     _shrink(piece);
   }
@@ -168,7 +168,7 @@ final class ListPieces<E> {
 
   /// Splits the piece [piece] of entries of the document before its entry
   /// [offset], so that a new piece starts there; nothing happens at 0.
-  void splitAt(int piece, {required int offset}) {
+  void splitAt({required int piece, required int offset}) {
     if (offset == 0) return;
     final start = _starts[piece];
     final length = _lengths[piece];
@@ -193,7 +193,7 @@ final class ListPieces<E> {
 
   /// Inserts at [piece] a piece of [count] entries from [start], [entries]
   /// for a piece added here.
-  void _insert(int piece, {required int start, required List<E>? entries, required int count}) {
+  void _insert({required int piece, required int start, required List<E>? entries, required int count}) {
     _starts.insert(piece, start);
     _lengths.insert(piece, count);
     _entries.insert(piece, entries);

@@ -44,8 +44,8 @@ import '../support/opaldb_library.dart';
 /// `false`: a tree library that exports this generated library already
 /// gives its names back to it, so the import would be unnecessary, and a
 /// tree library that only imports it would not.
-String writeImports(
-  Set<LibraryElement> libraries, {
+String writeImports({
+  required Set<LibraryElement> libraries,
   required Map<String, List<String>> shared,
   required bool isReexported,
   required AssetId input,
@@ -56,9 +56,7 @@ String writeImports(
   void add(String uri) => (uri.startsWith('package:') ? packages : paths).add(uri);
   for (final library in libraries) {
     final uri = library.uri;
-    if (uri.isScheme('dart') || isOpaldbLibrary(library)) {
-      continue;
-    }
+    if (uri.isScheme('dart') || isOpaldbLibrary(library)) continue;
     if (uri.isScheme('package')) {
       add('$uri');
     } else if (uri.isScheme('asset') && uri.pathSegments.first == input.package) {

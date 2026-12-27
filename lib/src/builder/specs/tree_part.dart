@@ -45,13 +45,6 @@ import 'package:analyzer/dart/element/element.dart';
 /// };
 /// ```
 sealed class TreePart {
-  /// A member named [name] that gives [typeName].
-  const TreePart({
-    required this.name,
-    required this.typeName,
-    required this.hasSealedFields,
-  });
-
   /// The name of the getter or the method.
   final String name;
 
@@ -60,7 +53,14 @@ sealed class TreePart {
 
   /// Whether the model of a file, or a file of a folder, holds a field
   /// marked `.sealed()`, which the tree seals with its keys.
-  final bool hasSealedFields;
+  final bool isHoldingSealedFields;
+
+  /// A member named [name] that gives [typeName].
+  const TreePart({
+    required this.name,
+    required this.typeName,
+    required this.isHoldingSealedFields,
+  });
 
   /// The path in the tree's folder, taken from [name]: `name.xml` for a
   /// file, `name/{key}.xml` for a file per key, `name` for a folder and
@@ -80,15 +80,6 @@ sealed class TreePart {
 
 /// A member that holds a model: one file or one file per key.
 sealed class ModelPart extends TreePart {
-  /// A member that holds the model [model].
-  const ModelPart({
-    required super.name,
-    required super.typeName,
-    required super.hasSealedFields,
-    required this.model,
-    required this.isDescribed,
-  });
-
   /// The class of the model of a file or a file per key, which the part of
   /// the tree writes with every class it holds.
   final ClassElement model;
@@ -96,22 +87,31 @@ sealed class ModelPart extends TreePart {
   /// Whether the model is a model the generator writes, which a generated
   /// `<Model>Of` describes, rather than a class written by hand.
   final bool isDescribed;
+
+  /// A member that holds the model [model].
+  const ModelPart({
+    required super.name,
+    required super.typeName,
+    required super.isHoldingSealedFields,
+    required this.model,
+    required this.isDescribed,
+  });
 }
 
 /// One file, a `FileOdb` getter.
 final class FilePart extends ModelPart {
+  /// Whether the file reads `null` when it is missing, a `FileOdb<M?>`.
+  final bool isOptional;
+
   /// The file of the getter [name].
   const FilePart({
     required super.name,
     required super.typeName,
-    required super.hasSealedFields,
+    required super.isHoldingSealedFields,
     required super.model,
     required super.isDescribed,
     required this.isOptional,
   });
-
-  /// Whether the file reads `null` when it is missing, a `FileOdb<M?>`.
-  final bool isOptional;
 
   @override
   String get path => '$name.xml';
@@ -126,7 +126,7 @@ final class FilesPart extends ModelPart {
   const FilesPart({
     required super.name,
     required super.typeName,
-    required super.hasSealedFields,
+    required super.isHoldingSealedFields,
     required super.model,
     required super.isDescribed,
   });
@@ -140,16 +140,16 @@ final class FilesPart extends ModelPart {
 
 /// A member that holds a tree of its own: a folder or a folder per key.
 sealed class SubtreePart extends TreePart {
+  /// The class of the tree of a folder, or of each folder per key.
+  final ClassElement tree;
+
   /// A member that holds the folder class [tree].
   const SubtreePart({
     required super.name,
     required super.typeName,
-    required super.hasSealedFields,
+    required super.isHoldingSealedFields,
     required this.tree,
   });
-
-  /// The class of the tree of a folder, or of each folder per key.
-  final ClassElement tree;
 
   @override
   String get ownedFolder => path;
@@ -161,7 +161,7 @@ final class FolderPart extends SubtreePart {
   const FolderPart({
     required super.name,
     required super.typeName,
-    required super.hasSealedFields,
+    required super.isHoldingSealedFields,
     required super.tree,
   });
 
@@ -175,19 +175,19 @@ final class FolderPart extends SubtreePart {
 /// paths, `wings/<key>/`, so a tree can move from one to the other with no
 /// migration.
 final class FoldersPart extends SubtreePart {
+  /// Whether the tree declares the folders by a getter, `wings`, rather than
+  /// by a method, `wing(key)`.
+  final bool isGetter;
+
   /// The folders of the method [name], or of the getter named [name]
   /// followed by `s` when [isGetter].
   const FoldersPart({
     required super.name,
     required super.typeName,
-    required super.hasSealedFields,
+    required super.isHoldingSealedFields,
     required super.tree,
     this.isGetter = false,
   });
-
-  /// Whether the tree declares the folders by a getter, `wings`, rather than
-  /// by a method, `wing(key)`.
-  final bool isGetter;
 
   /// The name of the getter of the folders: the method's name followed by
   /// `s`, which the extension adds, or the getter the tree declares.
@@ -195,7 +195,7 @@ final class FoldersPart extends SubtreePart {
 
   /// The code that reaches the folder of [key] on a tree, by the method or
   /// by the getter the tree declares.
-  String folderAt(String key) => isGetter ? '$keysGetter[$key]' : '$name($key)';
+  String folderAt(String key) => isGetter ? '$keysGetter.key($key)' : '$name($key)';
 
   @override
   String get path => keysGetter;

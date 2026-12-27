@@ -53,10 +53,10 @@ extension _TreeFileJournal on NodeStore {
     }
     if (read.at > 0 && (length < read.at || !read.isOn(tree))) _restartFile();
     if (length > read.at) {
-      final bytes = tree.range(read.at, end: length);
+      final bytes = tree.range(start: read.at, end: length);
       final scan = TreeFile.scan(bytes, first: read.line);
       for (final line in scan.lines) {
-        _applyLine(line, file: file);
+        _applyLine(line: line, file: file);
       }
       if (scan.length > 0) {
         read
@@ -78,13 +78,13 @@ extension _TreeFileJournal on NodeStore {
   /// Applies [line] of the tree file of [file]: the records and the keys
   /// of [NodeStore.section], each line on its own, and the parts of the
   /// assets, which every section shares.
-  void _applyLine(TreeFileLine line, {required _TreeFileMedium file}) {
+  void _applyLine({required TreeFileLine line, required _TreeFileMedium file}) {
     if (line.isComment) return;
     void damage(OdbLineDamage damage) => file.damaged.add(OdbDamagedLine(line: line.number, damage: damage));
 
     if (line.damage case final damaged?) return damage(damaged);
     if (line.kind == TreeLineKind.asset) {
-      if (!file.assets.read(line, assets: assets)) damage(OdbLineDamage.unreadable);
+      if (!file.assets.read(line: line, assets: assets)) damage(OdbLineDamage.unreadable);
       return;
     }
     if (line.section != section) return;
@@ -93,9 +93,9 @@ extension _TreeFileJournal on NodeStore {
         file.sectionBytes += line.text.length + 1;
         final records = _recordsOf(line);
         if (records == null) return damage(OdbLineDamage.unreadable);
-        final read = JournalRead(isOrdered: false);
+        final read = JournalRead(false);
         for (final record in records) {
-          _applyRecord(record, read: read, writer: null);
+          _applyRecord(record: record, read: read, writer: null);
         }
       case TreeLineKind.key:
         file.sectionBytes += line.text.length + 1;
@@ -115,13 +115,13 @@ extension _TreeFileJournal on NodeStore {
   List<FileRecord>? _recordsOf(TreeFileLine line) {
     final source = '${p.basename(folder)} ${line.words[2]}';
     try {
-      final input = NodeReader(TreeFile.decode(line.words[3]));
+      final input = NodeReader(bytes: TreeFile.decode(line.words[3]));
       final tables = JournalTables();
       final records = <FileRecord>[];
       while (!input.isDone) {
         final body = JournalFrames.frameOf(input);
         if (body == null) return null;
-        final record = JournalFrames.recordOf(body, tables: tables, source: source);
+        final record = JournalFrames.recordOf(body: body, tables: tables, source: source);
         if (record is! FileRecord) return null;
         records.add(record);
       }
@@ -137,17 +137,20 @@ extension _TreeFileJournal on NodeStore {
   /// [NodeStore.section], after the lines of the assets shared since the
   /// last write, and returns where the line starts; the caller applies
   /// their operations.
-  int _appendRecords(List<FileRecord> records, {required _TreeFileMedium file}) {
+  int _appendRecords({required List<FileRecord> records, required _TreeFileMedium file}) {
     final out = NodeWriter();
     final tables = JournalTables();
     for (final record in records) {
-      record.writeTo(out, tables: tables);
+      record.writeTo(out: out, tables: tables);
     }
     final shared = file.assets.toShare;
-    final start = _appendLines([
-      for (final sha256 in shared) ...file.assets.linesOf(sha256, assets: assets),
-      TreeFile.lineOf(['j1', TreeFile.wordOf(section), replica, TreeFile.encode(out.written)]),
-    ], file: file);
+    final start = _appendLines(
+      lines: [
+        for (final sha256 in shared) ...file.assets.linesOf(sha256: sha256, assets: assets),
+        TreeFile.lineOf(['j1', TreeFile.wordOf(section), replica, TreeFile.encode(out.written)]),
+      ],
+      file: file,
+    );
     file.assets.shared(shared);
     return start;
   }
@@ -158,7 +161,7 @@ extension _TreeFileJournal on NodeStore {
   /// The epoch notes the clock first, so that a crash right after the
   /// write never lets a later run give a stamp the lines hold. The lines
   /// count as read when nothing was left unread before them.
-  int _appendLines(List<String> lines, {required _TreeFileMedium file}) {
+  int _appendLines({required List<String> lines, required _TreeFileMedium file}) {
     final _TreeFileMedium(:tree, :read) = file;
     _noteEpoch(length: 0, end: Uint8List(0));
     final written = tree.append(lines);
@@ -169,7 +172,7 @@ extension _TreeFileJournal on NodeStore {
       read
         ..at = written.end
         ..line += written.lines
-        ..ended(tree.range(from, end: written.end));
+        ..ended(tree.range(start: from, end: written.end));
       for (final line in lines) {
         file.sectionBytes += line.length + 1;
       }
@@ -204,7 +207,7 @@ extension _TreeFileJournal on NodeStore {
       if (line.kind == TreeLineKind.records && line.section == section) continue;
       if (keptTexts.add(line.text)) kept.add(line.text);
     }
-    final lines = NodeStore.recordLines(stateRecords(), section: section, origin: replica);
+    final lines = NodeStore.recordLines(records: stateRecords(), section: section, origin: replica);
     if (FileStamp.of([tree.file]) != seen) return;
     _noteEpoch(length: 0, end: Uint8List(0));
     tree.replace([...kept, ...lines]);

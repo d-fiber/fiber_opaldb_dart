@@ -49,12 +49,12 @@ enum Role {
 /// changes and a designer without the private key both see a sealed text,
 /// never the link.
 final class Sharing {
-  /// Sharing without anyone yet.
-  Sharing();
-
   /// The invitation link, sealed in the file, `null` while none is made.
   final link = StringOdb.optional().sealed();
 
   /// The role of each person, by name.
   final roles = MapOdb<String, Role>();
+
+  /// Sharing without anyone yet.
+  Sharing();
 }

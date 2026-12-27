@@ -31,17 +31,6 @@ part of 'node_op.dart';
 
 /// Gives [node] the place [place], which moves it.
 final class NodePlaceOp extends NodeOp {
-  /// The move of [node] to [place].
-  const NodePlaceOp(super.stamp, {required this.node, required this.place});
-
-  /// The move [_writeBody] wrote, made at [stamp].
-  factory NodePlaceOp._readBody(OdbStamp stamp, {required NodeReader input, required NodeWriters writers}) =>
-      NodePlaceOp(
-        stamp,
-        node: writers.readStamp(input),
-        place: NodePlace(writers.readStamp(input), field: writers.readName(input), key: input.text()),
-      );
-
   /// The kind of a move.
   static const _code = 3;
 
@@ -51,11 +40,22 @@ final class NodePlaceOp extends NodeOp {
   /// Its new place.
   final NodePlace place;
 
+  /// The move of [node] to [place].
+  const NodePlaceOp(super.stamp, {required this.node, required this.place});
+
+  /// The move [_writeBody] wrote, made at [stamp].
+  factory NodePlaceOp._readBody({required OdbStamp stamp, required NodeReader input, required NodeWriters writers}) =>
+      NodePlaceOp(
+        stamp,
+        node: writers.readStamp(input),
+        place: NodePlace(parent: writers.readStamp(input), field: writers.readName(input), key: input.text()),
+      );
+
   @override
   int get _kind => _code;
 
   @override
-  void _writeBody(NodeWriter out, {required NodeWriters writers}) {
+  void _writeBody({required NodeWriter out, required NodeWriters writers}) {
     writers
       ..writeStamp(out, stamp: node)
       ..writeStamp(out, stamp: place.parent)

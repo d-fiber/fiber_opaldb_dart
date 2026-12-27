@@ -49,20 +49,29 @@ import 'odb_seal.dart';
 @internal
 @immutable
 final class OdbTreeKey implements Comparable<OdbTreeKey> {
+  /// The public key, in base64url.
+  final String publicKey;
+
+  /// The stamp of the rotation that added it.
+  final OdbStamp stamp;
+
+  /// The source of the writers of [after].
+  static final _random = Random.secure();
+
   /// The key [publicKey], added at [stamp].
-  const OdbTreeKey(this.publicKey, {required this.stamp});
+  const OdbTreeKey({required this.publicKey, required this.stamp});
 
   /// The key the text [text] of the file [name] holds.
   ///
   /// Throws a [FormatException] for a file that holds no public key, or a
   /// stamp that does not read: a wall or a counter that is no number of 0
   /// or more, or no writer.
-  factory OdbTreeKey.read(String text, {required String name}) {
+  factory OdbTreeKey.read({required String text, required String name}) {
     final root = XmlDocument.parse(xmlLineEnds(text)).rootElement;
     final key = root.getAttribute('publicKey');
     if (key == null) throw FormatException('$name holds no publicKey attribute.');
     final wall = root.getAttribute('wall');
-    if (wall == null) return OdbTreeKey(key, stamp: OdbStamp.zero);
+    if (wall == null) return OdbTreeKey(publicKey: key, stamp: OdbStamp.zero);
     final wallNumber = int.tryParse(wall);
     final counter = int.tryParse(root.getAttribute('counter') ?? '');
     final writer = root.getAttribute('writer');
@@ -70,16 +79,10 @@ final class OdbTreeKey implements Comparable<OdbTreeKey> {
       throw FormatException('$name holds a stamp that does not read.');
     }
     return OdbTreeKey(
-      key,
-      stamp: OdbStamp(wallNumber, counter: counter, replica: writer),
+      publicKey: key,
+      stamp: OdbStamp(wall: wallNumber, counter: counter, replica: writer),
     );
   }
-
-  /// The public key, in base64url.
-  final String publicKey;
-
-  /// The stamp of the rotation that added it.
-  final OdbStamp stamp;
 
   /// The name of its file in the ring: the 32 bytes of the key in
   /// hexadecimal, which no file system folds as it folds the case of
@@ -109,12 +112,9 @@ final class OdbTreeKey implements Comparable<OdbTreeKey> {
     final latest = keys.fold(OdbStamp.zero, (latest, key) => key.stamp.isAfter(latest) ? key.stamp : latest);
     final writer = base64Url.encode([for (var index = 0; index < 12; index++) _random.nextInt(256)]);
     return now > latest.wall
-        ? OdbStamp(now, counter: 0, replica: writer)
-        : OdbStamp(latest.wall, counter: latest.counter + 1, replica: writer);
+        ? OdbStamp(wall: now, counter: 0, replica: writer)
+        : OdbStamp(wall: latest.wall, counter: latest.counter + 1, replica: writer);
   }
-
-  /// The source of the writers of [after].
-  static final _random = Random.secure();
 
   @override
   int compareTo(OdbTreeKey other) {

@@ -48,13 +48,23 @@ import 'package:meta/meta.dart';
 /// ```
 @internal
 final class FileDigest {
+  /// The number of bytes read at a time, one mebibyte: few calls for a
+  /// large file, and a memory that does not grow with it.
+  static const chunkSize = 1 << 20;
+
+  /// The SHA-256 of the file, 64 lowercase hexadecimal digits.
+  final String sha256;
+
+  /// The size of the file, in bytes.
+  final int size;
+
   /// The digest [sha256] of a file of [size] bytes.
-  const FileDigest(this.sha256, {required this.size});
+  const FileDigest({required this.sha256, required this.size});
 
   /// The SHA-256 and the size of [file].
   ///
   /// Throws a [FileSystemException] for a file that does not read.
-  factory FileDigest.of(File file) => FileDigest._read(file, copy: null);
+  factory FileDigest.of(File file) => FileDigest._read(file: file, copy: null);
 
   /// Copies [from] into [to], which it creates or replaces, and gives the
   /// SHA-256 and the size of the bytes it copied, read once for both, then
@@ -62,11 +72,11 @@ final class FileDigest {
   ///
   /// Throws a [FileSystemException] for a file that does not read or a
   /// target that does not write.
-  factory FileDigest.copy(File from, {required File to}) => FileDigest._read(from, copy: to);
+  factory FileDigest.copy({required File from, required File to}) => FileDigest._read(file: from, copy: to);
 
   /// The digest of [file], whose bytes are also written to [copy] when it
   /// is given.
-  factory FileDigest._read(File file, {required File? copy}) {
+  factory FileDigest._read({required File file, required File? copy}) {
     final input = file.openSync();
     final output = copy?.openSync(mode: FileMode.write);
     try {
@@ -82,22 +92,12 @@ final class FileDigest {
       }
       hash.close();
       output?.flushSync();
-      return FileDigest(sink.digest!.toString(), size: size);
+      return FileDigest(sha256: sink.digest!.toString(), size: size);
     } finally {
       input.closeSync();
       output?.closeSync();
     }
   }
-
-  /// The number of bytes read at a time, one mebibyte: few calls for a
-  /// large file, and a memory that does not grow with it.
-  static const chunkSize = 1 << 20;
-
-  /// The SHA-256 of the file, 64 lowercase hexadecimal digits.
-  final String sha256;
-
-  /// The size of the file, in bytes.
-  final int size;
 }
 
 /// Where a chunked SHA-256 puts its digest.

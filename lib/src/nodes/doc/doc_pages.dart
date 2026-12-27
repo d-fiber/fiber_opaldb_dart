@@ -55,7 +55,7 @@ extension _DocPages on NodeDoc {
   /// those of the pages [met], or of entries decoded already
   /// ([DocFields.meets]), or it may hold a node met before its creation, or
   /// a node of [NodeDoc.forgotten], whose entry its head counts.
-  bool _mustDecode(NodePage page, {required List<NodePage> met}) =>
+  bool _mustDecode({required NodePage page, required List<NodePage> met}) =>
       met.isNotEmpty || _fields.meets(page) || _pending.any(page.filter.mayHold) || forgotten.any(page.filter.mayHold);
 
   /// Decodes [page], taken in and not decoded yet; during the decoding of
@@ -63,7 +63,7 @@ extension _DocPages on NodeDoc {
   void _read(NodePage page) {
     if (!_pages.remove(page)) return;
     _queue.add(page);
-    if (!_decoding) _drain();
+    if (!_isDecoding) _drain();
   }
 
   /// Decodes each page of the queue, and those they reach.
@@ -84,46 +84,44 @@ extension _DocPages on NodeDoc {
     final List<NodeOp> ops;
     try {
       ops = page.read();
-    } on FormatException {
-      throw OdbReadError('${page.source} holds a page that is no operations.');
-      // ignore: avoid_catching_errors
-    } on StackOverflowError {
+    } on Object catch (error) {
+      // A page nested past what the stack holds is no page of operations either.
+      if (error is! FormatException && error is! StackOverflowError) rethrow;
       throw OdbReadError('${page.source} holds a page that is no operations.');
     }
-    _decoding = true;
+    _isDecoding = true;
     _decodingFrom = page.source;
     try {
       ops.forEach(apply);
     } finally {
-      _decoding = false;
+      _isDecoding = false;
       _decodingFrom = null;
     }
     pagesRead++;
-    page.entries = _liveEntries(page, ops: ops);
+    page.entries = _liveEntries(page: page, ops: ops);
   }
 
   /// The entries of the list of [page] that its operations [ops] create
   /// and that still lie there, removed ones left out, in order, each with
   /// its key.
-  List<NodeEntry> _liveEntries(NodePage page, {required List<NodeOp> ops}) => [
+  List<NodeEntry> _liveEntries({required NodePage page, required List<NodeOp> ops}) => [
     for (final op in ops)
       if (op case NodeCreateOp(:final id))
         if (_nodes[id] case final node?
             when !node.isRemoved && node.parent == page.parent && node.fieldName == page.field)
-          NodeEntry(id, key: node.key!),
+          NodeEntry(id: id, key: node.key!),
   ]..sort(compareEntries);
 
   /// Decodes every page of this document.
-  void _readAll() {
+  void _unpack() {
     while (_pages.isNotEmpty) {
       _read(_pages.first);
     }
   }
 
   /// Decodes every page of the field [field] of [node].
-  void _readField(NodeId node, {required String field}) {
-    _pages.inField(node, field: field).forEach(_read);
-  }
+  void _readField({required NodeId node, required String field}) =>
+      _pages.inField(node: node, field: field).forEach(_read);
 
   /// Decodes every page [op] may reach: those that may hold a node it
   /// moves, removes or creates, and those whose keys hold a place it
@@ -134,42 +132,42 @@ extension _DocPages on NodeDoc {
     if (_pages.isEmpty) return;
     switch (op) {
       case NodeCreateOp(:final inner) when inner.length > 4096:
-        _readAll();
+        _unpack();
       case NodeCreateOp():
-        _readForCreate(op);
+        _prepare(op);
       case NodeSetOp():
         break;
       case NodeRemoveOp(:final node):
-        _readForNode(node);
+        _uncover(node);
       case NodePlaceOp(:final node, :final place):
-        _readForNode(node);
-        _readForPlace(place);
+        _uncover(node);
+        _unfold(place);
       case NodeRootOp():
     }
   }
 
   /// Decodes every page the creation [op] and those it holds may reach.
-  void _readForCreate(NodeCreateOp op) {
-    _readForNode(op.id);
+  void _prepare(NodeCreateOp op) {
+    _uncover(op.id);
     if (op.place case final place?) {
-      _readForNode(place.parent);
-      _readForPlace(place);
+      _uncover(place.parent);
+      _unfold(place);
     }
     for (final inner in op.inner) {
       if (_pages.isEmpty) return;
-      _readForCreate(inner);
+      _prepare(inner);
     }
   }
 
   /// Decodes every page that may hold [id], unless it is created here,
   /// which no page left then holds.
-  void _readForNode(NodeId id) {
+  void _uncover(NodeId id) {
     if (_pages.isEmpty || (_nodes[id]?.isCreated ?? false)) return;
-    _pages.mayHold(id, except: _decodingFrom).forEach(_read);
+    _pages.mayHold(id: id, except: _decodingFrom).forEach(_read);
   }
 
   /// Decodes the page whose keys hold [place], if one does.
-  void _readForPlace(NodePlace place) {
+  void _unfold(NodePlace place) {
     if (_pages.covering(place) case final page?) _read(page);
   }
 }

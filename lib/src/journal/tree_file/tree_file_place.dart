@@ -68,49 +68,10 @@ import '../writers/writer_epoch.dart';
 /// WriteLock(place.lockPath).hold(() => ...);
 /// ```
 final class TreeFilePlace {
-  /// The place of the file at the canonical path [file], whose state lives
-  /// in [folder], in the git folder [gitFolder] when it is in a work tree.
-  TreeFilePlace._(this.file, {required this.folder, required this.gitFolder});
-
-  /// The place of the tree file at [path] whose state lives in [folder],
-  /// which a snapshot of the file read in a temporary folder takes.
-  factory TreeFilePlace.inside(String path, {required String folder}) =>
-      TreeFilePlace._(canonicalOf(path), folder: folder, gitFolder: null);
-
-  /// The place of the tree file at [path], which may not exist yet.
-  factory TreeFilePlace.of(String path) {
-    final file = canonicalOf(path);
-    final gitFolder = gitFolderOf(p.dirname(file));
-    final name = '${_safe(p.basename(file))}-${_hash(file)}';
-    if (gitFolder != null) {
-      return TreeFilePlace._(file, folder: p.join(gitFolder, 'opaldb', name), gitFolder: gitFolder);
-    }
-    final system = localRoot ?? (Platform.isAndroid ? androidFolderOf(file) : null) ?? _systemFolder();
-    if (system != null) {
-      final folder = p.join(system, name);
-      if (_isWritable(folder)) return TreeFilePlace._(file, folder: folder, gitFolder: null);
-    }
-    return TreeFilePlace._(file, folder: p.join(p.dirname(file), '.${p.basename(file)}.opaldb'), gitFolder: null);
-  }
-
   /// The folder that holds the state of every tree file outside of git, in
   /// place of the cache folder of the user: what `OdbTreeFile.stateRoot`
   /// sets, and a test so that it leaves nothing behind.
   static String? localRoot;
-
-  /// The folder of opaldb in the `cache` folder of the Android app whose
-  /// private folder, internal or external, holds [file], or `null` for a
-  /// file in none.
-  ///
-  /// An Android app has no home and no cache folder in its environment, but
-  /// every file it can write lies in a folder of its own, which names its
-  /// cache folder.
-  @visibleForTesting
-  static String? androidFolderOf(String file) {
-    final match = _androidApp.firstMatch(file);
-    return match == null ? null : p.posix.join(match.group(1)!, 'cache', 'opaldb');
-  }
-
   static final _androidApp = RegExp(
     r'^(/data/user(?:_de)?/\d+/[^/]+|/data/data/[^/]+|/storage/emulated/\d+/Android/data/[^/]+|/sdcard/Android/data/[^/]+)/',
   );
@@ -124,6 +85,44 @@ final class TreeFilePlace {
   /// The git folder of the work tree that holds the file, or `null`
   /// outside of git.
   final String? gitFolder;
+
+  /// The place of the file at the canonical path [file], whose state lives
+  /// in [folder], in the git folder [gitFolder] when it is in a work tree.
+  TreeFilePlace._({required this.file, required this.folder, required this.gitFolder});
+
+  /// The place of the tree file at [path] whose state lives in [folder],
+  /// which a snapshot of the file read in a temporary folder takes.
+  factory TreeFilePlace.inside({required String path, required String folder}) =>
+      TreeFilePlace._(file: canonicalOf(path), folder: folder, gitFolder: null);
+
+  /// The place of the tree file at [path], which may not exist yet.
+  factory TreeFilePlace.of(String path) {
+    final file = canonicalOf(path);
+    final gitFolder = gitFolderOf(p.dirname(file));
+    final name = '${_safe(p.basename(file))}-${_hash(file)}';
+    if (gitFolder != null) {
+      return TreeFilePlace._(file: file, folder: p.join(gitFolder, 'opaldb', name), gitFolder: gitFolder);
+    }
+    final system = localRoot ?? (Platform.isAndroid ? androidFolderOf(file) : null) ?? _systemFolder();
+    if (system != null) {
+      final folder = p.join(system, name);
+      if (_isWritable(folder)) return TreeFilePlace._(file: file, folder: folder, gitFolder: null);
+    }
+    return TreeFilePlace._(file: file, folder: p.join(p.dirname(file), '.${p.basename(file)}.opaldb'), gitFolder: null);
+  }
+
+  /// The folder of opaldb in the `cache` folder of the Android app whose
+  /// private folder, internal or external, holds [file], or `null` for a
+  /// file in none.
+  ///
+  /// An Android app has no home and no cache folder in its environment, but
+  /// every file it can write lies in a folder of its own, which names its
+  /// cache folder.
+  @visibleForTesting
+  static String? androidFolderOf(String file) {
+    final match = _androidApp.firstMatch(file);
+    return match == null ? null : p.posix.join(match.group(1)!, 'cache', 'opaldb');
+  }
 
   /// The lock of the file, which every write of any section takes.
   String get lockPath => p.join(folder, 'lock');
@@ -218,16 +217,16 @@ final class TreeFilePlace {
   /// environment names none.
   static String? _systemFolder() {
     final environment = Platform.environment;
-    String? under(String? base, {required List<String> parts}) =>
+    String? under({required String? base, required List<String> parts}) =>
         base == null || base.isEmpty ? null : p.joinAll([base, ...parts]);
     if (Platform.isWindows) {
-      return under(environment['LOCALAPPDATA'] ?? environment['APPDATA'], parts: ['opaldb']);
+      return under(base: environment['LOCALAPPDATA'] ?? environment['APPDATA'], parts: ['opaldb']);
     }
     if (Platform.isMacOS || Platform.isIOS) {
-      return under(environment['HOME'], parts: ['Library', 'Caches', 'opaldb']);
+      return under(base: environment['HOME'], parts: ['Library', 'Caches', 'opaldb']);
     }
-    return under(environment['XDG_CACHE_HOME'], parts: ['opaldb']) ??
-        under(environment['HOME'], parts: ['.cache', 'opaldb']);
+    return under(base: environment['XDG_CACHE_HOME'], parts: ['opaldb']) ??
+        under(base: environment['HOME'], parts: ['.cache', 'opaldb']);
   }
 
   /// Whether [folder] exists or can be made.

@@ -45,9 +45,8 @@ Book book(String title) => Book()
   ..author.set('x');
 
 /// The titles of the books of [library].
-List<String> titlesOf(Library library) => [
-  for (final entry in library.bookstore.getSync().books) entry.title.value.text.value,
-];
+List<String> titlesOf(Library library) =>
+    library.bookstore.getSync().books.map((entry) => entry.title.value.text.value).toList();
 
 /// Whether the tests run as root, whom no mode of a folder keeps from
 /// writing into it, as in a container.
@@ -65,42 +64,27 @@ void main() {
     await removeFolder(folder);
   });
 
-  Future<Library> open(String path, {OdbWriter? writer}) async {
-    final library = Library();
+  Future<Library> open({required String path, OdbWriter? writer}) async {
+    final library = await Library.initialize(path: path, writer: writer);
     addTearDown(library.dispose);
-    expect(await library.initialize(path: path, writer: writer), isTrue);
     return library;
   }
 
-  test('a tree read before initialize refuses with a StateError', () {
+  test('a tree is given its folder once, by the initialize that builds it', () async {
     // Arrange
-    final library = Library();
-    addTearDown(library.dispose);
+    final slot = OdbTreeSlot('Library');
+    addTearDown(slot.dispose);
+    await slot.initialize<void>(path: folder.path);
 
     // Act / Assert
-    expect(() => library.bookstore.getSync(), throwsStateError);
-    expect(() => library.loans.keys, throwsStateError);
-  });
-
-  test('a tree initialized twice at its folder stays initialized, and '
-      'refuses another folder', () async {
-    // Arrange
-    final library = await open(folder.path);
-
-    // Act
-    final again = await library.initialize(path: '${folder.path}/');
-
-    // Assert
-    expect(again, isTrue);
-    expect(
-      () => library.initialize(path: p.join(folder.path, 'other')),
-      throwsStateError,
-    );
+    await expectLater(slot.initialize<void>(path: folder.path), throwsStateError);
+    await expectLater(slot.initialize<void>(path: p.join(folder.path, 'other')), throwsStateError);
+    expect(slot.root.folder, folder.path);
   });
 
   test('a tree whose folder is missing refuses reads and saves', () async {
     // Arrange
-    final library = await open(p.join(folder.path, 'missing'));
+    final library = await open(path: p.join(folder.path, 'missing'));
 
     // Act / Assert
     expect(library.bookstore.getSync, throwsStateError);
@@ -112,7 +96,7 @@ void main() {
     // Arrange
     final path = p.join(folder.path, 'gone');
     Directory(path).createSync();
-    final library = await open(path);
+    final library = await open(path: path);
     await library.bookstore.save(book2store('one'));
     final live = library.bookstore.getSync();
     final states = <OdbSaveState>[];
@@ -134,7 +118,7 @@ void main() {
     'save goes through once it can',
     () async {
       // Arrange
-      final library = await open(folder.path);
+      final library = await open(path: folder.path);
       await library.bookstore.update(
         (store) => store.books.addModel(book('one')),
       );
@@ -158,7 +142,7 @@ void main() {
       // Assert
       expect(failure, isA<FileSystemException>());
       expect(titlesOf(library), ['one', 'three']);
-      expect(titlesOf(await open(folder.path)), ['one', 'three']);
+      expect(titlesOf(await open(path: folder.path)), ['one', 'three']);
     },
     testOn: 'mac-os || linux',
     skip: isRoot ? 'root writes into any folder, whatever its mode' : false,
@@ -170,8 +154,8 @@ void main() {
     final real = p.join(folder.path, 'real');
     Directory(real).createSync();
     final link = Link(p.join(folder.path, 'link'))..createSync(real);
-    final direct = await open(real);
-    final linked = await open(link.path);
+    final direct = await open(path: real);
+    final linked = await open(path: link.path);
     await direct.bookstore.update((store) => store.name.set('0'));
 
     // Act
@@ -190,7 +174,7 @@ void main() {
   test('keys that differ by case or by Unicode normalization are refused, '
       'and keys of any script round-trip', () async {
     // Arrange
-    final library = await open(folder.path);
+    final library = await open(path: folder.path);
     final keys = ['ray', 'caf\u00e9', '日本', 'x' * 255];
 
     // Act
@@ -204,7 +188,7 @@ void main() {
     }
 
     // Assert
-    final read = await open(folder.path);
+    final read = await open(path: folder.path);
     for (final key in keys) {
       expect(read.member(key).card.getSync().name.value, key);
     }

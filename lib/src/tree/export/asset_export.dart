@@ -50,7 +50,7 @@ import '../../journal/store/node_store.dart';
 /// await exportAssets(store, docPath: 'bookstore.xml', folder: 'export/assets');
 /// ```
 @internal
-Future<void> exportAssets(NodeStore store, {required String docPath, required String folder}) async {
+Future<void> exportAssets({required NodeStore store, required String docPath, required String folder}) async {
   final assets = store.assets;
   for (final text in store.doc(docPath).referencedAssetTexts()) {
     final OdbAsset asset;

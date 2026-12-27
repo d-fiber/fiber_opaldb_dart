@@ -40,6 +40,9 @@ import 'package:rxdart/rxdart.dart';
 /// changes a file within the same microsecond and to the same size goes
 /// unseen, which the date of a file system can not tell apart.
 extension type const FileStamp._(String _text) implements Object {
+  /// The stamp of files that are not there.
+  static const missing = FileStamp._('');
+
   /// The stamp of [files], each one present or not.
   factory FileStamp.of(Iterable<File> files) {
     final parts = [
@@ -53,9 +56,6 @@ extension type const FileStamp._(String _text) implements Object {
   /// The stamp of the entries [names] of a folder, which moves when one is
   /// added or removed, not when a file inside one changes.
   factory FileStamp.ofNames(Iterable<String> names) => names.isEmpty ? missing : FileStamp._(names.join('\n'));
-
-  /// The stamp of files that are not there.
-  static const missing = FileStamp._('');
 }
 
 /// One live value shared by every listener of a stream that follows files.
@@ -71,17 +71,11 @@ extension type const FileStamp._(String _text) implements Object {
 /// again, and the stream goes on.
 ///
 /// ```dart
-/// final live = LiveFiles(() => FileStamp.of([file]), build: file.readAsStringSync);
+/// final live = LiveFiles(stamp: () => FileStamp.of([file]), build: file.readAsStringSync);
 /// live.stream.listen(print); // the text now, then at each change
 /// live.value; // the text now
 /// ```
 final class LiveFiles<T> {
-  /// A live value that compares [stamp] and builds each value by [build], and
-  /// compares nothing while `isPaused` says so: the tree pauses its live values
-  /// while the body of a transaction runs, so that no listener sees the
-  /// transaction before it is written.
-  LiveFiles(this.stamp, {required this.build, this._isPaused});
-
   /// Whether the live value compares nothing now, or `null` for one never
   /// paused.
   final bool Function()? _isPaused;
@@ -111,6 +105,12 @@ final class LiveFiles<T> {
 
   /// What a use of the live value throws once [dispose] ran, `null` before.
   Error Function()? _refusal;
+
+  /// A live value that compares [stamp] and builds each value by [build], and
+  /// compares nothing while `isPaused` says so: the tree pauses its live values
+  /// while the body of a transaction runs, so that no listener sees the
+  /// transaction before it is written.
+  LiveFiles({required this.stamp, required this.build, this._isPaused});
 
   /// Whether [dispose] ran.
   bool get isDisposed => _refusal != null;

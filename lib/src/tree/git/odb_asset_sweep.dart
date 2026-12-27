@@ -29,9 +29,6 @@
 
 /// What `OdbAssets.sweep` removed from `.assets`, or would remove.
 final class OdbAssetSweep {
-  /// A sweep that removed [removed] and kept [kept].
-  const OdbAssetSweep({required this.removed, required this.kept});
-
   /// The SHA-256 of each file removed, or that a dry run would remove, in
   /// order: no document names it on any branch, tag, stash or remote ref,
   /// nor in the index or on the disk of any worktree.
@@ -41,4 +38,7 @@ final class OdbAssetSweep {
   /// sweep kept: the last commit does not hold it yet, as for a save under
   /// way, or, outside of git, it is not `OdbAssets.recentGrace` old.
   final List<String> kept;
+
+  /// A sweep that removed [removed] and kept [kept].
+  const OdbAssetSweep({required this.removed, required this.kept});
 }

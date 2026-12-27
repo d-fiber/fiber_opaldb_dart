@@ -57,13 +57,13 @@ Words fullWords() => Words()
   ..required.set('r')
   ..get.set('g')
   ..set.set(-1)
-  ..late.addAll(['', 'l'])
+  ..late.append(['', 'l'])
   ..factory.set({'one': 1})
   ..model.set('m')
   ..element.set('e')
-  ..entry.addAllModels([Leaf()..text.set('first'), Leaf()])
+  ..entry.appendModels([Leaf()..text.set('first'), Leaf()])
   ..entries.setModels({'x': Leaf()..text.set('x')})
-  ..s.addAll([1, 2]);
+  ..s.append([1, 2]);
 
 Node chain(int depth) {
   final root = Node()..name.set('0');
@@ -90,8 +90,8 @@ Extremes fullExtremes() => Extremes()
   ..since.set(DateTime.utc(10000, 12, 31, 23, 59, 59, 999, 999))
   ..link.set(Uri.parse('https://example.com/a b?c=d&e=é#f'))
   ..phase.set(Phase.$raw)
-  ..texts.addAll(['', ' ', awkward])
-  ..reals.addAll([double.infinity, 5e-324, double.maxFinite, -0.0])
+  ..texts.append(['', ' ', awkward])
+  ..reals.append([double.infinity, 5e-324, double.maxFinite, -0.0])
   ..byText.set({for (final key in keys) key: 'value of $key'})
   ..byReal.set({double.nan: 'nan', -0.0: 'minus zero', 1e308: 'large'})
   ..byWhole.set({-9223372036854775808: 'min', 9223372036854775807: 'max'})
@@ -231,16 +231,16 @@ void main() {
       final back = readExtremes(reparsed(fullExtremes().toXml()));
       expect(back.link.value, Uri.parse('https://example.com/a b?c=d&e=é#f'));
       expect(back.phase.value, Phase.$raw);
-      expect(back.byPhase.entries.map((entry) => (entry.key, entry.value)), [
-        (Phase.$raw, Phase.inUse),
-        (Phase.calm, Phase.calm),
+      expect(back.byPhase.entries.map((entry) => '${entry.key.name} ${entry.value.name}'), [
+        r'$raw inUse',
+        'calm calm',
       ]);
     });
 
     test('keeps keys that are no file names, in their order', () {
       final back = readExtremes(reparsed(fullExtremes().toXml()));
       expect(back.byText.keys, keys);
-      expect(back.byText.values, [for (final key in keys) 'value of $key']);
+      expect(back.byText.values, keys.map((key) => 'value of $key').toList());
       expect(back.byWhole.keys, [
         -9223372036854775808,
         9223372036854775807,
@@ -264,12 +264,13 @@ void main() {
       expect(back.byText.isEmpty, isTrue);
     });
 
-    test('writes the same XML for the same model, every time', () {
-      expect(
+    test(
+      'writes the same XML for the same model, every time',
+      () => expect(
         written(() => fullExtremes().toXml()),
         written(() => fullExtremes().toXml()),
-      );
-    });
+      ),
+    );
   });
 
   group('a model at its edges, kept in a tree', () {
@@ -284,12 +285,8 @@ void main() {
     tearDown(() => folder.deleteSync(recursive: true));
 
     Future<Edges> open() async {
-      final edges = Edges();
+      final edges = await Edges.initialize(path: folder.path, privateKey: key);
       addTearDown(edges.dispose);
-      expect(
-        await edges.initialize(path: folder.path, privateKey: key),
-        isTrue,
-      );
       return edges;
     }
 
@@ -299,7 +296,7 @@ void main() {
       await first.node.save(chain(100));
       await first.extremes.save(fullExtremes()..secret.set(awkward));
       for (final name in ['plain', ' a', 'CONSOLE', '😀', 'é']) {
-        await first.keyed[name].save(Extremes()..text.set(name));
+        await first.keyed.key(name).save(Extremes()..text.set(name));
       }
       await first.flush();
 
@@ -319,8 +316,8 @@ void main() {
       expect(extremes.real.value!.isNaN, isTrue);
       expect(extremes.ratio.value!.isNegative, isTrue);
       expect(extremes.byText.keys, keys);
-      expect(second.keyed.keys, [' a', 'CONSOLE', 'é', 'plain', '😀']);
-      expect(second.keyed['😀'].getSync()!.text.value, '😀');
+      expect(second.keyed.all.keys, [' a', 'CONSOLE', 'é', 'plain', '😀']);
+      expect(second.keyed.key('😀').getSync()!.text.value, '😀');
     });
 
     test(
@@ -360,7 +357,7 @@ void main() {
         'x' * 256,
       ]) {
         expect(
-          () => edges.keyed[name],
+          () => edges.keyed.key(name),
           throwsArgumentError,
           reason: 'the key "$name"',
         );

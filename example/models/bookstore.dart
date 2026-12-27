@@ -36,12 +36,12 @@ import 'book.dart';
 /// Its books are written under `<books>`, one `<book>` each, named after
 /// their class.
 final class Bookstore {
-  /// A shop without a name or a book yet.
-  Bookstore();
-
   /// The shop's name, an attribute a file may leave out.
   final name = StringOdb.optional().attribute();
 
   /// The books, in the order of the file.
   final books = ListOdb<Book>();
+
+  /// A shop without a name or a book yet.
+  Bookstore();
 }

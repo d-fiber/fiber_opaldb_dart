@@ -66,7 +66,7 @@ abstract base class OdbCondition<R extends Object> {
     OdbPath<R, T> path, {
     required bool Function(T? value) test,
     List<String>? Function(OdbRows<R> rows)? select,
-  }) => _ValueCondition<R, T>(path, test: test, select: select);
+  }) => _ValueCondition<R, T>(path: path, test: test, select: select);
 
   /// The paths of the values the condition reads, which the query reads
   /// from each file before it weighs any.
@@ -75,7 +75,7 @@ abstract base class OdbCondition<R extends Object> {
 
   /// Whether the file of [key] passes, its values read from [rows].
   @internal
-  bool isMetIn(OdbRows<R> rows, {required String key});
+  bool isMetIn({required OdbRows<R> rows, required String key});
 
   /// The keys of every file that may pass, from the indexes of [rows], or
   /// `null` when every file must be weighed.
@@ -106,21 +106,21 @@ abstract interface class OdbOrder<R extends Object> {
   /// Compares the files of [first] and [second] by their values in [rows]:
   /// below zero when [first] comes first, zero for a tie.
   @internal
-  int compareIn(OdbRows<R> rows, {required String first, required String second});
+  int compareIn({required OdbRows<R> rows, required String first, required String second});
 }
 
 /// The values of the files a query weighs, by the key of each file, and
 /// the indexes built from them, which a condition reads.
 abstract interface class OdbRows<R extends Object> {
   /// The value [path] leads to in the file of [key], `null` for none.
-  T? valueOf<T extends Object>(OdbPath<R, T> path, {required String key});
+  T? valueOf<T extends Object>({required OdbPath<R, T> path, required String key});
 
   /// The keys of the files whose value of [path] lies between [from] and
   /// [to], [compare] ordering the values, both ends included unless
   /// [isFromExcluded] or [isToExcluded]; a missing end leaves that side
   /// open, and a file without a value never comes.
-  List<String> keysBetween<T extends Object>(
-    OdbPath<R, T> path, {
+  List<String> keysBetween<T extends Object>({
+    required OdbPath<R, T> path,
     required int Function(T first, T second) compare,
     T? from,
     T? to,
@@ -131,10 +131,6 @@ abstract interface class OdbRows<R extends Object> {
 
 /// The condition [OdbCondition.on] builds.
 final class _ValueCondition<R extends Object, T extends Object> extends OdbCondition<R> {
-  /// The condition that the value of [path] passes [test], whose files
-  /// [select] finds.
-  _ValueCondition(this.path, {required this.test, this.select});
-
   /// The path of the value.
   final OdbPath<R, T> path;
 
@@ -144,11 +140,15 @@ final class _ValueCondition<R extends Object, T extends Object> extends OdbCondi
   /// What finds the files that pass, or `null`.
   final List<String>? Function(OdbRows<R> rows)? select;
 
+  /// The condition that the value of [path] passes [test], whose files
+  /// [select] finds.
+  _ValueCondition({required this.path, required this.test, this.select});
+
   @override
   List<OdbPath<R, Object>> get paths => [path];
 
   @override
-  bool isMetIn(OdbRows<R> rows, {required String key}) => test(rows.valueOf(path, key: key));
+  bool isMetIn({required OdbRows<R> rows, required String key}) => test(rows.valueOf(path: path, key: key));
 
   @override
   List<String>? selectIn(OdbRows<R> rows) => select?.call(rows);
@@ -156,21 +156,21 @@ final class _ValueCondition<R extends Object, T extends Object> extends OdbCondi
 
 /// The condition that two hold.
 final class _BothConditions<R extends Object> extends OdbCondition<R> {
-  /// The condition that [first] and [second] hold.
-  _BothConditions({required this.first, required this.second});
-
   /// The first condition.
   final OdbCondition<R> first;
 
   /// The second condition.
   final OdbCondition<R> second;
 
+  /// The condition that [first] and [second] hold.
+  _BothConditions({required this.first, required this.second});
+
   @override
   List<OdbPath<R, Object>> get paths => [...first.paths, ...second.paths];
 
   @override
-  bool isMetIn(OdbRows<R> rows, {required String key}) =>
-      first.isMetIn(rows, key: key) && second.isMetIn(rows, key: key);
+  bool isMetIn({required OdbRows<R> rows, required String key}) =>
+      first.isMetIn(rows: rows, key: key) && second.isMetIn(rows: rows, key: key);
 
   /// The shorter of the selections of the two, since a file must pass
   /// both: the query weighs it against both after.
@@ -186,21 +186,21 @@ final class _BothConditions<R extends Object> extends OdbCondition<R> {
 
 /// The condition that one of two holds.
 final class _EitherCondition<R extends Object> extends OdbCondition<R> {
-  /// The condition that [first] or [second] holds.
-  _EitherCondition({required this.first, required this.second});
-
   /// The first condition.
   final OdbCondition<R> first;
 
   /// The second condition.
   final OdbCondition<R> second;
 
+  /// The condition that [first] or [second] holds.
+  _EitherCondition({required this.first, required this.second});
+
   @override
   List<OdbPath<R, Object>> get paths => [...first.paths, ...second.paths];
 
   @override
-  bool isMetIn(OdbRows<R> rows, {required String key}) =>
-      first.isMetIn(rows, key: key) || second.isMetIn(rows, key: key);
+  bool isMetIn({required OdbRows<R> rows, required String key}) =>
+      first.isMetIn(rows: rows, key: key) || second.isMetIn(rows: rows, key: key);
 
   /// The files of both selections, once each, when both can tell.
   @override
@@ -216,15 +216,15 @@ final class _EitherCondition<R extends Object> extends OdbCondition<R> {
 
 /// The condition that another does not hold.
 final class _NotCondition<R extends Object> extends OdbCondition<R> {
-  /// The condition that [condition] does not hold.
-  _NotCondition(this.condition);
-
   /// The condition turned around.
   final OdbCondition<R> condition;
+
+  /// The condition that [condition] does not hold.
+  _NotCondition(this.condition);
 
   @override
   List<OdbPath<R, Object>> get paths => condition.paths;
 
   @override
-  bool isMetIn(OdbRows<R> rows, {required String key}) => !condition.isMetIn(rows, key: key);
+  bool isMetIn({required OdbRows<R> rows, required String key}) => !condition.isMetIn(rows: rows, key: key);
 }

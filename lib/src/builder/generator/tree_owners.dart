@@ -39,9 +39,6 @@ import '../readers/tree_roots.dart';
 
 /// A tree of the package and the classes it reaches, by [classKey].
 final class TreeModels {
-  /// The tree of [asset], which reaches [reached] and holds [keyed] per key.
-  const TreeModels(this.asset, {required this.reached, required this.keyed});
-
   /// The library that declares the tree.
   final AssetId asset;
 
@@ -50,20 +47,23 @@ final class TreeModels {
 
   /// The key of every folder class the tree holds per key.
   final Set<String> keyed;
+
+  /// The tree of [asset], which reaches [reached] and holds [keyed] per key.
+  const TreeModels({required this.asset, required this.reached, required this.keyed});
 }
 
 /// The generated library of another tree that writes a model or a folder
 /// class this tree reaches.
 final class Owner {
-  /// The library at [uri], which tells by [isKeyed] how it holds a folder.
-  const Owner(this.uri, {required this.isKeyed});
-
   /// How the generated library of this tree imports it.
   final String uri;
 
   /// Whether the tree of this library holds the folder class it is given
   /// per key, which puts the key in its description.
   final bool Function(ClassElement folder) isKeyed;
+
+  /// The library at [uri], which tells by [isKeyed] how it holds a folder.
+  const Owner({required this.uri, required this.isKeyed});
 }
 
 /// Every tree of the package of the build but its input, each with the
@@ -74,12 +74,8 @@ final class Owner {
 Future<List<TreeModels>> otherTrees(BuildStep buildStep) async {
   final found = <TreeModels>[];
   await for (final asset in buildStep.findAssets(_sources)) {
-    if (asset == buildStep.inputId || asset.path.endsWith('.g.dart')) {
-      continue;
-    }
-    if (!(await buildStep.readAsString(asset)).contains('OpalDB')) {
-      continue;
-    }
+    if (asset == buildStep.inputId || asset.path.endsWith('.g.dart')) continue;
+    if (!(await buildStep.readAsString(asset)).contains('OpalDB')) continue;
     if (!await buildStep.resolver.isLibrary(asset)) continue;
     final library = await buildStep.resolver.libraryFor(asset);
     final roots = rootsOf(library);
@@ -90,7 +86,7 @@ Future<List<TreeModels>> otherTrees(BuildStep buildStep) async {
       final models = readModelsOf(trees);
       found.add(
         TreeModels(
-          asset,
+          asset: asset,
           reached: {
             for (final model in models) classKey(model.element),
             for (final tree in trees)
@@ -106,7 +102,7 @@ Future<List<TreeModels>> otherTrees(BuildStep buildStep) async {
       continue;
     }
   }
-  return found..sort((a, b) => _order(a.asset, b: b.asset));
+  return found..sort((a, b) => _order(a: a.asset, b: b.asset));
 }
 
 /// The generated library that writes [element], a model or a folder
@@ -118,8 +114,8 @@ Future<List<TreeModels>> otherTrees(BuildStep buildStep) async {
 /// package is looked for through the imports of [library], by [extension],
 /// the extension its generated library adds, `$BookOdb` for a model and
 /// `$MemberTree` for a folder.
-Owner? ownerOf(
-  ClassElement element, {
+Owner? ownerOf({
+  required ClassElement element,
   required String extension,
   required AssetId input,
   required List<TreeModels> others,
@@ -127,24 +123,22 @@ Owner? ownerOf(
 }) {
   final key = classKey(element);
   for (final other in others) {
-    if (_order(other.asset, b: input) > 0) break;
+    if (_order(a: other.asset, b: input) > 0) break;
     if (other.reached.contains(key)) {
       return Owner(
-        _uriOf(other.asset, input: input),
+        uri: _uriOf(tree: other.asset, input: input),
         isKeyed: (folder) => other.keyed.contains(classKey(folder)),
       );
     }
   }
   final uri = element.library.uri;
-  if (!uri.isScheme('package') || uri.pathSegments.first == input.package) {
-    return null;
-  }
+  if (!uri.isScheme('package') || uri.pathSegments.first == input.package) return null;
   for (final imported in library.firstFragment.libraryImports) {
     final namespace = imported.importedLibrary?.exportNamespace;
     final found = namespace?.get2(extension);
     if (found is ExtensionElement && found.extendedType.element == element) {
       return Owner(
-        '${found.library.uri}',
+        uri: '${found.library.uri}',
         isKeyed: (folder) => switch (namespace?.get2('${folder.name}Of')) {
           final ClassElement description => description.getField('key') != null,
           _ => false,
@@ -168,7 +162,7 @@ final _sources = Glob(
 /// The order of two libraries that declare trees, for the owner of a
 /// model: one in `lib/` first, since any other library may import it, then
 /// by path.
-int _order(AssetId a, {required AssetId b}) {
+int _order({required AssetId a, required AssetId b}) {
   final isALib = a.path.startsWith('lib/');
   final isBLib = b.path.startsWith('lib/');
   if (isALib != isBLib) return isALib ? -1 : 1;
@@ -178,10 +172,8 @@ int _order(AssetId a, {required AssetId b}) {
 /// How the generated library of [input] names the generated library of
 /// the tree of [tree]: by its `package:` URI under `lib/`, by its path from
 /// [input] anywhere else.
-String _uriOf(AssetId tree, {required AssetId input}) {
+String _uriOf({required AssetId tree, required AssetId input}) {
   final generated = tree.changeExtension('.g.dart').path;
-  if (generated.startsWith('lib/')) {
-    return 'package:${tree.package}/${generated.substring(4)}';
-  }
+  if (generated.startsWith('lib/')) return 'package:${tree.package}/${generated.substring(4)}';
   return p.url.relative(generated, from: p.url.dirname(input.path));
 }

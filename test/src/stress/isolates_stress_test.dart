@@ -45,14 +45,13 @@ import '../tree/merge_test.dart' show book;
 
 /// Adds [count] books titled `<tag>-<n>` to the library in [folder] as the
 /// writer of [privateKey], one update each.
-Future<void> addBooks(
-  String folder, {
+Future<void> addBooks({
+  required String folder,
   required String privateKey,
   required String tag,
   required int count,
 }) async {
-  final library = Library();
-  await library.initialize(
+  final library = await Library.initialize(
     path: folder,
     writer: await OdbWriter.fromPrivateKey(privateKey),
   );
@@ -66,8 +65,8 @@ Future<void> addBooks(
 
 /// The adding of 150 books titled `ray-<n>` that another isolate runs,
 /// made apart from the test so that it holds nothing but its arguments.
-Future<void> Function() adding(String folder, {required String privateKey}) =>
-    () => addBooks(folder, privateKey: privateKey, tag: 'ray', count: 150);
+Future<void> Function() adding({required String folder, required String privateKey}) =>
+    () => addBooks(folder: folder, privateKey: privateKey, tag: 'ray', count: 150);
 
 void main() {
   useTestEngine();
@@ -82,21 +81,18 @@ void main() {
     final ray = await OdbWriter.generate();
     final ana = await OdbWriter.generate();
     final folder = p.join(root.path, 'ray');
-    final first = Library();
+    final first = await Library.initialize(path: folder, writer: ray);
     addTearDown(first.dispose);
-    await first.initialize(path: folder, writer: ray);
     Directory(folder).createSync();
     await first.bookstore.save(first.bookstore.getSync()..name.set('shop'));
-    final listening = Library();
+    final listening = await Library.initialize(path: folder, writer: ray);
     addTearDown(listening.dispose);
-    await listening.initialize(path: folder, writer: ray);
-    final other = Library();
+    final other = await Library.initialize(path: folder, writer: ana);
     addTearDown(other.dispose);
-    await other.initialize(path: folder, writer: ana);
     await eventually(() => other.bookstore.getSync().name.value == 'shop');
 
     // Act
-    final saving = Isolate.run(adding(folder, privateKey: ray.privateKey));
+    final saving = Isolate.run(adding(folder: folder, privateKey: ray.privateKey));
     for (var index = 0; index < 150; index++) {
       await other.bookstore.update(
         (store) => store.books.addModel(book('ana-$index')),
@@ -109,12 +105,9 @@ void main() {
     );
 
     // Assert
-    final read = Library();
+    final read = await Library.initialize(path: folder, writer: await OdbWriter.generate());
     addTearDown(read.dispose);
-    await read.initialize(path: folder, writer: await OdbWriter.generate());
-    final titles = [
-      for (final entry in read.bookstore.getSync().books) entry.title.value.text.value,
-    ];
+    final titles = read.bookstore.getSync().books.map((entry) => entry.title.value.text.value).toList();
     expect(titles.where((title) => title.startsWith('ray-')), hasLength(150));
     expect(titles.where((title) => title.startsWith('ana-')), hasLength(150));
   }, timeout: const Timeout(Duration(minutes: 2)));

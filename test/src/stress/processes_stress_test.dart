@@ -61,13 +61,10 @@ Future<void> runChild(List<String> arguments) async {
 
 /// The titles of the books of the library in [folder], read by a writer of
 /// its own, or by the one writer of a tree that does not merge.
-Future<List<String>> titlesIn(String folder, {OdbWriter? writer}) async {
-  final library = Library();
+Future<List<String>> titlesIn({required String folder, OdbWriter? writer}) async {
+  final library = await Library.initialize(path: folder, writer: writer);
   addTearDown(library.dispose);
-  expect(await library.initialize(path: folder, writer: writer), isTrue);
-  return [
-    for (final book in library.bookstore.getSync().books) book.title.value.text.value,
-  ];
+  return library.bookstore.getSync().books.map((book) => book.title.value.text.value).toList();
 }
 
 void main() {
@@ -102,9 +99,8 @@ void main() {
       // Arrange
       final ray = await OdbWriter.generate();
       final ana = await OdbWriter.generate();
-      final first = Library();
+      final first = await Library.initialize(path: folder.path, writer: ray);
       addTearDown(first.dispose);
-      await first.initialize(path: folder.path, writer: ray);
       await first.bookstore.save(first.bookstore.getSync()..name.set('shop'));
 
       // Act
@@ -115,7 +111,7 @@ void main() {
 
       // Assert
       final titles = await titlesIn(
-        folder.path,
+        folder: folder.path,
         writer: await OdbWriter.generate(),
       );
       expect(titles.where((title) => title.startsWith('ray-')), [
@@ -142,7 +138,7 @@ void main() {
       ]);
 
       // Assert
-      final titles = await titlesIn(folder.path, writer: ray);
+      final titles = await titlesIn(folder: folder.path, writer: ray);
       expect(titles, hasLength(80));
     },
     timeout: const Timeout(Duration(minutes: 2)),
@@ -159,9 +155,8 @@ void main() {
       ]);
 
       // Assert
-      final library = Library();
+      final library = await Library.initialize(path: folder.path);
       addTearDown(library.dispose);
-      expect(await library.initialize(path: folder.path), isTrue);
       expect(library.bookstore.getSync().name.value, '80');
     },
     timeout: const Timeout(Duration(minutes: 2)),
@@ -173,7 +168,7 @@ void main() {
     () async {
       for (var round = 0; round < 6; round++) {
         // Arrange
-        final before = Directory(folder.path).existsSync() ? await titlesIn(folder.path) : <String>[];
+        final before = Directory(folder.path).existsSync() ? await titlesIn(folder: folder.path) : <String>[];
         final process = await Process.start(_program, [
           folder.path,
           'forever',
@@ -181,7 +176,7 @@ void main() {
           '0',
         ]);
         final ready = Completer<void>();
-        process.stdout.transform(utf8.decoder).listen((text) => ready.isCompleted ? null : ready.complete());
+        process.stdout.transform(utf8.decoder).listen((_) => ready.isCompleted ? null : ready.complete());
         unawaited(process.stderr.drain<void>());
         await ready.future;
         await Future<void>.delayed(Duration(milliseconds: 20 + 37 * round));
@@ -191,7 +186,7 @@ void main() {
         await process.exitCode;
 
         // Assert
-        final after = await titlesIn(folder.path);
+        final after = await titlesIn(folder: folder.path);
         expect(after.take(before.length), before, reason: 'round $round');
         final added = after.skip(before.length).toList();
         expect(added, [

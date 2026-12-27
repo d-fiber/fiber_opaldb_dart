@@ -42,8 +42,8 @@ import 'package:meta/meta.dart';
 /// whose parts are trees of their own still keeps them in one file:
 ///
 /// ```dart
-/// await project.initialize(path: 'design.forge', storage: const OdbStorage.file(section: 'project'));
-/// await theme.initialize(path: 'design.forge', storage: const OdbStorage.file(section: 'theme'));
+/// final project = await Project.initialize(path: 'design.forge', storage: const OdbStorage.file(section: 'project'));
+/// final theme = await Theme.initialize(path: 'design.forge', storage: const OdbStorage.file(section: 'theme'));
 /// ```
 @immutable
 sealed class OdbStorage {
@@ -91,13 +91,13 @@ final class OdbFolderStorage extends OdbStorage {
 /// }
 /// ```
 final class OdbFileStorage extends OdbStorage {
-  /// A tree kept in [section] of one file, `''` for the section without a
-  /// name.
-  const OdbFileStorage({this.section = ''});
-
   /// The section of the file the tree reads and writes, `''` for the
   /// section without a name.
   final String section;
+
+  /// A tree kept in [section] of one file, `''` for the section without a
+  /// name.
+  const OdbFileStorage({this.section = ''});
 
   @override
   bool operator ==(Object other) => other is OdbFileStorage && other.section == section;

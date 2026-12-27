@@ -61,36 +61,36 @@ void main() {
 
   test('opens what it sealed, at the same place', () {
     final sealed = sealText(
-      'Learning XML',
+      clear: 'Learning XML',
       publicKey: pair.publicKey,
       binding: 'loan/book',
     );
     expect(sealed, startsWith(sealedPrefix));
     expect(sealed, isNot(contains('Learning')));
     expect(
-      openText(sealed, privateKey: pair.privateKey, binding: 'loan/book'),
+      unsealText(sealed: sealed, privateKey: pair.privateKey, binding: 'loan/book'),
       'Learning XML',
     );
   });
 
   test('seals the same text differently each time', () {
-    String seal() => sealText('a', publicKey: pair.publicKey, binding: 'loan/book');
+    String seal() => sealText(clear: 'a', publicKey: pair.publicKey, binding: 'loan/book');
     expect(seal(), isNot(seal()));
   });
 
   test('refuses another place, another key, a changed text', () {
     final sealed = sealText(
-      'secret',
+      clear: 'secret',
       publicKey: pair.publicKey,
       binding: 'loan/book',
     );
     expect(
-      () => openText(sealed, privateKey: pair.privateKey, binding: 'loan/x'),
+      () => unsealText(sealed: sealed, privateKey: pair.privateKey, binding: 'loan/x'),
       refusedAt('loan/x'),
     );
     expect(
-      () => openText(
-        sealed,
+      () => unsealText(
+        sealed: sealed,
         privateKey: OdbKeyPair.generate().privateKey,
         binding: 'loan/book',
       ),
@@ -101,7 +101,7 @@ void main() {
         '${sealed.endsWith('A') ? 'B' : 'A'}A';
     for (final text in [changed, 'plain', '${sealedPrefix}AAAA']) {
       expect(
-        () => openText(text, privateKey: pair.privateKey, binding: 'loan/book'),
+        () => unsealText(sealed: text, privateKey: pair.privateKey, binding: 'loan/book'),
         refusedAt('loan/book'),
         reason: text,
       );
@@ -111,7 +111,7 @@ void main() {
   test('refuses a key that is not 32 bytes of base64url', () {
     expect(() => OdbKeyPair.of('short'), throwsFormatException);
     expect(
-      () => sealText('a', publicKey: 'short', binding: 'x'),
+      () => sealText(clear: 'a', publicKey: 'short', binding: 'x'),
       throwsFormatException,
     );
   });

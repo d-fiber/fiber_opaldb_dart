@@ -43,9 +43,9 @@ import 'list_pieces_iterator.dart';
 ///
 /// It reads as any `Iterable`, by index too, and removes and sorts as a
 /// `List` does. What adds an entry takes what the caller would write: a
-/// value for a list of values, from [ListOdbEdit], and the description of a
+/// value for a list of values, from [ListOdbEditExtension], and the description of a
 /// model, `<Model>Of`, for a list of models, from the extension the
-/// generator writes beside the description. [addModel], [addAllModels],
+/// generator writes beside the description. [addModel], [appendModels],
 /// [insertModel] and [setModels] take models themselves, read elsewhere or
 /// built by a cascade.
 ///
@@ -66,11 +66,6 @@ import 'list_pieces_iterator.dart';
 /// its name builds no book. The list also knows which entries changed since
 /// its read, which lets a save write only the operations of those.
 final class ListOdb<E> extends Iterable<E> with EntryChanges {
-  /// A list that holds [entries], none by default.
-  ListOdb([Iterable<E> entries = const []]) {
-    _pieces.addAdded([...entries]);
-  }
-
   /// The origin of a piece, or of an entry, added here rather than read
   /// from [_source], which [pieceStart] and [originAt] give too.
   static const _addedHere = ListPieces.addedHere;
@@ -95,8 +90,13 @@ final class ListOdb<E> extends Iterable<E> with EntryChanges {
   /// reached, before a caller sees it, or `null`.
   void Function(E entry)? _onTake;
 
+  /// A list that holds [entries], none by default.
+  ListOdb([Iterable<E> entries = const []]) {
+    _pieces.addAdded([...entries]);
+  }
+
   @override
-  Iterator<E> get iterator => ListPiecesIterator(_pieces, take: _taken);
+  Iterator<E> get iterator => ListPiecesIterator(pieces: _pieces, take: _taken);
 
   @override
   int get length => _pieces.length;
@@ -116,7 +116,7 @@ final class ListOdb<E> extends Iterable<E> with EntryChanges {
   E operator [](int index) {
     RangeError.checkValidIndex(index, this, 'index', length);
     final piece = _pieces.pieceOf(index);
-    final offset = _pieces.offsetIn(piece, index: index);
+    final offset = _pieces.offsetIn(piece: piece, index: index);
     final added = _pieces.entriesOf(piece);
     if (added != null) return added[offset];
     return _taken(_pieces.startOf(piece) + offset);
@@ -124,7 +124,7 @@ final class ListOdb<E> extends Iterable<E> with EntryChanges {
 
   /// The index of the first [entry] from [start], or -1 when it is not
   /// there; a model is found by identity, since it has no equality.
-  int indexOf(E entry, {int start = 0}) {
+  int indexOf({required E entry, int start = 0}) {
     var offset = 0;
     for (var piece = 0; piece < _pieces.count; piece++) {
       final length = _pieces.lengthOf(piece);
@@ -147,7 +147,7 @@ final class ListOdb<E> extends Iterable<E> with EntryChanges {
   }
 
   /// Adds every one of [models] at the end, in their order.
-  void addAllModels(Iterable<E> models) {
+  void appendModels(List<E> models) {
     for (final model in [...models]) {
       addModel(model);
     }
@@ -164,14 +164,14 @@ final class ListOdb<E> extends Iterable<E> with EntryChanges {
     }
     noteChange();
     final piece = _pieces.pieceOf(index);
-    final offset = _pieces.offsetIn(piece, index: index);
+    final offset = _pieces.offsetIn(piece: piece, index: index);
     if (_pieces.entriesOf(piece) != null) {
-      _pieces.insertInto(piece, offset: offset, entry: model);
+      _pieces.insertInto(piece: piece, offset: offset, entry: model);
       return;
     }
     _pieces
-      ..splitAt(piece, offset: offset)
-      ..insertAdded([model], at: offset == 0 ? piece : piece + 1);
+      ..splitAt(piece: piece, offset: offset)
+      ..insertAdded(entries: [model], at: offset == 0 ? piece : piece + 1);
   }
 
   /// Replaces every entry of this list by [models].
@@ -180,7 +180,7 @@ final class ListOdb<E> extends Iterable<E> with EntryChanges {
   /// Removes the first [entry], and answers whether it was there; a model
   /// is found by identity, so [removeWhere] removes one by its fields.
   bool remove(Object? entry) {
-    final index = entry is E ? indexOf(entry) : -1;
+    final index = entry is E ? indexOf(entry: entry) : -1;
     if (index < 0) return false;
     removeAt(index);
     return true;
@@ -193,14 +193,14 @@ final class ListOdb<E> extends Iterable<E> with EntryChanges {
     final entry = this[index];
     noteChange();
     final piece = _pieces.pieceOf(index);
-    final offset = _pieces.offsetIn(piece, index: index);
+    final offset = _pieces.offsetIn(piece: piece, index: index);
     if (_pieces.entriesOf(piece) != null) {
-      _pieces.removeFrom(piece, offset: offset);
+      _pieces.removeFrom(piece: piece, offset: offset);
       return entry;
     }
     _reached.remove(_pieces.startOf(piece) + offset);
     _pieces
-      ..splitAt(piece, offset: offset)
+      ..splitAt(piece: piece, offset: offset)
       ..removeFirstTaken(offset == 0 ? piece : piece + 1);
     return entry;
   }
@@ -282,7 +282,7 @@ final class ListOdb<E> extends Iterable<E> with EntryChanges {
   /// list unchanged, so that a save writes it only once the caller changes
   /// it.
   @internal
-  void readAll(List<E> entries) {
+  void hold(List<E> entries) {
     _reached.clear();
     _pieces
       ..clear()
@@ -297,7 +297,7 @@ final class ListOdb<E> extends Iterable<E> with EntryChanges {
   /// its index of [source], and the entries already built stay; [take]
   /// builds an entry not reached yet, as in [readFrom].
   @internal
-  void rebase(Object source, {required E Function(int origin) take}) {
+  void rebase({required Object source, required E Function(int origin) take}) {
     final kept = <int, E>{};
     var offset = 0;
     for (var piece = 0; piece < _pieces.count; piece++) {
@@ -381,7 +381,7 @@ final class ListOdb<E> extends Iterable<E> with EntryChanges {
   /// refresh of a live model gives back to its list an entry the caller may
   /// hold, at the place the tree now keeps it.
   @internal
-  void keepReached(int origin, {required E entry}) => _reached[origin] = entry;
+  void keepReached({required int origin, required E entry}) => _reached[origin] = entry;
 
   /// The entries of [source] reached so far, by origin.
   @internal
@@ -392,7 +392,7 @@ final class ListOdb<E> extends Iterable<E> with EntryChanges {
   @internal
   E? reachedAt(int index) {
     final piece = _pieces.pieceOf(index);
-    final offset = _pieces.offsetIn(piece, index: index);
+    final offset = _pieces.offsetIn(piece: piece, index: index);
     final added = _pieces.entriesOf(piece);
     return added == null ? _reached[_pieces.startOf(piece) + offset] : added[offset];
   }
@@ -403,7 +403,7 @@ final class ListOdb<E> extends Iterable<E> with EntryChanges {
   int originAt(int index) {
     final piece = _pieces.pieceOf(index);
     final start = _pieces.startOf(piece);
-    return start == _addedHere ? _addedHere : start + _pieces.offsetIn(piece, index: index);
+    return start == _addedHere ? _addedHere : start + _pieces.offsetIn(piece: piece, index: index);
   }
 
   /// The entry [origin] of [_source], built the first time it is reached.
@@ -424,12 +424,12 @@ final class ListOdb<E> extends Iterable<E> with EntryChanges {
       final added = _pieces.entriesOf(piece);
       if (added != null) {
         for (final entry in added) {
-          all.add(entry, origin: _addedHere);
+          all.add(entry: entry, origin: _addedHere);
         }
       } else {
         final start = _pieces.startOf(piece);
         for (var at = 0; at < _pieces.lengthOf(piece); at++) {
-          all.add(_taken(start + at), origin: start + at);
+          all.add(entry: _taken(start + at), origin: start + at);
         }
       }
     }
@@ -477,19 +477,19 @@ final class ListOdb<E> extends Iterable<E> with EntryChanges {
 /// ```dart
 /// store.tags
 ///   ..add('xml')
-///   ..insert(0, entry: 'books');
+///   ..insert(index: 0, entry: 'books');
 /// ```
-extension ListOdbEdit<E> on ListOdb<E> {
+extension ListOdbEditExtension<E> on ListOdb<E> {
   /// Adds [entry] at the end.
   void add(E entry) => addModel(entry);
 
   /// Adds every one of [entries] at the end, in their order.
-  void addAll(Iterable<E> entries) => addAllModels(entries);
+  void append(List<E> entries) => appendModels(entries);
 
   /// Inserts [entry] at [index].
   ///
   /// Throws a [RangeError] when [index] is outside `0..length`.
-  void insert(int index, {required E entry}) => insertModel(index, model: entry);
+  void insert({required int index, required E entry}) => insertModel(index, model: entry);
 
   /// Replaces every entry of this list by [entries].
   void set(Iterable<E> entries) => setModels(entries);

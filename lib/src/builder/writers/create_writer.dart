@@ -46,10 +46,10 @@ import 'model_part_code.dart';
 /// when it holds a file the tree must hold, a list is empty by default, and
 /// any other argument is optional, a `null` writing nothing.
 String writeCreate(TreeSpec tree, {required String self, required Map<String, TreeSpec> trees}) {
-  final arguments = _arguments(tree, trees: trees);
+  final arguments = _arguments(tree: tree, trees: trees);
   final list = arguments.isEmpty ? '' : '{${arguments.map(_parameter).join()}}';
   return 'Future<void> create($list) => createFiles($self._root, '
-      'folder: $self._place, files: [${_entries(tree, trees: trees, value: '', node: 'this.', name: '')}]);';
+      'folder: $self._place, files: [${_entries(tree: tree, trees: trees, value: '', node: 'this.', name: '')}]);';
 }
 
 /// The class `<Folder>Of` that describes the files of the folder class
@@ -59,7 +59,7 @@ String writeCreate(TreeSpec tree, {required String self, required Map<String, Tr
 String writeDescription(TreeSpec tree, {required Map<String, TreeSpec> trees}) {
   final arguments = [
     if (tree.isKeyedIn(trees)) const _Argument(name: 'key', type: 'String', isRequired: true),
-    ..._arguments(tree, trees: trees),
+    ..._arguments(tree: tree, trees: trees),
   ];
   final name = '${tree.className}Of';
   final list = arguments.isEmpty ? '' : '{${arguments.map(_field).join()}}';
@@ -83,15 +83,6 @@ String writeDescription(TreeSpec tree, {required Map<String, TreeSpec> trees}) {
 /// _parameter(argument); // 'List<MemberOf> members = const [],'
 /// ```
 final class _Argument {
-  /// The argument [name] of [type], required when [isRequired], defaulting
-  /// to [byDefault] when given.
-  const _Argument({
-    required this.name,
-    required this.type,
-    this.isRequired = false,
-    this.byDefault,
-  });
-
   /// The name of the argument, the name of the member it fills.
   final String name;
 
@@ -104,6 +95,15 @@ final class _Argument {
 
   /// The value the argument defaults to, as code, `null` for none.
   final String? byDefault;
+
+  /// The argument [name] of [type], required when [isRequired], defaulting
+  /// to [byDefault] when given.
+  const _Argument({
+    required this.name,
+    required this.type,
+    this.isRequired = false,
+    this.byDefault,
+  });
 
   /// Whether the argument is neither required nor defaulted.
   bool get isOptional => !isRequired && byDefault == null;
@@ -125,7 +125,7 @@ String _field(_Argument argument) => argument.isRequired
 
 /// The arguments of `create` or of a `<Folder>Of` for [tree], the required
 /// ones first.
-List<_Argument> _arguments(TreeSpec tree, {required Map<String, TreeSpec> trees}) {
+List<_Argument> _arguments({required TreeSpec tree, required Map<String, TreeSpec> trees}) {
   _Argument argument(TreePart part) => switch (part) {
     FilePart() => _Argument(
       name: part.argumentName,
@@ -135,7 +135,7 @@ List<_Argument> _arguments(TreeSpec tree, {required Map<String, TreeSpec> trees}
     FolderPart() => _Argument(
       name: part.argumentName,
       type: '${part.typeName}Of',
-      isRequired: _isRequired(trees[part.typeName]!, trees: trees),
+      isRequired: _isRequired(tree: trees[part.typeName]!, trees: trees),
     ),
     FilesPart() => _Argument(
       name: part.argumentName,
@@ -156,10 +156,10 @@ List<_Argument> _arguments(TreeSpec tree, {required Map<String, TreeSpec> trees}
 }
 
 /// Whether [tree] holds a file it must hold, outside any part per key.
-bool _isRequired(TreeSpec tree, {required Map<String, TreeSpec> trees}) => tree.parts.any(
+bool _isRequired({required TreeSpec tree, required Map<String, TreeSpec> trees}) => tree.parts.any(
   (part) => switch (part) {
     FilePart() => !part.isOptional,
-    FolderPart() => _isRequired(trees[part.typeName]!, trees: trees),
+    FolderPart() => _isRequired(tree: trees[part.typeName]!, trees: trees),
     FilesPart() || FoldersPart() => false,
   },
 );
@@ -169,8 +169,8 @@ bool _isRequired(TreeSpec tree, {required Map<String, TreeSpec> trees}) => tree.
 /// the fields of a `ShelvesOf`), [node] its `FileOdb` from the tree
 /// (`this.shelves.`, `this.member(membersKey).`), and [name] prefixes the
 /// variables an optional member or a key binds, so nested ones never clash.
-String _entries(
-  TreeSpec tree, {
+String _entries({
+  required TreeSpec tree,
   required Map<String, TreeSpec> trees,
   required String value,
   required String node,
@@ -185,26 +185,26 @@ String _entries(
       case FilePart(isOptional: true):
         entries.write(
           'if ($given case final $bound?) '
-          'OdbNewFile($node${part.name}, model: ${_toModel(bound, part: part)}),',
+          'OdbNewFile(node: $node${part.name}, model: ${_toModel(description: bound, part: part)}),',
         );
       case FilePart():
-        entries.write('OdbNewFile($node${part.name}, model: ${_toModel(given, part: part)}),');
+        entries.write('OdbNewFile(node: $node${part.name}, model: ${_toModel(description: given, part: part)}),');
       case FolderPart():
         final folder = trees[part.typeName]!;
         final reached = '$node${part.name}.';
-        if (_isRequired(folder, trees: trees)) {
-          entries.write(_entries(folder, trees: trees, value: '$given.', node: reached, name: bound));
+        if (_isRequired(tree: folder, trees: trees)) {
+          entries.write(_entries(tree: folder, trees: trees, value: '$given.', node: reached, name: bound));
         } else {
           entries.write(
             'if ($given case final $bound?) '
-            '...[${_entries(folder, trees: trees, value: '$bound.', node: reached, name: bound)}],',
+            '...[${_entries(tree: folder, trees: trees, value: '$bound.', node: reached, name: bound)}],',
           );
         }
       case FilesPart():
         entries.write(
           'for (final ${bound}Entry in $given) '
-          'OdbNewFile($node${part.name}[${bound}Entry.key], '
-          'model: ${_toModel('${bound}Entry.value', part: part)}),',
+          'OdbNewFile(node: $node${part.name}.key(${bound}Entry.key), '
+          'model: ${_toModel(description: '${bound}Entry.value', part: part)}),',
         );
       case FoldersPart():
         final folder = trees[part.typeName]!;
@@ -212,7 +212,7 @@ String _entries(
         final reached = '$prefix${part.folderAt('${bound}Entry.key')}.';
         entries.write(
           'for (final ${bound}Entry in $given) '
-          '...[${_entries(folder, trees: trees, value: '${bound}Entry.', node: reached, name: bound)}],',
+          '...[${_entries(tree: folder, trees: trees, value: '${bound}Entry.', node: reached, name: bound)}],',
         );
     }
   }
@@ -221,5 +221,5 @@ String _entries(
 
 /// The model the [description] of the file of [part] gives: its
 /// `toModel()`, or the description itself for a class written by hand.
-String _toModel(String description, {required ModelPart part}) =>
+String _toModel({required String description, required ModelPart part}) =>
     part.isDescribed ? '$description.toModel()' : description;

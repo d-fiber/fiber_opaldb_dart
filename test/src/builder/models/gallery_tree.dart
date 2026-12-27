@@ -35,9 +35,6 @@ export 'gallery_tree.g.dart';
 
 /// A gallery of pictures, a root that holds a file and a list of files.
 final class Gallery {
-  /// A gallery without pictures.
-  Gallery();
-
   /// The title of the gallery.
   final title = StringOdb.optional().attribute();
 
@@ -46,13 +43,17 @@ final class Gallery {
 
   /// The pictures, in their order.
   final scans = ListOdb<OdbAsset>();
+
+  /// A gallery without pictures.
+  Gallery();
 }
 
 /// A tree of one gallery.
 @OpalDB()
 abstract interface class Museum {
   /// The tree, given its folder by `initialize`.
-  factory Museum() = $Museum;
+  /// Builds the tree at its folder, and hands it over ready.
+  static const initialize = $Museum.initialize;
 
   /// The gallery, `gallery.xml`.
   FileOdb<Gallery> get gallery;

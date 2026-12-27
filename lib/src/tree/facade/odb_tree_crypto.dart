@@ -39,15 +39,15 @@ import '../root/odb_tree_root.dart';
 /// await library.resetKeys(); // 2, every sealed value gone, and the keys
 /// ```
 final class OdbTreeCrypto {
-  /// The operations of the tree whose keys are [keys] and whose files that
-  /// hold sealed fields `files` lists.
-  OdbTreeCrypto(this.keys, {required this._files});
-
   /// The keys of the tree.
   final OdbCrypto keys;
 
   /// The files of the tree whose models hold sealed fields, as they are now.
   final Iterable<FileOdb<Object?>> Function() _files;
+
+  /// The operations of the tree whose keys are [keys] and whose files that
+  /// hold sealed fields `files` lists.
+  OdbTreeCrypto({required this.keys, required this._files});
 
   /// Seals every value of the tree under the pair of [privateKey], which the
   /// caller drew and keeps, and which the tree holds from then on.
@@ -63,7 +63,7 @@ final class OdbTreeCrypto {
   /// Throws a [FormatException] when [privateKey] is no key, a [StateError]
   /// when the tree holds no private key to open its values, and an
   /// `OdbReadError` naming the first value that does not open.
-  Future<void> rotate({required String privateKey}) async {
+  Future<void> rotate(String privateKey) async {
     final pair = OdbKeyPair.of(privateKey);
     if (keys.privateKey == null) {
       throw StateError(
@@ -72,13 +72,13 @@ final class OdbTreeCrypto {
     }
     final read = [
       for (final file in _files())
-        if (file.getSync() case final model?) _ReadFile(file, model: model),
+        if (file.getSync() case final model?) _ReadFile(file: file, model: model),
     ];
     for (final _ReadFile(:file, :model) in read) {
       for (final place in file.sealedPlacesOf(model)) {
         if (place.clear() case final clear?) {
           place.field.sealedAs(
-            sealText(clear, publicKey: pair.publicKey, binding: place.binding),
+            sealText(clear: clear, publicKey: pair.publicKey, binding: place.binding),
           );
         }
       }
@@ -115,10 +115,10 @@ final class OdbTreeCrypto {
       if (model == null) continue;
       var isChanged = false;
       for (final place in file.sealedPlacesOf(model)) {
-        if (!place.field.isSealed || !place.field.isOpen) continue;
+        if (!place.field.isSealed || !place.field.isUnsealed) continue;
         final clear = place.clear();
         if (clear == null) continue;
-        place.field.sealedAs(sealText(clear, publicKey: current, binding: place.binding));
+        place.field.sealedAs(sealText(clear: clear, publicKey: current, binding: place.binding));
         isChanged = true;
         resealed++;
       }
@@ -137,7 +137,7 @@ final class OdbTreeCrypto {
   /// `initialize`, which comes here, and the key opens again, then seals
   /// what it opens under the current key ([resealToCurrent]). A key of
   /// another tree opens nothing here and is refused.
-  Future<bool> restore({required String privateKey}) async {
+  Future<bool> restore(String privateKey) async {
     final String publicKey;
     try {
       publicKey = OdbKeyPair.of(privateKey).publicKey;
@@ -145,13 +145,13 @@ final class OdbTreeCrypto {
       return false;
     }
     for (final file in _files()) {
-      final model = file.getUnopened();
+      final model = file.getSealed();
       if (model == null) continue;
       for (final place in file.sealedPlacesOf(model)) {
         final sealed = place.field.sealedText;
         if (sealed == null) continue;
         try {
-          openText(sealed, privateKey: privateKey, binding: place.binding);
+          unsealText(sealed: sealed, privateKey: privateKey, binding: place.binding);
         } on OdbSealError {
           continue;
         }
@@ -172,7 +172,7 @@ final class OdbTreeCrypto {
   Future<int> reset() async {
     var dropped = 0;
     for (final file in _files()) {
-      final model = file.getUnopened();
+      final model = file.getSealed();
       if (model == null) continue;
       for (final place in file.sealedPlacesOf(model)) {
         if (place.field.isSealed || place.field.clearValue != null) {
@@ -191,12 +191,12 @@ final class OdbTreeCrypto {
 /// rotation reseals then saves, so that every file is read before any is
 /// written.
 final class _ReadFile {
-  /// The model [model] read from [file].
-  const _ReadFile(this.file, {required this.model});
-
   /// The file read.
   final FileOdb<Object?> file;
 
   /// The model the file gave, never `null`: a missing file is left out.
   final Object model;
+
+  /// The model [model] read from [file].
+  const _ReadFile({required this.file, required this.model});
 }

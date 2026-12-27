@@ -38,11 +38,11 @@
 /// }
 /// ```
 final class OdbConflict implements Exception {
-  /// The refusal that [message] explains.
-  OdbConflict(this.message);
-
   /// What changed, and what the caller does about it.
   final String message;
+
+  /// The refusal that [message] explains.
+  OdbConflict(this.message);
 
   @override
   String toString() => message;

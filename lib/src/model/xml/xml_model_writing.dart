@@ -64,7 +64,7 @@ XmlElement writeXmlModel<M extends Object>(
   String? name,
   bool isStored = false,
 }) {
-  final writer = _ElementWriter(type, model: model, isStored: isStored);
+  final writer = _ElementWriter(type: type, model: model, isStored: isStored);
   type.visitFields(writer);
   return XmlElement.tag(
     name ?? type.rootName!,
@@ -75,8 +75,8 @@ XmlElement writeXmlModel<M extends Object>(
 
 /// The element of [model], of [kind], named [name], under the names
 /// [isStored] says, as [writeXmlModel] writes it.
-XmlElement writeKind<C extends Object>(
-  OdbModelKind<C> kind, {
+XmlElement writeKind<C extends Object>({
+  required OdbModelKind<C> kind,
   required C model,
   required String name,
   bool isStored = false,
@@ -87,13 +87,13 @@ XmlElement writeKind<C extends Object>(
     name: name,
     isStored: isStored,
   ),
-  final OdbHandModel<C> hand => renamed(hand.toXml(model), name: name),
+  final OdbHandModel<C> hand => renamed(element: hand.toXml(model), name: name),
 };
 
 /// The element [name] that holds [value]: its attributes for a file, its
 /// text otherwise, in the form [isStored] says.
-XmlElement _valueElement<T extends Object>(
-  String name, {
+XmlElement _valueElement<T extends Object>({
+  required String name,
   required OdbValueCodec<T> codec,
   required T value,
   required bool isStored,
@@ -102,14 +102,14 @@ XmlElement _valueElement<T extends Object>(
     for (final MapEntry(key: attribute, value: text) in attributes.entries)
       XmlAttribute(XmlName.parts(attribute), text),
   ]),
-  null => textElement(name, text: codec.formatIn(value, isStored: isStored)),
+  null => textElement(
+    name: name,
+    text: codec.formatIn(value: value, isStored: isStored),
+  ),
 };
 
 /// Collects the attributes and the children of [model].
 final class _ElementWriter<M extends Object> implements OdbFieldVisitor<M, void> {
-  /// The writer of [model], of [type], under the names [isStored] says.
-  _ElementWriter(this.type, {required this.model, required this.isStored});
-
   /// The type of [model].
   final OdbModelType<M> type;
 
@@ -126,20 +126,20 @@ final class _ElementWriter<M extends Object> implements OdbFieldVisitor<M, void>
   /// The child elements, in the order of the fields.
   final children = <XmlNode>[];
 
+  /// The writer of [model], of [type], under the names [isStored] says.
+  _ElementWriter({required this.type, required this.model, required this.isStored});
+
   /// The sealed text [field] writes, or `null` for an optional one that
   /// holds none.
-  String? _sealedText(
-    OdbField<M> field, {
-    required SealedValue<Object> holder,
-    required bool isRequired,
-  }) => sealedTextToWrite(holder, label: type.labelOf(field), isRequired: isRequired);
+  String? _sealedText({required OdbField<M> field, required SealedValue<Object> holder, required bool isRequired}) =>
+      sealedTextToWrite(field: holder, label: type.labelOf(field), isRequired: isRequired);
 
   /// The value [holder] of [field] holds, or `null` for an optional field
   /// without one.
   ///
   /// Throws a [StateError] for a required field without a value.
-  C? _clearValue<C extends Object>(
-    OdbField<M> field, {
+  C? _clearValue<C extends Object>({
+    required OdbField<M> field,
     required SealedValue<C> holder,
     required bool isRequired,
   }) {
@@ -153,29 +153,29 @@ final class _ElementWriter<M extends Object> implements OdbFieldVisitor<M, void>
   @override
   void value<T extends Object>(OdbValueField<M, T> field) {
     final holder = field.holderOf(model);
-    final name = field.nameIn(isStored: isStored);
+    final name = field.nameIn(isStored);
     if (field.isSealed) {
-      final text = _sealedText(field, holder: holder, isRequired: field.isRequired);
+      final text = _sealedText(field: field, holder: holder, isRequired: field.isRequired);
       if (text == null) return;
       if (field.isAttribute) {
         attributes.add(XmlAttribute(XmlName.parts(name), text));
       } else {
-        children.add(textElement(name, text: text));
+        children.add(textElement(name: name, text: text));
       }
       return;
     }
-    final value = _clearValue(field, holder: holder, isRequired: field.isRequired);
+    final value = _clearValue(field: field, holder: holder, isRequired: field.isRequired);
     if (value == null) return;
     if (field.isAttribute) {
       attributes.add(
         XmlAttribute(
           XmlName.parts(name),
-          field.codec.formatIn(value, isStored: isStored),
+          field.codec.formatIn(value: value, isStored: isStored),
         ),
       );
     } else {
       children.add(
-        _valueElement(name, codec: field.codec, value: value, isStored: isStored),
+        _valueElement(name: name, codec: field.codec, value: value, isStored: isStored),
       );
     }
   }
@@ -183,47 +183,51 @@ final class _ElementWriter<M extends Object> implements OdbFieldVisitor<M, void>
   @override
   void object<C extends Object>(OdbObjectField<M, C> field) {
     final holder = field.holderOf(model);
-    final name = field.nameIn(isStored: isStored);
+    final name = field.nameIn(isStored);
     if (field.isSealed) {
-      final text = _sealedText(field, holder: holder, isRequired: field.isRequired);
-      if (text != null) children.add(textElement(name, text: text));
+      final text = _sealedText(field: field, holder: holder, isRequired: field.isRequired);
+      if (text != null) children.add(textElement(name: name, text: text));
       return;
     }
-    final value = _clearValue(field, holder: holder, isRequired: field.isRequired);
+    final value = _clearValue(field: field, holder: holder, isRequired: field.isRequired);
     if (value != null) {
-      children.add(writeKind(field.kind, model: value, name: name, isStored: isStored));
+      children.add(writeKind(kind: field.kind, model: value, name: name, isStored: isStored));
     }
   }
 
   @override
   void valueList<V extends Object>(OdbValueListField<M, V> field) => children.add(
     XmlElement.tag(
-      field.nameIn(isStored: isStored),
-      children: [
-        for (final entry in field.holderOf(model))
-          _valueElement(
-            field.entryName,
-            codec: field.codec,
-            value: entry,
-            isStored: isStored,
-          ),
-      ],
+      field.nameIn(isStored),
+      children: field
+          .holderOf(model)
+          .map<XmlNode>(
+            (entry) => _valueElement(
+              name: field.entryName,
+              codec: field.codec,
+              value: entry,
+              isStored: isStored,
+            ),
+          )
+          .toList(),
     ),
   );
 
   @override
   void modelList<C extends Object>(OdbModelListField<M, C> field) => children.add(
     XmlElement.tag(
-      field.nameIn(isStored: isStored),
-      children: [
-        for (final entry in field.holderOf(model))
-          writeKind(
-            field.kind,
-            model: entry,
-            name: field.entryNameIn(isStored: isStored),
-            isStored: isStored,
-          ),
-      ],
+      field.nameIn(isStored),
+      children: field
+          .holderOf(model)
+          .map<XmlNode>(
+            (entry) => writeKind(
+              kind: field.kind,
+              model: entry,
+              name: field.entryNameIn(isStored),
+              isStored: isStored,
+            ),
+          )
+          .toList(),
     ),
   );
 
@@ -232,18 +236,18 @@ final class _ElementWriter<M extends Object> implements OdbFieldVisitor<M, void>
     OdbValueMapField<M, K, V> field,
   ) => children.add(
     XmlElement.tag(
-      field.nameIn(isStored: isStored),
+      field.nameIn(isStored),
       children: [
         for (final MapEntry(:key, :value) in field.holderOf(model).entries)
           XmlElement.tag(
             xmlMapEntryName,
             children: [
               textElement(
-                xmlMapKeyName,
-                text: field.keyCodec.formatIn(key, isStored: isStored),
+                name: xmlMapKeyName,
+                text: field.keyCodec.formatIn(value: key, isStored: isStored),
               ),
               _valueElement(
-                xmlMapValueName,
+                name: xmlMapValueName,
                 codec: field.codec,
                 value: value,
                 isStored: isStored,
@@ -259,18 +263,18 @@ final class _ElementWriter<M extends Object> implements OdbFieldVisitor<M, void>
     OdbModelMapField<M, K, V> field,
   ) => children.add(
     XmlElement.tag(
-      field.nameIn(isStored: isStored),
+      field.nameIn(isStored),
       children: [
         for (final MapEntry(:key, :value) in field.holderOf(model).entries)
           XmlElement.tag(
             xmlMapEntryName,
             children: [
               textElement(
-                xmlMapKeyName,
-                text: field.keyCodec.formatIn(key, isStored: isStored),
+                name: xmlMapKeyName,
+                text: field.keyCodec.formatIn(value: key, isStored: isStored),
               ),
               writeKind(
-                field.kind,
+                kind: field.kind,
                 model: value,
                 name: xmlMapValueName,
                 isStored: isStored,
