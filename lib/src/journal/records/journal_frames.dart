@@ -72,6 +72,12 @@ abstract final class JournalFrames {
   ///
   /// Each offset is tried, a crash leaving no frame to follow; most fail at
   /// their first byte, which must open a frame of a batch head.
+  ///
+  /// A batch that holds no byte proves nothing: the CRC-32 of nothing is 0,
+  /// which zeros read as, so the head of a cut batch whose checksum ends
+  /// with a byte that opens a batch, followed by the zeros a crash left,
+  /// would read as one. No writer appends an empty batch, so one is never
+  /// taken for a batch after.
   static bool hasBatchAfter({required Uint8List bytes, required int from}) {
     for (var at = from; at < bytes.length; at++) {
       final input = NodeReader(bytes: bytes, at: at);
@@ -81,7 +87,7 @@ abstract final class JournalFrames {
         final head = NodeReader(bytes: body, at: 1);
         final length = head.uint();
         final crc = head.u32();
-        if (length < 0 || length > bytes.length - input.at) continue;
+        if (length <= 0 || length > bytes.length - input.at) continue;
         if (crc32(bytes: bytes, start: input.at, end: input.at + length) == crc) return true;
       } on FormatException {
         continue;

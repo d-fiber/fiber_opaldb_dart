@@ -271,6 +271,28 @@ void main() {
       expect((await createLibrary(tree)).bookstore.getSync().name.value, 'Again');
     });
 
+    test('drops a last save left as zeros whose checksum ends like the head of a batch', () async {
+      // Arrange
+      final tree = await twoSaves();
+      final before = journalIn(tree).lengthSync();
+      final after = await lengthAfterSecondSave(tree);
+      final bytes = journalIn(tree).readAsBytesSync();
+      final head = NodeReader(bytes: bytes, at: before);
+      final size = head.uint();
+      final end = head.at + size;
+      bytes
+        ..fillRange(end, after, 0)
+        ..[end - 2] = 16
+        ..[end - 1] = BatchRecord.tag;
+      journalIn(tree).writeAsBytesSync(bytes);
+
+      // Act
+      final reopened = await createLibrary(tree);
+
+      // Assert
+      expect(reopened.bookstore.getSync().name.value, 'Downtown');
+    });
+
     test('refuses a journal changed in the middle, naming it', () async {
       final tree = await twoSaves();
       final before = journalIn(tree).lengthSync();

@@ -1,3 +1,7 @@
+## 3.0.1
+
+* A journal whose last save a crash left as zeros reads again in every case. The reader looks for a batch after a batch that does not match, to tell a journal changed on the disk from the tail of a crash, and took a batch of no byte for one: the checksum of nothing is 0, as zeros read, so the head of the cut save, when its checksum ended with the byte that opens a batch, read as a batch after it, and the journal was refused as changed on the disk. An empty batch is never taken for a batch after now, since no writer appends one.
+
 ## 3.0.0
 
 The API follows the naming guide of Fiber: a collection of a tree is read and written through a selector and an operation, and what decrypts a sealed value is named `unseal`.
