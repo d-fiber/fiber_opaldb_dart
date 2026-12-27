@@ -47,8 +47,5 @@ import 'writing.dart';
 /// ```dart
 /// sealedTextToWrite(loan.token, label: 'Loan.token', isRequired: false); // null
 /// ```
-String? sealedTextToWrite(
-  SealedValue<Object> field, {
-  required String label,
-  required bool isRequired,
-}) => sealedTextOf(field, name: label) ?? (isRequired ? '' : null);
+String? sealedTextToWrite({required SealedValue<Object> field, required String label, required bool isRequired}) =>
+    sealedTextOf(field: field, name: label) ?? (isRequired ? '' : null);

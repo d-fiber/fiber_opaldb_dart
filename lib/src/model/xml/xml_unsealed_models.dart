@@ -50,8 +50,8 @@ import 'xml_model_follower.dart';
 /// followUnsealed(field.kind, holder: loan.book, model: book);
 /// book.author.set('Ray'); // loan.book is sealed again by the next save
 /// ```
-void followUnsealed<C extends Object>(
-  OdbModelKind<C> kind, {
+void followUnsealed<C extends Object>({
+  required OdbModelKind<C> kind,
   required SealedValue<C> holder,
   required C model,
 }) {
@@ -67,7 +67,7 @@ void followUnsealed<C extends Object>(
     if (identical(holder.clearValue, model)) type.visitFields(follower);
   }
 
-  follower = XmlModelFollower(model, edited: edited, grown: grown);
+  follower = XmlModelFollower(model: model, edited: edited, grown: grown);
   type.visitFields(follower);
 }
 
@@ -101,6 +101,6 @@ C reuseUnsealed<C extends Object>(
   _unsealed[holder] = null;
   final type = kind.asType;
   if (kept is! C || type == null) return fresh;
-  type.visitFields(XmlModelFiller(kept, fresh: fresh));
+  type.visitFields(XmlModelFiller(model: kept, fresh: fresh));
   return kept;
 }

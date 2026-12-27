@@ -40,14 +40,14 @@ import 'node_value.dart';
 /// the other, merge what they wrote rather than keep one of them.
 ///
 /// The root gets an id every writer derives alike from [last], an anchor
-/// ([OdbStampAnchor.isAnchor]), instead of a stamp of its own: the two
+/// ([OdbStampAnchorExtension.isAnchor]), instead of a stamp of its own: the two
 /// creations then make one node, a list in it holding the entries of both,
 /// and each value of the root comes in an operation of its own, stamped by
 /// [clock], so that the later write of a field wins as it would in a file
 /// both had read. A model held by a field of the root, and one held by a
 /// field of that model, down the tree, gets an anchor too, derived from
 /// the anchor of its parent and the name of its field
-/// ([OdbStampAnchor.within]), with its values in operations of their own:
+/// ([OdbStampAnchorExtension.within]), with its values in operations of their own:
 /// two writers that both fill an object field merge it field by field
 /// instead of keeping one object. An entry of a list or of a map keeps a
 /// stamp of its own, so that the entries of both stay. A file removed and
@@ -63,9 +63,9 @@ List<NodeOp> anchoredCreation(
   required NodeRootOp? last,
   required OdbClock clock,
 }) {
-  final anchor = OdbStampAnchor.after(last?.stamp);
+  final anchor = OdbStampAnchorExtension.after(last?.stamp);
   final sets = <NodeOp>[];
-  NodeCreateOp anchored(NodeCreateOp node, {required OdbStamp id, required NodePlace? place}) {
+  NodeCreateOp anchored({required NodeCreateOp node, required OdbStamp id, required NodePlace? place}) {
     for (final MapEntry(:key, :value) in node.values.entries) {
       sets.add(NodeSetOp(clock.next(), node: id, field: key, value: value));
     }
@@ -73,32 +73,33 @@ List<NodeOp> anchoredCreation(
       id,
       place: place,
       values: const {},
-      inner: [
-        for (final inner in node.inner)
-          switch (inner.place) {
-            final held? when held.key.isEmpty => anchored(
-              inner,
-              id: OdbStampAnchor.within(id, field: held.field),
-              place: NodePlace(id, field: held.field, key: ''),
-            ),
-            final held? => NodeCreateOp(
-              inner.stamp,
-              place: NodePlace(id, field: held.field, key: held.key),
-              values: inner.values,
-              inner: inner.inner,
-            ),
-            null => inner,
-          },
-      ],
+      inner: node.inner
+          .map(
+            (inner) => switch (inner.place) {
+              final held? when held.key.isEmpty => anchored(
+                node: inner,
+                id: OdbStampAnchorExtension.within(id, field: held.field),
+                place: NodePlace(parent: id, field: held.field, key: ''),
+              ),
+              final held? => NodeCreateOp(
+                inner.stamp,
+                place: NodePlace(parent: id, field: held.field, key: held.key),
+                values: inner.values,
+                inner: inner.inner,
+              ),
+              null => inner,
+            },
+          )
+          .toList(),
     );
   }
 
-  final root = anchored(created, id: anchor, place: null);
+  final root = anchored(node: created, id: anchor, place: null);
   return [root, ...sets, NodeRootOp(clock.next(), root: anchor)];
 }
 
 /// The anchors: the ids of the roots that [anchoredCreation] makes.
-extension OdbStampAnchor on OdbStamp {
+extension OdbStampAnchorExtension on OdbStamp {
   /// Whether this stamp is an anchor, the id of a root two writers may
   /// create alike, which no writer stamps and which names none.
   bool get isAnchor => replica.startsWith('~');
@@ -106,8 +107,8 @@ extension OdbStampAnchor on OdbStamp {
   /// The anchor of the root created after the root write [last], or as the
   /// first root when it is `null`.
   static OdbStamp after(OdbStamp? last) => switch (last) {
-    null => const OdbStamp(0, counter: 0, replica: '~'),
-    final last => OdbStamp(last.wall, counter: last.counter, replica: '~${last.replica}'),
+    null => const OdbStamp(wall: 0, counter: 0, replica: '~'),
+    final last => OdbStamp(wall: last.wall, counter: last.counter, replica: '~${last.replica}'),
   };
 
   /// The anchor of the model the field [field] of the anchored node
@@ -118,5 +119,5 @@ extension OdbStampAnchor on OdbStamp {
   /// OdbStampAnchor.within(const OdbStamp(0, counter: 0, replica: '~'), field: 'address'); // 0:0:~/address
   /// ```
   static OdbStamp within(OdbStamp parent, {required String field}) =>
-      OdbStamp(parent.wall, counter: parent.counter, replica: '${parent.replica}/$field');
+      OdbStamp(wall: parent.wall, counter: parent.counter, replica: '${parent.replica}/$field');
 }

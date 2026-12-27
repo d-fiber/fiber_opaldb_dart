@@ -59,55 +59,6 @@ import 'package:analyzer/dart/element/element.dart';
 /// FieldMarks.of(name).built; // null, and the initializer 'makeName()'
 /// ```
 final class FieldMarks {
-  /// The marks of a field: [isAttribute] and [isSealed], the names
-  /// [named], [earlierNames] and [entriesNamed], and how it is [built] from
-  /// its [initializer].
-  const FieldMarks({
-    required this.isAttribute,
-    required this.isSealed,
-    required this.built,
-    required this.initializer,
-    this.named = const [],
-    this.earlierNames = const [],
-    this.entriesNamed = const [],
-    this.unread,
-  });
-
-  /// The marks the initializer of [field] calls, none for a field whose
-  /// source the build cannot read.
-  factory FieldMarks.of(FieldElement field) {
-    final fragment = field.firstFragment;
-    final library = fragment.libraryFragment;
-    final offset = fragment.nameOffset;
-    if (offset == null) return _unread;
-    final unit = _units[library] ??= parseString(
-      content: library.source.contents.data,
-      throwIfDiagnostics: false,
-    ).unit;
-    final finder = _DeclarationFinder(offset);
-    unit.accept(finder);
-    final initializer = finder.found?.initializer;
-    final calls = _callsOf(initializer);
-    List<String> texts(String mark) => [
-      for (final call in calls)
-        if (call.name == mark && call.text != null) call.text!,
-    ];
-    final unread = [
-      for (final call in calls)
-        if (_namingMarks.contains(call.name) && call.text == null) call,
-    ];
-    return FieldMarks(
-      isAttribute: calls.any((call) => call.name == 'attribute'),
-      isSealed: calls.any((call) => call.name == 'sealed'),
-      built: _builtBy(initializer),
-      initializer: initializer?.toSource(),
-      named: texts('named'),
-      earlierNames: texts('renamedFrom'),
-      entriesNamed: texts('entriesNamed'),
-      unread: unread.isEmpty ? null : unread.first.source,
-    );
-  }
-
   /// The marks of a field whose source the build cannot read, a field the
   /// language declares itself, taken as built by its class.
   static const _unread = FieldMarks(
@@ -161,6 +112,55 @@ final class FieldMarks {
   /// The unit of each library parsed in this build, by its fragment.
   static final _units = Expando<CompilationUnit>('units');
 
+  /// The marks of a field: [isAttribute] and [isSealed], the names
+  /// [named], [earlierNames] and [entriesNamed], and how it is [built] from
+  /// its [initializer].
+  const FieldMarks({
+    required this.isAttribute,
+    required this.isSealed,
+    required this.built,
+    required this.initializer,
+    this.named = const [],
+    this.earlierNames = const [],
+    this.entriesNamed = const [],
+    this.unread,
+  });
+
+  /// The marks the initializer of [field] calls, none for a field whose
+  /// source the build cannot read.
+  factory FieldMarks.of(FieldElement field) {
+    final fragment = field.firstFragment;
+    final library = fragment.libraryFragment;
+    final offset = fragment.nameOffset;
+    if (offset == null) return _unread;
+    final unit = _units[library] ??= parseString(
+      content: library.source.contents.data,
+      throwIfDiagnostics: false,
+    ).unit;
+    final finder = _DeclarationFinder(offset);
+    unit.accept(finder);
+    final initializer = finder.found?.initializer;
+    final calls = _callsOf(initializer);
+    List<String> texts(String mark) => [
+      for (final call in calls)
+        if (call.name == mark && call.text != null) call.text!,
+    ];
+    final unread = [
+      for (final call in calls)
+        if (_namingMarks.contains(call.name) && call.text == null) call,
+    ];
+    return FieldMarks(
+      isAttribute: calls.any((call) => call.name == 'attribute'),
+      isSealed: calls.any((call) => call.name == 'sealed'),
+      built: _builtBy(initializer),
+      initializer: initializer?.toSource(),
+      named: texts('named'),
+      earlierNames: texts('renamedFrom'),
+      entriesNamed: texts('entriesNamed'),
+      unread: unread.isEmpty ? null : unread.first.source,
+    );
+  }
+
   /// The methods [expression] calls one after the other, in the order of
   /// the source: `StringOdb().named('a').attribute()` gives `named` with
   /// `a`, then `attribute`; a cascade gives its sections too.
@@ -170,12 +170,12 @@ final class FieldMarks {
     while (true) {
       switch (current) {
         case MethodInvocation(:final methodName, :final target):
-          calls.add(_MarkCall.of(methodName.name, invocation: current));
+          calls.add(_MarkCall.of(name: methodName.name, invocation: current));
           current = target;
         case CascadeExpression(:final target, :final cascadeSections):
           for (final section in cascadeSections.reversed) {
             if (section case MethodInvocation(:final methodName)) {
-              calls.add(_MarkCall.of(methodName.name, invocation: section));
+              calls.add(_MarkCall.of(name: methodName.name, invocation: section));
             }
           }
           current = target;
@@ -191,21 +191,6 @@ final class FieldMarks {
 /// One method an initializer calls: its [name], and its only argument when
 /// it is a string literal.
 final class _MarkCall {
-  /// The call of [name] with the literal [text], written [source].
-  const _MarkCall(this.name, {required this.text, required this.source});
-
-  /// The call [invocation] of the method [name].
-  factory _MarkCall.of(String name, {required MethodInvocation invocation}) {
-    final arguments = invocation.argumentList.arguments;
-    final text = arguments.length == 1
-        ? switch (arguments.single) {
-            final SimpleStringLiteral literal => literal.value,
-            _ => null,
-          }
-        : null;
-    return _MarkCall(name, text: text, source: '.$name${invocation.argumentList}');
-  }
-
   /// The name of the method.
   final String name;
 
@@ -214,6 +199,21 @@ final class _MarkCall {
 
   /// The call as the source writes it, `.named(prefix + 'x')`.
   final String source;
+
+  /// The call of [name] with the literal [text], written [source].
+  const _MarkCall({required this.name, required this.text, required this.source});
+
+  /// The call [invocation] of the method [name].
+  factory _MarkCall.of({required String name, required MethodInvocation invocation}) {
+    final arguments = invocation.argumentList.arguments;
+    final text = arguments.length == 1
+        ? switch (arguments.single) {
+            final SimpleStringLiteral literal => literal.value,
+            _ => null,
+          }
+        : null;
+    return _MarkCall(name: name, text: text, source: '.$name${invocation.argumentList}');
+  }
 }
 
 /// The class [expression] builds a field by, its marks and cascades stepped
@@ -266,14 +266,14 @@ String _lastName(Identifier identifier) => switch (identifier) {
 
 /// Finds the declaration of a variable whose name starts at [offset].
 final class _DeclarationFinder extends RecursiveAstVisitor<void> {
-  /// The finder of the declaration named at [offset].
-  _DeclarationFinder(this.offset);
-
   /// Where the name of the field starts in the source.
   final int offset;
 
   /// The declaration found, or `null`.
   VariableDeclaration? found;
+
+  /// The finder of the declaration named at [offset].
+  _DeclarationFinder(this.offset);
 
   @override
   void visitVariableDeclaration(VariableDeclaration node) {

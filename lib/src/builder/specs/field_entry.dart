@@ -46,18 +46,18 @@ sealed class FieldEntry {
 
 /// A value a field holds, written as text by [codec].
 final class ValueEntry extends FieldEntry {
-  /// The value written by [codec].
-  const ValueEntry(this.codec);
-
   /// The codec of the value.
   final ValueCodec codec;
+
+  /// The value written by [codec].
+  const ValueEntry(this.codec);
 }
 
 /// A class a field holds, a model or a class written by hand.
 final class ModelEntry extends FieldEntry {
-  /// The class [model].
-  const ModelEntry(this.model);
-
   /// The class held.
   final ModelRef model;
+
+  /// The class [model].
+  const ModelEntry(this.model);
 }

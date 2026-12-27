@@ -51,10 +51,9 @@ Loan loanOf(String title) => Loan()
 String titleOf(Loan loan) => loan.book.value.title.value.text.value;
 
 /// A library in [folder], disposed of at the end of the test.
-Future<Library> createLibrary(Directory folder, {required String privateKey}) async {
-  final library = Library();
+Future<Library> createLibrary({required Directory folder, required String privateKey}) async {
+  final library = await Library.initialize(path: folder.path, privateKey: privateKey);
   addTearDown(library.dispose);
-  expect(await library.initialize(path: folder.path, privateKey: privateKey), isTrue);
   return library;
 }
 
@@ -66,7 +65,7 @@ void main() {
 
   setUp(() async {
     folder = Directory.systemTemp.createTempSync('opaldb_selections');
-    library = await createLibrary(folder, privateKey: key);
+    library = await createLibrary(folder: folder, privateKey: key);
   });
   tearDown(() => folder.deleteSync(recursive: true));
 

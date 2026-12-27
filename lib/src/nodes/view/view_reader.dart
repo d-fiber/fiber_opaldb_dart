@@ -42,17 +42,6 @@ part of 'node_view.dart';
 /// bookType.visitFields(view.readerOf(bookType, model: book, id: id, onEdited: save));
 /// ```
 final class ViewReader<M extends Object> implements OdbFieldVisitor<M, void> {
-  /// The reader of [model], the node [read] describes in [view], whose
-  /// fields call [onEdited] at a change.
-  ViewReader._(
-    this.view, {
-    required this.type,
-    required this.model,
-    required this.id,
-    required this.read,
-    required this.onEdited,
-  });
-
   /// The view the model reads.
   final NodeView<Object> view;
 
@@ -73,15 +62,26 @@ final class ViewReader<M extends Object> implements OdbFieldVisitor<M, void> {
   /// live.
   final void Function()? onEdited;
 
+  /// The reader of [model], the node [read] describes in [view], whose
+  /// fields call [onEdited] at a change.
+  ViewReader._({
+    required this.view,
+    required this.type,
+    required this.model,
+    required this.id,
+    required this.read,
+    required this.onEdited,
+  });
+
   @override
   void value<T extends Object>(OdbValueField<M, T> field) {
     final value = read.valueOf(field.storedName);
     final holder = field.holderOf(model);
     if (value is NodeSealed) {
-      holder.readSealed(value.text, onEdited: onEdited);
+      holder.readSealed(text: value.text, onEdited: onEdited);
     } else {
       holder.readAs(
-        value == null ? type.defaultOf(field) : _read(field, value: value),
+        value: value == null ? type.defaultOf(field) : _read(field: field, value: value),
         onEdited: onEdited,
       );
     }
@@ -89,10 +89,10 @@ final class ViewReader<M extends Object> implements OdbFieldVisitor<M, void> {
 
   /// The value [field] holds, [value] as its node keeps it; its default
   /// for a value that does not read while [isMigrating].
-  T? _read<T extends Object>(OdbValueField<M, T> field, {required Object value}) {
-    if (!isMigrating) return view.readValue(field.codec, value: value, name: field.name);
+  T? _read<T extends Object>({required OdbValueField<M, T> field, required Object value}) {
+    if (!isMigrating) return view.readValue(codec: field.codec, value: value, name: field.name);
     try {
-      return view.readValue(field.codec, value: value, name: field.name);
+      return view.readValue(codec: field.codec, value: value, name: field.name);
     } on OdbReadError {
       return type.defaultOf(field);
     }
@@ -104,19 +104,19 @@ final class ViewReader<M extends Object> implements OdbFieldVisitor<M, void> {
     if (field.isSealed) {
       final value = read.valueOf(field.storedName);
       if (value is NodeSealed) {
-        holder.readSealed(value.text, onEdited: onEdited);
+        holder.readSealed(text: value.text, onEdited: onEdited);
       } else {
-        holder.readAs(null, onEdited: onEdited);
+        holder.readAs(value: null, onEdited: onEdited);
       }
       return;
     }
     final held = read.childOf(field.storedName);
-    final child = view._childOf(id, field: field.storedName, read: held?.id);
+    final child = view._childOf(node: id, field: field.storedName, read: held?.id);
     holder.readAs(
-      child == null
+      value: child == null
           ? type.defaultModelOf(field)
           : held != null && held.isOf(child)
-          ? view._heldKind(field.kind, id: child, read: held, onEdited: onEdited)
+          ? view._heldKind(kind: field.kind, id: child, read: held, onEdited: onEdited)
           : view.buildKind(field.kind, id: child, onEdited: onEdited),
       onEdited: onEdited,
     );
@@ -125,7 +125,7 @@ final class ViewReader<M extends Object> implements OdbFieldVisitor<M, void> {
   @override
   void valueList<V extends Object>(OdbValueListField<M, V> field) {
     final view = this.view;
-    final entries = view.listOf(id, field: field.storedName);
+    final entries = view.listOf(node: id, field: field.storedName);
     final codec = field.codec;
     final name = field.name;
     field.holderOf(model)
@@ -133,7 +133,7 @@ final class ViewReader<M extends Object> implements OdbFieldVisitor<M, void> {
         entries,
         length: entries.length,
         take: (origin) => view.readValue(
-          codec,
+          codec: codec,
           value: entries.readAt(origin, shape: entryValueShape).valueOf('')!,
           name: name,
         ),
@@ -144,14 +144,14 @@ final class ViewReader<M extends Object> implements OdbFieldVisitor<M, void> {
   @override
   void modelList<C extends Object>(OdbModelListField<M, C> field) {
     final view = this.view;
-    final entries = view.listOf(id, field: field.storedName);
+    final entries = view.listOf(node: id, field: field.storedName);
     final kind = field.kind;
     final shape = shapeOf(kind);
     field.holderOf(model)
       ..readFrom(
         entries,
         length: entries.length,
-        take: (origin) => view._entryAt(kind, shape: shape, entries: entries, origin: origin, onEdited: onEdited),
+        take: (origin) => view._entryAt(kind: kind, shape: shape, entries: entries, origin: origin, onEdited: onEdited),
       )
       ..onEdited = onEdited;
   }
@@ -159,32 +159,33 @@ final class ViewReader<M extends Object> implements OdbFieldVisitor<M, void> {
   @override
   void valueMap<K extends Object, V extends Object>(
     OdbValueMapField<M, K, V> field,
-  ) {
-    field.holderOf(model)
-      ..readFrom({
-        for (final MapEntry(key: text, value: node) in view.keysOf(id, field: field.storedName).entries)
+  ) => field.holderOf(model)
+    ..readFrom(
+      entries: {
+        for (final MapEntry(key: text, value: node) in view.keysOf(node: id, field: field.storedName).entries)
           field.keyCodec.read(text, place: 'a key of ${field.name}'): view.readEntry(
-            field.codec,
+            codec: field.codec,
             entry: node,
             name: field.name,
           ),
-      })
-      ..onEdited = onEdited;
-  }
+      },
+    )
+    ..onEdited = onEdited;
 
   @override
   void modelMap<K extends Object, V extends Object>(
     OdbModelMapField<M, K, V> field,
-  ) {
-    field.holderOf(model)
-      ..readFrom({
-        for (final MapEntry(key: text, value: node) in view.keysOf(id, field: field.storedName).entries)
+  ) => field.holderOf(model)
+    ..readFrom(
+      entries: {
+        for (final MapEntry(key: text, value: node) in view.keysOf(node: id, field: field.storedName).entries)
           field.keyCodec.read(text, place: 'a key of ${field.name}'): view.buildKind(
             field.kind,
             id: node,
             onEdited: onEdited,
           ),
-      }, movesReplaced: true)
-      ..onEdited = onEdited;
-  }
+      },
+      isMovingReplaced: true,
+    )
+    ..onEdited = onEdited;
 }

@@ -64,14 +64,14 @@ Future<void> createFiles(
     }
   }
   for (final OdbNewFile(:node) in files) {
-    if (node.exists) {
+    if (node.isExisting) {
       throw OdbConflict(
         '${named(node)} already exists: a tree is created in a folder that '
         'does not hold it yet.',
       );
     }
   }
-  if (files.any((file) => file.needsSeal)) {
+  if (files.any((file) => file.isSealNeeded)) {
     root.crypto.requireSealing();
   }
   await WriteLock(root.store.lockPath).hold(root.makeExist);
@@ -91,21 +91,21 @@ Future<void> createFiles(
 /// can only be given to the node of its own class.
 ///
 /// ```dart
-/// OdbNewFile(library.bookstore, model: Bookstore()..name.set('Downtown'));
+/// OdbNewFile(node: library.bookstore, model: Bookstore()..name.set('Downtown'));
 /// ```
 final class OdbNewFile<T> {
-  /// The file of [node], to hold [model].
-  const OdbNewFile(this.node, {required this.model});
-
   /// The node of the file written.
   final FileOdb<T> node;
 
   /// The model the file holds once written.
   final T model;
 
+  /// The file of [node], to hold [model].
+  const OdbNewFile({required this.node, required this.model});
+
   /// Whether a save of [model] seals a value, which needs the public key of
   /// the tree.
-  bool get needsSeal => node.needsSeal(model);
+  bool get isSealNeeded => node.needsSeal(model);
 
   /// Writes [model] into the file of [node].
   ///

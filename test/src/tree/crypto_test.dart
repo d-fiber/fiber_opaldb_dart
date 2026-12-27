@@ -47,18 +47,18 @@ import '../support/journals.dart';
 import '../support/test_engine.dart';
 
 Uint8List checkedAgain(Uint8List bytes) {
-  final input = NodeReader(bytes);
+  final input = NodeReader(bytes: bytes);
   while (!input.isDone) {
     final size = input.uint();
     final start = input.at;
     if (bytes[start] == BatchRecord.tag || bytes[start] == BatchRecord.wholeTag) {
-      final head = NodeReader(bytes, at: start + 1);
+      final head = NodeReader(bytes: bytes, at: start + 1);
       final length = head.uint();
       final crcAt = head.at;
       final from = start + size;
       ByteData.sublistView(
         bytes,
-      ).setUint32(crcAt, crc32(bytes, start: from, end: from + length), Endian.little);
+      ).setUint32(crcAt, crc32(bytes: bytes, start: from, end: from + length), Endian.little);
     }
     input.at = start + size;
   }
@@ -97,12 +97,8 @@ void main() {
   tearDown(() => folder.deleteSync(recursive: true));
 
   Future<Library> open([String? privateKey]) async {
-    final library = Library();
+    final library = await Library.initialize(path: folder.path, privateKey: privateKey);
     addTearDown(library.dispose);
-    expect(
-      await library.initialize(path: folder.path, privateKey: privateKey),
-      isTrue,
-    );
     return library;
   }
 
@@ -263,9 +259,8 @@ void main() {
   test(
     'refuses to create a sealed value without a key, writing nothing',
     () async {
-      final library = Library();
+      final library = await Library.initialize(path: p.join(folder.path, 'new'));
       addTearDown(library.dispose);
-      await library.initialize(path: p.join(folder.path, 'new'));
       await expectLater(
         library.create(
           bookstore: bookstore,
@@ -294,28 +289,23 @@ void main() {
     'refuses a key of another pair or no key, keeping values sealed',
     () async {
       await (await open(key)).loans.key('ray').save(loan('first'));
-      final library = Library();
+      await expectLater(
+        Library.initialize(path: folder.path, privateKey: OdbKeyPair.generate().privateKey),
+        throwsA(isA<OdbKeyRefusedError>()),
+      );
+      await expectLater(
+        Library.initialize(path: folder.path, privateKey: 'not a key'),
+        throwsA(isA<OdbKeyRefusedError>()),
+      );
+      final library = await Library.initialize(path: folder.path);
       addTearDown(library.dispose);
-      expect(
-        await library.initialize(
-          path: folder.path,
-          privateKey: OdbKeyPair.generate().privateKey,
-        ),
-        isFalse,
-      );
-      expect(library.isInitialized.value, isFalse);
-      expect(
-        await library.initialize(path: folder.path, privateKey: 'not a key'),
-        isFalse,
-      );
-      expect(await library.initialize(path: folder.path), isTrue);
       expect(library.loans.key('ray').getSync()!.book.isUnsealed, isFalse);
     },
   );
 
   test('refuses a sealed text changed in the journal', () async {
     await (await open(key)).loans.key('ray').save(loan('first'));
-    final journal = journalOf(folder.path);
+    final journal = journalOf(folder: folder.path);
     final bytes = journal.readAsBytesSync();
     final at = latin1.decode(bytes).indexOf(sealedPrefix) + sealedPrefix.length;
     bytes[at] = bytes[at] == 0x41 ? 0x42 : 0x41;
@@ -346,7 +336,7 @@ void main() {
     );
     await expectLater(
       FilesOdb<Loan>(
-        folder.path,
+        folder: folder.path,
         pattern: 'loans/{key}.xml',
         read: readLoan,
         write: (loan) => loan.toXml(),
@@ -390,11 +380,9 @@ void main() {
     final again = await open(rotated);
     expect(titleOf(again.loans.key('ray').getSync()!), 'first');
     expect(titleOf(again.member('zoe').borrowed.key('xml').getSync()!), 'second');
-    final refused = Library();
-    addTearDown(refused.dispose);
-    expect(
-      await refused.initialize(path: folder.path, privateKey: key),
-      isFalse,
+    await expectLater(
+      Library.initialize(path: folder.path, privateKey: key),
+      throwsA(isA<OdbKeyRefusedError>()),
     );
   });
 
@@ -426,7 +414,7 @@ void main() {
     final read = library.loans.key('ray').getSync()!;
     expect(read.until.value, DateTime.utc(2026, 12));
     expect(read.book.isUnsealed, isTrue);
-    expect(read.book.hasValue, isFalse);
+    expect(read.book.isHoldingValue, isFalse);
     expect(await exported(library.loans.key('ray')), contains('<book/>'));
     await expectLater(
       library.loans
@@ -461,19 +449,15 @@ void main() {
     });
 
     Future<Vault> vaultWith(String privateKey) async {
-      final vault = Vault();
+      final vault = await Vault.initialize(path: folder.path, privateKey: privateKey);
       addTearDown(vault.dispose);
-      expect(
-        await vault.initialize(path: folder.path, privateKey: privateKey),
-        isTrue,
-      );
       return vault;
     }
 
     test('opens each entry a read reaches, before and after a save', () async {
       await (await vaultWith(key)).safe.save(
         Safe()
-          ..locks.addAllModels([
+          ..locks.appendModels([
             for (var i = 0; i < 60; i++)
               Lock()
                 ..name.set('l$i')
@@ -496,7 +480,7 @@ void main() {
       NodeStore.pageSize = 1000;
       await (await vaultWith(key)).safe.save(
         Safe()
-          ..locks.addAllModels([
+          ..locks.appendModels([
             for (var i = 0; i < 20; i++)
               Lock()
                 ..name.set('l$i')

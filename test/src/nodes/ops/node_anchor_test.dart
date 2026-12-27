@@ -41,12 +41,12 @@ const now = 1765540000000;
 /// The creation of a bookstore whose `address` field holds a model of
 /// [fields], with one book inside it, made by [clock], as the native tests
 /// make it.
-NodeCreateOp addressed(OdbClock clock, {required Map<String, String> fields}) {
+NodeCreateOp addressed({required OdbClock clock, required Map<String, String> fields}) {
   final id = clock.next();
   final address = clock.next();
   final shelf = NodeCreateOp(
     clock.next(),
-    place: NodePlace(address, field: 'books', key: 'a0'),
+    place: NodePlace(parent: address, field: 'books', key: 'a0'),
     values: const {'title': 'shelved'},
   );
   return NodeCreateOp(
@@ -56,7 +56,7 @@ NodeCreateOp addressed(OdbClock clock, {required Map<String, String> fields}) {
     inner: [
       NodeCreateOp(
         address,
-        place: NodePlace(id, field: 'address', key: ''),
+        place: NodePlace(parent: id, field: 'address', key: ''),
         values: fields,
         inner: [shelf],
       ),
@@ -68,15 +68,15 @@ void main() {
   useTestEngine();
   test('anchors the model of an object field and sets its values after those of the root', () {
     // Arrange
-    final clock = OdbClock('a', now: () => now);
-    final made = addressed(clock, fields: const {'street': 'Main', 'city': 'Paris'});
+    final clock = OdbClock(replica: 'a', now: () => now);
+    final made = addressed(clock: clock, fields: const {'street': 'Main', 'city': 'Paris'});
 
     // Act
     final ops = anchoredCreation(made, last: null, clock: clock);
 
     // Assert
     expect(
-      [for (final op in ops) op.stamp.toString()],
+      ops.map((op) => op.stamp.toString()).toList(),
       [
         '0:0:~',
         '$now:3:a',
@@ -87,9 +87,9 @@ void main() {
     );
     final root = ops.first as NodeCreateOp;
     final address = root.inner.single;
-    expect(address.stamp, const OdbStamp(0, counter: 0, replica: '~/address'));
+    expect(address.stamp, const OdbStamp(wall: 0, counter: 0, replica: '~/address'));
     expect(address.values, isEmpty);
-    expect(address.place?.parent, OdbStampAnchor.after(null));
+    expect(address.place?.parent, OdbStampAnchorExtension.after(null));
     expect(address.inner.single.place?.parent, address.stamp);
     expect(address.inner.single.stamp.toString(), '$now:2:a');
     expect((ops[2] as NodeSetOp).node, address.stamp);
@@ -97,14 +97,18 @@ void main() {
 
   test('merges field by field the model two writers put in one field at once', () {
     // Arrange
-    final ana = OdbClock('ana', now: () => now);
-    final ray = OdbClock('ray', now: () => now + 1);
+    final ana = OdbClock(replica: 'ana', now: () => now);
+    final ray = OdbClock(replica: 'ray', now: () => now + 1);
     final first = anchoredCreation(
-      addressed(ana, fields: const {'street': 'Main', 'city': 'Paris'}),
+      addressed(clock: ana, fields: const {'street': 'Main', 'city': 'Paris'}),
       last: null,
       clock: ana,
     );
-    final second = anchoredCreation(addressed(ray, fields: const {'street': 'High'}), last: null, clock: ray);
+    final second = anchoredCreation(
+      addressed(clock: ray, fields: const {'street': 'High'}),
+      last: null,
+      clock: ray,
+    );
     final doc = NodeDoc();
 
     // Act
@@ -114,7 +118,7 @@ void main() {
     final address = doc.slotOf(doc.root!, field: 'address');
 
     // Assert
-    expect(address, const OdbStamp(0, counter: 0, replica: '~/address'));
+    expect(address, const OdbStamp(wall: 0, counter: 0, replica: '~/address'));
     expect(doc.valueOf(address!, field: 'street'), 'High');
     expect(doc.valueOf(address, field: 'city'), 'Paris');
   });

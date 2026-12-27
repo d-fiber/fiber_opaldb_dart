@@ -60,10 +60,12 @@ void main() {
   tearDown(() => folder.deleteSync(recursive: true));
 
   group('folders per key declared by a method and by a getter', () {
-    test('describe the same layout', () {
+    test('describe the same layout', () async {
       // Arrange
-      final annex = Annex() as $Annex;
-      final hall = Hall() as $Hall;
+      final annex = await Annex.initialize(path: p.join(folder.path, 'annex')) as $Annex;
+      addTearDown(annex.dispose);
+      final hall = await Hall.initialize(path: p.join(folder.path, 'hall')) as $Hall;
+      addTearDown(hall.dispose);
 
       // Act
       final annexFiles = annex.layout.files.map((file) => '${file.path} ${file.model} ${file.isOptional}');
@@ -80,12 +82,10 @@ void main() {
       final hallFolder = p.join(folder.path, 'hall');
       Directory(annexFolder).createSync();
       Directory(hallFolder).createSync();
-      final annex = Annex();
+      final annex = await Annex.initialize(path: annexFolder, privateKey: key);
       addTearDown(annex.dispose);
-      final hall = Hall();
+      final hall = await Hall.initialize(path: hallFolder, privateKey: key);
       addTearDown(hall.dispose);
-      await annex.initialize(path: annexFolder, privateKey: key);
-      await hall.initialize(path: hallFolder, privateKey: key);
 
       // Act
       await annex.desk.save(deskWithFront(90));
@@ -107,12 +107,10 @@ void main() {
 
     test('read the folders the other form wrote', () async {
       // Arrange
-      final annex = Annex();
+      final annex = await Annex.initialize(path: folder.path, privateKey: key);
       addTearDown(annex.dispose);
-      final hall = Hall();
+      final hall = await Hall.initialize(path: folder.path, privateKey: key);
       addTearDown(hall.dispose);
-      await annex.initialize(path: folder.path, privateKey: key);
-      await hall.initialize(path: folder.path, privateKey: key);
 
       // Act
       await annex.wing('east').desk.save(deskWithFront(70));

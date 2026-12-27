@@ -58,6 +58,12 @@ abstract final class OdbAssets {
   /// under way just wrote.
   static const recentGrace = Duration(hours: 1);
 
+  /// The name of a stored file: a SHA-256 and the suffix of its form.
+  static final _stored = RegExp(
+    '^[0-9a-f]{64}(${[for (final form in AssetForm.values)
+      if (form.suffix.isNotEmpty) RegExp.escape(form.suffix)].join('|')})?\$',
+  );
+
   /// Removes from `.assets` of the tree in [folder] every file nothing
   /// names, and says which; with [isDryRun], removes nothing and says what
   /// it would remove.
@@ -92,14 +98,14 @@ abstract final class OdbAssets {
   /// print('${sweep.removed.length} files removed: commit the removal.');
   /// ```
   static Future<OdbAssetSweep> sweep(String folder, {bool isDryRun = false}) async {
-    if (FileSystemEntity.isFileSync(folder)) return _sweepFile(folder, isDryRun: isDryRun);
+    if (FileSystemEntity.isFileSync(folder)) return _sweepFile(path: folder, isDryRun: isDryRun);
     final assets = p.join(folder, '.assets');
     final stored = _storedIn(assets);
     if (stored.isEmpty) return const OdbAssetSweep(removed: [], kept: []);
     final gitFolder = gitFolderOf(folder);
     final referenced = gitFolder == null
         ? JournalSnapshot.onDisk(folder).referencedAssets()
-        : await GitReferences.referencedInFolder(folder, gitFolder: gitFolder);
+        : await GitReferences.referencedInFolder(folder: folder, gitFolder: gitFolder);
     final committed = gitFolder == null ? null : await GitReferences.committedIn(folder);
     final now = DateTime.now();
     final removed = <String>[];
@@ -142,9 +148,9 @@ abstract final class OdbAssets {
         kept.add(sha256);
         continue;
       }
-      final preview = previewFile(assets, sha256: sha256);
+      final preview = previewFile(folder: assets, sha256: sha256);
       if (preview.existsSync()) preview.deleteSync();
-      _forgetCopies(assets, sha256: sha256);
+      _forgetCopies(assets: assets, sha256: sha256);
       gone.add(sha256);
     }
     kept.sort();
@@ -175,26 +181,26 @@ abstract final class OdbAssets {
         for (final sha256 in snapshot.referencedAssets())
           if (!held.contains(sha256)) sha256,
       ]..sort();
-      return restoreTreeFileAssets(folder, sha256s: missing, lockPath: TreeFilePlace.of(folder).lockPath);
+      return restoreTreeFileAssets(file: folder, sha256s: missing, lockPath: TreeFilePlace.of(folder).lockPath);
     }
     final assets = p.join(folder, '.assets');
     final missing = [
       for (final sha256 in JournalSnapshot.onDisk(folder).referencedAssets())
-        if (StoredAsset.find(assets, sha256: sha256) == null) sha256,
+        if (StoredAsset.find(folder: assets, sha256: sha256) == null) sha256,
     ]..sort();
-    return restoreFromHistory(folder, sha256s: missing);
+    return restoreFromHistory(folder: folder, sha256s: missing);
   }
 
   /// The sweep of the tree file at [path]: the lines of each asset nothing
   /// names, as [sweep] tells, go from the file, rewritten holding its lock.
-  static Future<OdbAssetSweep> _sweepFile(String path, {required bool isDryRun}) async {
+  static Future<OdbAssetSweep> _sweepFile({required String path, required bool isDryRun}) async {
     final held = treeFileAssets(TreeFileSnapshot.onDisk(path).bytes);
     if (held.isEmpty) return const OdbAssetSweep(removed: [], kept: []);
     final folder = p.dirname(path);
     final gitFolder = gitFolderOf(folder);
     final referenced = gitFolder == null
         ? TreeFileSnapshot.onDisk(path).referencedAssets()
-        : await GitReferences.referencedInTreeFile(path, gitFolder: gitFolder);
+        : await GitReferences.referencedInTreeFile(path: path, gitFolder: gitFolder);
     final committed = gitFolder == null ? null : await GitReferences.committedInTreeFile(path);
     final removed = <String>[];
     final kept = <String>[];
@@ -224,7 +230,7 @@ abstract final class OdbAssets {
   /// `.state/<writer>/` of [assets], which git ignores: the copy a save
   /// protects in `pins`, which would hold its bytes on the disk forever,
   /// and the file put aside in `trash`.
-  static void _forgetCopies(String assets, {required String sha256}) {
+  static void _forgetCopies({required String assets, required String sha256}) {
     final state = Directory(p.join(assets, '.state'));
     if (!state.existsSync()) return;
     for (final writer in state.listSync().whereType<Directory>()) {
@@ -249,10 +255,4 @@ abstract final class OdbAssets {
     }
     return stored;
   }
-
-  /// The name of a stored file: a SHA-256 and the suffix of its form.
-  static final _stored = RegExp(
-    '^[0-9a-f]{64}(${[for (final form in AssetForm.values)
-      if (form.suffix.isNotEmpty) RegExp.escape(form.suffix)].join('|')})?\$',
-  );
 }

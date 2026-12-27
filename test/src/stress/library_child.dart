@@ -51,9 +51,8 @@ import '../../../example/tree/library.dart';
 Future<void> main(List<String> arguments) async {
   final [folder, mode, tag, count, ...rest] = arguments;
   Directory(folder).createSync(recursive: true);
-  final library = Library();
   final writer = rest.isEmpty ? null : await OdbWriter.fromPrivateKey(rest.first);
-  if (!await library.initialize(path: folder, writer: writer)) exit(2);
+  final library = await Library.initialize(path: folder, writer: writer);
   switch (mode) {
     case 'add':
       for (var index = 0; index < int.parse(count); index++) {

@@ -36,15 +36,12 @@ import '../../xml/reading.dart';
 /// The value of [codec] that [element] holds, by its attributes for a
 /// file, by its text otherwise; [place] starts the sentence of the
 /// [OdbReadError] thrown when it holds none.
-T valueIn<T extends Object>(
-  OdbValueCodec<T> codec, {
-  required XmlElement element,
-  required String place,
-}) => codec.readElement(element.getAttribute, text: innerText(element), place: place);
+T valueIn<T extends Object>({required OdbValueCodec<T> codec, required XmlElement element, required String place}) =>
+    codec.readElement(attribute: element.getAttribute, text: innerText(element), place: place);
 
 /// The attribute of [element] under the first of [names] it holds, or
 /// `null` when it holds none.
-String? attributeUnder(XmlElement element, {required List<String> names}) {
+String? attributeUnder({required XmlElement element, required List<String> names}) {
   for (final name in names) {
     if (element.getAttribute(name) case final text?) return text;
   }
@@ -54,8 +51,8 @@ String? attributeUnder(XmlElement element, {required List<String> names}) {
 /// The child element of [field] in [element], under the first of its
 /// [OdbField.readNames] that [element] holds, which must be there when
 /// [isRequired]; `null` when an optional one is absent.
-XmlElement? fieldChildOf<M extends Object>(
-  XmlElement element, {
+XmlElement? fieldChildOf<M extends Object>({
+  required XmlElement element,
   required OdbField<M> field,
   required bool isRequired,
 }) {
@@ -71,7 +68,7 @@ XmlElement? fieldChildOf<M extends Object>(
 /// The child [name] of [element], which must be there.
 ///
 /// Throws an [OdbReadError] when it is absent.
-XmlElement requiredChild(XmlElement element, {required String name}) =>
+XmlElement requiredChild({required XmlElement element, required String name}) =>
     element.getElement(name) ?? (throw OdbReadError('<${element.localName}> has no <$name> element.'));
 
 /// Calls [each] on each child element of [parent], an entry of a list
@@ -82,7 +79,7 @@ XmlElement requiredChild(XmlElement element, {required String name}) =>
 /// named after its class, which a rename of the class changes, and one of
 /// a list of values after the field, so that a file written before either
 /// rename still reads all of its entries.
-void forEachEntry(XmlElement? parent, {required void Function(XmlElement child) each}) {
+void forEachEntry({required XmlElement? parent, required void Function(XmlElement child) each}) {
   for (var child = parent?.firstElementChild; child != null; child = child.nextElementSibling) {
     each(child);
   }
@@ -94,15 +91,15 @@ void forEachEntry(XmlElement? parent, {required void Function(XmlElement child) 
 ///
 /// It walks the siblings one by one rather than through [childrenNamed],
 /// so that a map of 100 000 entries builds no list of its elements.
-void forEachNamed(XmlElement? parent, {required String name, required void Function(XmlElement child) each}) {
-  for (var child = parent?.getElement(name); child != null; child = _nextOf(child, name: name)) {
+void forEachNamed({required XmlElement? parent, required String name, required void Function(XmlElement child) each}) {
+  for (var child = parent?.getElement(name); child != null; child = _nextOf(element: child, name: name)) {
     each(child);
   }
 }
 
 /// The next sibling of [element] named [name], or `null`, which walks the
 /// children of an element without building a list of them.
-XmlElement? _nextOf(XmlElement element, {required String name}) {
+XmlElement? _nextOf({required XmlElement element, required String name}) {
   for (var next = element.nextElementSibling; next != null; next = next.nextElementSibling) {
     if (next.name.qualified == name) return next;
   }

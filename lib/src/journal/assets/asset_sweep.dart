@@ -46,17 +46,6 @@ import '../../identity/odb_stamp.dart';
 /// ```
 @internal
 final class AssetSweepFacts {
-  /// The facts of a sweep by [replica]: [referenced], [known], [writers]
-  /// and [retired].
-  const AssetSweepFacts({
-    required this.replica,
-    required this.referenced,
-    required this.known,
-    required this.writers,
-    required this.retired,
-    this.trash = const {},
-  });
-
   /// The writer that swept, which knows what it knows without having to
   /// compact: a tree of one writer sweeps its files all the same.
   final String replica;
@@ -77,6 +66,17 @@ final class AssetSweepFacts {
   /// each aside at, by writer.
   final Map<String, Map<String, OdbStamp>> trash;
 
+  /// The facts of a sweep by [replica]: [referenced], [known], [writers]
+  /// and [retired].
+  const AssetSweepFacts({
+    required this.replica,
+    required this.referenced,
+    required this.known,
+    required this.writers,
+    required this.retired,
+    this.trash = const {},
+  });
+
   /// The other writers at work: every writer known but the one that swept
   /// and those retired. A folder they share is synced by git, where a file removed here is removed for them too.
   Set<String> get othersAtWork => {
@@ -90,7 +90,7 @@ final class AssetSweepFacts {
   /// aside, or the stamp of an operation that names a file. The writer
   /// that swept knows what it read; the others, what their compaction
   /// says.
-  bool isKnownByAll(OdbStamp stamp, {String? of}) {
+  bool isKnownByAll({required OdbStamp stamp, String? of}) {
     final author = of ?? replica;
     if (author != replica) {
       final read = known[author];

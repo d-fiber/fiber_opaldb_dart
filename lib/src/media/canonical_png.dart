@@ -46,14 +46,14 @@ import 'png_signature.dart';
 ///
 /// Throws a [FileSystemException] for a file that does not read.
 @internal
-FileDigest? writeCanonicalPng(File source, {required File target}) {
+FileDigest? writeCanonicalPng({required File source, required File target}) {
   if (!isPngFile(source)) return null;
   final sha256 = Uint8List(32);
   final size = Uint64List(1);
   final code = OdbEngine.current.canonicalPng(source: source.path, target: target.path, sha256: sha256, size: size);
-  if (code < 0) failMedia('make a canonical PNG of', code: code, path: source.path);
+  if (code < 0) failMedia(action: 'make a canonical PNG of', code: code, path: source.path);
   if (code == 0) return null;
-  return FileDigest(hexOf(sha256), size: size[0]);
+  return FileDigest(sha256: hexOf(sha256), size: size[0]);
 }
 
 /// Whether [file] starts as a PNG.

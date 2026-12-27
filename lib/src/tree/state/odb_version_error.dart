@@ -32,15 +32,15 @@
 /// migrated it, and this one, which would write it in an older shape, only
 /// reads it.
 final class OdbVersionError implements Exception {
-  /// The refusal of a write of data at [stored] by a program whose
-  /// migrations reach [known].
-  const OdbVersionError({required this.stored, required this.known});
-
   /// The version the data holds.
   final int stored;
 
   /// The version of the last migration of this program.
   final int known;
+
+  /// The refusal of a write of data at [stored] by a program whose
+  /// migrations reach [known].
+  const OdbVersionError({required this.stored, required this.known});
 
   @override
   String toString() =>

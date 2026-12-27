@@ -56,12 +56,8 @@ void main() {
   tearDown(() => removeFolder(folder));
 
   Future<Library> open() async {
-    final library = Library();
+    final library = await Library.initialize(path: folder.path, privateKey: key);
     addTearDown(library.dispose);
-    expect(
-      await library.initialize(path: folder.path, privateKey: key),
-      isTrue,
-    );
     return library;
   }
 

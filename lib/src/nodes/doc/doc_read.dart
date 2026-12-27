@@ -35,17 +35,15 @@ import 'node_source.dart';
 /// view asks for it, as `NodeDoc` reads its nodes: in Dart a read costs no
 /// crossing, so nothing is copied first.
 final class DocRead implements NodeRead {
-  /// The read of the node [id] of [_doc] by [shape].
-  DocRead(this._doc, {required this.id, required this.shape});
-
   /// The document read.
   final NodeSource _doc;
-
   @override
   final NodeId id;
-
   @override
   final NodeShape shape;
+
+  /// The read of the node [id] of [_doc] by [shape].
+  DocRead({required this._doc, required this.id, required this.shape});
 
   @override
   bool isOf(NodeId node) => id == node;
@@ -59,7 +57,7 @@ final class DocRead implements NodeRead {
     if (child == null) return null;
     final held = shape.fields[shape.indexOf(field)];
     return DocRead(
-      _doc,
+      doc: _doc,
       id: child,
       shape: held is ShapeObject ? held.shape : NodeShape.empty,
     );

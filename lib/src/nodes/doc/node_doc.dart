@@ -127,7 +127,7 @@ final class NodeDoc implements NodeSource {
 
   /// Whether the operations applied now are those of a page being decoded,
   /// which change nothing a reader sees, so [length] stays.
-  bool _decoding = false;
+  bool _isDecoding = false;
 
   /// The journal of the page being decoded, whose other pages hold none of
   /// its nodes, since one compaction puts each node in one page: a write of
@@ -172,7 +172,7 @@ final class NodeDoc implements NodeSource {
 
   /// Whether the file exists: it has a root.
   @override
-  bool get exists => root != null;
+  bool get isExisting => root != null;
 
   /// The number of operations that changed this document, which grows with
   /// each one, so that a view knows whether it is still up to date.
@@ -186,27 +186,25 @@ final class NodeDoc implements NodeSource {
   ///
   /// A node whose holder never arrived counts, so that a file is never
   /// taken for unnamed because a part of the document is still on its way.
-  Set<String> referencedAssets() => {
-    for (final text in referencedAssetTexts()) text.split(' ').first,
-  };
+  Set<String> referencedAssets() => referencedAssetTexts().map((text) => text.split(' ').first).toSet();
 
   /// The text of each file the live nodes of this document name, as a
   /// node keeps it, its SHA-256, size, type and name: what
   /// [referencedAssets] reads, and what an export reads to name the files
   /// it copies.
   Set<String> referencedAssetTexts() {
-    _readAll();
+    _unpack();
     final root = this.root;
     final live = <NodeId, bool>{};
     bool isLive(DocNode node) {
-      final known = live[node.id];
-      if (known != null) return known;
+      final isKnown = live[node.id];
+      if (isKnown != null) return isKnown;
       live[node.id] = false;
       final parent = node.parent;
       final holder = parent == null ? null : _nodes[parent];
-      final result = !node.isRemoved && (parent == null ? node.id == root : holder == null || isLive(holder));
-      live[node.id] = result;
-      return result;
+      final isLiveNode = !node.isRemoved && (parent == null ? node.id == root : holder == null || isLive(holder));
+      live[node.id] = isLiveNode;
+      return isLiveNode;
     }
 
     return {
@@ -219,7 +217,7 @@ final class NodeDoc implements NodeSource {
 
   /// Every node met, by id, every page decoded first.
   Map<NodeId, DocNode> get nodes {
-    _readAll();
+    _unpack();
     return Map.unmodifiable(_nodes);
   }
 
@@ -250,7 +248,7 @@ final class NodeDoc implements NodeSource {
   /// The value of the field [field] of [node], or `null`.
   @override
   NodeValue valueOf(NodeId node, {required String field}) {
-    if (_pages.isNotEmpty) _readForNode(node);
+    if (_pages.isNotEmpty) _uncover(node);
     return _nodes[node]?.valueOf(field);
   }
 
@@ -261,10 +259,10 @@ final class NodeDoc implements NodeSource {
   /// a new one, so a view keeps the order it took.
   @override
   List<NodeEntry> orderOf(NodeId node, {required String field}) {
-    final pages = _pages.inField(node, field: field);
-    final decoded = decodedOrderOf(node, field: field);
+    final pages = _pages.inField(node: node, field: field);
+    final decoded = decodedOrderOf(node: node, field: field);
     if (pages.isEmpty) return decoded;
-    return PagedOrder(decoded, pages: pages, decode: _read);
+    return PagedOrder(decoded: decoded, pages: pages, decode: _read);
   }
 
   /// The entries of the list [field] of [node] that are decoded, in order,
@@ -274,45 +272,47 @@ final class NodeDoc implements NodeSource {
   /// A compaction walks the model by it, and keeps the pages it leaves out
   /// as they are.
   @override
-  List<NodeEntry> decodedOrderOf(NodeId node, {required String field}) => _fields.orderOf(node, field: field);
+  List<NodeEntry> decodedOrderOf({required NodeId node, required String field}) =>
+      _fields.orderOf(node: node, field: field);
 
   /// The node the object field [field] of [node] holds, or the key [key] of
   /// the map [field]: the one placed there last, `null` when it was
   /// removed or none was.
   @override
   NodeId? slotOf(NodeId node, {required String field, String key = ''}) {
-    _readField(node, field: field);
-    return decodedSlotOf(node, field: field, key: key);
+    _readField(node: node, field: field);
+    return decodedSlotOf(node: node, field: field, key: key);
   }
 
   /// The nodes decoded that [node] holds, not removed, under each field but
   /// those named in [known], whatever field they lie in, which reads no
   /// page.
-  List<NodeId> decodedHeldOutside(NodeId node, {required Set<String> known}) => _fields.heldOutside(node, known: known);
+  List<NodeId> decodedHeldOutside({required NodeId node, required Set<String> known}) =>
+      _fields.heldOutside(node: node, known: known);
 
   /// The node [slotOf] gives among the nodes decoded, which reads no page.
   @override
-  NodeId? decodedSlotOf(NodeId node, {required String field, String key = ''}) =>
-      _fields.slotOf(node, field: field, key: key);
+  NodeId? decodedSlotOf({required NodeId node, required String field, String key = ''}) =>
+      _fields.slotOf(node: node, field: field, key: key);
 
   /// The keys of the map [field] of [node] that hold a value, each with
   /// its node, in the order of the writes that placed them.
   @override
   List<NodeEntry> keysOf(NodeId node, {required String field}) {
-    _readField(node, field: field);
-    return decodedKeysOf(node, field: field);
+    _readField(node: node, field: field);
+    return decodedKeysOf(node: node, field: field);
   }
 
   /// The keys [keysOf] gives among the nodes decoded, which reads no page.
   @override
-  List<NodeEntry> decodedKeysOf(NodeId node, {required String field}) => _fields.keysOf(node, field: field);
+  List<NodeEntry> decodedKeysOf({required NodeId node, required String field}) => _fields.keysOf(node, field: field);
 
   /// What [node] holds for [shape], each field answered when it is asked,
   /// through [valueOf] and [slotOf]: in Dart a read costs no crossing, and
   /// copying every value first made a view read about fifteen per cent
   /// slower.
   @override
-  NodeRead readNode(NodeId node, {required NodeShape shape}) => DocRead(this, id: node, shape: shape);
+  NodeRead readNode(NodeId node, {required NodeShape shape}) => DocRead(doc: this, id: node, shape: shape);
 
   /// One: a read of a node costs no crossing, and a list read entry by
   /// entry decodes only the pages of the entries a caller reaches.
@@ -345,7 +345,7 @@ final class NodeDoc implements NodeSource {
     _length++;
     if (page.latest.isAfter(latest)) latest = page.latest;
     final met = _pages.meeting(page);
-    if (!_mustDecode(page, met: met)) {
+    if (!_mustDecode(page: page, met: met)) {
       _pages.insert(page);
       return;
     }
@@ -439,7 +439,7 @@ final class NodeDoc implements NodeSource {
     required int pageSize,
     Set<NodeId>? Function()? reach,
     bool Function(NodeRemoveOp removal)? forget,
-  }) => _compactInPages(pageSize, reach: reach, forget: forget);
+  }) => _compactInPages(pageSize: pageSize, reach: reach, forget: forget);
 
   /// Applies [received], and says whether it changed this document: a write
   /// later than the one a field or a place holds replaces it, the earliest
@@ -454,23 +454,23 @@ final class NodeDoc implements NodeSource {
     final op = forgotten.isEmpty ? received : _withoutForgotten(received);
     if (op == null) return false;
     _readFor(op);
-    final changed = switch (op) {
+    final isChanged = switch (op) {
       NodeCreateOp() => _create(op),
       NodeSetOp(:final node, :final field, :final value) => _metByWrite(
         node,
-      ).write(field, value: value, stamp: op.stamp),
+      ).write(field: field, value: value, stamp: op.stamp),
       NodePlaceOp(:final node, :final place) => _place(
-        _met(node),
+        node: _met(node),
         place: place,
         stamp: op.stamp,
       ),
-      NodeRemoveOp(:final node) => _remove(_met(node), stamp: op.stamp),
-      NodeRootOp(:final root) => _writeRoot(root, stamp: op.stamp),
+      NodeRemoveOp(:final node) => _remove(node: _met(node), stamp: op.stamp),
+      NodeRootOp(:final root) => _writeRoot(root: root, stamp: op.stamp),
     };
-    if (changed) {
-      if (!_decoding) _length++;
+    if (isChanged) {
+      if (!_isDecoding) _length++;
       if (op.stamp.isAfter(latest)) latest = op.stamp;
     }
-    return changed;
+    return isChanged;
   }
 }

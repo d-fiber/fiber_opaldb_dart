@@ -57,7 +57,7 @@ base mixin EntryChanges {
   /// store.books.removeAt(0); // the tree hears it, and saves
   /// ```
   @internal
-  // ignore: avoid_setters_without_getters
+  void Function()? get onEdited => _onEdited;
   set onEdited(void Function()? onEdited) => _onEdited = onEdited;
 
   /// Whether entries changed since this collection was read or last saved.

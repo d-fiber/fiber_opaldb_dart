@@ -46,25 +46,8 @@ import 'package:meta/meta.dart';
 /// ```
 @immutable
 final class OdbStamp implements Comparable<OdbStamp> {
-  /// The stamp of [replica] at [wall] milliseconds, [counter] within it.
-  const OdbStamp(this.wall, {required this.counter, required this.replica});
-
-  /// The stamp written by [toString].
-  ///
-  /// Throws a [FormatException] for a text that is no stamp.
-  factory OdbStamp.parse(String text) {
-    final first = text.indexOf(':');
-    final second = first < 0 ? -1 : text.indexOf(':', first + 1);
-    if (second < 0) throw FormatException('No stamp', text);
-    return OdbStamp(
-      int.parse(text.substring(0, first)),
-      counter: int.parse(text.substring(first + 1, second)),
-      replica: text.substring(second + 1),
-    );
-  }
-
   /// The stamp before every other, which a field holds before any write.
-  static const zero = OdbStamp(0, counter: 0, replica: '');
+  static const zero = OdbStamp(wall: 0, counter: 0, replica: '');
 
   /// The milliseconds since the epoch of the writer's clock, or later.
   final int wall;
@@ -75,6 +58,23 @@ final class OdbStamp implements Comparable<OdbStamp> {
   /// The writer, the id of an `OdbWriter`, or `local` for the one writer
   /// of a tree that does not merge.
   final String replica;
+
+  /// The stamp of [replica] at [wall] milliseconds, [counter] within it.
+  const OdbStamp({required this.wall, required this.counter, required this.replica});
+
+  /// The stamp written by [toString].
+  ///
+  /// Throws a [FormatException] for a text that is no stamp.
+  factory OdbStamp.parse(String text) {
+    final first = text.indexOf(':');
+    final second = first < 0 ? -1 : text.indexOf(':', first + 1);
+    if (second < 0) throw FormatException('No stamp', text);
+    return OdbStamp(
+      wall: int.parse(text.substring(0, first)),
+      counter: int.parse(text.substring(first + 1, second)),
+      replica: text.substring(second + 1),
+    );
+  }
 
   @override
   int compareTo(OdbStamp other) {

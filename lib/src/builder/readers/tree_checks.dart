@@ -33,14 +33,17 @@ import 'package:source_gen/source_gen.dart';
 import '../specs/tree_part.dart';
 import 'refusal.dart';
 
-/// Refuses a root that is no abstract class with an unnamed factory
-/// without parameters: its folder comes later, by `initialize`.
+/// Refuses a root that is no abstract class handing out the static
+/// `initialize` of its generated class, or that declares a constructor: a
+/// tree is built by `initialize`, which gives it its folder and hands it
+/// over ready.
 void checkRoot(ClassElement element) {
   final name = element.name!;
-  if (!element.isAbstract || !_hasFactory(element)) {
+  if (!element.isAbstract || !_hasInitialize(element) || element.constructors.any((c) => c.isOriginDeclaration)) {
     throw InvalidGenerationSourceError(
-      '`$name` is an abstract class built by its unnamed factory, given its '
-      'folder later by initialize: declare `factory $name() = \$$name;`.',
+      '`$name` is an abstract class built by the static initialize of `\$$name`, '
+      'which gives it its folder: declare `static const initialize = \$$name.initialize;` '
+      'and no constructor.',
       element: element,
     );
   }
@@ -78,8 +81,8 @@ void checkFolder(ClassElement element) {
 
 /// Refuses a root that seals and names `crypto.xml` by a member, the file
 /// of its public key.
-void checkKeyFile(ClassElement element, {required List<TreePart> parts}) {
-  final isSealing = parts.any((part) => part.hasSealedFields);
+void checkKeyFile({required ClassElement element, required List<TreePart> parts}) {
+  final isSealing = parts.any((part) => part.isHoldingSealedFields);
   if (isSealing && parts.any((part) => part.path == 'crypto.xml')) {
     throw InvalidGenerationSourceError(
       '`${element.name}` keeps its public key in crypto.xml, which a member '
@@ -95,7 +98,7 @@ void checkKeyFile(ClassElement element, {required List<TreePart> parts}) {
 /// Two paths are compared without their case: the file systems of macOS
 /// and Windows take `Notes.xml` and `notes.xml` for one file, where the
 /// two parts would write over each other.
-void checkOverlaps(ClassElement element, {required List<TreePart> parts}) {
+void checkOverlaps({required ClassElement element, required List<TreePart> parts}) {
   final name = element.name!;
   for (var index = 0; index < parts.length; index++) {
     final part = parts[index];
@@ -112,7 +115,7 @@ void checkOverlaps(ClassElement element, {required List<TreePart> parts}) {
       }
     }
   }
-  final names = {for (final part in parts) part.name};
+  final names = parts.map((part) => part.name).toSet();
   for (final part in parts) {
     final taken = part.argumentName;
     final owner = _extensionNames.contains(taken)
@@ -138,14 +141,14 @@ void checkMemberName(ExecutableElement member) {
   final name = member.name!;
   if (name.startsWith('_')) {
     refuse(
-      member,
+      member: member,
       reason:
           'is private, which the generated class, in a library of its own, can '
           'not implement: make it public',
     );
   }
   if (name.contains(r'$')) {
-    refuse(member, reason: r'holds a `$`, which its path can not hold: rename it');
+    refuse(member: member, reason: r'holds a `$`, which its path can not hold: rename it');
   }
 }
 
@@ -190,7 +193,5 @@ const _extensionNames = {
 };
 
 /// Whether [element] has an unnamed factory constructor that takes nothing.
-bool _hasFactory(ClassElement element) => switch (element.unnamedConstructor) {
-  final constructor? => constructor.isFactory && constructor.formalParameters.isEmpty,
-  null => false,
-};
+bool _hasInitialize(ClassElement element) =>
+    element.fields.any((field) => field.isStatic && field.name == 'initialize');

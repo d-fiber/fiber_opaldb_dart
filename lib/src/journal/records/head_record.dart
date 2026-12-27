@@ -37,6 +37,23 @@ part of 'journal_record.dart';
 /// It names no writer and no path through the tables of its journal, so
 /// that a reader takes it alone, without reading what follows.
 final class HeadRecord extends JournalRecord {
+  /// The byte that opens this kind.
+  static const tag = 5;
+
+  /// The writers whose journals the compaction absorbed.
+  final Set<String> retired;
+
+  /// What the compacting writer knew of each writer.
+  final Map<String, OdbStamp> known;
+
+  /// For each file, the latest removal of each writer forgotten while a
+  /// retired writer had not read it.
+  final Map<String, Map<String, OdbStamp>> forgotten;
+
+  /// For each file, the nodes forgotten lately, each with its removal and
+  /// the time it was forgotten at, in milliseconds.
+  final Map<String, Map<NodeId, RecentRemoval>> recent;
+
   /// The head of [retired] writers absorbed, what the compacting writer
   /// [known], the removals it [forgotten] by file, and the nodes forgotten
   /// lately, [recent], by file.
@@ -77,23 +94,6 @@ final class HeadRecord extends JournalRecord {
     );
   }
 
-  /// The byte that opens this kind.
-  static const tag = 5;
-
-  /// The writers whose journals the compaction absorbed.
-  final Set<String> retired;
-
-  /// What the compacting writer knew of each writer.
-  final Map<String, OdbStamp> known;
-
-  /// For each file, the latest removal of each writer forgotten while a
-  /// retired writer had not read it.
-  final Map<String, Map<String, OdbStamp>> forgotten;
-
-  /// For each file, the nodes forgotten lately, each with its removal and
-  /// the time it was forgotten at, in milliseconds.
-  final Map<String, Map<NodeId, RecentRemoval>> recent;
-
   /// Whether this head says anything, a generation without one starting
   /// with its first operation instead.
   bool get isEmpty => retired.isEmpty && forgotten.isEmpty && recent.isEmpty;
@@ -102,7 +102,7 @@ final class HeadRecord extends JournalRecord {
   int get kind => tag;
 
   @override
-  void _writeBody(NodeWriter out, {required JournalTables tables}) {
+  void _writeBody({required NodeWriter out, required JournalTables tables}) {
     out.uint(retired.length);
     for (final writer in retired) {
       out.text(writer);

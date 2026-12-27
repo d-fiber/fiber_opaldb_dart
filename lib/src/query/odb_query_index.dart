@@ -56,22 +56,6 @@ import 'sorted_keys.dart';
 /// follow every pull and every rewind of git, which the store already does
 /// for its documents.
 final class OdbQueryIndex<M extends Object> implements OdbRows<M> {
-  /// The indexes of the files of `store` whose keys `keys` lists, the
-  /// document of each at the path `docPathOf` gives, and its model read by
-  /// `read`, `null` for a missing file.
-  ///
-  /// [live] gives the live model of a key a query hands out, and [liveOf]
-  /// the live value of the tree behind the stream of a query, which the tree
-  /// ends when it is disposed.
-  OdbQueryIndex({
-    required this._store,
-    required this._keys,
-    required this._docPathOf,
-    required this._read,
-    required this.live,
-    required this.liveOf,
-  });
-
   /// The live model of the file of a key, `null` for a missing file.
   final M? Function(String key) live;
 
@@ -104,19 +88,35 @@ final class OdbQueryIndex<M extends Object> implements OdbRows<M> {
   /// Moves each time a row is dropped, added or read again, which tells a
   /// sorted index built before that it is stale.
   var _version = 0;
+  var _builds = 0;
+  var _reads = 0;
+
+  /// The indexes of the files of `store` whose keys `keys` lists, the
+  /// document of each at the path `docPathOf` gives, and its model read by
+  /// `read`, `null` for a missing file.
+  ///
+  /// [live] gives the live model of a key a query hands out, and [liveOf]
+  /// the live value of the tree behind the stream of a query, which the tree
+  /// ends when it is disposed.
+  OdbQueryIndex({
+    required this._store,
+    required this._keys,
+    required this._docPathOf,
+    required this._read,
+    required this.live,
+    required this.liveOf,
+  });
 
   /// How many times every index was dropped and built again from the
   /// store, the first build included, which a test reads to see a pull
   /// or a rewind of git reach the indexes.
   @visibleForTesting
   int get builds => _builds;
-  var _builds = 0;
 
   /// How many times a file was read for its values, which a test reads to
   /// see an index reused.
   @visibleForTesting
   int get reads => _reads;
-  var _reads = 0;
 
   /// Reads the journals, brings the rows to the documents as they are now,
   /// and runs [evaluate] on the keys of the files present, sorted, while
@@ -125,7 +125,7 @@ final class OdbQueryIndex<M extends Object> implements OdbRows<M> {
   ///
   /// Reads the values of [paths] of each file first, so that a file is
   /// read once for all of them.
-  T evaluate<T>(T Function(List<String> keys) evaluate, {required List<OdbPath<M, Object>> paths}) {
+  T evaluate<T>({required T Function(List<String> keys) evaluate, required List<OdbPath<M, Object>> paths}) {
     _store.refresh();
     return _store.holding(() {
       if (_store.resets != _resets) {
@@ -139,7 +139,7 @@ final class OdbQueryIndex<M extends Object> implements OdbRows<M> {
       _follow(keys);
       if (paths.isNotEmpty) {
         for (final key in keys) {
-          _fill(key, paths: paths);
+          _fill(key: key, paths: paths);
         }
       }
       return evaluate(keys);
@@ -163,14 +163,14 @@ final class OdbQueryIndex<M extends Object> implements OdbRows<M> {
       final doc = _store.doc(_docPathOf(key));
       final row = _rows[key];
       if (row != null && identical(row.doc, doc) && row.length == doc.length) continue;
-      _rows[key] = QueryRow(doc, length: doc.length);
+      _rows[key] = QueryRow(doc: doc, length: doc.length);
       _version++;
     }
   }
 
   /// Reads the values of [paths] the row of [key] does not hold yet, from
   /// one read of its file.
-  void _fill(String key, {required List<OdbPath<M, Object>> paths}) {
+  void _fill({required String key, required List<OdbPath<M, Object>> paths}) {
     final row = _rows[key];
     if (row == null) return;
     final missing = [
@@ -186,40 +186,41 @@ final class OdbQueryIndex<M extends Object> implements OdbRows<M> {
   }
 
   @override
-  T? valueOf<T extends Object>(OdbPath<M, T> path, {required String key}) {
+  T? valueOf<T extends Object>({required OdbPath<M, T> path, required String key}) {
     final row = _rows[key];
     if (row == null) return null;
-    if (!row.values.containsKey(path.id)) _fill(key, paths: [path]);
+    if (!row.values.containsKey(path.id)) _fill(key: key, paths: [path]);
     return row.values[path.id] as T?;
   }
 
   @override
-  List<String> keysBetween<T extends Object>(
-    OdbPath<M, T> path, {
+  List<String> keysBetween<T extends Object>({
+    required OdbPath<M, T> path,
     required int Function(T first, T second) compare,
     T? from,
     T? to,
     bool isFromExcluded = false,
     bool isToExcluded = false,
-  }) {
-    return _sortedBy(path, compare: compare).keysBetween(
-      compare: compare,
-      from: from,
-      to: to,
-      isFromExcluded: isFromExcluded,
-      isToExcluded: isToExcluded,
-    );
-  }
+  }) => _sortedBy(path: path, compare: compare).keysBetween(
+    compare: compare,
+    from: from,
+    to: to,
+    isFromExcluded: isFromExcluded,
+    isToExcluded: isToExcluded,
+  );
 
   /// The keys of the files that hold a value of [path], sorted by it with
   /// [compare], then by key, built again when a row changed since.
-  SortedKeys _sortedBy<T extends Object>(OdbPath<M, T> path, {required int Function(T first, T second) compare}) {
+  SortedKeys _sortedBy<T extends Object>({
+    required OdbPath<M, T> path,
+    required int Function(T first, T second) compare,
+  }) {
     final held = _sorted[path.id];
     if (held != null && held.version == _version) return held;
     final keys =
         [
           for (final MapEntry(:key, value: row) in _rows.entries)
-            if (_valueIn<T>(row, path: path, key: key) != null) key,
+            if (_valueIn<T>(row: row, path: path, key: key) != null) key,
         ]..sort((a, b) {
           final order = compare(_rows[a]!.values[path.id]! as T, _rows[b]!.values[path.id]! as T);
           return order != 0 ? order : a.compareTo(b);
@@ -227,7 +228,7 @@ final class OdbQueryIndex<M extends Object> implements OdbRows<M> {
     final sorted = SortedKeys(
       version: _version,
       keys: keys,
-      values: [for (final key in keys) _rows[key]!.values[path.id]!],
+      values: keys.map((key) => _rows[key]!.values[path.id]!).toList(),
     );
     _sorted[path.id] = sorted;
     return sorted;
@@ -235,8 +236,8 @@ final class OdbQueryIndex<M extends Object> implements OdbRows<M> {
 
   /// The value of [path] in [row], the row of [key], read when the row
   /// does not hold it yet.
-  T? _valueIn<T extends Object>(QueryRow row, {required OdbPath<M, T> path, required String key}) {
-    if (!row.values.containsKey(path.id)) _fill(key, paths: [path]);
+  T? _valueIn<T extends Object>({required QueryRow row, required OdbPath<M, T> path, required String key}) {
+    if (!row.values.containsKey(path.id)) _fill(key: key, paths: [path]);
     return row.values[path.id] as T?;
   }
 }

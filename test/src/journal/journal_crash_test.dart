@@ -54,20 +54,18 @@ Book book(String title) => Book()
   ..title.setModel(Title()..text.set(title))
   ..author.set('Erik T. Ray');
 
-List<String> titlesOf(Bookstore store) => [
-  for (final entry in store.books) entry.title.value.text.value,
-];
+List<String> titlesOf(Bookstore store) => store.books.map((entry) => entry.title.value.text.value).toList();
 
 Uint8List deeplyNestedJournal(int depth) {
-  const root = OdbStamp(1, counter: 0, replica: 'w');
+  const root = OdbStamp(wall: 1, counter: 0, replica: 'w');
   final framed = NodeWriter();
   const OpRecord(
     'bookstore.xml',
     op: NodeRemoveOp(root, node: root),
-  ).writeTo(framed, tables: JournalTables());
+  ).writeTo(out: framed, tables: JournalTables());
   final removal = NodeWriter();
-  const NodeRemoveOp(root, node: root).write(removal, writers: NodeWriters());
-  final head = NodeReader(framed.toBytes());
+  const NodeRemoveOp(root, node: root).write(out: removal, writers: NodeWriters());
+  final head = NodeReader(bytes: framed.toBytes());
   final size = head.uint();
   final record = head.take(size);
   final op = NodeWriter()
@@ -119,20 +117,16 @@ void main() {
       File(
         p.join(tree.path, '.opaldb', 'local', 'writers', 'default.json'),
       ).existsSync()
-      ? journalOf(tree.path)
+      ? journalOf(folder: tree.path)
       : File(p.join(tree.path, '.nodes', 'planted.1.log'));
 
   Future<Library> createLibrary(Directory tree) async {
-    final library = Library();
+    final library = await Library.initialize(path: tree.path, privateKey: key);
     addTearDown(library.dispose);
-    expect(
-      await library.initialize(path: tree.path, privateKey: key),
-      isTrue,
-    );
     return library;
   }
 
-  Directory copyOf(Directory tree, {required String name}) {
+  Directory copyOf({required Directory tree, required String name}) {
     final copy = Directory(p.join(folder.path, name))..createSync();
     for (final entity in tree.listSync(recursive: true)) {
       final target = p.join(
@@ -191,7 +185,7 @@ void main() {
         ..parent.createSync(recursive: true)
         ..writeAsBytesSync(Uint8List(16));
       final library = await createLibrary(tree);
-      expect(library.bookstore.exists, isFalse);
+      expect(library.bookstore.isExisting, isFalse);
     });
 
     test('drops a save cut at any byte, whole, and takes the next', () async {
@@ -200,7 +194,7 @@ void main() {
       final after = await lengthAfterSecondSave(tree);
       final full = journalIn(tree).readAsBytesSync();
       for (var cut = before; cut < after; cut++) {
-        final crashed = copyOf(tree, name: 'cut$cut');
+        final crashed = copyOf(tree: tree, name: 'cut$cut');
         journalIn(crashed).writeAsBytesSync(full.sublist(0, cut));
         final reopened = await createLibrary(crashed);
         final read = reopened.bookstore.getSync();
@@ -219,7 +213,7 @@ void main() {
       () async {
         final tree = await twoSaves();
         for (final count in [1, 7, 512, 4096]) {
-          final crashed = copyOf(tree, name: 'zeros$count');
+          final crashed = copyOf(tree: tree, name: 'zeros$count');
           journalIn(
             crashed,
           ).writeAsBytesSync(Uint8List(count), mode: FileMode.append);
@@ -240,7 +234,7 @@ void main() {
       final tree = await twoSaves();
       for (var seed = 0; seed < 60; seed++) {
         final random = Random(seed);
-        final crashed = copyOf(tree, name: 'noise$seed');
+        final crashed = copyOf(tree: tree, name: 'noise$seed');
         journalIn(crashed).writeAsBytesSync([
           for (var at = random.nextInt(300) + 1; at > 0; at--) random.nextInt(256),
         ], mode: FileMode.append);
@@ -267,7 +261,7 @@ void main() {
       final before = journalIn(tree).lengthSync();
       final after = await lengthAfterSecondSave(tree);
       final bytes = journalIn(tree).readAsBytesSync();
-      final head = NodeReader(bytes, at: before);
+      final head = NodeReader(bytes: bytes, at: before);
       final size = head.uint();
       bytes.fillRange(head.at + size, after, 0);
       journalIn(tree).writeAsBytesSync(bytes);
@@ -283,7 +277,7 @@ void main() {
       await lengthAfterSecondSave(tree);
       final full = journalIn(tree).readAsBytesSync();
       for (final at in [0, before ~/ 3, before ~/ 2, before - 1]) {
-        final changed = copyOf(tree, name: 'flip$at');
+        final changed = copyOf(tree: tree, name: 'flip$at');
         final bytes = Uint8List.fromList(full);
         bytes[at] ^= 0x20;
         final journal = journalIn(changed)..writeAsBytesSync(bytes);
@@ -309,7 +303,7 @@ void main() {
         final tree = await twoSaves();
         final reader = await createLibrary(tree);
         expect(reader.bookstore.getSync().name.value, 'Downtown');
-        final copy = copyOf(tree, name: 'writer');
+        final copy = copyOf(tree: tree, name: 'writer');
         final writer = await createLibrary(copy);
         await writer.bookstore.update((store) => store.name.set('Uptown'));
         final source = journalIn(copy);
@@ -326,7 +320,7 @@ void main() {
   });
 
   group('a journal changed at random', () {
-    Future<List<String>> fuzzed(Directory tree, {required File journal}) async {
+    Future<List<String>> fuzzed({required Directory tree, required File journal}) async {
       final full = journal.readAsBytesSync();
       final name = p.basename(journal.path);
       final failures = <String>[];
@@ -347,7 +341,7 @@ void main() {
           }
           if (bytes.isEmpty) bytes.add(0);
         }
-        final changed = copyOf(tree, name: 'fuzz$seed');
+        final changed = copyOf(tree: tree, name: 'fuzz$seed');
         File(p.join(changed.path, '.nodes', name)).writeAsBytesSync(bytes);
         try {
           final read = (await createLibrary(changed)).bookstore.getSync();
@@ -381,21 +375,21 @@ void main() {
         await library.bookstore.save(
           Bookstore()
             ..name.set('Downtown')
-            ..books.addAllModels([for (var i = 0; i < 12; i++) book('b$i')]),
+            ..books.appendModels([for (var i = 0; i < 12; i++) book('b$i')]),
         );
         final nodes = Directory(p.join(tree.path, '.nodes'));
         final journal = [
           for (final entity in nodes.listSync())
             if (entity is File && entity.path.endsWith('.log')) entity,
         ].single;
-        expect(await fuzzed(tree, journal: journal), isEmpty);
+        expect(await fuzzed(tree: tree, journal: journal), isEmpty);
       },
     );
 
     test('reads or refuses it, never failing any other way', () async {
       final tree = await twoSaves();
       await lengthAfterSecondSave(tree);
-      expect(await fuzzed(tree, journal: journalIn(tree)), isEmpty);
+      expect(await fuzzed(tree: tree, journal: journalIn(tree)), isEmpty);
     });
   });
 
@@ -403,7 +397,7 @@ void main() {
     test('reads its records, and takes batches after them', () async {
       final tree = Directory(p.join(folder.path, 'old'))..createSync();
       await createLibrary(tree);
-      final clock = OdbClock('local');
+      final clock = OdbClock(replica: 'local');
       final ops = flattenNodes(
         $BookstoreOdb.odbType,
         model: Bookstore()
@@ -418,7 +412,7 @@ void main() {
         ...ops,
         NodeRootOp(clock.next(), root: (ops.first as NodeCreateOp).id),
       ]) {
-        OpRecord('bookstore.xml', op: op).writeTo(out, tables: tables);
+        OpRecord('bookstore.xml', op: op).writeTo(out: out, tables: tables);
       }
       journalIn(tree)
         ..parent.createSync(recursive: true)
@@ -452,7 +446,7 @@ void main() {
       await library.bookstore.save(
         Bookstore()
           ..name.set('Downtown')
-          ..books.addAllModels([for (var i = 0; i < 40; i++) book('b$i')]),
+          ..books.appendModels([for (var i = 0; i < 40; i++) book('b$i')]),
       );
       return journalIn(tree);
     }
@@ -462,7 +456,7 @@ void main() {
       final journal = await compacted(tree);
       final full = journal.readAsBytesSync();
       for (final at in [full.length ~/ 4, full.length ~/ 2, full.length - 1]) {
-        final changed = copyOf(tree, name: 'changed$at');
+        final changed = copyOf(tree: tree, name: 'changed$at');
         final bytes = Uint8List.fromList(full);
         bytes[at] ^= 0x01;
         File(
@@ -490,8 +484,9 @@ void main() {
     });
   });
 
-  group('a compaction cut by a crash', () {
-    test(
+  group(
+    'a compaction cut by a crash',
+    () => test(
       'reads the newest generation when the old one was not removed',
       () async {
         final tree = Directory(p.join(folder.path, 'gens'))..createSync();
@@ -499,7 +494,7 @@ void main() {
         await library.bookstore.save(
           Bookstore()
             ..name.set('Downtown')
-            ..books.addAllModels([for (var i = 0; i < 40; i++) book('b$i')]),
+            ..books.appendModels([for (var i = 0; i < 40; i++) book('b$i')]),
         );
         final first = journalIn(tree);
         final old = first.readAsBytesSync();
@@ -512,7 +507,7 @@ void main() {
           for (final entity in nodes.listSync())
             if (entity is File) p.basename(entity.path),
         ];
-        final epoch = epochOf(tree.path);
+        final epoch = epochOf(folder: tree.path);
         expect(generations, contains('$epoch.2.log'));
         first.writeAsBytesSync(old);
         File(
@@ -522,10 +517,10 @@ void main() {
         expect(read.name.value, 'Uptown');
         expect(read.books, hasLength(40));
       },
-    );
-  });
+    ),
+  );
 
-  int bitwiseCrc(Uint8List bytes, {required int start, required int end}) {
+  int bitwiseCrc({required Uint8List bytes, required int start, required int end}) {
     var crc = 0xFFFFFFFF;
     for (var at = start; at < end; at++) {
       crc ^= bytes[at];
@@ -537,8 +532,8 @@ void main() {
   }
 
   test('checks a batch by its CRC-32, as zlib computes it', () {
-    expect(crc32(Uint8List.fromList('123456789'.codeUnits)), 0xCBF43926);
-    expect(crc32(Uint8List(0)), 0);
+    expect(crc32(bytes: Uint8List.fromList('123456789'.codeUnits)), 0xCBF43926);
+    expect(crc32(bytes: Uint8List(0)), 0);
     final random = Random(3);
     final bytes = Uint8List.fromList([
       for (var at = 0; at < 70000; at++) random.nextInt(256),
@@ -553,8 +548,8 @@ void main() {
       [333, 69999],
     ]) {
       expect(
-        crc32(bytes, start: start, end: end),
-        bitwiseCrc(bytes, start: start, end: end),
+        crc32(bytes: bytes, start: start, end: end),
+        bitwiseCrc(bytes: bytes, start: start, end: end),
         reason: 'bytes $start to $end',
       );
     }

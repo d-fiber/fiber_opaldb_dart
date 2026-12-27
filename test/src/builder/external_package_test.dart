@@ -35,7 +35,7 @@ import 'package:test/test.dart';
 import '../support/test_engine.dart';
 
 /// Copies every file of [source] into [target], keeping their places.
-void copyFolder(Directory source, {required Directory target}) {
+void copyFolder({required Directory source, required Directory target}) {
   for (final entity in source.listSync(recursive: true)) {
     if (entity is! File) continue;
     final copy = File(p.join(target.path, p.relative(entity.path, from: source.path)));
@@ -53,9 +53,12 @@ void main() {
       final packageRoot = Directory.current.path;
       final root = Directory.systemTemp.createTempSync('opaldb_external');
       addTearDown(() => root.deleteSync(recursive: true));
-      copyFolder(Directory(p.join(packageRoot, 'example')), target: Directory(p.join(root.path, 'lib', 'example')));
       copyFolder(
-        Directory(p.join(packageRoot, 'test', 'src', 'builder', 'models')),
+        source: Directory(p.join(packageRoot, 'example')),
+        target: Directory(p.join(root.path, 'lib', 'example')),
+      );
+      copyFolder(
+        source: Directory(p.join(packageRoot, 'test', 'src', 'builder', 'models')),
         target: Directory(p.join(root.path, 'lib', 'models')),
       );
       File(p.join(root.path, 'pubspec.yaml')).writeAsStringSync(

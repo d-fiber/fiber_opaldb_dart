@@ -50,9 +50,6 @@ abstract class Stamped {
 
 /// Every value type as an attribute, required and optional.
 final class Values extends Stamped {
-  /// Values without anything set.
-  Values();
-
   /// A text.
   final text = StringOdb().attribute();
 
@@ -91,6 +88,9 @@ final class Values extends Stamped {
 
   /// A value kept in memory only, which no field class holds.
   int opened = 0;
+
+  /// Values without anything set.
+  Values();
 }
 
 /// An amount, its value in a child element beside its currency attribute,
@@ -104,7 +104,7 @@ final class Amount {
 }
 
 /// The amount of [value] in [currency].
-Amount amount(String value, {required String currency}) => Amount()
+Amount amount({required String value, required String currency}) => Amount()
   ..value.set(value)
   ..currency.set(currency);
 
@@ -125,14 +125,14 @@ final class Note {
 
 /// A class that reads and writes itself, written by hand.
 final class Code {
+  /// The code.
+  final String value;
+
   /// A code of [value].
   Code(this.value);
 
   /// Reads a code from its element.
-  factory Code.fromXml(XmlElement element) => Code(requireAttribute(element, name: 'value'));
-
-  /// The code.
-  final String value;
+  factory Code.fromXml(XmlElement element) => Code(requireAttribute(element: element, name: 'value'));
 
   /// Writes the code as `<code value="...">`.
   XmlElement toXml() => XmlElement.tag(
@@ -152,9 +152,6 @@ final class Section {
 
 /// Every shape of a child element.
 final class Shapes {
-  /// Shapes without anything set.
-  Shapes();
-
   /// A text element.
   final title = StringOdb();
 
@@ -209,6 +206,9 @@ final class Shapes {
   /// A tree of chapters, each with a price, which a chapter moved to
   /// another depth writes again at its new indentation.
   final contents = ObjectOdb.optional<Chapter>();
+
+  /// Shapes without anything set.
+  Shapes();
 }
 
 /// A chapter with a price and its own chapters, a plain class.
@@ -231,11 +231,11 @@ final class Secret {
 
 /// Sealed codes by name.
 final class Vault {
-  /// A vault without codes.
-  Vault();
-
   /// The codes by name.
   final secrets = MapOdb<String, Secret>();
+
+  /// A vault without codes.
+  Vault();
 }
 
 /// A tree of one file per model of this library, which gives the generator
@@ -244,7 +244,8 @@ final class Vault {
 @OpalDB()
 abstract interface class Matrix {
   /// A matrix not initialized yet.
-  factory Matrix() = $Matrix;
+  /// Builds the tree at its folder, and hands it over ready.
+  static const initialize = $Matrix.initialize;
 
   /// The file of every value type.
   FileOdb<Values> get values;

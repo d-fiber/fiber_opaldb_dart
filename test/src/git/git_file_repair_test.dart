@@ -44,12 +44,12 @@ Book book(String title) => Book()
   ..author.set('x');
 
 List<String> titlesOf(Library library) => [
-  if (library.bookstore.exists)
+  if (library.bookstore.isExisting)
     for (final entry in library.bookstore.getSync().books) entry.title.value.text.value,
 ]..sort();
 
-Future<void> add(Library library, {required String title}) async {
-  await (library.bookstore.exists
+Future<void> add({required Library library, required String title}) async {
+  await (library.bookstore.isExisting
       ? library.bookstore.update((store) => store.books.addModel(book(title)))
       : library.bookstore.save(Bookstore()..books.addModel(book(title))));
   await library.flush();
@@ -71,42 +71,41 @@ void main() {
 
   String fileOf(GitClone clone) => p.join(clone.path, 'shop.library');
 
-  Future<Library> open(GitClone clone, {required OdbWriter writer}) async {
+  Future<Library> open({required GitClone clone, required OdbWriter writer}) async {
     final path = fileOf(clone);
     if (!File(path).existsSync()) File(path).createSync(recursive: true);
-    final library = Library();
+    final library = await Library.initialize(path: path, writer: writer, storage: const OdbStorage.file());
     addTearDown(library.dispose);
-    expect(await library.initialize(path: path, writer: writer, storage: const OdbStorage.file()), isTrue);
     return library;
   }
 
-  String commitOf(GitClone clone) => clone.git(['rev-parse', 'HEAD']).trim();
+  String commitOf(GitClone clone) => clone.git(arguments: ['rev-parse', 'HEAD']).trim();
 
   test('resolves the conflict of a clone that merged the file without merge=union, keeping both sides', () async {
     // Arrange
-    final a = sandbox.clone('a');
-    final first = await open(a, writer: ana);
-    await add(first, title: 'one');
-    a.sync('one');
-    final b = sandbox.clone('b');
+    final a = sandbox.clone(name: 'a');
+    final first = await open(clone: a, writer: ana);
+    await add(library: first, title: 'one');
+    a.sync(message: 'one');
+    final b = sandbox.clone(name: 'b');
     File(p.join(b.path, '.git', 'info', 'attributes'))
       ..parent.createSync(recursive: true)
       ..writeAsStringSync('/shop.library merge -text\n');
-    final second = await open(b, writer: ray);
-    await add(first, title: 'ana');
-    a.sync('ana');
-    await add(second, title: 'ray');
+    final second = await open(clone: b, writer: ray);
+    await add(library: first, title: 'ana');
+    a.sync(message: 'ana');
+    await add(library: second, title: 'ray');
     b
-      ..commitAll('ray')
-      ..git(['pull', '--quiet', '--no-rebase', '--no-edit'], isChecked: false);
-    final opening = Library().initialize(path: fileOf(b), writer: ray, storage: const OdbStorage.file());
+      ..record('ray')
+      ..git(arguments: ['pull', '--quiet', '--no-rebase', '--no-edit'], isChecked: false);
+    final opening = Library.initialize(path: fileOf(b), writer: ray, storage: const OdbStorage.file());
 
     // Act
     await expectLater(opening, throwsA(isA<OdbGitConflict>()));
     final repair = await OdbRepair.run(fileOf(b));
     b
-      ..git(['commit', '--quiet', '--no-edit'])
-      ..git(['push', '--quiet', 'origin', 'HEAD:main']);
+      ..git(arguments: ['commit', '--quiet', '--no-edit'])
+      ..git(arguments: ['push', '--quiet', 'origin', 'HEAD:main']);
     a.pull();
 
     // Assert
@@ -120,19 +119,19 @@ void main() {
 
   test('changes nothing on a plain revert of an older commit, which git merges by union', () async {
     // Arrange
-    final a = sandbox.clone('a');
-    final library = await open(a, writer: ana);
-    await add(library, title: 'one');
-    a.commitAll('one');
-    await add(library, title: 'two');
-    a.commitAll('two');
+    final a = sandbox.clone(name: 'a');
+    final library = await open(clone: a, writer: ana);
+    await add(library: library, title: 'one');
+    a.record('one');
+    await add(library: library, title: 'two');
+    a.record('two');
     final two = commitOf(a);
-    await add(library, title: 'three');
-    a.commitAll('three');
+    await add(library: library, title: 'three');
+    a.record('three');
     final before = File(fileOf(a)).readAsStringSync();
 
     // Act
-    final reverted = a.git(['revert', '--no-edit', two], isChecked: false);
+    final reverted = a.git(arguments: ['revert', '--no-edit', two], isChecked: false);
 
     // Assert
     expect(reverted, isNot(contains('[main')));
@@ -142,33 +141,33 @@ void main() {
 
   test('finishes git revert --no-commit of an older commit, the tree open, and another clone follows', () async {
     // Arrange
-    final a = sandbox.clone('a');
-    final library = await open(a, writer: ana);
-    await add(library, title: 'one');
-    a.commitAll('one');
-    await add(library, title: 'two');
+    final a = sandbox.clone(name: 'a');
+    final library = await open(clone: a, writer: ana);
+    await add(library: library, title: 'one');
+    a.record('one');
+    await add(library: library, title: 'two');
     await library.bookstore.update((store) => store.books.first.author.set('changed'));
     await library.flush();
-    a.commitAll('two');
+    a.record('two');
     final two = commitOf(a);
-    await add(library, title: 'three');
-    a.sync('three');
-    final b = sandbox.clone('b');
-    final other = await open(b, writer: ray);
+    await add(library: library, title: 'three');
+    a.sync(message: 'three');
+    final b = sandbox.clone(name: 'b');
+    final other = await open(clone: b, writer: ray);
 
     // Act
-    a.git(['revert', '--no-commit', two]);
-    await add(library, title: 'four');
+    a.git(arguments: ['revert', '--no-commit', two]);
+    await add(library: library, title: 'four');
     final repair = await OdbRepair.run(fileOf(a));
     a
-      ..git(['commit', '--quiet', '--no-edit'])
-      ..git(['push', '--quiet', 'origin', 'HEAD:main']);
+      ..git(arguments: ['commit', '--quiet', '--no-edit'])
+      ..git(arguments: ['push', '--quiet', 'origin', 'HEAD:main']);
     b.pull();
 
     // Assert
     expect(repair.reverted, two);
     expect(repair.repaired, ['shop.library']);
-    expect(a.git(['status', '--porcelain']).trim(), isEmpty);
+    expect(a.git(arguments: ['status', '--porcelain']).trim(), isEmpty);
     expect(titlesOf(library), ['four', 'one', 'three']);
     expect(library.bookstore.getSync().books.first.author.value, 'x');
     expect(titlesOf(other), ['four', 'one', 'three']);
@@ -176,35 +175,35 @@ void main() {
 
   test('finishes git revert --no-commit of the last commit, whose lines git took out', () async {
     // Arrange
-    final a = sandbox.clone('a');
-    final library = await open(a, writer: ana);
-    await add(library, title: 'one');
-    a.commitAll('one');
-    await add(library, title: 'two');
-    a.commitAll('two');
+    final a = sandbox.clone(name: 'a');
+    final library = await open(clone: a, writer: ana);
+    await add(library: library, title: 'one');
+    a.record('one');
+    await add(library: library, title: 'two');
+    a.record('two');
     final two = commitOf(a);
 
     // Act
-    a.git(['revert', '--no-commit', 'HEAD']);
+    a.git(arguments: ['revert', '--no-commit', 'HEAD']);
     final repair = await OdbRepair.run(fileOf(a));
-    a.git(['commit', '--quiet', '--no-edit']);
+    a.git(arguments: ['commit', '--quiet', '--no-edit']);
 
     // Assert
     expect(repair.reverted, two);
     expect(titlesOf(library), ['one']);
-    expect(File(fileOf(a)).readAsStringSync(), contains(a.git(['show', '$two:shop.library']).trim()));
+    expect(File(fileOf(a)).readAsStringSync(), contains(a.git(arguments: ['show', '$two:shop.library']).trim()));
   });
 
   test('takes out torn lines and committed marks of a conflict, keeping a line of a later version', () async {
     // Arrange
-    final a = sandbox.clone('a');
-    final library = await open(a, writer: ana);
-    await add(library, title: 'one');
+    final a = sandbox.clone(name: 'a');
+    final library = await open(clone: a, writer: ana);
+    await add(library: library, title: 'one');
     final later = TreeFile.lineOf(['z9', 'later']);
     File(
       fileOf(a),
     ).writeAsStringSync('<<<<<<< HEAD\n$later\nj1 - x AAAA 00000000\n=======\n>>>>>>> side\n', mode: FileMode.append);
-    a.commitAll('damaged');
+    a.record('damaged');
 
     // Act
     final repair = await OdbRepair.run(fileOf(a));

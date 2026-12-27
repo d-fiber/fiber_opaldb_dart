@@ -34,24 +34,24 @@ import 'package:fiber_opaldb_dart/fiber_opaldb_dart.dart';
 import 'gallery_tree.dart';
 
 final OdbModelType<Gallery> _$GalleryType = OdbModelType(
-  'Gallery',
+  className: 'Gallery',
   create: Gallery.new,
   fields: () => [
     OdbValueField<Gallery, String>(
-      'title',
+      name: 'title',
       holderOf: (model) => model.title,
       codec: const OdbStringCodec(),
       isAttribute: true,
       isRequired: false,
     ),
     OdbValueField<Gallery, OdbAsset>(
-      'cover',
+      name: 'cover',
       holderOf: (model) => model.cover,
       codec: const OdbAssetCodec(),
       isRequired: false,
     ),
     OdbValueListField<Gallery, OdbAsset>(
-      'scans',
+      name: 'scans',
       holderOf: (model) => model.scans,
       entryName: 'scan',
       codec: const OdbAssetCodec(),
@@ -59,7 +59,7 @@ final OdbModelType<Gallery> _$GalleryType = OdbModelType(
   ],
   rootName: 'gallery',
 );
-Gallery readGallery(XmlElement element) => readXmlModel(_$GalleryType, element: element);
+Gallery readGallery(XmlElement element) => readXmlModel(type: _$GalleryType, element: element);
 
 extension $GalleryOdb on Gallery {
   static OdbModelType<Gallery> get odbType => _$GalleryType;
@@ -87,8 +87,8 @@ extension $GalleryOfOptional on OptionalObjectOdb<Gallery> {
 
 extension $GalleryOfList on ListOdb<Gallery> {
   void add(GalleryOf entry) => addModel(entry.toModel());
-  void addAll(Iterable<GalleryOf> entries) => addAllModels([for (final entry in entries) entry.toModel()]);
-  void insert(int index, {required GalleryOf entry}) => insertModel(index, model: entry.toModel());
+  void append(List<GalleryOf> entries) => appendModels([for (final entry in entries) entry.toModel()]);
+  void insert({required int index, required GalleryOf entry}) => insertModel(index, model: entry.toModel());
   void set(Iterable<GalleryOf> entries) => setModels([for (final entry in entries) entry.toModel()]);
 }
 
@@ -121,14 +121,37 @@ extension $GalleryQueries on FilesOdb<Gallery> {
 }
 
 final class $Museum implements Museum {
-  $Museum();
+  $Museum._();
   final _slot = OdbTreeSlot('Museum');
   OdbTreeRoot get _root => _slot.root;
   String get _place => _root.folder;
+  static Future<Museum> initialize({
+    required String path,
+    String? privateKey,
+    OdbWriter? writer,
+    OdbStorage storage = const OdbStorage.folder(),
+    List<OdbMigration<MuseumContent>> migrations = const [],
+  }) async {
+    final tree = $Museum._();
+    await tree._slot.initialize(
+      path: path,
+      privateKey: privateKey,
+      writer: writer,
+      storage: storage,
+      migrations: migrations,
+      readContent: (snapshot) {
+        final content = MuseumContent.readFrom(tree, snapshot: snapshot);
+        snapshot.collectWith((write) => content._writeTo(tree, write: write));
+        return content;
+      },
+    );
+    return tree;
+  }
+
   late final OdbExists _exists = _root.isExists;
   @override
   late final FileOdb<Gallery> gallery = FileOdb(
-    _place,
+    folder: _place,
     path: 'gallery.xml',
     read: readGallery,
     write: (model) => model.toXml(),
@@ -141,7 +164,7 @@ final class $Museum implements Museum {
   }
 
   late final _live = _root.liveOf<MuseumContent>(
-    () => _root.stampOf(_place),
+    stamp: () => _root.stampOf(_place),
     build: _read,
   );
   MuseumContent _read() {
@@ -162,46 +185,26 @@ extension $MuseumTree on Museum {
   MuseumContent get value => (this as $Museum)._live.value;
   Stream<MuseumContent> get stream => (this as $Museum)._live.stream;
   OdbExists get isExists => (this as $Museum)._exists;
-  OdbFlag get isInitialized => (this as $Museum)._slot.isInitialized;
   Stream<OdbSaveState> get saveState => (this as $Museum)._root.autosave.states;
   Future<void> flush() => (this as $Museum)._root.autosave.flush();
   Future<R> transaction<R>(Future<R> Function(Museum tx) body) => (this as $Museum)._root.transaction(() => body(this));
   Future<void> dispose() => (this as $Museum)._slot.dispose();
   bool get isDisposed => (this as $Museum)._slot.isDisposed;
-  Future<bool> initialize({
-    required String path,
-    String? privateKey,
-    OdbWriter? writer,
-    OdbStorage storage = const OdbStorage.folder(),
-    List<OdbMigration<MuseumContent>> migrations = const [],
-  }) => (this as $Museum)._slot.initialize(
-    path: path,
-    privateKey: privateKey,
-    writer: writer,
-    storage: storage,
-    migrations: migrations,
-    readContent: (snapshot) {
-      final tree = this as $Museum;
-      final content = MuseumContent.readFrom(tree, snapshot: snapshot);
-      snapshot.collectWith((write) => content._writeTo(tree, write: write));
-      return content;
-    },
-  );
-  OdbLayout get layout => const OdbLayout([OdbLayoutFile('gallery.xml', model: 'Gallery')]);
+  OdbLayout get layout => const OdbLayout([OdbLayoutFile(path: 'gallery.xml', model: 'Gallery')]);
   Future<void> create({required GalleryOf gallery}) => createFiles(
     (this as $Museum)._root,
     folder: (this as $Museum)._place,
-    files: [OdbNewFile(this.gallery, model: gallery.toModel())],
+    files: [OdbNewFile(node: this.gallery, model: gallery.toModel())],
   );
   List<String> check() => [
     for (final path in (this as $Museum)._root.unknownFiles(
-      layout,
+      layout: layout,
       path: (this as $Museum)._place,
     ))
       '$path is read by no part of the tree.',
   ];
   Future<void> exportXml({required String path}) => exportFiles(
-    (this as $Museum).treeFiles(),
+    files: (this as $Museum).treeFiles(),
     from: (this as $Museum)._root.folder,
     to: path,
   );
@@ -210,7 +213,7 @@ extension $MuseumTree on Museum {
 final class MuseumContent {
   MuseumContent() {
     registerContent(
-      this,
+      content: this,
       write: (tree, write) => _writeTo(tree as Museum, write: write),
       live: _live,
     );
@@ -220,12 +223,12 @@ final class MuseumContent {
     return content;
   }
   final gallery = OdbFileContent<Gallery, GalleryOf>(
-    Gallery(),
+    value: Gallery(),
     build: (description) => description.toModel(),
   );
   void remove() => OdbFolders.remove(this);
   void _writeTo(Museum tree, {required OdbTreeWrite write}) {
-    write.file(tree.gallery, model: gallery.value);
+    write.file(node: tree.gallery, model: gallery.value);
   }
 
   void _live(void Function() onEdited) {

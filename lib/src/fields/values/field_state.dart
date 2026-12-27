@@ -36,6 +36,30 @@
 /// identical(state, FieldState.plain(isChanged: false, onEdited: save)); // true
 /// ```
 final class FieldState {
+  /// The state of a field built here, changed, that calls nothing.
+  static const changedAlone = FieldState._(isChanged: true, onEdited: null, sealedText: null, isUnsealed: false);
+
+  /// The state of a field unchanged that calls nothing.
+  static const unchangedAlone = FieldState._(isChanged: false, onEdited: null, sealedText: null, isUnsealed: false);
+
+  /// The two plain states of each function a field calls at a change.
+  static final _plainOf = Expando<_PlainStates>('states');
+
+  /// Whether the value or the sealed text changed since the field was
+  /// read from the document of its file, or since its last save.
+  final bool isChanged;
+
+  /// What a tree that handed the model out calls at each change the caller
+  /// makes, or `null` for a model the caller built.
+  final void Function()? onEdited;
+
+  /// The sealed text read from the file or given by the last seal, or
+  /// `null` when the value is in the clear only.
+  final String? sealedText;
+
+  /// Whether the value is the clear value of [sealedText].
+  final bool isUnsealed;
+
   /// The state of [isChanged] and [onEdited], with [sealedText], isUnsealed
   /// when [isUnsealed].
   const FieldState._({
@@ -68,32 +92,8 @@ final class FieldState {
       ? FieldState.plain(isChanged: isChanged, onEdited: onEdited)
       : FieldState._(isChanged: isChanged, onEdited: onEdited, sealedText: sealedText, isUnsealed: isUnsealed);
 
-  /// The state of a field built here, changed, that calls nothing.
-  static const changedAlone = FieldState._(isChanged: true, onEdited: null, sealedText: null, isUnsealed: false);
-
-  /// The state of a field unchanged that calls nothing.
-  static const unchangedAlone = FieldState._(isChanged: false, onEdited: null, sealedText: null, isUnsealed: false);
-
-  /// The two plain states of each function a field calls at a change.
-  static final _plainOf = Expando<_PlainStates>('states');
-
-  /// Whether the value or the sealed text changed since the field was
-  /// read from the document of its file, or since its last save.
-  final bool isChanged;
-
-  /// What a tree that handed the model out calls at each change the caller
-  /// makes, or `null` for a model the caller built.
-  final void Function()? onEdited;
-
-  /// The sealed text read from the file or given by the last seal, or
-  /// `null` when the value is in the clear only.
-  final String? sealedText;
-
-  /// Whether the value is the clear value of [sealedText].
-  final bool isUnsealed;
-
   /// This state, changed when [isChanged].
-  FieldState withChanged({required bool isChanged}) =>
+  FieldState withChanged(bool isChanged) =>
       FieldState.of(isChanged: isChanged, onEdited: onEdited, sealedText: sealedText, isUnsealed: isUnsealed);
 
   /// This state, calling [onEdited] at a change.
@@ -107,14 +107,14 @@ final class FieldState {
 
 /// The two plain states of one function a field calls at a change.
 final class _PlainStates {
-  /// The states that call [onEdited].
-  _PlainStates(void Function() onEdited)
-    : changed = FieldState._(isChanged: true, onEdited: onEdited, sealedText: null, isUnsealed: false),
-      unchanged = FieldState._(isChanged: false, onEdited: onEdited, sealedText: null, isUnsealed: false);
-
   /// The state of a field that changed.
   final FieldState changed;
 
   /// The state of a field that did not.
   final FieldState unchanged;
+
+  /// The states that call [onEdited].
+  _PlainStates(void Function() onEdited)
+    : changed = FieldState._(isChanged: true, onEdited: onEdited, sealedText: null, isUnsealed: false),
+      unchanged = FieldState._(isChanged: false, onEdited: onEdited, sealedText: null, isUnsealed: false);
 }

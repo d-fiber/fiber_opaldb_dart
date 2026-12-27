@@ -42,14 +42,14 @@ import 'package:meta/meta.dart';
 /// ```
 @internal
 final class LiveModels {
-  /// A list that holds no model.
-  LiveModels();
-
   /// The models, held weakly.
   final _models = <WeakReference<Object>>[];
 
   /// How many models [_models] held when it last dropped those gone.
   var _kept = 0;
+
+  /// A list that holds no model.
+  LiveModels();
 
   /// Whether no model was added since the last [clear].
   bool get isEmpty => _models.isEmpty;

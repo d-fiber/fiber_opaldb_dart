@@ -34,27 +34,27 @@ import 'package:fiber_opaldb_dart/fiber_opaldb_dart.dart';
 import 'safe_tree.dart';
 
 final OdbModelType<Safe> _$SafeType = OdbModelType(
-  'Safe',
+  className: 'Safe',
   create: Safe.new,
   fields: () => [
     OdbValueField<Safe, String>(
-      'label',
+      name: 'label',
       holderOf: (model) => model.label,
       codec: const OdbStringCodec(),
       isAttribute: true,
       isRequired: false,
     ),
     OdbModelListField<Safe, Lock>(
-      'locks',
+      name: 'locks',
       holderOf: (model) => model.locks,
       entryName: 'lock',
       kind: $LockOdb.odbType,
     ),
   ],
   rootName: 'safe',
-  holdsSealed: true,
+  isHoldingSealed: true,
 );
-Safe readSafe(XmlElement element) => readXmlModel(_$SafeType, element: element);
+Safe readSafe(XmlElement element) => readXmlModel(type: _$SafeType, element: element);
 
 extension $SafeOdb on Safe {
   static OdbModelType<Safe> get odbType => _$SafeType;
@@ -81,8 +81,8 @@ extension $SafeOfOptional on OptionalObjectOdb<Safe> {
 
 extension $SafeOfList on ListOdb<Safe> {
   void add(SafeOf entry) => addModel(entry.toModel());
-  void addAll(Iterable<SafeOf> entries) => addAllModels([for (final entry in entries) entry.toModel()]);
-  void insert(int index, {required SafeOf entry}) => insertModel(index, model: entry.toModel());
+  void append(List<SafeOf> entries) => appendModels([for (final entry in entries) entry.toModel()]);
+  void insert({required int index, required SafeOf entry}) => insertModel(index, model: entry.toModel());
   void set(Iterable<SafeOf> entries) => setModels([for (final entry in entries) entry.toModel()]);
 }
 
@@ -115,26 +115,26 @@ extension $SafeQueries on FilesOdb<Safe> {
 }
 
 final OdbModelType<Lock> _$LockType = OdbModelType(
-  'Lock',
+  className: 'Lock',
   create: Lock.new,
   fields: () => [
     OdbValueField<Lock, String>(
-      'name',
+      name: 'name',
       holderOf: (model) => model.name,
       codec: const OdbStringCodec(),
       isAttribute: true,
     ),
     OdbValueField<Lock, String>(
-      'pin',
+      name: 'pin',
       holderOf: (model) => model.pin,
       codec: const OdbStringCodec(),
       isSealed: true,
     ),
   ],
   rootName: 'lock',
-  holdsSealed: true,
+  isHoldingSealed: true,
 );
-Lock readLock(XmlElement element) => readXmlModel(_$LockType, element: element);
+Lock readLock(XmlElement element) => readXmlModel(type: _$LockType, element: element);
 
 extension $LockOdb on Lock {
   static OdbModelType<Lock> get odbType => _$LockType;
@@ -161,8 +161,8 @@ extension $LockOfOptional on OptionalObjectOdb<Lock> {
 
 extension $LockOfList on ListOdb<Lock> {
   void add(LockOf entry) => addModel(entry.toModel());
-  void addAll(Iterable<LockOf> entries) => addAllModels([for (final entry in entries) entry.toModel()]);
-  void insert(int index, {required LockOf entry}) => insertModel(index, model: entry.toModel());
+  void append(List<LockOf> entries) => appendModels([for (final entry in entries) entry.toModel()]);
+  void insert({required int index, required LockOf entry}) => insertModel(index, model: entry.toModel());
   void set(Iterable<LockOf> entries) => setModels([for (final entry in entries) entry.toModel()]);
 }
 
@@ -194,14 +194,38 @@ extension $LockQueries on FilesOdb<Lock> {
 }
 
 final class $Vault implements Vault {
-  $Vault();
+  $Vault._();
   final _slot = OdbTreeSlot('Vault');
   OdbTreeRoot get _root => _slot.root;
   String get _place => _root.folder;
+  static Future<Vault> initialize({
+    required String path,
+    String? privateKey,
+    OdbWriter? writer,
+    OdbStorage storage = const OdbStorage.folder(),
+    List<OdbMigration<VaultContent>> migrations = const [],
+  }) async {
+    final tree = $Vault._();
+    await tree._slot.initialize(
+      path: path,
+      privateKey: privateKey,
+      writer: writer,
+      storage: storage,
+      migrations: migrations,
+      readContent: (snapshot) {
+        final content = VaultContent.readFrom(tree, snapshot: snapshot);
+        snapshot.collectWith((write) => content._writeTo(tree, write: write));
+        return content;
+      },
+      sealing: (keys) => OdbTreeCrypto(keys: keys, files: tree.treeSealedFiles),
+    );
+    return tree;
+  }
+
   late final OdbExists _exists = _root.isExists;
   @override
   late final FileOdb<Safe> safe = FileOdb(
-    _place,
+    folder: _place,
     path: 'safe.xml',
     read: readSafe,
     write: (model) => model.toXml(),
@@ -219,7 +243,7 @@ final class $Vault implements Vault {
   }
 
   late final _live = _root.liveOf<VaultContent>(
-    () => _root.stampOf(_place),
+    stamp: () => _root.stampOf(_place),
     build: _read,
   );
   VaultContent _read() {
@@ -240,58 +264,37 @@ extension $VaultTree on Vault {
   VaultContent get value => (this as $Vault)._live.value;
   Stream<VaultContent> get stream => (this as $Vault)._live.stream;
   OdbExists get isExists => (this as $Vault)._exists;
-  OdbFlag get isInitialized => (this as $Vault)._slot.isInitialized;
   Stream<OdbSaveState> get saveState => (this as $Vault)._root.autosave.states;
   Future<void> flush() => (this as $Vault)._root.autosave.flush();
   Future<R> transaction<R>(Future<R> Function(Vault tx) body) => (this as $Vault)._root.transaction(() => body(this));
   Future<void> dispose() => (this as $Vault)._slot.dispose();
   bool get isDisposed => (this as $Vault)._slot.isDisposed;
-  Future<bool> initialize({
-    required String path,
-    String? privateKey,
-    OdbWriter? writer,
-    OdbStorage storage = const OdbStorage.folder(),
-    List<OdbMigration<VaultContent>> migrations = const [],
-  }) => (this as $Vault)._slot.initialize(
-    path: path,
-    privateKey: privateKey,
-    writer: writer,
-    storage: storage,
-    migrations: migrations,
-    readContent: (snapshot) {
-      final tree = this as $Vault;
-      final content = VaultContent.readFrom(tree, snapshot: snapshot);
-      snapshot.collectWith((write) => content._writeTo(tree, write: write));
-      return content;
-    },
-    sealing: (keys) => OdbTreeCrypto(keys, files: (this as $Vault).treeSealedFiles),
-  );
   OdbLayout get layout => const OdbLayout([
-    OdbLayoutFile('crypto.xml', model: 'OdbCrypto', isOptional: true),
-    OdbLayoutFile('safe.xml', model: 'Safe'),
+    OdbLayoutFile(path: 'crypto.xml', model: 'OdbCrypto', isOptional: true),
+    OdbLayoutFile(path: 'safe.xml', model: 'Safe'),
   ]);
   Future<void> rotateKey({required String privateKey}) => OdbTreeCrypto(
-    (this as $Vault)._root.crypto,
+    keys: (this as $Vault)._root.crypto,
     files: (this as $Vault).treeSealedFiles,
-  ).rotate(privateKey: privateKey);
+  ).rotate(privateKey);
   Future<int> resetKeys() => OdbTreeCrypto(
-    (this as $Vault)._root.crypto,
+    keys: (this as $Vault)._root.crypto,
     files: (this as $Vault).treeSealedFiles,
   ).reset();
   Future<void> create({required SafeOf safe}) => createFiles(
     (this as $Vault)._root,
     folder: (this as $Vault)._place,
-    files: [OdbNewFile(this.safe, model: safe.toModel())],
+    files: [OdbNewFile(node: this.safe, model: safe.toModel())],
   );
   List<String> check() => [
     for (final path in (this as $Vault)._root.unknownFiles(
-      layout,
+      layout: layout,
       path: (this as $Vault)._place,
     ))
       '$path is read by no part of the tree.',
   ];
   Future<void> exportXml({required String path}) => exportFiles(
-    (this as $Vault).treeFiles(),
+    files: (this as $Vault).treeFiles(),
     from: (this as $Vault)._root.folder,
     to: path,
   );
@@ -300,7 +303,7 @@ extension $VaultTree on Vault {
 final class VaultContent {
   VaultContent() {
     registerContent(
-      this,
+      content: this,
       write: (tree, write) => _writeTo(tree as Vault, write: write),
       live: _live,
     );
@@ -310,12 +313,12 @@ final class VaultContent {
     return content;
   }
   final safe = OdbFileContent<Safe, SafeOf>(
-    Safe(),
+    value: Safe(),
     build: (description) => description.toModel(),
   );
   void remove() => OdbFolders.remove(this);
   void _writeTo(Vault tree, {required OdbTreeWrite write}) {
-    write.file(tree.safe, model: safe.value);
+    write.file(node: tree.safe, model: safe.value);
   }
 
   void _live(void Function() onEdited) {

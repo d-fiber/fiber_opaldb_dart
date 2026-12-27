@@ -34,16 +34,6 @@ import '../../journal/tree_file/odb_damaged_line.dart';
 /// What a tree file holds, as `OdbTreeFile.inspect` reads it.
 @immutable
 final class OdbTreeFileReport {
-  /// The report of a file of [length] bytes and [lines] lines, holding
-  /// [sections], the parts of [assets], and the lines [damaged].
-  const OdbTreeFileReport({
-    required this.length,
-    required this.lines,
-    required this.sections,
-    required this.assets,
-    required this.damaged,
-  });
-
   /// The size of the file in bytes.
   final int length;
 
@@ -59,4 +49,14 @@ final class OdbTreeFileReport {
 
   /// The lines a reader leaves out, and why.
   final List<OdbDamagedLine> damaged;
+
+  /// The report of a file of [length] bytes and [lines] lines, holding
+  /// [sections], the parts of [assets], and the lines [damaged].
+  const OdbTreeFileReport({
+    required this.length,
+    required this.lines,
+    required this.sections,
+    required this.assets,
+    required this.damaged,
+  });
 }

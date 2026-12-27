@@ -33,27 +33,27 @@ import '../../nodes/ops/node_writers.dart';
 /// The writers and the paths a journal names, each in full the first time
 /// and by its index after, which its records are written and read through.
 final class JournalTables {
-  /// The tables of a journal read or written from its start.
-  JournalTables();
-
   /// The writers the journal named so far.
   final writers = NodeWriters();
 
   /// The paths the journal named so far.
   final paths = JournalPaths();
+
+  /// The tables of a journal read or written from its start.
+  JournalTables();
 }
 
 /// The paths of files a journal names, each in full the first time and by
 /// its index after.
 final class JournalPaths {
-  /// The paths of a journal from its start.
-  JournalPaths();
-
   /// The index of each path met.
   final _indexes = <String, int>{};
 
   /// The paths met, in order.
   final _paths = <String>[];
+
+  /// The paths of a journal from its start.
+  JournalPaths();
 
   /// Writes [path] to [out].
   void write(NodeWriter out, {required String path}) {

@@ -42,16 +42,16 @@ import 'package:test/test.dart';
 
 import '../support/test_engine.dart';
 
-const stamp = OdbStamp(1000, counter: 2, replica: 'a');
+const stamp = OdbStamp(wall: 1000, counter: 2, replica: 'a');
 
 JournalRecord roundTrip(JournalRecord record) {
   final out = NodeWriter();
-  record.writeTo(out, tables: JournalTables());
-  final input = NodeReader(out.toBytes());
+  record.writeTo(out: out, tables: JournalTables());
+  final input = NodeReader(bytes: out.toBytes());
   final size = input.uint();
-  final body = NodeReader(input.take(size));
+  final body = NodeReader(bytes: input.take(size));
   expect(input.isDone, isTrue);
-  return JournalRecord.read(body, tables: JournalTables(), source: 'a.1.log');
+  return JournalRecord.read(input: body, tables: JournalTables(), source: 'a.1.log');
 }
 
 void main() {
@@ -111,8 +111,8 @@ void main() {
     ops: [
       for (var index = 0; index < 50; index++)
         NodeCreateOp(
-          OdbStamp(2000 + index, counter: 0, replica: 'a'),
-          place: NodePlace(stamp, field: 'books', key: 'a$index'),
+          OdbStamp(wall: 2000 + index, counter: 0, replica: 'a'),
+          place: NodePlace(parent: stamp, field: 'books', key: 'a$index'),
           values: {'title': 'Book number $index', 'author': 'Erik T. Ray'},
         ),
     ],
@@ -177,7 +177,7 @@ void main() {
   test('refuses a record of no kind and a path outside the tree', () {
     expect(
       () => JournalRecord.read(
-        NodeReader(NodeWriter().toBytes()),
+        input: NodeReader(bytes: NodeWriter().toBytes()),
         tables: JournalTables(),
         source: 'x',
       ),
@@ -186,7 +186,7 @@ void main() {
     final out = NodeWriter()..byte(9);
     expect(
       () => JournalRecord.read(
-        NodeReader(out.toBytes()),
+        input: NodeReader(bytes: out.toBytes()),
         tables: JournalTables(),
         source: 'x',
       ),
@@ -231,10 +231,8 @@ void main() {
     ];
 
     // Act
-    final refusals = [
-      for (final path in refused) JournalRecord.isTreePath(path),
-    ];
-    final keeps = [for (final path in kept) JournalRecord.isTreePath(path)];
+    final refusals = refused.map(JournalRecord.isTreePath).toList();
+    final keeps = kept.map(JournalRecord.isTreePath).toList();
 
     // Assert
     expect(refusals, everyElement(isFalse));
@@ -247,10 +245,10 @@ void main() {
     const device = 'members/aux.xml';
 
     // Act
-    final stored = JournalRecord.isStoredTreePath(device);
+    final isStored = JournalRecord.isStoredTreePath(device);
 
     // Assert
-    expect(stored, !Platform.isWindows);
+    expect(isStored, !Platform.isWindows);
     expect(JournalRecord.isTreePath(device), isFalse);
     expect(JournalRecord.isStoredTreePath('../outside.xml'), isFalse);
   });

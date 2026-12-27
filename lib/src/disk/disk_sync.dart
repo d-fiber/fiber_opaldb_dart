@@ -54,6 +54,17 @@ import 'dart:io';
 /// DiskSync.folder(journal.parent); // its name in its folder
 /// ```
 abstract final class DiskSync {
+  /// The command of `fcntl` that empties the cache of the drive on macOS
+  /// and iOS.
+  static const _fullSync = 51;
+
+  /// Whether the system is macOS or iOS, where [_fullSync] exists.
+  static final _isApple = Platform.isMacOS || Platform.isIOS;
+
+  /// The functions of the C library, or `null` on Windows and where they
+  /// cannot be found.
+  static final _calls = _CLibrary.find();
+
   /// Forces the bytes of [file] to the disk, past the cache of the drive on
   /// macOS and iOS; whether the C library did, `false` when only
   /// `RandomAccessFile.flush` could.
@@ -93,56 +104,10 @@ abstract final class DiskSync {
       calls.close(fd);
     }
   }
-
-  /// The command of `fcntl` that empties the cache of the drive on macOS
-  /// and iOS.
-  static const _fullSync = 51;
-
-  /// Whether the system is macOS or iOS, where [_fullSync] exists.
-  static final _isApple = Platform.isMacOS || Platform.isIOS;
-
-  /// The functions of the C library, or `null` on Windows and where they
-  /// cannot be found.
-  static final _calls = _CLibrary.find();
 }
 
 /// The functions of the C library that [DiskSync] calls.
 final class _CLibrary {
-  /// The library of the program, whose functions are given.
-  _CLibrary(
-    this._open, {
-    required this.fsync,
-    required this.fcntl,
-    required this.close,
-    required this._malloc,
-    required this._free,
-  });
-
-  /// The functions of the C library of this program, or `null` on Windows
-  /// and where one is missing.
-  static _CLibrary? find() {
-    if (Platform.isWindows) return null;
-    try {
-      final library = DynamicLibrary.process();
-      return _CLibrary(
-        library.lookupFunction<Int32 Function(Pointer<Uint8>, Int32), int Function(Pointer<Uint8>, int)>('open'),
-        fsync: library.lookupFunction<Int32 Function(Int32), int Function(int)>(
-          'fsync',
-        ),
-        fcntl: library.lookupFunction<Int32 Function(Int32, Int32), int Function(int, int)>(
-          'fcntl',
-        ),
-        close: library.lookupFunction<Int32 Function(Int32), int Function(int)>(
-          'close',
-        ),
-        malloc: library.lookupFunction<Pointer<Uint8> Function(IntPtr), Pointer<Uint8> Function(int)>('malloc'),
-        free: library.lookupFunction<Void Function(Pointer<Uint8>), void Function(Pointer<Uint8>)>('free'),
-      );
-    } on Object {
-      return null;
-    }
-  }
-
   /// `open(path, flags)`, without the mode only a creation reads.
   final int Function(Pointer<Uint8> path, int flags) _open;
 
@@ -160,6 +125,41 @@ final class _CLibrary {
 
   /// `free(pointer)`.
   final void Function(Pointer<Uint8> pointer) _free;
+
+  /// The library of the program, whose functions are given.
+  _CLibrary({
+    required this._open,
+    required this.fsync,
+    required this.fcntl,
+    required this.close,
+    required this._malloc,
+    required this._free,
+  });
+
+  /// The functions of the C library of this program, or `null` on Windows
+  /// and where one is missing.
+  static _CLibrary? find() {
+    if (Platform.isWindows) return null;
+    try {
+      final library = DynamicLibrary.process();
+      return _CLibrary(
+        open: library.lookupFunction<Int32 Function(Pointer<Uint8>, Int32), int Function(Pointer<Uint8>, int)>('open'),
+        fsync: library.lookupFunction<Int32 Function(Int32), int Function(int)>(
+          'fsync',
+        ),
+        fcntl: library.lookupFunction<Int32 Function(Int32, Int32), int Function(int, int)>(
+          'fcntl',
+        ),
+        close: library.lookupFunction<Int32 Function(Int32), int Function(int)>(
+          'close',
+        ),
+        malloc: library.lookupFunction<Pointer<Uint8> Function(IntPtr), Pointer<Uint8> Function(int)>('malloc'),
+        free: library.lookupFunction<Void Function(Pointer<Uint8>), void Function(Pointer<Uint8>)>('free'),
+      );
+    } on Object {
+      return null;
+    }
+  }
 
   /// Opens [path] to read, a file or a folder, and gives its descriptor, or
   /// a negative number when it does not open.

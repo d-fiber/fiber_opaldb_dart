@@ -57,9 +57,6 @@ import 'asset_preview.dart';
 /// ```
 @internal
 final class AssetPacker {
-  /// The packer of the files of [folder].
-  AssetPacker(this.folder);
-
   /// The folder of `.assets`.
   final String folder;
 
@@ -78,6 +75,9 @@ final class AssetPacker {
   /// A plain file of `.assets`, named by a SHA-256 alone.
   static final _plain = RegExp(r'^[0-9a-f]{64}$');
 
+  /// The packer of the files of [folder].
+  AssetPacker(this.folder);
+
   /// The moment every packing queued so far is over.
   Future<void> get idle => _last;
 
@@ -94,14 +94,14 @@ final class AssetPacker {
   /// those queued before it, unless it waits already.
   void add(String sha256) {
     if (!_queued.add(sha256)) return;
-    _last = _last.then((_) => _run(sha256, pack: true));
+    _last = _last.then((_) => _run(sha256: sha256, isPacking: true));
   }
 
   /// Makes the preview of the file of [sha256], kept in any form, after
   /// those queued before it, unless it waits already.
   void addPreview(String sha256) {
     if (!_queued.add(sha256)) return;
-    _last = _last.then((_) => _run(sha256, pack: false));
+    _last = _last.then((_) => _run(sha256: sha256, isPacking: false));
   }
 
   /// Packs every plain file the folder holds, those a stop left plain or a
@@ -115,22 +115,22 @@ final class AssetPacker {
     }
   }
 
-  /// Makes the preview of the file of [sha256], then packs it when [pack]
+  /// Makes the preview of the file of [sha256], then packs it when [isPacking]
   /// is set, in a background isolate.
-  Future<void> _run(String sha256, {required bool pack}) async {
+  Future<void> _run({required String sha256, required bool isPacking}) async {
     final folder = this.folder;
     final engine = OdbEngine.current;
     try {
       final done = await Isolate.run(() {
         OdbEngine.current = engine;
-        var made = false;
+        var isMade = false;
         try {
-          made = previewAsset(folder, sha256: sha256);
+          isMade = previewAsset(folder: folder, sha256: sha256);
         } on FileSystemException {
-          if (!pack) rethrow;
+          if (!isPacking) rethrow;
         }
-        final form = pack ? packAsset(folder, sha256: sha256) : AssetForm.raw;
-        return [made, form != AssetForm.raw];
+        final form = isPacking ? packAsset(folder: folder, sha256: sha256) : AssetForm.raw;
+        return [isMade, form != AssetForm.raw];
       });
       if (done[0]) _previewed.add(sha256);
       if (done[1]) _packed.add(sha256);

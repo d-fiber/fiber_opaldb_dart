@@ -35,19 +35,19 @@ import 'position_numbers.dart';
 /// The key `a0V4xMba1V` cuts into the stem `a0V4xMb`, ending in the tag of
 /// its writer, and the whole number `a1`, the final `V` left out.
 final class PositionChain {
-  /// The key cut into [stem] and [whole].
-  const PositionChain({required this.stem, required this.whole});
-
   /// The start of the key, up to and with the tag of its writer.
   final String stem;
 
   /// The whole number of the key, between [stem] and the final `V`.
   final String whole;
 
+  /// The key cut into [stem] and [whole].
+  const PositionChain({required this.stem, required this.whole});
+
   /// The stem and the whole number of [key] when it is a key of a chain
   /// whose tag is [tag], or `null`: a stem ending in [tag], a whole number
   /// and a final `V`.
-  static PositionChain? of(String key, {required String tag}) {
+  static PositionChain? of({required String key, required String tag}) {
     if (!key.endsWith('V')) return null;
     for (var start = key.length - 3; start >= tag.length + 2; start--) {
       final length = PositionNumbers.wholeLength(key.codeUnitAt(start));
@@ -66,6 +66,6 @@ final class PositionChain {
     for (final unit in writer.codeUnits) {
       hash = ((hash ^ unit) * 0x01000193) & 0xFFFFFFFF;
     }
-    return PositionNumbers.digitsOf(hash % 14776336, width: 4);
+    return PositionNumbers.digitsOf(value: hash % 14776336, width: 4);
   }
 }

@@ -55,9 +55,6 @@ import '../ops/node_writers.dart';
 /// doc.readNode(book, shape: shape).valueOf('author'); // 'Ray'
 /// ```
 final class NodeShape {
-  /// The shape of [fields], in the order a view reads them.
-  NodeShape(this.fields);
-
   /// The shape that reads nothing of a node but its id.
   static final empty = NodeShape(const []);
 
@@ -69,6 +66,9 @@ final class NodeShape {
     for (var index = 0; index < fields.length; index++) fields[index].name: index,
   };
 
+  /// The shape of [fields], in the order a view reads them.
+  NodeShape(this.fields);
+
   /// The index in [fields] of the field [name], which a [NodeRead] keeps
   /// its value at.
   ///
@@ -78,7 +78,7 @@ final class NodeShape {
   /// Writes this shape as the engine reads it: the number of its fields,
   /// then for each a zero and its name, or a one, its name and the shape
   /// of the model it holds, the names through [writers].
-  void write(NodeWriter out, {required NodeWriters writers}) {
+  void write({required NodeWriter out, required NodeWriters writers}) {
     out.uint(fields.length);
     for (final field in fields) {
       switch (field) {
@@ -88,7 +88,7 @@ final class NodeShape {
         case ShapeObject(:final name, :final shape):
           out.byte(_object);
           writers.writeName(out, name: name);
-          shape.write(out, writers: writers);
+          shape.write(out: out, writers: writers);
       }
     }
   }
@@ -102,11 +102,11 @@ const _object = 1;
 
 /// One field of a [NodeShape].
 sealed class ShapeField {
-  /// The field [name].
-  const ShapeField(this.name);
-
   /// The name of the field, as the XML names it.
   final String name;
+
+  /// The field [name].
+  const ShapeField(this.name);
 }
 
 /// A value field of a [NodeShape], its value read as the node holds it: a
@@ -119,11 +119,11 @@ final class ShapeValue extends ShapeField {
 
 /// An object field of a [NodeShape], the node it holds read by [shape].
 final class ShapeObject extends ShapeField {
-  /// The object field [name], whose model is read by [shape].
-  const ShapeObject(super.name, {required this.shape});
-
   /// The shape of the model the field holds.
   final NodeShape shape;
+
+  /// The object field [name], whose model is read by [shape].
+  const ShapeObject(super.name, {required this.shape});
 }
 
 /// What a document holds of one node for a [NodeShape]: the value of each
@@ -165,16 +165,25 @@ abstract interface class NodeRead {
 /// any caller reads in any order: what a refresh reads a node by, since it
 /// reads some fields of a model and leaves others.
 final class ShapedRead implements NodeRead {
+  @override
+  final NodeId id;
+  @override
+  final NodeShape shape;
+
+  /// What each field of [shape] holds, at its index: a [NodeValue] for a
+  /// value field, a [NodeRead] or `null` for an object field.
+  final List<Object?> slots;
+
   /// The read of the node [id] by [shape], [slots] holding, field by field,
   /// a value or the read of the model an object field holds.
-  ShapedRead(this.id, {required this.shape, required this.slots});
+  ShapedRead({required this.id, required this.shape, required this.slots});
 
   /// The fields of [read], each read once in the order of its shape, and
   /// kept.
   factory ShapedRead.of(NodeRead read) {
     final fields = read.shape.fields;
     return ShapedRead(
-      read.id,
+      id: read.id,
       shape: read.shape,
       slots: List.generate(
         fields.length,
@@ -191,17 +200,7 @@ final class ShapedRead implements NodeRead {
   }
 
   @override
-  final NodeId id;
-
-  @override
-  final NodeShape shape;
-
-  @override
   bool isOf(NodeId node) => id == node;
-
-  /// What each field of [shape] holds, at its index: a [NodeValue] for a
-  /// value field, a [NodeRead] or `null` for an object field.
-  final List<Object?> slots;
 
   /// Throws an [ArgumentError] for a field [shape] does not read.
   @override

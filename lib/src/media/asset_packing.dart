@@ -50,7 +50,7 @@ import 'media_call.dart';
 /// Throws a [FileSystemException] for a file that does not read or a form
 /// that does not write.
 @internal
-AssetForm packAsset(String folder, {required String sha256}) {
+AssetForm packAsset({required String folder, required String sha256}) {
   final raw = File(p.join(folder, sha256));
   if (!raw.existsSync()) return AssetForm.raw;
   final engine = OdbEngine.current;
@@ -67,7 +67,7 @@ AssetForm packAsset(String folder, {required String sha256}) {
       packed.deleteSync();
     }
   }
-  if (code < 0) failMedia('pack', code: code);
+  if (code < 0) failMedia(action: 'pack', code: code);
   final form = AssetForm.ofCode(code) ?? AssetForm.raw;
   if (form != AssetForm.raw) raw.deleteSync();
   return form;

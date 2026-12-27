@@ -48,13 +48,6 @@ import 'journal_bytes.dart';
 /// out and which a program still open may have grown since.
 @internal
 final class PartedJournal {
-  /// The journal of [writer] as [ours] and [theirs] hold it.
-  const PartedJournal({
-    required this.ours,
-    required this.theirs,
-    required this.writer,
-  });
-
   /// The journal of the side checked out.
   final Uint8List ours;
 
@@ -63,6 +56,13 @@ final class PartedJournal {
 
   /// The writer of the journal.
   final String writer;
+
+  /// The journal of [writer] as [ours] and [theirs] hold it.
+  const PartedJournal({
+    required this.ours,
+    required this.theirs,
+    required this.writer,
+  });
 
   /// [theirs] as it is, and the operations [ours] holds after the batches
   /// both share in a journal of a new epoch, every stamp of [writer] made
@@ -76,7 +76,7 @@ final class PartedJournal {
     final tables = JournalTables();
     var latest = OdbStamp.zero;
     final after = <OpRecord>[];
-    for (final _Read(:at, :record) in _records(ours, tables: tables)) {
+    for (final _Read(:at, :record) in _records(bytes: ours, tables: tables)) {
       final isShared = at < shared;
       final stamps = switch (record) {
         OpRecord(:final op) => _stampsOf(op),
@@ -97,29 +97,33 @@ final class PartedJournal {
     OdbStamp moved(OdbStamp stamp) =>
         stamp.replica == writer &&
             (stamp.wall > latest.wall || stamp.wall == latest.wall && stamp.counter > latest.counter)
-        ? OdbStamp(stamp.wall, counter: stamp.counter, replica: epoch)
+        ? OdbStamp(wall: stamp.wall, counter: stamp.counter, replica: epoch)
         : stamp;
     final journal = journalOf([
-      for (final OpRecord(:path, :op) in after) OpRecord(path, op: _remapped(op, moved: moved)),
+      for (final OpRecord(:path, :op) in after)
+        OpRecord(
+          path,
+          op: _remapped(op: op, moved: moved),
+        ),
     ]);
     return MovedJournal(theirs: theirs, epoch: epoch, journal: journal);
   }
 
   /// The length of the batches [ours] and [theirs] both start with.
   int _sharedLength() {
-    final first = NodeReader(ours);
-    final second = NodeReader(theirs);
+    final first = NodeReader(bytes: ours);
+    final second = NodeReader(bytes: theirs);
     var shared = 0;
     while (!first.isDone && !second.isDone) {
       final a = _frame(first);
       final b = _frame(second);
-      if (a == null || b == null || !sameBytes(a, second: b)) break;
+      if (a == null || b == null || !sameBytes(first: a, second: b)) break;
       if (a.first == BatchRecord.tag || a.first == BatchRecord.wholeTag) {
-        final length = NodeReader(a, at: 1).uint();
+        final length = NodeReader(bytes: a, at: 1).uint();
         if (first.at + length > ours.length ||
             second.at + length > theirs.length ||
             !sameBytes(
-              Uint8List.sublistView(ours, first.at, first.at + length),
+              first: Uint8List.sublistView(ours, first.at, first.at + length),
               second: Uint8List.sublistView(theirs, second.at, second.at + length),
             )) {
           break;
@@ -136,13 +140,6 @@ final class PartedJournal {
 /// What [PartedJournal.moved] gives.
 @internal
 final class MovedJournal {
-  /// The journal [theirs] keeps, and [journal], the new [epoch].
-  const MovedJournal({
-    required this.theirs,
-    required this.epoch,
-    required this.journal,
-  });
-
   /// The bytes the path in conflict keeps.
   final Uint8List theirs;
 
@@ -151,6 +148,13 @@ final class MovedJournal {
 
   /// The bytes of `.nodes/<epoch>.1.log`.
   final Uint8List journal;
+
+  /// The journal [theirs] keeps, and [journal], the new [epoch].
+  const MovedJournal({
+    required this.theirs,
+    required this.epoch,
+    required this.journal,
+  });
 }
 
 /// The body of the record [input] holds next, its frame taken off, or
@@ -173,33 +177,34 @@ Uint8List? _frame(NodeReader input) {
 /// Every record of the journal [bytes], the records of a batch included,
 /// each with where its frame starts, read with [tables]; stops at a tail
 /// cut short.
-Iterable<_Read> _records(
-  Uint8List bytes, {
-  required JournalTables tables,
-}) sync* {
-  final input = NodeReader(bytes);
+Iterable<_Read> _records({required Uint8List bytes, required JournalTables tables}) sync* {
+  final input = NodeReader(bytes: bytes);
   while (!input.isDone) {
     final at = input.at;
     final body = _frame(input);
     if (body == null) return;
     final record = JournalRecord.read(
-      NodeReader(body),
+      input: NodeReader(bytes: body),
       tables: tables,
       source: 'repair',
     );
     if (record is! BatchRecord) {
-      yield _Read(at, record: record);
+      yield _Read(at: at, record: record);
       continue;
     }
     final end = input.at + record.length;
     if (end > bytes.length) return;
-    final batch = NodeReader(Uint8List.sublistView(bytes, input.at, end));
+    final batch = NodeReader(bytes: Uint8List.sublistView(bytes, input.at, end));
     while (!batch.isDone) {
       final held = _frame(batch);
       if (held == null) break;
       yield _Read(
-        at,
-        record: JournalRecord.read(NodeReader(held), tables: tables, source: 'repair'),
+        at: at,
+        record: JournalRecord.read(
+          input: NodeReader(bytes: held),
+          tables: tables,
+          source: 'repair',
+        ),
       );
     }
     input.at = end;
@@ -208,14 +213,14 @@ Iterable<_Read> _records(
 
 /// A record of a journal and where its frame starts.
 final class _Read {
-  /// The record [record], whose frame starts at [at].
-  const _Read(this.at, {required this.record});
-
   /// Where the frame starts.
   final int at;
 
   /// The record.
   final JournalRecord record;
+
+  /// The record [record], whose frame starts at [at].
+  const _Read({required this.at, required this.record});
 }
 
 /// Every stamp [op] holds: its own, and those of the nodes it names.
@@ -240,8 +245,8 @@ Iterable<OdbStamp> _stampsOf(NodeOp op) sync* {
 }
 
 /// [op] with each of its stamps given by [moved].
-NodeOp _remapped(NodeOp op, {required OdbStamp Function(OdbStamp stamp) moved}) {
-  NodePlace placeOf(NodePlace place) => NodePlace(moved(place.parent), field: place.field, key: place.key);
+NodeOp _remapped({required NodeOp op, required OdbStamp Function(OdbStamp stamp) moved}) {
+  NodePlace placeOf(NodePlace place) => NodePlace(parent: moved(place.parent), field: place.field, key: place.key);
   NodeCreateOp created(NodeCreateOp op) => NodeCreateOp(
     moved(op.stamp),
     place: switch (op.place) {
@@ -249,7 +254,7 @@ NodeOp _remapped(NodeOp op, {required OdbStamp Function(OdbStamp stamp) moved}) 
       null => null,
     },
     values: op.values,
-    inner: [for (final held in op.inner) created(held)],
+    inner: op.inner.map(created).toList(),
   );
   return switch (op) {
     NodeCreateOp() => created(op),

@@ -48,27 +48,9 @@ import '../doc_shape.dart';
 /// model another way steps over it. A field asked out of that order is
 /// refused, the bytes being read in one pass.
 final class NativeNodeRead implements NodeRead {
-  /// The read of the node [_id] by [shape], at [_input].
-  NativeNodeRead(this._writers, {required this.shape, required this._input, required this._id})
-    : _writer = 0,
-      _wall = 0,
-      _counter = 0;
-
-  /// The read of a node by [shape] at [_input], whose id the numbers of
-  /// its stamp give, decoded only when asked for ([id]).
-  NativeNodeRead.at(
-    this._writers, {
-    required this.shape,
-    required this._input,
-    required this._writer,
-    required this._wall,
-    required this._counter,
-  });
-
   /// The writers the stamps name, by their index, as the document of the
   /// engine named them in its answers.
   final List<String> _writers;
-
   @override
   final NodeShape shape;
 
@@ -90,8 +72,25 @@ final class NativeNodeRead implements NodeRead {
   /// The index in the fields of [shape] of the next field to read.
   var _next = 0;
 
+  /// The read of the node [_id] by [shape], at [_input].
+  NativeNodeRead({required this._writers, required this.shape, required this._input, required this._id})
+    : _writer = 0,
+      _wall = 0,
+      _counter = 0;
+
+  /// The read of a node by [shape] at [_input], whose id the numbers of
+  /// its stamp give, decoded only when asked for ([id]).
+  NativeNodeRead.at({
+    required this._writers,
+    required this.shape,
+    required this._input,
+    required this._writer,
+    required this._wall,
+    required this._counter,
+  });
+
   @override
-  NodeId get id => _id ??= OdbStamp(_wall, counter: _counter, replica: _writers[_writer - 1]);
+  NodeId get id => _id ??= OdbStamp(wall: _wall, counter: _counter, replica: _writers[_writer - 1]);
 
   @override
   bool isOf(NodeId node) {
@@ -116,9 +115,9 @@ final class NativeNodeRead implements NodeRead {
     final counter = input.uint();
     final length = input.uint();
     final child = NativeNodeRead.at(
-      _writers,
+      writers: _writers,
       shape: held.shape,
-      input: NodeReader(input.bytes, at: input.at),
+      input: NodeReader(bytes: input.bytes, at: input.at),
       writer: writer,
       wall: wall,
       counter: counter,
@@ -144,10 +143,6 @@ final class NativeNodeRead implements NodeRead {
 /// The entries of a window of a list of a `NativeNodeDoc`, each decoded
 /// from the bytes of the window when it is reached, in any order.
 final class NativeWindowReads extends ListBase<NodeRead> {
-  /// The entries of [_bytes], each at its offset in [_offsets], read by
-  /// [_shape].
-  NativeWindowReads(this._writers, {required this._shape, required this._bytes, required this._offsets});
-
   /// The writers the stamps name, by their index, as the document of the
   /// engine named them in its answers.
   final List<String> _writers;
@@ -161,6 +156,10 @@ final class NativeWindowReads extends ListBase<NodeRead> {
   /// Where each entry starts, at its id.
   final Int32List _offsets;
 
+  /// The entries of [_bytes], each at its offset in [_offsets], read by
+  /// [_shape].
+  NativeWindowReads({required this._writers, required this._shape, required this._bytes, required this._offsets});
+
   @override
   int get length => _offsets.length;
 
@@ -171,11 +170,18 @@ final class NativeWindowReads extends ListBase<NodeRead> {
   /// fields again.
   @override
   NodeRead operator [](int index) {
-    final input = NodeReader(_bytes, at: _offsets[index]);
+    final input = NodeReader(bytes: _bytes, at: _offsets[index]);
     final writer = input.uint();
     final wall = input.uint();
     final counter = input.uint();
-    return NativeNodeRead.at(_writers, shape: _shape, input: input, writer: writer, wall: wall, counter: counter);
+    return NativeNodeRead.at(
+      writers: _writers,
+      shape: _shape,
+      input: input,
+      writer: writer,
+      wall: wall,
+      counter: counter,
+    );
   }
 
   @override

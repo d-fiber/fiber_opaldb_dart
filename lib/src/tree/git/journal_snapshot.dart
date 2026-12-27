@@ -44,10 +44,13 @@ import 'snapshot_docs.dart';
 ///
 /// ```dart
 /// final before = await JournalSnapshot.atCommit('my.library', commit: parent);
-/// before.read().doc('bookstore.xml').exists;
+/// before.read().doc('bookstore.xml').isExisting;
 /// ```
 @internal
 final class JournalSnapshot {
+  /// The bytes of each journal, by its name in `.nodes`.
+  final Map<String, Uint8List> journals;
+
   /// The journals [journals], by their names.
   const JournalSnapshot(this.journals);
 
@@ -62,16 +65,13 @@ final class JournalSnapshot {
   }
 
   /// The journals the commit [commit] holds for the tree in [folder].
-  static Future<JournalSnapshot> atCommit(String folder, {required String commit}) async {
-    final blobs = await gitBlobsAt(folder, commit: commit, path: '.nodes');
+  static Future<JournalSnapshot> atCommit({required String folder, required String commit}) async {
+    final blobs = await gitBlobsAt(folder: folder, commit: commit, path: '.nodes');
     return JournalSnapshot({
       for (final MapEntry(key: path, value: blob) in blobs.entries)
-        if (JournalName.of(File(path)) != null) p.basename(path): await gitBlob(folder, blob: blob),
+        if (JournalName.of(File(path)) != null) p.basename(path): await gitBlob(folder: folder, blob: blob),
     });
   }
-
-  /// The bytes of each journal, by its name in `.nodes`.
-  final Map<String, Uint8List> journals;
 
   /// These journals, but for those [changed] names, whose bytes it gives.
   JournalSnapshot changed(Map<String, Uint8List> changed) => JournalSnapshot({...journals, ...changed});
@@ -90,7 +90,7 @@ final class JournalSnapshot {
     for (final path in store.documentPaths) {
       docs[path] = store.doc(path)..nodes;
     }
-    return SnapshotDocs(docs, latest: store.clock.latest);
+    return SnapshotDocs(docs: docs, latest: store.clock.latest);
   });
 
   /// What [reading] gives of a store that writes nothing, over these
@@ -102,7 +102,7 @@ final class JournalSnapshot {
       for (final MapEntry(key: name, value: bytes) in journals.entries) {
         File(p.join(nodes.path, name)).writeAsBytesSync(bytes);
       }
-      return reading(NodeStore(folder.path, replica: 'snapshot', packs: false));
+      return reading(NodeStore(folder: folder.path, replica: 'snapshot', isPacking: false));
     } finally {
       folder.deleteSync(recursive: true);
     }

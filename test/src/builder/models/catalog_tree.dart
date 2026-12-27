@@ -86,7 +86,8 @@ final class Writer {
 @OpalDB()
 abstract interface class Catalog {
   /// A catalog not initialized yet.
-  factory Catalog() = $Catalog;
+  /// Builds the tree at its folder, and hands it over ready.
+  static const initialize = $Catalog.initialize;
 
   /// One file per novel.
   FilesOdb<Novel> get novels;

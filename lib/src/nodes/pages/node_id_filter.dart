@@ -45,6 +45,12 @@ import '../ops/node_value.dart';
 /// filter.mayHold(id); // true
 /// ```
 final class NodeIdFilter {
+  /// The number of bits each node sets.
+  static const _hashes = 6;
+
+  /// The bits of the filter.
+  final Uint8List bits;
+
   /// The filter whose bits are [bits].
   NodeIdFilter(this.bits);
 
@@ -54,7 +60,7 @@ final class NodeIdFilter {
       Uint8List(((ids.length * 16 + 7) >> 3).clamp(8, 1 << 24)),
     );
     for (final id in ids) {
-      filter._positions(id, visit: filter._set);
+      filter._positions(id: id, visit: filter._set);
     }
     return filter;
   }
@@ -71,22 +77,16 @@ final class NodeIdFilter {
     return NodeIdFilter(bits);
   }
 
-  /// The number of bits each node sets.
-  static const _hashes = 6;
-
-  /// The bits of the filter.
-  final Uint8List bits;
-
   /// Whether [id] may be one of the nodes of the filter.
   bool mayHold(NodeId id) {
-    var held = true;
+    var isHeld = true;
     _positions(
-      id,
+      id: id,
       visit: (bit) {
-        if (bits[bit >> 3] & (1 << (bit & 7)) == 0) held = false;
+        if (bits[bit >> 3] & (1 << (bit & 7)) == 0) isHeld = false;
       },
     );
-    return held;
+    return isHeld;
   }
 
   /// Sets the bit [bit].
@@ -96,7 +96,7 @@ final class NodeIdFilter {
   /// counter and writer, each mixed by the finalizer of murmur3, so that
   /// two stamps a counter apart set unrelated bits; the same on every
   /// machine, unlike `Object.hashCode`.
-  void _positions(NodeId id, {required void Function(int bit) visit}) {
+  void _positions({required NodeId id, required void Function(int bit) visit}) {
     final first = hashOf(id);
     final second = _mix(first ^ 0x9E3779B9) | 1;
     final size = bits.length * 8;

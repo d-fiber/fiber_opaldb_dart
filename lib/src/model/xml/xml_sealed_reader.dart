@@ -35,21 +35,21 @@ import 'xml_element_lookup.dart';
 
 /// Gives each sealed field of [model] the sealed text [element] holds.
 final class XmlSealedReader<M extends Object> implements OdbFieldVisitor<M, void> {
-  /// The reader of the sealed fields of [model] from [element].
-  XmlSealedReader(this.model, {required this.element});
-
   /// The model being filled.
   final M model;
 
   /// The element of [model].
   final XmlElement element;
 
+  /// The reader of the sealed fields of [model] from [element].
+  XmlSealedReader({required this.model, required this.element});
+
   @override
   void value<T extends Object>(OdbValueField<M, T> field) {
     if (!field.isSealed) return;
     readSealed(
-      field.holderOf(model),
-      text: _text(field.isAttribute, isRequired: field.isRequired, field: field),
+      field: field.holderOf(model),
+      text: _text(isAttribute: field.isAttribute, isRequired: field.isRequired, field: field),
     );
   }
 
@@ -57,8 +57,8 @@ final class XmlSealedReader<M extends Object> implements OdbFieldVisitor<M, void
   void object<C extends Object>(OdbObjectField<M, C> field) {
     if (!field.isSealed) return;
     readSealed(
-      field.holderOf(model),
-      text: _text(false, isRequired: field.isRequired, field: field),
+      field: field.holderOf(model),
+      text: _text(isAttribute: false, isRequired: field.isRequired, field: field),
     );
   }
 
@@ -80,16 +80,16 @@ final class XmlSealedReader<M extends Object> implements OdbFieldVisitor<M, void
 
   /// The sealed text of the attribute or element of [field], empty when
   /// an optional one is absent.
-  String _text(bool isAttribute, {required bool isRequired, required OdbField<M> field}) {
+  String _text({required bool isAttribute, required bool isRequired, required OdbField<M> field}) {
     if (isAttribute) {
-      final text = attributeUnder(element, names: field.readNames);
+      final text = attributeUnder(element: element, names: field.readNames);
       if (text != null) return text;
       if (!isRequired) return '';
       throw OdbReadError(
         '<${element.localName}> has no attribute ${field.xmlName}.',
       );
     }
-    final child = fieldChildOf(element, field: field, isRequired: isRequired);
+    final child = fieldChildOf(element: element, field: field, isRequired: isRequired);
     return child == null ? '' : innerText(child);
   }
 }

@@ -78,7 +78,8 @@ base mixin SealedValue<T extends Object> {
   /// store.name.set('Downtown'); // the tree hears it, and saves
   /// ```
   @internal
-  // ignore: avoid_setters_without_getters
+  void Function()? get onEdited => _state.onEdited;
+  @internal
   set onEdited(void Function()? onEdited) => _state = _state.withOnEdited(onEdited);
 
   /// The sealed text this field writes, or `null` when it holds no sealed
@@ -173,7 +174,7 @@ base mixin SealedValue<T extends Object> {
   /// the value of [source] or the model that stays in its place, open
   /// when [source] is.
   @internal
-  void copyOf(SealedValue<T> source, {required T? value}) {
+  void copyOf({required SealedValue<T> source, required T? value}) {
     final sealedText = source._state.sealedText;
     final isUnsealed = source._state.isUnsealed;
     _value = sealedText == null || isUnsealed ? value : null;
@@ -190,11 +191,11 @@ base mixin SealedValue<T extends Object> {
   /// and its refresh give each field what its node holds this way.
   ///
   /// ```dart
-  /// title.text.readAs('Learning XML', onEdited: save);
+  /// title.text.readAs(value: 'Learning XML', onEdited: save);
   /// title.text.isChanged; // false
   /// ```
   @internal
-  void readAs(T? value, {required void Function()? onEdited}) {
+  void readAs({required T? value, required void Function()? onEdited}) {
     _value = value;
     _state = FieldState.plain(isChanged: false, onEdited: onEdited);
   }
@@ -203,7 +204,7 @@ base mixin SealedValue<T extends Object> {
   /// unopened and unchanged, calling [onEdited] at its next change; an
   /// empty [text] is a field without a value, as a reset leaves it.
   @internal
-  void readSealed(String text, {required void Function()? onEdited}) {
+  void readSealed({required String text, required void Function()? onEdited}) {
     _value = null;
     _state = FieldState.of(
       isChanged: false,
@@ -215,7 +216,7 @@ base mixin SealedValue<T extends Object> {
 
   /// Notes that this field holds what its tree now keeps, after a save.
   @internal
-  void markSaved() => _state = _state.withChanged(isChanged: false);
+  void markSaved() => _state = _state.withChanged(false);
 
   /// The value in the clear, or `null` when there is none or the field is not
   /// open.
@@ -243,7 +244,7 @@ base mixin RequiredValue<T extends Object> on SealedValue<T> {
   T get value => unsealedValue ?? (throw StateError('This field holds no $heldName yet: set one first.'));
 
   /// Whether this field holds a value it can give.
-  bool get hasValue => clearValue != null;
+  bool get isHoldingValue => clearValue != null;
 
   /// What this field holds, as the error of [value] names it: `value`, or
   /// `model` for a model field.

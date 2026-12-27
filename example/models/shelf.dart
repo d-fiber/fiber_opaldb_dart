@@ -31,9 +31,9 @@ import 'package:fiber_opaldb_dart/fiber_opaldb_dart.dart';
 
 /// A shelf of a library's `shelves/` folder, with its label.
 final class Shelf {
-  /// A shelf without a label yet.
-  Shelf();
-
   /// The label shown on the shelf.
   final label = StringOdb().attribute();
+
+  /// A shelf without a label yet.
+  Shelf();
 }

@@ -95,7 +95,8 @@ final class Shelf {
 @OpalDB()
 abstract interface class EvolutionV1 {
   /// The tree, given its folder by `initialize`.
-  factory EvolutionV1() = $EvolutionV1;
+  /// Builds the tree at its folder, and hands it over ready.
+  static const initialize = $EvolutionV1.initialize;
 
   /// The shelf, `shelf.xml`.
   FileOdb<Shelf> get shelf;

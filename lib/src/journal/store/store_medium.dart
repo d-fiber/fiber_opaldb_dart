@@ -62,8 +62,8 @@ final class _FolderMedium extends _StoreMedium {
   /// with other bytes where the read ended, as git leaves it after a
   /// checkout, a reset or a rebase.
   bool isRewound(List<File> logs) {
-    final latest = {for (final log in logs) log.path};
-    final writers = {for (final log in logs) JournalName.of(log)?.writer};
+    final latest = logs.map((log) => log.path).toSet();
+    final writers = logs.map((log) => JournalName.of(log)?.writer).toSet();
     for (final MapEntry(key: path, value: read) in reads.entries) {
       if (read.at == 0) continue;
       if (!latest.contains(path)) {
@@ -74,7 +74,7 @@ final class _FolderMedium extends _StoreMedium {
         final file = File(path);
         if (file.lengthSync() < read.at) return true;
         if (read.tailLength == 0) continue;
-        if (!read.matchesTail(JournalFolder.range(file, start: read.tailStart, end: read.at))) return true;
+        if (!read.matchesTail(JournalFolder.range(file: file, start: read.tailStart, end: read.at))) return true;
       } on FileSystemException {
         return true;
       }
@@ -86,10 +86,6 @@ final class _FolderMedium extends _StoreMedium {
 /// One section of a tree kept as one file, whose lines every section and
 /// every writer share.
 final class _TreeFileMedium extends _StoreMedium {
-  /// The section of the tree file [tree] whose clone keeps its state in
-  /// [place].
-  _TreeFileMedium(this.tree, {required this.place});
-
   /// The tree file the store keeps its journal in.
   final TreeFile tree;
 
@@ -113,6 +109,10 @@ final class _TreeFileMedium extends _StoreMedium {
 
   /// The lines of the tree file left out at its last reading, and why.
   final damaged = <OdbDamagedLine>[];
+
+  /// The section of the tree file [tree] whose clone keeps its state in
+  /// [place].
+  _TreeFileMedium({required this.tree, required this.place});
 
   @override
   void forget() {

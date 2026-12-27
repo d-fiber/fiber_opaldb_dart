@@ -55,7 +55,7 @@ abstract interface class NodeSource {
   NodeId? get root;
 
   /// Whether the file exists: it has a root.
-  bool get exists;
+  bool get isExisting;
 
   /// The number of operations that changed this document, which grows with
   /// each one, so that a view knows whether it is still up to date.
@@ -95,7 +95,7 @@ abstract interface class NodeSource {
   List<NodeEntry> orderOf(NodeId node, {required String field});
 
   /// The entries [orderOf] gives among those decoded, which reads no page.
-  List<NodeEntry> decodedOrderOf(NodeId node, {required String field});
+  List<NodeEntry> decodedOrderOf({required NodeId node, required String field});
 
   /// The node the object field [field] of [node] holds, or the key [key] of
   /// the map [field]: the one placed there last, `null` when it was
@@ -103,14 +103,14 @@ abstract interface class NodeSource {
   NodeId? slotOf(NodeId node, {required String field, String key = ''});
 
   /// The node [slotOf] gives among the nodes decoded, which reads no page.
-  NodeId? decodedSlotOf(NodeId node, {required String field, String key = ''});
+  NodeId? decodedSlotOf({required NodeId node, required String field, String key = ''});
 
   /// The keys of the map [field] of [node] that hold a value, each with
   /// its node, in the order of the writes that placed them.
   List<NodeEntry> keysOf(NodeId node, {required String field});
 
   /// The keys [keysOf] gives among the nodes decoded, which reads no page.
-  List<NodeEntry> decodedKeysOf(NodeId node, {required String field});
+  List<NodeEntry> decodedKeysOf({required NodeId node, required String field});
 
   /// The number of entries of a list a view reads at once
   /// ([readEntries]): one for a document whose reads cost nothing to make

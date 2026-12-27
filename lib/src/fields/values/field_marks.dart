@@ -56,7 +56,7 @@ import 'sealed_value.dart';
 ///   final writer = StringOdb().renamedFrom('author'); // was `author`
 /// }
 /// ```
-extension OdbFieldMarks<F extends SealedValue<Object>> on F {
+extension OdbFieldMarksExtension<F extends SealedValue<Object>> on F {
   /// This field, written as an attribute named after it rather than as a
   /// child element: a value that reads as text, never a model nor a file.
   @useResult
@@ -95,20 +95,20 @@ extension OdbFieldMarks<F extends SealedValue<Object>> on F {
   F renamedFrom(String name) => this;
 }
 
-/// The marks of a list of a model: the names of [OdbFieldMarks], and
+/// The marks of a list of a model: the names of [OdbFieldMarksExtension], and
 /// `.entriesNamed(...)`, the element of each entry.
 ///
 /// ```dart
 /// final status = ListOdb<String>().entriesNamed('status'); // not <statu>
 /// final authors = ListOdb<String>().renamedFrom('writers');
 /// ```
-extension OdbListMarks<E> on ListOdb<E> {
+extension OdbListMarksExtension<E> on ListOdb<E> {
   /// This list, written under [name] rather than under its Dart name.
   @useResult
   ListOdb<E> named(String name) => this;
 
   /// This list, which its files named [name] before, as
-  /// [OdbFieldMarks.renamedFrom] says for any field.
+  /// [OdbFieldMarksExtension.renamedFrom] says for any field.
   @useResult
   ListOdb<E> renamedFrom(String name) => this;
 
@@ -122,18 +122,18 @@ extension OdbListMarks<E> on ListOdb<E> {
   ListOdb<E> entriesNamed(String name) => this;
 }
 
-/// The marks of a map of a model: the names of [OdbFieldMarks].
+/// The marks of a map of a model: the names of [OdbFieldMarksExtension].
 ///
 /// ```dart
 /// final scores = MapOdb<String, int>().renamedFrom('points');
 /// ```
-extension OdbMapMarks<K, V> on MapOdb<K, V> {
+extension OdbMapMarksExtension<K, V> on MapOdb<K, V> {
   /// This map, written under [name] rather than under its Dart name.
   @useResult
   MapOdb<K, V> named(String name) => this;
 
   /// This map, which its files named [name] before, as
-  /// [OdbFieldMarks.renamedFrom] says for any field.
+  /// [OdbFieldMarksExtension.renamedFrom] says for any field.
   @useResult
   MapOdb<K, V> renamedFrom(String name) => this;
 }

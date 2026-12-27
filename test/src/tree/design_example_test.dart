@@ -36,7 +36,7 @@ void main() {
   useTestEngine();
   test('the design example ends with both designers on one file', () async {
     final lines = <String>[];
-    await design.play(lines.add);
+    await design.play(say: lines.add);
     expect(lines, contains('Both designers see the same file: true'));
     expect(
       lines,

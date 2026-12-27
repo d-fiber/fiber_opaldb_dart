@@ -41,7 +41,8 @@ final _fetchers = <String, List<AssetFetcher>>{};
 
 /// Makes [fetcher] fetch the files of [folder], a folder of `.assets`.
 @internal
-void registerFetcher(String folder, {required AssetFetcher fetcher}) => (_fetchers[folder] ??= []).insert(0, fetcher);
+void registerFetcher({required String folder, required AssetFetcher fetcher}) =>
+    (_fetchers[folder] ??= []).insert(0, fetcher);
 
 /// Asks every tree open on [folder] to fetch the file [sha256], and
 /// completes once one of them holds it.
@@ -51,12 +52,12 @@ void registerFetcher(String folder, {required AssetFetcher fetcher}) => (_fetche
 ///
 /// Throws a [StateError] when no tree of this isolate is open on [folder].
 @internal
-Future<void> fetchAsset(String folder, {required String sha256}) {
+Future<void> fetchAsset({required String folder, required String sha256}) {
   final fetchers = _fetchers[folder];
   if (fetchers == null || fetchers.isEmpty) {
     return Future.error(
       StateError('No tree is open on $folder to fetch $sha256 for.'),
     );
   }
-  return Future.any([for (final fetcher in fetchers) fetcher(sha256)]);
+  return Future.any(fetchers.map((fetcher) => fetcher(sha256)).toList());
 }

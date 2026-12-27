@@ -117,13 +117,11 @@ final class NumOdb extends ValueOdb<num> {
 
 /// A flag field, written `true` or `false` and refused otherwise on read.
 final class BoolOdb extends ValueOdb<bool> {
-  /// A field that holds [value], or nothing yet.
-  // ignore: avoid_positional_boolean_parameters
-  BoolOdb([super.value]);
+  /// A field that holds [isOn], or nothing yet.
+  BoolOdb({bool? isOn}) : super(isOn);
 
-  /// A flag field that may hold no value.
-  // ignore: avoid_positional_boolean_parameters
-  static OptionalOdb<bool> optional([bool? value]) => OptionalOdb(value);
+  /// A flag field that holds [isOn], or no value.
+  static OptionalOdb<bool> optional({bool? isOn}) => OptionalOdb(isOn);
 }
 
 /// A whole number field without bounds, written in decimal.

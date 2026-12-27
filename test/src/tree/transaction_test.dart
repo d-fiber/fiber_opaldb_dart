@@ -39,7 +39,7 @@ import '../support/journals.dart';
 import '../support/test_engine.dart';
 import '../support/waiting.dart';
 
-Novel novel(String title, {required int year}) => Novel()
+Novel novel({required String title, required int year}) => Novel()
   ..title.set(title)
   ..year.set(year)
   ..genre.set(Genre.novel)
@@ -65,21 +65,20 @@ void main() {
   tearDown(() => removeFolder(folder));
 
   Future<Catalog> open({String? at, OdbWriter? writer}) async {
-    final catalog = Catalog();
+    final catalog = await Catalog.initialize(path: at ?? path, writer: writer);
     addTearDown(catalog.dispose);
-    expect(await catalog.initialize(path: at ?? path, writer: writer), isTrue);
     return catalog;
   }
 
   Future<Catalog> created({OdbWriter? writer}) async {
     final catalog = await open(writer: writer);
     await catalog.create();
-    await catalog.novels.key('dune').save(novel('Dune', year: 1965));
+    await catalog.novels.key('dune').save(novel(title: 'Dune', year: 1965));
     await catalog.flush();
     return catalog;
   }
 
-  String copyOf(String tree, {required String name}) {
+  String copyOf({required String tree, required String name}) {
     final copy = p.join(folder.path, name);
     for (final entity in Directory(tree).listSync(recursive: true)) {
       final target = p.join(copy, p.relative(entity.path, from: tree));
@@ -94,25 +93,24 @@ void main() {
     return copy;
   }
 
-  List<String> titlesIn(Catalog catalog) => [
-    for (final novel in catalog.novels.all.getSync().values) novel.title.value,
-  ];
+  List<String> titlesIn(Catalog catalog) =>
+      catalog.novels.all.getSync().values.map((novel) => novel.title.value).toList();
 
   group('a transaction', () {
     test('writes the changes of every file as one batch once its body ends', () async {
       // Arrange
       final catalog = await created();
-      final journal = journalOf(path);
+      final journal = journalOf(folder: path);
       final before = journal.lengthSync();
       final dune = catalog.novels.key('dune').getSync()!;
       int? during;
 
       // Act
       await catalog.transaction((tx) async {
-        await tx.novels.key('odes').save(novel('Odes', year: 1990));
+        await tx.novels.key('odes').save(novel(title: 'Odes', year: 1990));
         dune.year.set(1966);
         await Future<void>.delayed(Duration.zero);
-        await tx.novels.key('drift').save(novel('Drift', year: 2012));
+        await tx.novels.key('drift').save(novel(title: 'Drift', year: 2012));
         during = journal.lengthSync();
       });
       await catalog.flush();
@@ -120,7 +118,7 @@ void main() {
       // Assert
       expect(during, before);
       expect(journal.lengthSync(), greaterThan(before));
-      expect(batchesIn(journal.readAsBytesSync(), from: before), 1);
+      expect(batchesIn(bytes: journal.readAsBytesSync(), from: before), 1);
       final fresh = await open();
       expect(titlesIn(fresh), ['Drift', 'Dune', 'Odes']);
       expect(fresh.novels.key('dune').getSync()!.year.value, 1966);
@@ -133,7 +131,7 @@ void main() {
 
       // Act
       final count = await catalog.transaction((tx) async {
-        await tx.novels.key('odes').save(novel('Odes', year: 1990));
+        await tx.novels.key('odes').save(novel(title: 'Odes', year: 1990));
         await tx.novels.key('dune').update((novel) => novel!.year.set(2000));
         seen
           ..addAll(tx.novels.all.keys)
@@ -151,7 +149,7 @@ void main() {
     test('writes nothing when its body throws, and reads its live models again', () async {
       // Arrange
       final catalog = await created();
-      final journal = journalOf(path);
+      final journal = journalOf(folder: path);
       final before = journal.readAsBytesSync();
       final dune = catalog.novels.key('dune').getSync()!;
       final states = <OdbSaveState>[];
@@ -159,7 +157,7 @@ void main() {
 
       // Act
       final failed = catalog.transaction<void>((tx) async {
-        await tx.novels.key('odes').save(novel('Odes', year: 1990));
+        await tx.novels.key('odes').save(novel(title: 'Odes', year: 1990));
         dune.year.set(1966);
         await Future<void>.delayed(Duration.zero);
         dune.tags.add('unsaved');
@@ -186,7 +184,7 @@ void main() {
 
       // Act
       final failed = catalog.transaction((tx) async {
-        await tx.novels.key('odes').save(novel('Odes', year: 1990));
+        await tx.novels.key('odes').save(novel(title: 'Odes', year: 1990));
         await tx.novels.key('blank').save(Novel()..year.set(1));
       });
 
@@ -198,18 +196,18 @@ void main() {
     test('joins a transaction asked from its body', () async {
       // Arrange
       final catalog = await created();
-      final journal = journalOf(path);
+      final journal = journalOf(folder: path);
       final before = journal.lengthSync();
 
       // Act
       await catalog.transaction((tx) async {
-        await tx.novels.key('odes').save(novel('Odes', year: 1990));
-        await tx.transaction((inner) => inner.novels.key('drift').save(novel('Drift', year: 2012)));
+        await tx.novels.key('odes').save(novel(title: 'Odes', year: 1990));
+        await tx.transaction((inner) => inner.novels.key('drift').save(novel(title: 'Drift', year: 2012)));
         expect(journal.lengthSync(), before);
       });
 
       // Assert
-      expect(batchesIn(journal.readAsBytesSync(), from: before), 1);
+      expect(batchesIn(bytes: journal.readAsBytesSync(), from: before), 1);
       expect(catalog.novels.all.keys, ['drift', 'dune', 'odes']);
     });
 
@@ -217,12 +215,12 @@ void main() {
       // Arrange
       final catalog = await created();
       final dune = catalog.novels.key('dune').getSync()!;
-      final journal = journalOf(path);
+      final journal = journalOf(folder: path);
       final before = journal.lengthSync();
 
       // Act
       await catalog.transaction((tx) async {
-        await tx.novels.key('odes').save(novel('Odes', year: 1990));
+        await tx.novels.key('odes').save(novel(title: 'Odes', year: 1990));
         Zone.root.run(() => dune.year.set(1970));
         await Future<void>.delayed(const Duration(milliseconds: 50));
         expect(journal.lengthSync(), before);
@@ -230,7 +228,7 @@ void main() {
       await catalog.flush();
 
       // Assert
-      expect(batchesIn(journal.readAsBytesSync(), from: before), 2);
+      expect(batchesIn(bytes: journal.readAsBytesSync(), from: before), 2);
       expect((await open()).novels.key('dune').getSync()!.year.value, 1970);
     });
 
@@ -243,9 +241,9 @@ void main() {
 
       // Act
       await catalog.transaction((tx) async {
-        await tx.novels.key('odes').save(novel('Odes', year: 1990));
+        await tx.novels.key('odes').save(novel(title: 'Odes', year: 1990));
         await other.novels.key('dune').update((novel) => novel!.title.set('Dune by Ray'));
-        await other.novels.key('tide').save(novel('Tide', year: 2020));
+        await other.novels.key('tide').save(novel(title: 'Tide', year: 2020));
         await other.flush();
         await Future<void>.delayed(const Duration(milliseconds: 300));
         during = [...tx.novels.all.keys, dune.title.value];
@@ -268,10 +266,10 @@ void main() {
 
       // Act
       await catalog.transaction((tx) async {
-        await tx.novels.key('odes').save(novel('Odes', year: 1990));
+        await tx.novels.key('odes').save(novel(title: 'Odes', year: 1990));
         await Future<void>.delayed(const Duration(milliseconds: 600));
         expect(seen, hasLength(1));
-        await tx.novels.key('drift').save(novel('Drift', year: 2012));
+        await tx.novels.key('drift').save(novel(title: 'Drift', year: 2012));
       });
 
       // Assert
@@ -282,11 +280,11 @@ void main() {
     test('is read whole or not at all after a crash at any byte of its batch', () async {
       // Arrange
       final catalog = await created();
-      final journal = journalOf(path);
+      final journal = journalOf(folder: path);
       final before = journal.lengthSync();
       await catalog.transaction((tx) async {
-        await tx.novels.key('odes').save(novel('Odes', year: 1990));
-        await tx.novels.key('drift').save(novel('Drift', year: 2012));
+        await tx.novels.key('odes').save(novel(title: 'Odes', year: 1990));
+        await tx.novels.key('drift').save(novel(title: 'Drift', year: 2012));
         await tx.novels.key('dune').update((novel) => novel!.year.set(1966));
       });
       await catalog.dispose();
@@ -295,12 +293,12 @@ void main() {
 
       for (final cut in cuts) {
         // Act
-        final crashed = copyOf(path, name: 'cut$cut');
+        final crashed = copyOf(tree: path, name: 'cut$cut');
         File(p.join(crashed, p.relative(journal.path, from: path))).writeAsBytesSync(full.sublist(0, cut));
         final reopened = await open(at: crashed);
         final keys = reopened.novels.all.keys;
         final year = reopened.novels.key('dune').getSync()!.year.value;
-        await reopened.novels.key('tide').save(novel('Tide', year: 2020));
+        await reopened.novels.key('tide').save(novel(title: 'Tide', year: 2020));
         final again = (await open(at: crashed)).novels.all.keys;
 
         // Assert

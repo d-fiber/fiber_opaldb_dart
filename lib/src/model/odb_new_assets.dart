@@ -40,35 +40,33 @@ import '../schema/odb_value_codec.dart';
 /// Only what the caller built or reached is walked, as for the sealed
 /// fields: an entry of a list of a million books no read reached holds no
 /// file made here.
-List<OdbAsset> newAssets<M extends Object>(OdbModelType<M> type, {required M model}) {
+List<OdbAsset> newAssets<M extends Object>({required OdbModelType<M> type, required M model}) {
   final walk = _NewAssets(model);
   type.visitFields(walk);
   return walk.found;
 }
 
 /// The new files of [model], of [kind]; none for a class written by hand.
-List<OdbAsset> _newAssetsOfKind<C extends Object>(
-  OdbModelKind<C> kind, {
-  required C model,
-}) => switch (kind.asType) {
-  final type? => newAssets(type, model: model),
-  null => const [],
-};
+List<OdbAsset> _newAssetsOfKind<C extends Object>({required OdbModelKind<C> kind, required C model}) =>
+    switch (kind.asType) {
+      final type? => newAssets(type: type, model: model),
+      null => const [],
+    };
 
 /// Finds the files made here that a model holds.
 final class _NewAssets<M extends Object> implements OdbFieldVisitor<M, void> {
-  /// The finder in [model].
-  _NewAssets(this.model);
-
   /// The model walked.
   final M model;
 
   /// The files found.
   final found = <OdbAsset>[];
 
+  /// The finder in [model].
+  _NewAssets(this.model);
+
   /// Adds [value] when it is a file made here.
   void _add(Object? value) {
-    if (value is OdbAsset && value.hasSource) found.add(value);
+    if (value is OdbAsset && value.isSourced) found.add(value);
   }
 
   /// The entries of [list] it built: all of them for a list built here.
@@ -82,7 +80,7 @@ final class _NewAssets<M extends Object> implements OdbFieldVisitor<M, void> {
   @override
   void object<C extends Object>(OdbObjectField<M, C> field) {
     if (field.holderOf(model).clearValue case final held?) {
-      found.addAll(_newAssetsOfKind(field.kind, model: held));
+      found.addAll(_newAssetsOfKind(kind: field.kind, model: held));
     }
   }
 
@@ -96,7 +94,7 @@ final class _NewAssets<M extends Object> implements OdbFieldVisitor<M, void> {
   void modelList<C extends Object>(OdbModelListField<M, C> field) {
     if (field.kind.asType == null) return;
     for (final entry in _built(field.holderOf(model))) {
-      found.addAll(_newAssetsOfKind(field.kind, model: entry));
+      found.addAll(_newAssetsOfKind(kind: field.kind, model: entry));
     }
   }
 
@@ -114,7 +112,7 @@ final class _NewAssets<M extends Object> implements OdbFieldVisitor<M, void> {
     OdbModelMapField<M, K, V> field,
   ) {
     for (final value in field.holderOf(model).values) {
-      found.addAll(_newAssetsOfKind(field.kind, model: value));
+      found.addAll(_newAssetsOfKind(kind: field.kind, model: value));
     }
   }
 }

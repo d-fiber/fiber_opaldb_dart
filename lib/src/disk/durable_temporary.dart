@@ -53,6 +53,24 @@ import 'package:path/path.dart' as p;
 /// ```
 @internal
 abstract final class DurableTemporary {
+  /// What the name of every temporary ends with.
+  static const suffix = '.writing';
+
+  /// The age past which [sweep] takes a temporary for one a crash left, a
+  /// day, as the sweep of the engine.
+  static const staleAfter = Duration(days: 1);
+
+  /// The longest name of a file, in UTF-8 bytes.
+  static const _longestName = 255;
+
+  /// The temporaries this isolate created, which makes each name unique
+  /// within it.
+  static var _created = 0;
+
+  /// The random part of each name, which tells two isolates of one
+  /// process, or two machines of one shared folder, apart.
+  static final _random = Random.secure();
+
   /// Creates a new empty temporary whose name starts as [start] does, in
   /// the folder of [start], and gives it.
   ///
@@ -105,24 +123,6 @@ abstract final class DurableTemporary {
     }
     return removed;
   }
-
-  /// What the name of every temporary ends with.
-  static const suffix = '.writing';
-
-  /// The age past which [sweep] takes a temporary for one a crash left, a
-  /// day, as the sweep of the engine.
-  static const staleAfter = Duration(days: 1);
-
-  /// The longest name of a file, in UTF-8 bytes.
-  static const _longestName = 255;
-
-  /// The temporaries this isolate created, which makes each name unique
-  /// within it.
-  static var _created = 0;
-
-  /// The random part of each name, which tells two isolates of one
-  /// process, or two machines of one shared folder, apart.
-  static final _random = Random.secure();
 
   /// The name of a new temporary that starts with [stem], cut at a
   /// character so that the whole name holds in [_longestName] bytes.

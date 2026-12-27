@@ -38,7 +38,7 @@ import '../support/journals.dart';
 import '../support/test_engine.dart';
 import '../support/waiting.dart';
 
-Novel novel(String title, {required int year}) => Novel()
+Novel novel({required String title, required int year}) => Novel()
   ..title.set(title)
   ..year.set(year)
   ..genre.set(Genre.novel)
@@ -58,37 +58,36 @@ void main() {
   setUp(() => sandbox = GitSandbox());
   tearDown(() => sandbox.delete());
 
-  Future<Catalog> open(GitClone clone, {required OdbWriter writer}) async {
+  Future<Catalog> open({required GitClone clone, required OdbWriter writer}) async {
     Directory(clone.tree).createSync(recursive: true);
-    final catalog = Catalog();
+    final catalog = await Catalog.initialize(path: clone.tree, writer: writer);
     addTearDown(catalog.dispose);
-    expect(await catalog.initialize(path: clone.tree, writer: writer), isTrue);
     return catalog;
   }
 
-  Future<void> sync(Catalog catalog, {required GitClone clone}) async {
+  Future<void> sync({required Catalog catalog, required GitClone clone}) async {
     await catalog.flush();
-    clone.sync('save');
+    clone.sync(message: 'save');
   }
 
   Future<void> threeNovels(Catalog catalog) => catalog.transaction((tx) async {
-    await tx.novels.key('odes').save(novel('Odes', year: 1990));
-    await tx.novels.key('drift').save(novel('Drift', year: 2012));
+    await tx.novels.key('odes').save(novel(title: 'Odes', year: 1990));
+    await tx.novels.key('drift').save(novel(title: 'Drift', year: 2012));
     await tx.novels.key('dune').update((novel) => novel!.year.set(1966));
   });
 
   test('a pull brings the files of a transaction all at once', () async {
     // Arrange
-    final a = sandbox.clone('a');
-    final b = sandbox.clone('b');
-    final first = await open(a, writer: ana);
-    await first.novels.key('dune').save(novel('Dune', year: 1965));
-    await sync(first, clone: a);
+    final a = sandbox.clone(name: 'a');
+    final b = sandbox.clone(name: 'b');
+    final first = await open(clone: a, writer: ana);
+    await first.novels.key('dune').save(novel(title: 'Dune', year: 1965));
+    await sync(catalog: first, clone: a);
     b.pull();
-    final second = await open(b, writer: ray);
+    final second = await open(clone: b, writer: ray);
     final dune = second.novels.key('dune').getSync()!;
     await threeNovels(first);
-    await sync(first, clone: a);
+    await sync(catalog: first, clone: a);
 
     // Act
     b.pull();
@@ -101,26 +100,26 @@ void main() {
 
   test('a commit made in the middle of a batch gives a puller none of it, until the rest comes', () async {
     // Arrange
-    final a = sandbox.clone('a');
-    final b = sandbox.clone('b');
-    final first = await open(a, writer: ana);
-    await first.novels.key('dune').save(novel('Dune', year: 1965));
-    await sync(first, clone: a);
+    final a = sandbox.clone(name: 'a');
+    final b = sandbox.clone(name: 'b');
+    final first = await open(clone: a, writer: ana);
+    await first.novels.key('dune').save(novel(title: 'Dune', year: 1965));
+    await sync(catalog: first, clone: a);
     b.pull();
-    final second = await open(b, writer: ray);
-    final journal = journalOf(a.tree, author: ana.id);
+    final second = await open(clone: b, writer: ray);
+    final journal = journalOf(folder: a.tree, author: ana.id);
     final before = journal.lengthSync();
     await threeNovels(first);
     await first.dispose();
     final full = journal.readAsBytesSync();
     journal.writeAsBytesSync(full.sublist(0, (before + full.length) ~/ 2));
-    a.sync('half a transaction');
+    a.sync(message: 'half a transaction');
 
     // Act
     b.pull();
     final half = second.novels.all.keys;
     journal.writeAsBytesSync(full);
-    a.sync('the rest');
+    a.sync(message: 'the rest');
     b.pull();
     final whole = second.novels.all.keys;
 
@@ -132,25 +131,25 @@ void main() {
 
   test('a pull during the body of a transaction is read right after it, and both reach the other clone', () async {
     // Arrange
-    final a = sandbox.clone('a');
-    final b = sandbox.clone('b');
-    final first = await open(a, writer: ana);
-    await first.novels.key('dune').save(novel('Dune', year: 1965));
-    await sync(first, clone: a);
+    final a = sandbox.clone(name: 'a');
+    final b = sandbox.clone(name: 'b');
+    final first = await open(clone: a, writer: ana);
+    await first.novels.key('dune').save(novel(title: 'Dune', year: 1965));
+    await sync(catalog: first, clone: a);
     b.pull();
-    final second = await open(b, writer: ray);
-    await first.novels.key('tide').save(novel('Tide', year: 2020));
-    await sync(first, clone: a);
+    final second = await open(clone: b, writer: ray);
+    await first.novels.key('tide').save(novel(title: 'Tide', year: 2020));
+    await sync(catalog: first, clone: a);
     late List<String> during;
 
     // Act
     await second.transaction((tx) async {
-      await tx.novels.key('odes').save(novel('Odes', year: 1990));
+      await tx.novels.key('odes').save(novel(title: 'Odes', year: 1990));
       b.pull();
       during = tx.novels.all.keys;
     });
     final after = second.novels.all.keys;
-    await sync(second, clone: b);
+    await sync(catalog: second, clone: b);
     a.pull();
 
     // Assert

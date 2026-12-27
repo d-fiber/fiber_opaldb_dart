@@ -52,7 +52,8 @@ final class Book {
 
 @OpalDB()
 abstract interface class Shop {
-  factory Shop() = $Shop;
+  /// Builds the tree at its folder, and hands it over ready.
+  static const initialize = $Shop.initialize;
 
   FilesOdb<Book> get books;
 }
@@ -61,8 +62,7 @@ abstract interface class Shop {
 `dart run build_runner build` writes `shop.g.dart`. Then:
 
 ```dart
-final shop = Shop();
-await shop.initialize(path: 'shop.db');
+final shop = await Shop.initialize(path: 'shop.db');
 if (!shop.isExists.value) await shop.create();
 await shop.books.key('drift').save(Book()..title.set('Drift')..authors.add('Ray'));
 

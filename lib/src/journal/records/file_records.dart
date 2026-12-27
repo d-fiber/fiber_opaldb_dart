@@ -35,11 +35,11 @@ part of 'journal_record.dart';
 /// Both wait alike for the time of the machine when they are stamped too
 /// far ahead, and both are written again by a compaction meanwhile.
 sealed class FileRecord extends JournalRecord {
-  /// A record about the file at [path].
-  const FileRecord(this.path);
-
   /// The path of the file in the tree, with `/`.
   final String path;
+
+  /// A record about the file at [path].
+  const FileRecord(this.path);
 
   /// The latest stamp the record holds, which a clock observes.
   OdbStamp get latest;
@@ -47,14 +47,14 @@ sealed class FileRecord extends JournalRecord {
 
 /// An operation on a file.
 final class OpRecord extends FileRecord {
-  /// The record of [op] on the file at [path].
-  const OpRecord(super.path, {required this.op});
-
   /// The byte that opens this kind.
   static const tag = 1;
 
   /// The operation.
   final NodeOp op;
+
+  /// The record of [op] on the file at [path].
+  const OpRecord(super.path, {required this.op});
 
   @override
   int get kind => tag;
@@ -63,18 +63,15 @@ final class OpRecord extends FileRecord {
   OdbStamp get latest => op.latest;
 
   @override
-  void _writeBody(NodeWriter out, {required JournalTables tables}) {
+  void _writeBody({required NodeWriter out, required JournalTables tables}) {
     tables.paths.write(out, path: path);
-    op.write(out, writers: tables.writers);
+    op.write(out: out, writers: tables.writers);
   }
 }
 
 /// A page of the entries of a list, which a compaction writes and a reader
 /// decodes when it reaches it.
 final class PageRecord extends FileRecord {
-  /// The record of [page] of the file at [path].
-  const PageRecord(super.path, {required this.page});
-
   /// The byte that opens this kind, for a page whose body is not
   /// compressed, as an older journal holds it.
   static const tag = 4;
@@ -86,6 +83,9 @@ final class PageRecord extends FileRecord {
   /// The page.
   final NodePage page;
 
+  /// The record of [page] of the file at [path].
+  const PageRecord(super.path, {required this.page});
+
   @override
   int get kind => page.isDeflated ? deflatedTag : tag;
 
@@ -93,7 +93,7 @@ final class PageRecord extends FileRecord {
   OdbStamp get latest => page.latest;
 
   @override
-  void _writeBody(NodeWriter out, {required JournalTables tables}) {
+  void _writeBody({required NodeWriter out, required JournalTables tables}) {
     tables.paths.write(out, path: path);
     page.write(out, writers: tables.writers);
   }

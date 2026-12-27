@@ -88,31 +88,31 @@ extension _DocWrites on NodeDoc {
   /// once when it came, and its decoding changes nothing a view shows.
   bool _create(NodeCreateOp op) {
     final node = _nodes[op.id] ??= DocNode(op.id);
-    var changed = false;
+    var isChanged = false;
     if (!node.isCreated) {
       for (final MapEntry(:key, :value) in op.values.entries) {
-        node.write(key, value: value, stamp: op.stamp);
+        node.write(field: key, value: value, stamp: op.stamp);
       }
-      if (op.place case final place?) _place(node, place: place, stamp: op.stamp);
+      if (op.place case final place?) _place(node: node, place: place, stamp: op.stamp);
       node.isCreated = true;
       _pending.remove(op.id);
       _written.remove(op.id);
       _index(node);
-      changed = true;
+      isChanged = true;
     }
     for (final inner in op.inner) {
       if (_create(inner)) {
-        changed = true;
-        if (!_decoding) _length++;
+        isChanged = true;
+        if (!_isDecoding) _length++;
         if (inner.latest.isAfter(latest)) latest = inner.latest;
       }
     }
-    return changed;
+    return isChanged;
   }
 
   /// Notes the removal of [node] at [stamp], the earliest one staying;
   /// whether it changed this document.
-  bool _remove(DocNode node, {required OdbStamp stamp}) {
+  bool _remove({required DocNode node, required OdbStamp stamp}) {
     final known = node.removed;
     if (known != null && !known.isAfter(stamp)) return false;
     if (known == null && node.isCreated) _fields.unorder(node);
@@ -122,7 +122,7 @@ extension _DocWrites on NodeDoc {
 
   /// Gives the file the root [root] at [stamp] when it is later than the
   /// write it holds; whether it changed this document.
-  bool _writeRoot(NodeId? root, {required OdbStamp stamp}) {
+  bool _writeRoot({required NodeId? root, required OdbStamp stamp}) {
     final known = _root;
     if (known != null && !stamp.isAfter(known.stamp)) return false;
     _root = NodeRootOp(stamp, root: root);
@@ -136,15 +136,15 @@ extension _DocWrites on NodeDoc {
   /// A move received before the creation of its node only notes the place:
   /// a node joins a list or a field with its creation, so that no writer
   /// sees an entry without the values it was created with.
-  bool _place(DocNode node, {required NodePlace place, required OdbStamp stamp}) {
+  bool _place({required DocNode node, required NodePlace place, required OdbStamp stamp}) {
     final known = node.placedAt;
     if (known != null && !stamp.isAfter(known)) return false;
-    final indexed = node.isCreated;
-    if (indexed) _fields.remove(node);
+    final isIndexed = node.isCreated;
+    if (isIndexed) _fields.remove(node);
     node
       ..place = place
       ..placedAt = stamp;
-    if (indexed) _index(node);
+    if (isIndexed) _index(node);
     return true;
   }
 

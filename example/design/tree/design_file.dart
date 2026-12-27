@@ -59,7 +59,8 @@ export 'design_file.g.dart';
 abstract interface class DesignFile {
   /// A design file without its folder yet: `initialize` gives it the
   /// folder, the designer who writes, and the key that opens the link.
-  factory DesignFile() = $DesignFile;
+  /// Builds the tree at its folder, and hands it over ready.
+  static const initialize = $DesignFile.initialize;
 
   /// The name of the file and the order of its pages.
   FileOdb<Document> get document;

@@ -38,7 +38,7 @@ import 'package:test/test.dart';
 import '../../support/test_engine.dart';
 
 /// The stamp [counter] of the writer `a`.
-OdbStamp at(int counter) => OdbStamp(1000, counter: counter, replica: 'a');
+OdbStamp at(int counter) => OdbStamp(wall: 1000, counter: counter, replica: 'a');
 
 /// A document of [ops].
 NodeDoc docOf(List<NodeOp> ops) {
@@ -58,7 +58,7 @@ final start = <NodeOp>[
     inner: [
       NodeCreateOp(
         one,
-        place: NodePlace(root, field: 'books', key: 'a0'),
+        place: NodePlace(parent: root, field: 'books', key: 'a0'),
         values: const {'author': 'x'},
       ),
     ],
@@ -70,7 +70,7 @@ final start = <NodeOp>[
 /// [after].
 NodeDoc reverted({required List<NodeOp> before, required List<NodeOp> after, required List<NodeOp> current}) {
   final now = docOf(current);
-  final clock = OdbClock('r', now: () => 2000);
+  final clock = OdbClock(replica: 'r', now: () => 2000);
   revertedOps(before: docOf(before), after: docOf(after), current: now, clock: clock).forEach(now.apply);
   return now;
 }
@@ -99,7 +99,7 @@ void main() {
     final change = [
       NodeCreateOp(
         two,
-        place: NodePlace(root, field: 'books', key: 'a1'),
+        place: NodePlace(parent: root, field: 'books', key: 'a1'),
         values: const {'author': 'two'},
       ),
       NodeRemoveOp(at(11), node: one),
@@ -122,7 +122,7 @@ void main() {
       NodePlaceOp(
         at(10),
         node: one,
-        place: NodePlace(root, field: 'books', key: 'a5'),
+        place: NodePlace(parent: root, field: 'books', key: 'a5'),
       ),
     ];
 
@@ -137,7 +137,7 @@ void main() {
         NodePlaceOp(
           at(20),
           node: one,
-          place: NodePlace(root, field: 'books', key: 'a7'),
+          place: NodePlace(parent: root, field: 'books', key: 'a7'),
         ),
       ],
     );
@@ -156,7 +156,7 @@ void main() {
     final restored = reverted(before: start, after: [...start, ...removal], current: [...start, ...removal]);
 
     // Assert
-    expect(uncreated.exists, isFalse);
+    expect(uncreated.isExisting, isFalse);
     expect(restored.root, root);
     expect(restored.valueOf(root, field: 'name'), 'Start');
   });
@@ -167,7 +167,7 @@ void main() {
     final later = [
       NodeCreateOp(
         at(20),
-        place: NodePlace(root, field: 'books', key: 'a5'),
+        place: NodePlace(parent: root, field: 'books', key: 'a5'),
         values: const {'author': 'later'},
       ),
     ];
@@ -178,7 +178,9 @@ void main() {
     // Assert
     expect(doc.root, root);
     expect(doc.valueOf(root, field: 'name'), isNull);
-    expect([for (final entry in doc.orderOf(root, field: 'books')) doc.valueOf(entry.id, field: 'author')], ['later']);
+    expect(doc.orderOf(root, field: 'books').map((entry) => doc.valueOf(entry.id, field: 'author')).toList(), [
+      'later',
+    ]);
   });
 
   test('a model the change removed from an object field comes back only '
@@ -189,7 +191,7 @@ void main() {
       ...start,
       NodeCreateOp(
         title,
-        place: NodePlace(one, field: 'title', key: ''),
+        place: NodePlace(parent: one, field: 'title', key: ''),
         values: const {'text': 'T'},
       ),
     ];
@@ -197,7 +199,7 @@ void main() {
     final other = [
       NodeCreateOp(
         at(20),
-        place: NodePlace(one, field: 'title', key: ''),
+        place: NodePlace(parent: one, field: 'title', key: ''),
         values: const {'text': 'Other'},
       ),
     ];
@@ -214,7 +216,7 @@ void main() {
   test('a revert of the creation of a file another writer created at once keeps the model of an object field both '
       'created, and takes back only what the change wrote in it', () {
     // Arrange
-    NodeCreateOp addressed(OdbClock clock, {required Map<String, String> fields}) {
+    NodeCreateOp addressed({required OdbClock clock, required Map<String, String> fields}) {
       final id = clock.next();
       return NodeCreateOp(
         id,
@@ -223,22 +225,26 @@ void main() {
         inner: [
           NodeCreateOp(
             clock.next(),
-            place: NodePlace(id, field: 'address', key: ''),
+            place: NodePlace(parent: id, field: 'address', key: ''),
             values: fields,
           ),
         ],
       );
     }
 
-    final ana = OdbClock('ana', now: () => 1000);
-    final ray = OdbClock('ray', now: () => 1001);
+    final ana = OdbClock(replica: 'ana', now: () => 1000);
+    final ray = OdbClock(replica: 'ray', now: () => 1001);
     final change = anchoredCreation(
-      addressed(ana, fields: const {'street': 'Main', 'city': 'Paris'}),
+      addressed(clock: ana, fields: const {'street': 'Main', 'city': 'Paris'}),
       last: null,
       clock: ana,
     );
-    final other = anchoredCreation(addressed(ray, fields: const {'street': 'High'}), last: null, clock: ray);
-    final address = OdbStampAnchor.within(OdbStampAnchor.after(null), field: 'address');
+    final other = anchoredCreation(
+      addressed(clock: ray, fields: const {'street': 'High'}),
+      last: null,
+      clock: ray,
+    );
+    final address = OdbStampAnchorExtension.within(OdbStampAnchorExtension.after(null), field: 'address');
 
     // Act
     final doc = reverted(before: const [], after: change, current: [...change, ...other]);

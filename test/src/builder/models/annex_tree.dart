@@ -42,7 +42,8 @@ export 'annex_tree.g.dart';
 @OpalDB()
 abstract interface class Annex {
   /// An annex not initialized yet.
-  factory Annex() = $Annex;
+  /// Builds the tree at its folder, and hands it over ready.
+  static const initialize = $Annex.initialize;
 
   /// The file of the desk, the same file as the desk of an office.
   FileOdb<Desk> get desk;

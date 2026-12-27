@@ -57,13 +57,9 @@ LoanOf loanOf(String title) => LoanOf(
 
 String titleOf(Loan loan) => loan.book.value.title.value.text.value;
 
-Future<Library> createLibrary(String path, {String? privateKey}) async {
-  final library = Library();
+Future<Library> createLibrary({required String path, String? privateKey}) async {
+  final library = await Library.initialize(path: path, privateKey: privateKey);
   addTearDown(library.dispose);
-  expect(
-    await library.initialize(path: path, privateKey: privateKey),
-    isTrue,
-  );
   return library;
 }
 
@@ -75,7 +71,7 @@ void main() {
 
   setUp(() async {
     folder = Directory.systemTemp.createTempSync('opaldb_content');
-    library = await createLibrary(folder.path, privateKey: key);
+    library = await createLibrary(path: folder.path, privateKey: key);
   });
 
   tearDown(() => folder.deleteSync(recursive: true));
@@ -86,12 +82,12 @@ void main() {
   }
 
   Future<void> createWithoutEvents() async {
-    JournalChanges.dropsEvents = true;
-    addTearDown(() => JournalChanges.dropsEvents = false);
+    JournalChanges.isDroppingEvents = true;
+    addTearDown(() => JournalChanges.isDroppingEvents = false);
     final followed = folder;
     addTearDown(() => followed.deleteSync(recursive: true));
     folder = Directory.systemTemp.createTempSync('opaldb_unfollowed');
-    library = await createLibrary(folder.path, privateKey: key);
+    library = await createLibrary(path: folder.path, privateKey: key);
   }
 
   int journalBytes() => [
@@ -201,18 +197,21 @@ void main() {
         shelves: const ShelvesOf(main: ShelfOf(label: 'A')),
       );
       String titleOfBook(Book book) => book.title.value.text.value;
-      BookOf bookOf(String title, {required String author}) => BookOf(
+      BookOf bookOf({required String title, required String author}) => BookOf(
         title: TitleOf(text: title),
         author: author,
       );
       final content = await library.get();
       content.bookstore.value.books
-        ..add(bookOf('Learning XML', author: 'Erik T. Ray'))
-        ..addAll([
-          bookOf('XML in a Nutshell', author: 'Elliotte Rusty Harold'),
-          bookOf('Effective XML', author: 'Elliotte Rusty Harold'),
+        ..add(bookOf(title: 'Learning XML', author: 'Erik T. Ray'))
+        ..append([
+          bookOf(title: 'XML in a Nutshell', author: 'Elliotte Rusty Harold'),
+          bookOf(title: 'Effective XML', author: 'Elliotte Rusty Harold'),
         ])
-        ..insert(0, entry: bookOf('XML Schema', author: 'Eric van der Vlist'))
+        ..insert(
+          index: 0,
+          entry: bookOf(title: 'XML Schema', author: 'Eric van der Vlist'),
+        )
         ..removeAt(1)
         ..removeWhere((book) => book.author.value == 'Eric van der Vlist');
       expect(await saved(), isA<OdbSaved>());
@@ -221,7 +220,7 @@ void main() {
         ['XML in a Nutshell', 'Effective XML'],
       );
       final again = await library.get();
-      again.bookstore.value.books.set([bookOf('XML Pocket', author: 'Simon')]);
+      again.bookstore.value.books.set([bookOf(title: 'XML Pocket', author: 'Simon')]);
       expect(await saved(), isA<OdbSaved>());
       expect(
         library.bookstore.getSync().books.map(titleOfBook),
@@ -256,7 +255,7 @@ void main() {
         await fill();
         final content = await library.get();
         await (await createLibrary(
-          folder.path,
+          path: folder.path,
         )).bookstore.update(
           (store) => store.name.set('Elsewhere, much longer'),
         );
@@ -282,7 +281,7 @@ void main() {
       await createWithoutEvents();
       await fill();
       final content = await library.get();
-      final other = await createLibrary(folder.path, privateKey: key);
+      final other = await createLibrary(path: folder.path, privateKey: key);
       await other
           .member('ray')
           .card
@@ -364,8 +363,9 @@ void main() {
       expect(library.members.all.get(), ['ray']);
     });
 
-    test('refuses to remove the root of a tree', () {
-      expect(
+    test(
+      'refuses to remove the root of a tree',
+      () => expect(
         () => library.getSync().remove(),
         throwsA(
           isA<StateError>().having(
@@ -374,8 +374,8 @@ void main() {
             contains('no folder per key'),
           ),
         ),
-      );
-    });
+      ),
+    );
 
     test('refuses a key that is no plain name', () {
       final content = library.getSync();

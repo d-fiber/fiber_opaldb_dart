@@ -41,9 +41,8 @@ import '../support/test_engine.dart';
 import '../support/waiting.dart';
 
 /// The XML each library gives of its bookstore, one per library.
-Set<String> textsOf(Iterable<Library> libraries) => {
-  for (final library in libraries) xmlFileText(library.bookstore.getSync().toXml()),
-};
+Set<String> textsOf(Iterable<Library> libraries) =>
+    libraries.map((library) => xmlFileText(library.bookstore.getSync().toXml())).toSet();
 
 void main() {
   useTestEngine();
@@ -63,10 +62,9 @@ void main() {
     await removeFolder(folder);
   });
 
-  Future<Library> open(String path, {required OdbWriter writer}) async {
-    final library = Library();
+  Future<Library> open({required String path, required OdbWriter writer}) async {
+    final library = await Library.initialize(path: path, writer: writer);
     addTearDown(library.dispose);
-    expect(await library.initialize(path: path, writer: writer), isTrue);
     return library;
   }
 
@@ -82,27 +80,27 @@ void main() {
         final random = Random(seed);
         final change = Change(seed);
         final libraries = [
-          for (var index = 0; index < 3; index++) await open(path, writer: writers[index]),
+          for (var index = 0; index < 3; index++) await open(path: path, writer: writers[index]),
         ];
         await libraries[0].bookstore.save(change.draw.bookstore());
 
         // Act
         for (var round = 0; round < 10; round++) {
-          final held = <(Library, Bookstore)>[
+          final held = [
             for (final library in libraries)
-              if (random.nextBool()) (library, library.bookstore.getSync()),
+              if (random.nextBool()) _HeldStore(library: library, store: library.bookstore.getSync()),
           ];
-          for (final (_, store) in held) {
-            change.books(store);
+          for (final entry in held) {
+            change.books(entry.store);
           }
-          for (final (library, store) in held..shuffle(random)) {
-            if (random.nextBool()) await library.bookstore.save(store);
+          for (final entry in held..shuffle(random)) {
+            if (random.nextBool()) await entry.library.bookstore.save(entry.store);
           }
           for (final library in libraries) {
             await library.flush();
           }
         }
-        final late = await open(path, writer: writers[3]);
+        final late = await open(path: path, writer: writers[3]);
 
         // Assert
         expect(textsOf([...libraries, late]), hasLength(1), reason: '$seed');
@@ -110,4 +108,16 @@ void main() {
     },
     timeout: const Timeout(Duration(minutes: 3)),
   );
+}
+
+/// A bookstore a library read, held to be changed and saved later.
+final class _HeldStore {
+  /// The library that read [store].
+  final Library library;
+
+  /// The bookstore read.
+  final Bookstore store;
+
+  /// The [store] that [library] read.
+  const _HeldStore({required this.library, required this.store});
 }

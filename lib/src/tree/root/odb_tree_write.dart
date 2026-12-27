@@ -32,9 +32,6 @@ part of 'odb_tree_root.dart';
 /// The files and folders the content of a tree holds now, which the content
 /// gives to the snapshot it was read through at each save.
 final class OdbTreeWrite {
-  /// A write compared with [_snapshot].
-  OdbTreeWrite._(this._snapshot);
-
   /// The snapshot of the read.
   final OdbSnapshot _snapshot;
 
@@ -47,17 +44,21 @@ final class OdbTreeWrite {
   /// The keys of each part now, which the snapshot keeps after the write.
   final _keys = Map<Object, Set<String>>.identity();
 
+  /// A write compared with [_snapshot].
+  OdbTreeWrite._(this._snapshot);
+
   /// Writes [model] into the file of [node], or removes it when [model] is
   /// `null`; a file whose model did not change is left alone.
-  void file<T>(FileOdb<T> node, {required T model}) => _files.add(_FileWrite(node, model: model));
+  void file<T>({required FileOdb<T> node, required T model}) => _files.add(_FileWrite(node: node, model: model));
 
   /// Removes the folder [key] of [part], with every file in it.
-  void removed(FoldersOdb<Object?> part, {required String key}) => _folders.add(_RemovedFolder(part, key: key));
+  void removed({required FoldersOdb<Object?> part, required String key}) =>
+      _folders.add(_RemovedFolder(part: part, key: key));
 
   /// The keys of [part] the read saw and those of [now], the keys the
   /// content holds now, so that a key removed from the content is written
   /// as removed.
-  Iterable<String> keys(Object part, {required Iterable<String> now}) {
+  Iterable<String> keys({required Object part, required Iterable<String> now}) {
     final current = now.toSet();
     _keys[part] = current;
     return {...?_snapshot._keys[part], ...current};
@@ -66,9 +67,6 @@ final class OdbTreeWrite {
 
 /// One file of a write and the model it holds now.
 final class _FileWrite<T> {
-  /// [node] holding [model].
-  _FileWrite(this.node, {required this.model});
-
   /// The node of the file.
   final FileOdb<T> node;
 
@@ -76,21 +74,24 @@ final class _FileWrite<T> {
   final T model;
 
   /// Whether a save of [model] seals a value, which changes the file.
-  late final bool needsSeal = node.needsSeal(model);
+  late final bool isSealNeeded = node.needsSeal(model);
 
   /// The operations [prepare] made for [model], `null` before it ran or
   /// when the model changes nothing.
   FileChange<T>? _change;
 
+  /// [node] holding [model].
+  _FileWrite({required this.node, required this.model});
+
   /// Makes [model] call [onEdited] at each next change, once saved.
-  void own(void Function() onEdited) => node.own(model, onEdited: onEdited);
+  void own(void Function() onEdited) => node.own(model: model, onEdited: onEdited);
 
   /// Makes the operations that write [model], without writing them, so
   /// that a model missing a required value throws before any file of the
   /// write is touched.
   ///
   /// Throws what [FileOdb.prepare] throws.
-  void prepare() => _change = node.prepare(model, refuse: false);
+  void prepare() => _change = node.prepare(model, isRefusing: false);
 
   /// Writes the operations [prepare] made, if any.
   void apply() {
@@ -100,14 +101,14 @@ final class _FileWrite<T> {
 
 /// A folder per key a write removes: the part that holds it and its key.
 final class _RemovedFolder {
-  /// The folder [key] of [part].
-  const _RemovedFolder(this.part, {required this.key});
-
   /// The part of the folders per key.
   final FoldersOdb<Object?> part;
 
   /// The key of the folder removed.
   final String key;
+
+  /// The folder [key] of [part].
+  const _RemovedFolder({required this.part, required this.key});
 
   /// The path of the folder removed.
   String get path => part.folderOf(key).path;

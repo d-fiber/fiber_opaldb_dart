@@ -31,14 +31,14 @@
 /// every branch names, could not read the repository, or an operation of
 /// git was under way.
 final class OdbSweepRefused implements Exception {
-  /// The refusal to sweep the tree in [folder], for [reason].
-  const OdbSweepRefused(this.folder, {required this.reason});
-
   /// The folder of the tree.
   final String folder;
 
   /// What stopped the sweep, and what to do about it.
   final String reason;
+
+  /// The refusal to sweep the tree in [folder], for [reason].
+  const OdbSweepRefused({required this.folder, required this.reason});
 
   @override
   String toString() => 'OdbSweepRefused: $reason Nothing was removed from $folder.';

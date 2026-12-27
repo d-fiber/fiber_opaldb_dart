@@ -59,19 +59,19 @@ FieldSpec? readField(FieldElement field) {
   if (found == null) return null;
   final HeldField(:holder, :isObject, :entry, :key) = found;
   final marks = FieldMarks.of(field);
-  _checkBuilt(field, marks: marks);
+  _checkBuilt(field: field, marks: marks);
   final isAttribute = marks.isAttribute;
   final name = field.name!;
-  final xmlName = _xmlNameOf(field, marks: marks);
+  final xmlName = _xmlNameOf(field: field, marks: marks);
   if (name.contains(r'$')) {
     refuse(
-      field,
+      member: field,
       reason: r'holds a `$`, which the name of its XML can not hold: rename the field',
     );
   }
   if (_generatedMembers.contains(name)) {
     refuse(
-      field,
+      member: field,
       reason:
           'takes the name of `$name`, which the generated code gives the model '
           'or its description: rename the field',
@@ -79,7 +79,7 @@ FieldSpec? readField(FieldElement field) {
   }
   for (final type in [entry, ?key]) {
     if (type.element case final InterfaceElement held?) {
-      checkPublic(held, owner: field);
+      checkPublic(element: held, owner: field);
     }
   }
   final isSealed = marks.isSealed;
@@ -88,17 +88,17 @@ FieldSpec? readField(FieldElement field) {
   if (isAsset(entry)) {
     if (isAttribute) {
       refuse(
-        field,
+        member: field,
         reason: 'holds a file, which is no attribute: remove `.attribute()`',
       );
     }
     if (isSealed) {
-      refuse(field, reason: 'holds a file, which is not sealed: remove `.sealed()`');
+      refuse(member: field, reason: 'holds a file, which is not sealed: remove `.sealed()`');
     }
   }
   if (isSealed && isMany) {
     refuse(
-      field,
+      member: field,
       reason:
           'is a $kind, which is not sealed whole: mark the fields of its entries '
           '`.sealed()` instead',
@@ -107,14 +107,14 @@ FieldSpec? readField(FieldElement field) {
   if (isAttribute) {
     if (isMany) {
       refuse(
-        field,
+        member: field,
         reason: 'is a $kind, which is no attribute: remove `.attribute()`',
       );
     }
     final codec = codecOf(entry);
     if (codec == null) {
       refuse(
-        field,
+        member: field,
         reason:
             'is an attribute, written as text, which `${entry.getDisplayString()}` '
             'has none: an attribute holds a value, never a model',
@@ -133,18 +133,18 @@ FieldSpec? readField(FieldElement field) {
   }
   if (isMany && entry.nullabilitySuffix == NullabilitySuffix.question) {
     refuse(
-      field,
+      member: field,
       reason: 'holds `${entry.getDisplayString()}` entries: an entry is never null',
     );
   }
-  final keyCodec = key == null ? null : _keyCodecOf(field, key: key);
+  final keyCodec = key == null ? null : _keyCodecOf(field: field, key: key);
   final held = switch (codecOf(entry)) {
     final codec? => ValueEntry(codec),
-    null => ModelEntry(_modelOf(field, entry: entry)),
+    null => ModelEntry(_modelOf(field: field, entry: entry)),
   };
-  if (held case ModelEntry(:final model) when isSealed && model.hasSealedFields) {
+  if (held case ModelEntry(:final model) when isSealed && model.isHoldingSealedFields) {
     refuse(
-      field,
+      member: field,
       reason:
           'is sealed whole, and `${model.className}` holds a field marked '
           '`.sealed()` too: mark one of them only',
@@ -152,11 +152,11 @@ FieldSpec? readField(FieldElement field) {
   }
   final entriesNamed = marks.entriesNamed;
   if (entriesNamed.length > 1) {
-    refuse(field, reason: 'calls `.entriesNamed(...)` twice: keep one');
+    refuse(member: field, reason: 'calls `.entriesNamed(...)` twice: keep one');
   }
   for (final entryName in entriesNamed) {
     checkXmlName(
-      entryName,
+      name: entryName,
       subject: '`${field.enclosingElement.name}.$name` names its entries',
       element: field,
     );
@@ -190,11 +190,11 @@ const _generatedMembers = {'toXml', 'sealedPlaces', 'toModel'};
 
 /// The codec of [key], the type of the keys of the map [field], which is
 /// written as the text of `<key>`.
-ValueCodec _keyCodecOf(FieldElement field, {required DartType key}) {
+ValueCodec _keyCodecOf({required FieldElement field, required DartType key}) {
   final codec = codecOf(key);
   if (codec == null || key.nullabilitySuffix != NullabilitySuffix.none) {
     refuse(
-      field,
+      member: field,
       reason:
           'is keyed by `${key.getDisplayString()}`: a key is a value written as '
           'text, never null, such as a String, an int, a DateTime or an enum',
@@ -205,13 +205,13 @@ ValueCodec _keyCodecOf(FieldElement field, {required DartType key}) {
 
 /// The class [entry] a field holds, which reads and writes itself or is a
 /// plain class the generator writes.
-ModelRef _modelOf(FieldElement field, {required DartType entry}) {
+ModelRef _modelOf({required FieldElement field, required DartType entry}) {
   if (entry is! InterfaceType ||
       entry.element is! ClassElement ||
       entry.element.library.isInSdk ||
       entry.nullabilitySuffix != NullabilitySuffix.none) {
     refuse(
-      field,
+      member: field,
       reason:
           'holds `${entry.getDisplayString()}`, which opaldb writes neither as text '
           'nor as a model: hold a class of yours, or a value of a field class '
@@ -221,21 +221,21 @@ ModelRef _modelOf(FieldElement field, {required DartType entry}) {
   final element = entry.element as ClassElement;
   final isOwn = isHandWritten(element);
   return ModelRef(
-    element.name!,
+    className: element.name!,
     xmlName: isOwn ? lowered(element.name!) : classNamesOf(element).xmlName,
-    hasOwnMethods: isOwn,
-    hasSealedFields: !isOwn && hasSealedFields(element),
+    isDeclaringMethods: isOwn,
+    isHoldingSealedFields: !isOwn && hasSealedFields(element: element),
   );
 }
 
 /// The name [field] is written under: its Dart name, or the one
 /// `.named(...)` gives, which must be an XML name, and given once; its
 /// earlier names, `.renamedFrom(...)`, are checked against it.
-String _xmlNameOf(FieldElement field, {required FieldMarks marks}) {
+String _xmlNameOf({required FieldElement field, required FieldMarks marks}) {
   final label = '`${field.enclosingElement.name}.${field.name}`';
   if (marks.unread case final unread?) {
     refuse(
-      field,
+      member: field,
       reason:
           'calls `$unread`, whose name the generator can not read: give it a '
           "string literal, `.named('title')`",
@@ -243,16 +243,16 @@ String _xmlNameOf(FieldElement field, {required FieldMarks marks}) {
   }
   if (marks.named.length > 1) {
     refuse(
-      field,
+      member: field,
       reason:
           'calls `.named(...)` ${marks.named.length} times: keep one, and '
           'give the names it had before by `.renamedFrom(...)`',
     );
   }
   final named = marks.named.firstOrNull;
-  if (named != null) checkXmlName(named, subject: '$label is named', element: field);
+  if (named != null) checkXmlName(name: named, subject: '$label is named', element: field);
   final xmlName = named ?? field.name!;
-  checkEarlierNames(xmlName, earlier: marks.earlierNames, label: label, element: field);
+  checkEarlierNames(name: xmlName, earlier: marks.earlierNames, label: label, element: field);
   return xmlName;
 }
 
@@ -262,26 +262,22 @@ String _xmlNameOf(FieldElement field, {required FieldMarks marks}) {
 /// empty, `s`, since an element needs a name.
 String _singular(String name) {
   if (name == 's') return name;
-  if (name.endsWith('ies') && name.length > 3) {
-    return '${name.substring(0, name.length - 3)}y';
-  }
+  if (name.endsWith('ies') && name.length > 3) return '${name.substring(0, name.length - 3)}y';
   for (final ending in ['sses', 'shes', 'ches', 'xes', 'zes']) {
     if (name.endsWith(ending)) return name.substring(0, name.length - 2);
   }
-  if (name.endsWith('s') && !name.endsWith('ss')) {
-    return name.substring(0, name.length - 1);
-  }
+  if (name.endsWith('s') && !name.endsWith('ss')) return name.substring(0, name.length - 1);
   return name;
 }
 
 /// Refuses [field] unless its initializer builds it by its class, where
 /// the generator reads its marks: a field built by a function, a getter or a
 /// constructor would lose `.attribute()` and `.sealed()` in silence.
-void _checkBuilt(FieldElement field, {required FieldMarks marks}) {
+void _checkBuilt({required FieldElement field, required FieldMarks marks}) {
   if (marks.built != null) return;
   final shown = marks.initializer;
   refuse(
-    field,
+    member: field,
     reason:
         '${shown == null ? 'has no initializer' : 'is built by `$shown`'}, where '
         'the generator can not read its marks: build it where it is declared, by '

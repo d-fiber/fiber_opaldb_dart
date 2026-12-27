@@ -44,15 +44,6 @@ part of 'odb_tree_root.dart';
 /// await library.members.keys(['ray']).delete();
 /// ```
 final class FoldersOdb<T> {
-  /// The folders at [path] in [folder], each one's tree built by `at` from
-  /// its path, in the tree of `root`, whose folder must exist.
-  FoldersOdb(
-    this.folder, {
-    required this.path,
-    required this._at,
-    this._root,
-  });
-
   /// The root of the tree, or `null` outside a tree.
   final OdbTreeRoot? _root;
 
@@ -71,12 +62,16 @@ final class FoldersOdb<T> {
   /// The live keys behind [FolderSelection.value] and
   /// [FolderSelection.stream].
   late final _liveValue = _tree.liveOf<List<String>>(
-    () => _tree.store.stamp,
+    stamp: () => _tree.store.stamp,
     build: () => _keysOnDisk,
   );
 
   /// The root of the tree, or of a node read outside one, over its folder.
-  late final OdbTreeRoot _tree = _root ?? OdbTreeRoot(folder);
+  late final OdbTreeRoot _tree = _root ?? OdbTreeRoot(folder: folder);
+
+  /// The folders at [path] in [folder], each one's tree built by `at` from
+  /// its path, in the tree of `root`, whose folder must exist.
+  FoldersOdb({required this.folder, required this.path, required this._at, this._root});
 
   /// The path of the folder of the keys from the folder of the tree, with
   /// `/`, which names the files of a key in the journals.
@@ -110,7 +105,7 @@ final class FoldersOdb<T> {
   T key(String key) {
     checkTreeKey(key);
     if (!_trees.containsKey(key) && (_root?.isExists.value ?? true)) {
-      checkNewTreeKey(key, existing: _keysOnDisk);
+      checkNewTreeKey(key: key, existing: _keysOnDisk);
     }
     return _trees.putIfAbsent(key, () => _at(p.join(_keysFolder.path, key)));
   }
@@ -120,14 +115,14 @@ final class FoldersOdb<T> {
   /// ```dart
   /// library.members.all.get(); // ['ray', 'sam']
   /// ```
-  FolderSelection<T> get all => FolderSelection._(this);
+  FolderSelection<T> get all => FolderSelection._(folders: this);
 
   /// The folders of [keys], in the order of the list.
   ///
   /// Throws an [ArgumentError] when a key is no plain name.
   FolderSelection<T> keys(List<String> keys) {
     keys.forEach(checkTreeKey);
-    return FolderSelection._(this, keys: List.unmodifiable(keys));
+    return FolderSelection._(folders: this, keys: List.unmodifiable(keys));
   }
 
   /// Removes the folders of [keys] with everything in them, under the lock
@@ -155,7 +150,7 @@ final class FoldersOdb<T> {
   void removeUnlocked(String key) {
     checkTreeKey(key);
     _tree.requireWritable();
-    _tree.store.removeUnder('$_journalFolder/$key');
+    _tree.store.prune('$_journalFolder/$key');
     _liveValue.compare();
   }
 }
@@ -171,13 +166,13 @@ final class FoldersOdb<T> {
 /// await library.members.keys(['ray']).delete();
 /// ```
 final class FolderSelection<T> {
-  const FolderSelection._(this._folders, {this._keys});
-
   /// The folders the selection is made in.
   final FoldersOdb<T> _folders;
 
   /// The keys selected, or `null` for every folder.
   final List<String>? _keys;
+
+  const FolderSelection._({required this._folders, this._keys});
 
   /// The keys of the selected folders that hold a file: every one, sorted,
   /// hidden ones left out, or the keys selected that hold one, in their

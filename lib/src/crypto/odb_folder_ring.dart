@@ -41,9 +41,6 @@ import 'odb_tree_key.dart';
 /// ring.
 @internal
 final class OdbFolderRing implements OdbKeyRing {
-  /// The ring of the tree in [folder].
-  OdbFolderRing(this.folder);
-
   /// The name of the file that held the public key of a tree made before
   /// the ring, at the root of its folder.
   static const keyFile = 'crypto.xml';
@@ -54,6 +51,9 @@ final class OdbFolderRing implements OdbKeyRing {
 
   /// The folder of the tree.
   final String folder;
+
+  /// The ring of the tree in [folder].
+  OdbFolderRing(this.folder);
 
   /// The file that held the public key of a tree made before the ring.
   File get _file => File(p.join(folder, keyFile));
@@ -66,15 +66,15 @@ final class OdbFolderRing implements OdbKeyRing {
 
   @override
   List<OdbTreeKey> read() => [
-    if (_file.existsSync()) OdbTreeKey.read(_file.readAsStringSync(), name: keyFile),
+    if (_file.existsSync()) OdbTreeKey.read(text: _file.readAsStringSync(), name: keyFile),
     if (_keys.existsSync())
       for (final entity in _keys.listSync())
         if (entity is File && entity.path.endsWith('.xml') && !p.basename(entity.path).startsWith('.'))
-          OdbTreeKey.read(entity.readAsStringSync(), name: p.basename(entity.path)),
+          OdbTreeKey.read(text: entity.readAsStringSync(), name: p.basename(entity.path)),
   ];
 
   @override
-  void write(OdbTreeKey key) => writeFileAtomically(File(p.join(_keys.path, key.fileName)), text: key.text);
+  void write(OdbTreeKey key) => writeFileAtomically(file: File(p.join(_keys.path, key.fileName)), text: key.text);
 
   @override
   void clear() {

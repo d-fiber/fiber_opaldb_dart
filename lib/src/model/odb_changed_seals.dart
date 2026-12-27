@@ -38,12 +38,12 @@ import 'xml/xml_model_rendering.dart';
 /// that may hold a value to seal: those set since the read, in the entries
 /// of a list the caller reached. A save seals these; the others hold the
 /// sealed text they were read with.
-List<OdbChangedSeal> changedSeals<M extends Object>(
-  OdbModelType<M> type, {
+List<OdbChangedSeal> changedSeals<M extends Object>({
+  required OdbModelType<M> type,
   required M model,
   required String path,
 }) {
-  final seals = _ChangedSeals(model, path: path);
+  final seals = _ChangedSeals(model: model, path: path);
   type.visitFields(seals);
   return seals.found;
 }
@@ -51,9 +51,6 @@ List<OdbChangedSeal> changedSeals<M extends Object>(
 /// A sealed field set since its read, at [binding], whose clear text [clear]
 /// gives, sealed by a save.
 final class OdbChangedSeal {
-  /// The field [field] at [binding].
-  const OdbChangedSeal(this.field, {required this.binding, required this.clear});
-
   /// The field to seal.
   final SealedValue<Object> field;
 
@@ -62,24 +59,24 @@ final class OdbChangedSeal {
 
   /// The text to seal, or `null` for a field without a value.
   final String? Function() clear;
+
+  /// The field [field] at [binding].
+  const OdbChangedSeal({required this.field, required this.binding, required this.clear});
 }
 
 /// The changed seals of a model of [kind] at [path]; none for a class
 /// written by hand.
-List<OdbChangedSeal> _changedSealsOfKind<C extends Object>(
-  OdbModelKind<C> kind, {
+List<OdbChangedSeal> _changedSealsOfKind<C extends Object>({
+  required OdbModelKind<C> kind,
   required C model,
   required String path,
 }) => switch (kind.asType) {
-  final type? when type.holdsSealed => changedSeals(type, model: model, path: path),
+  final type? when type.isHoldingSealed => changedSeals(type: type, model: model, path: path),
   _ => const [],
 };
 
 /// Finds the sealed fields that may hold a value to seal.
 final class _ChangedSeals<M extends Object> implements OdbFieldVisitor<M, void> {
-  /// The finder in [model] at [path].
-  _ChangedSeals(this.model, {required this.path});
-
   /// The model walked.
   final M model;
 
@@ -89,13 +86,16 @@ final class _ChangedSeals<M extends Object> implements OdbFieldVisitor<M, void> 
   /// The fields found.
   final found = <OdbChangedSeal>[];
 
+  /// The finder in [model] at [path].
+  _ChangedSeals({required this.model, required this.path});
+
   @override
   void value<T extends Object>(OdbValueField<M, T> field) {
     final holder = field.holderOf(model);
     if (!field.isSealed || !holder.isChanged) return;
     found.add(
       OdbChangedSeal(
-        holder,
+        field: holder,
         binding: field.bindingIn(path),
         clear: () => field.clearTextOf(model),
       ),
@@ -110,10 +110,10 @@ final class _ChangedSeals<M extends Object> implements OdbFieldVisitor<M, void> 
       if (!holder.isChanged) return;
       found.add(
         OdbChangedSeal(
-          holder,
+          field: holder,
           binding: at,
           clear: () => switch (holder.clearValue) {
-            final value? => _xmlOf(field.kind, model: value, name: field.storedName),
+            final value? => _xmlOf(kind: field.kind, model: value, name: field.storedName),
             null => null,
           },
         ),
@@ -121,7 +121,7 @@ final class _ChangedSeals<M extends Object> implements OdbFieldVisitor<M, void> 
       return;
     }
     if (holder.clearValue case final held?) {
-      found.addAll(_changedSealsOfKind(field.kind, model: held, path: at));
+      found.addAll(_changedSealsOfKind(kind: field.kind, model: held, path: at));
     }
   }
 
@@ -131,15 +131,15 @@ final class _ChangedSeals<M extends Object> implements OdbFieldVisitor<M, void> 
   @override
   void modelList<C extends Object>(OdbModelListField<M, C> field) {
     final type = field.kind.asType;
-    if (type == null || !type.holdsSealed) return;
+    if (type == null || !type.isHoldingSealed) return;
     final list = field.holderOf(model);
     final at = field.entryBindingIn(path);
     for (final entry in list.reached.values) {
-      found.addAll(changedSeals(type, model: entry, path: at));
+      found.addAll(changedSeals(type: type, model: entry, path: at));
     }
     for (var piece = 0; piece < list.pieceCount; piece++) {
       for (final entry in list.pieceEntries(piece) ?? <C>[]) {
-        found.addAll(changedSeals(type, model: entry, path: at));
+        found.addAll(changedSeals(type: type, model: entry, path: at));
       }
     }
   }
@@ -155,15 +155,15 @@ final class _ChangedSeals<M extends Object> implements OdbFieldVisitor<M, void> 
   ) {
     final at = field.valueBindingIn(path);
     for (final value in field.holderOf(model).values) {
-      found.addAll(_changedSealsOfKind(field.kind, model: value, path: at));
+      found.addAll(_changedSealsOfKind(kind: field.kind, model: value, path: at));
     }
   }
 }
 
 /// The XML of [model], of [kind], as the element [name], which a field
 /// sealed whole seals.
-String _xmlOf<C extends Object>(OdbModelKind<C> kind, {required C model, required String name}) {
+String _xmlOf<C extends Object>({required OdbModelKind<C> kind, required C model, required String name}) {
   final out = OdbBytes();
-  renderKind(out, kind: kind, model: model, name: name, level: 0, isStored: true);
+  renderKind(out: out, kind: kind, model: model, name: name, level: 0, isStored: true);
   return utf8.decode(out.toBytes());
 }

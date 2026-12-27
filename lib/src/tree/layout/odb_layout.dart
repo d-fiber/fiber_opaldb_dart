@@ -48,18 +48,18 @@ import 'package:path/path.dart' as p;
 /// library.layout.unknownFiles('my.library'); // ['old.xml']
 /// ```
 final class OdbLayout {
-  /// The layout of [files].
-  const OdbLayout(this.files);
-
   /// The files of the tree, in the order of the declarations.
   final List<OdbLayoutFile> files;
+
+  /// The layout of [files].
+  const OdbLayout(this.files);
 
   /// The files under [folder] that no file of this layout matches, with
   /// `/`, sorted; hidden files are left out.
   List<String> unknownFiles(String folder) {
     final root = Directory(folder);
     if (!root.existsSync()) return [];
-    final patterns = [for (final file in files) file._pattern];
+    final patterns = files.map((file) => file._pattern).toList();
     return [
       for (final entity in root.listSync(recursive: true))
         if (entity is File)
@@ -73,7 +73,7 @@ final class OdbLayout {
   /// The paths of [paths], the documents of a tree file with `/`, that no
   /// file of this layout matches, sorted; hidden ones are left out.
   List<String> unknownPaths(Iterable<String> paths) {
-    final patterns = [for (final file in files) file._pattern];
+    final patterns = files.map((file) => file._pattern).toList();
     return [
       for (final path in paths)
         if (!path.split('/').any((part) => part.startsWith('.')) && !patterns.any((pattern) => pattern.hasMatch(path)))
@@ -87,9 +87,6 @@ final class OdbLayout {
 
 /// One file of an [OdbLayout].
 final class OdbLayoutFile {
-  /// The file at [path], holding the model [model].
-  const OdbLayoutFile(this.path, {required this.model, this.isOptional = false});
-
   /// The path in the tree's folder, with `/` and its placeholders.
   final String path;
 
@@ -99,6 +96,9 @@ final class OdbLayoutFile {
   /// Whether the tree may lack the file: an optional file, or a file under a
   /// key, which exists only once its key does.
   final bool isOptional;
+
+  /// The file at [path], holding the model [model].
+  const OdbLayoutFile({required this.path, required this.model, this.isOptional = false});
 
   /// The expression that matches a path of this file: each placeholder one
   /// name, not hidden, the same name each time it comes back.

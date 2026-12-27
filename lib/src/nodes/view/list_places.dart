@@ -53,21 +53,6 @@ import 'list_runs.dart';
 ///     list: list, entries: entries, isCopy: true, create: create).write();
 /// ```
 final class ListPlaces<E extends Object> {
-  /// The places of [list], the list [name] of [parent], which held
-  /// [entries], read from them when [isCopy], each operation stamped by
-  /// [clock] and added to [ops], [create] adding the creation of a new
-  /// entry at a place.
-  ListPlaces({
-    required this.parent,
-    required this.name,
-    required this.clock,
-    required this.ops,
-    required this.list,
-    required this.entries,
-    required this.isCopy,
-    required this.create,
-  });
-
   /// The node that holds the list.
   final NodeId parent;
 
@@ -93,6 +78,21 @@ final class ListPlaces<E extends Object> {
   /// Adds the creation of a new entry at a place, with its stamp.
   final void Function(E entry, NodePlace place) create;
 
+  /// The places of [list], the list [name] of [parent], which held
+  /// [entries], read from them when [isCopy], each operation stamped by
+  /// [clock] and added to [ops], [create] adding the creation of a new
+  /// entry at a place.
+  ListPlaces({
+    required this.parent,
+    required this.name,
+    required this.clock,
+    required this.ops,
+    required this.list,
+    required this.entries,
+    required this.isCopy,
+    required this.create,
+  });
+
   /// Adds [op] to the operations of the save.
   void _add(NodeOp op) => ops.add(op);
 
@@ -100,7 +100,7 @@ final class ListPlaces<E extends Object> {
   NodeId _stamp() => clock.next();
 
   /// The place [key] in the list.
-  NodePlace _placeAt(String key) => NodePlace(parent, field: name, key: key);
+  NodePlace _placeAt(String key) => NodePlace(parent: parent, field: name, key: key);
 
   /// Adds the operations that give the list the order of [list].
   void write() {
@@ -109,7 +109,7 @@ final class ListPlaces<E extends Object> {
     _removeDropped(origins);
     final stays = _staying(origins);
     for (final gap in gapsOf(stays)) {
-      _placeGap(gap, origins: origins, added: added);
+      _placeGap(gap: gap, origins: origins, added: added);
     }
   }
 
@@ -134,7 +134,7 @@ final class ListPlaces<E extends Object> {
         added.add(null);
       }
     }
-    return _Origins(origins, added: added);
+    return _Origins(origins: origins, added: added);
   }
 
   /// Adds the removal of each entry of [entries] that no index of
@@ -157,7 +157,7 @@ final class ListPlaces<E extends Object> {
   /// ([_placesFit]), when it is the longest run of their keys instead.
   List<bool> _staying(List<int> origins) {
     final byRank = longestRun<int>(
-      List.generate(origins.length, (index) {
+      keys: List.generate(origins.length, (index) {
         final origin = origins[index];
         return origin < 0 ? null : origin;
       }),
@@ -165,9 +165,9 @@ final class ListPlaces<E extends Object> {
     );
     if (_placesFit(byRank, origins: origins)) return byRank;
     return longestRun<String>(
-      List.generate(
+      keys: List.generate(
         origins.length,
-        (index) => origins[index] < 0 ? null : _keyAt(origins, index: index),
+        (index) => origins[index] < 0 ? null : _keyAt(origins: origins, index: index),
       ),
       compare: (a, b) => a.compareTo(b),
     );
@@ -185,20 +185,16 @@ final class ListPlaces<E extends Object> {
     (gap) =>
         gap.start == 0 ||
         gap.end == stays.length ||
-        _keyAt(origins, index: gap.start - 1).compareTo(_keyAt(origins, index: gap.end)) < 0,
+        _keyAt(origins: origins, index: gap.start - 1).compareTo(_keyAt(origins: origins, index: gap.end)) < 0,
   );
 
   /// Gives the entries of [gap], between two that stay, keys from one
   /// chain of this writer: a move for an entry the list held, whose index
   /// [origins] gives, a creation for one [added] or that [list] holds.
-  void _placeGap(
-    ListGap gap, {
-    required List<int> origins,
-    required List<E?> added,
-  }) {
+  void _placeGap({required ListGap gap, required List<int> origins, required List<E?> added}) {
     final keys = OdbPositions.run(
-      gap.start > 0 ? _keyAt(origins, index: gap.start - 1) : null,
-      after: gap.end < origins.length ? _keyAt(origins, index: gap.end) : null,
+      before: gap.start > 0 ? _keyAt(origins: origins, index: gap.start - 1) : null,
+      after: gap.end < origins.length ? _keyAt(origins: origins, index: gap.end) : null,
       count: gap.end - gap.start,
       writer: clock.replica,
     );
@@ -217,7 +213,7 @@ final class ListPlaces<E extends Object> {
 
   /// The key the entry at [index] of [list] held, whose index in
   /// [entries] [origins] gives.
-  String _keyAt(List<int> origins, {required int index}) => entries[origins[index]].key;
+  String _keyAt({required List<int> origins, required int index}) => entries[origins[index]].key;
 
   /// Adds what [write] adds when [list] only inserted and removed entries
   /// of [entries], working run by run of its pieces instead of entry by
@@ -264,11 +260,11 @@ final class ListPlaces<E extends Object> {
       }
       final start = list.pieceStart(piece);
       if (start < next) return null;
-      groups.add(_Group(next, end: start, inserted: inserted));
+      groups.add(_Group(start: next, end: start, inserted: inserted));
       inserted = [];
       next = start + list.pieceLength(piece);
     }
-    groups.add(_Group(next, end: entries.length, inserted: inserted));
+    groups.add(_Group(start: next, end: entries.length, inserted: inserted));
     return groups;
   }
 
@@ -279,11 +275,9 @@ final class ListPlaces<E extends Object> {
     if (inserted.isEmpty) return const [];
     final previous = start > 0 ? entries[start - 1].key : null;
     final following = end < entries.length ? entries[end].key : null;
-    if (previous != null && following != null && previous.compareTo(following) >= 0) {
-      return null;
-    }
+    if (previous != null && following != null && previous.compareTo(following) >= 0) return null;
     return OdbPositions.run(
-      previous,
+      before: previous,
       after: following,
       count: inserted.length,
       writer: clock.replica,
@@ -294,9 +288,6 @@ final class ListPlaces<E extends Object> {
 /// Where each entry of a changed list comes from ([ListPlaces._origins]),
 /// the two lists side by side, one item per entry of the list.
 final class _Origins<E> {
-  /// The origins [origins], with the entries [added].
-  const _Origins(this.origins, {required this.added});
-
   /// The index in the entries the list held of each entry, `-1` for an
   /// entry added, or for any entry of a list that reads no entries.
   final List<int> origins;
@@ -304,16 +295,15 @@ final class _Origins<E> {
   /// Each entry added, at the index of its origin `-1`, `null` for an entry
   /// the list held, which the list itself gives.
   final List<E?> added;
+
+  /// The origins [origins], with the entries [added].
+  const _Origins({required this.origins, required this.added});
 }
 
 /// A piece of a list that only inserted and removed entries
 /// ([ListPlaces._groups]): the entries it held from [start] to [end] that
 /// it dropped, then the entries [inserted] in their place.
 final class _Group<E> {
-  /// The group that drops the entries from [start] to [end] and inserts
-  /// [inserted].
-  const _Group(this.start, {required this.end, required this.inserted});
-
   /// The index, among the entries the list held, of the first entry
   /// dropped, or of the entry the insertion comes before when none is.
   final int start;
@@ -323,4 +313,8 @@ final class _Group<E> {
 
   /// The entries inserted after those dropped, in order, maybe none.
   final List<E> inserted;
+
+  /// The group that drops the entries from [start] to [end] and inserts
+  /// [inserted].
+  const _Group({required this.start, required this.end, required this.inserted});
 }

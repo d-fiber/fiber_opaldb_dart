@@ -156,14 +156,16 @@ external int opaldbDocValue(
 
 /// Writes the entries of the list that the [length] bytes at [query] name,
 /// their number then each node and its key, and gives zero; or gives one,
-/// writing nothing, when the caller [holds] the order the document gave
-/// last for that list and the list has not changed since.
+/// writing nothing, when the caller holds the order the document gave
+/// last for that list, [held] 1 rather than 0, and the list has not
+/// changed since. The C side takes a `bool`, which every ABI Dart runs on
+/// passes as this one byte.
 @Native<
   Int32 Function(
     Uint64,
     Pointer<Uint8>,
     Size,
-    Bool,
+    Uint8,
     Pointer<Uint8>,
     Size,
     Pointer<Uint64>,
@@ -173,8 +175,7 @@ external int opaldbDocOrder(
   int handle,
   Pointer<Uint8> query,
   int length,
-  // ignore: avoid_positional_boolean_parameters
-  bool holds,
+  int held,
   Pointer<Uint8> out,
   int capacity,
   Pointer<Uint64> written,

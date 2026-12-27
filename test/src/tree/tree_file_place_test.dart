@@ -56,11 +56,10 @@ void main() {
     final path = p.join(folder.path, 'project', 'shop.library');
     File(path).createSync(recursive: true);
     OdbTreeFile.stateRoot = root;
-    final library = Library();
+    final library = await Library.initialize(path: path, storage: const OdbStorage.file());
     addTearDown(library.dispose);
 
     // Act
-    await library.initialize(path: path, storage: const OdbStorage.file());
     await library.bookstore.save(Bookstore()..name.set('Uptown'));
     await library.flush();
 
@@ -74,7 +73,7 @@ void main() {
     // Arrange
     final sandbox = GitSandbox();
     addTearDown(sandbox.delete);
-    final clone = sandbox.clone('a');
+    final clone = sandbox.clone(name: 'a');
     OdbTreeFile.stateRoot = p.join(folder.path, 'cache');
 
     // Act
@@ -96,7 +95,7 @@ void main() {
     ];
 
     // Act
-    final folders = [for (final file in files) TreeFilePlace.androidFolderOf(file)];
+    final folders = files.map(TreeFilePlace.androidFolderOf).toList();
 
     // Assert
     expect(folders, [

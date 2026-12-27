@@ -34,14 +34,14 @@ part of 'node_store.dart';
 extension _RecordApplication on NodeStore {
   /// Applies [record], read from a journal of [writer] whose reading is
   /// [read].
-  void _applyRecord(JournalRecord record, {required JournalRead read, required String? writer}) {
+  void _applyRecord({required JournalRecord record, required JournalRead read, required String? writer}) {
     switch (record) {
       case OpRecord(:final path, :final op):
         _knowledge
           ..meet(op.stamp.replica)
-          ..see(op.stamp.replica, stamp: op.stamp);
-        if (writer != null) _knowledge.see(writer, stamp: op.latest);
-        if (_retention.isAbsorbedOp(op, writer: writer)) return;
+          ..see(writer: op.stamp.replica, stamp: op.stamp);
+        if (writer != null) _knowledge.see(writer: writer, stamp: op.latest);
+        if (_retention.isAbsorbedOp(op: op, writer: writer)) return;
         if (_waits(record)) return;
         clock.observe(op.latest);
         // The lines of a tree file come in any order once git merged or
@@ -50,16 +50,16 @@ extension _RecordApplication on NodeStore {
         if (!isFile && _isKnown(op) && !_holdsUnknown(op)) return;
         doc(path).apply(op);
         if ((op.stamp.replica == writer || op.stamp.isAnchor) && writer != null && read.isOrdered) {
-          _knowledge.know(writer, stamp: op.latest);
+          _knowledge.know(writer: writer, stamp: op.latest);
         }
       case PageRecord(:final path, :final page):
         for (final stamp in page.latests) {
           _knowledge
             ..meet(stamp.replica)
-            ..see(stamp.replica, stamp: stamp);
+            ..see(writer: stamp.replica, stamp: stamp);
         }
-        if (writer != null) _knowledge.see(writer, stamp: page.latest);
-        if (_retention.isAbsorbed(writer, stamps: page.latests)) return;
+        if (writer != null) _knowledge.see(writer: writer, stamp: page.latest);
+        if (_retention.isAbsorbed(writer: writer, stamps: page.latests)) return;
         if (_waits(record)) return;
         clock.observe(page.latest);
         doc(path).addPage(page);
@@ -71,7 +71,7 @@ extension _RecordApplication on NodeStore {
         if (writer != null) {
           _knowledge.join({writer: known});
           for (final stamp in known.values) {
-            _knowledge.see(writer, stamp: stamp);
+            _knowledge.see(writer: writer, stamp: stamp);
           }
         }
         read.isOrdered = true;
@@ -84,7 +84,7 @@ extension _RecordApplication on NodeStore {
         _trash[writer] = {...trashed};
         if (read.isOrdered && trashed.isNotEmpty) {
           _knowledge.know(
-            writer,
+            writer: writer,
             stamp: trashed.values.reduce((a, b) => a.isAfter(b) ? a : b),
           );
         }
@@ -103,12 +103,12 @@ extension _RecordApplication on NodeStore {
 
   /// Applies [ops], made by this writer on the file at [path], without
   /// writing them.
-  void _applyOwn(String path, {required List<NodeOp> ops}) {
+  void _applyOwn({required String path, required List<NodeOp> ops}) {
     final document = doc(path);
     for (final op in ops) {
       document.apply(op);
       if (op.stamp.replica == replica || op.stamp.isAnchor) {
-        _knowledge.know(replica, stamp: op.latest);
+        _knowledge.know(writer: replica, stamp: op.latest);
       }
     }
   }

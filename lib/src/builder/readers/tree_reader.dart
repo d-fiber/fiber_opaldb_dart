@@ -88,18 +88,18 @@ final class _TreeReader {
   /// The tree of [element], with the files of its whole tree.
   TreeSpec specOf(ClassElement element) {
     final parts = partsOf(element);
-    final isSealing = parts.any((part) => part.hasSealedFields);
+    final isSealing = parts.any((part) => part.isHoldingSealedFields);
     final isRoot = rootAnnotation.hasAnnotationOf(element);
     final layout = [
-      if (isSealing && isRoot) LayoutLine('crypto.xml', model: 'OdbCrypto', isOptional: true),
+      if (isSealing && isRoot) LayoutLine(path: 'crypto.xml', model: 'OdbCrypto', isOptional: true),
     ];
-    _walk(element, prefix: '', isUnderKey: false, layout: layout);
+    _walk(element: element, prefix: '', isUnderKey: false, layout: layout);
     return TreeSpec(
-      element,
+      element: element,
       className: element.name!,
       parts: parts,
       layout: layout,
-      hasSealedFields: isSealing,
+      isHoldingSealedFields: isSealing,
       isRoot: isRoot,
     );
   }
@@ -109,7 +109,7 @@ final class _TreeReader {
   List<TreePart> partsOf(ClassElement element) {
     if (_parts[element] case final parts?) return parts;
     _reading.add(element);
-    checkPublic(element);
+    checkPublic(element: element);
     checkCodeName(element);
     final isRoot = rootAnnotation.hasAnnotationOf(element);
     if (isRoot) {
@@ -118,7 +118,7 @@ final class _TreeReader {
       checkFolder(element);
     }
     final parts = _membersOf(element);
-    if (isRoot) checkKeyFile(element, parts: parts);
+    if (isRoot) checkKeyFile(element: element, parts: parts);
     _reading.remove(element);
     return _parts[element] = parts;
   }
@@ -129,7 +129,7 @@ final class _TreeReader {
     final name = element.name!;
     final others = [
       ...element.setters.where((setter) => setter.isOriginDeclaration),
-      ...element.fields.where((field) => field.isOriginDeclaration),
+      ...element.fields.where((field) => field.isOriginDeclaration && !_isInitialize(field)),
     ];
     if (others.firstOrNull case final member?) {
       throw InvalidGenerationSourceError(
@@ -145,7 +145,7 @@ final class _TreeReader {
       for (final method in element.methods)
         if (!method.isStatic) _methodPart(method),
     ];
-    checkOverlaps(element, parts: parts);
+    checkOverlaps(element: element, parts: parts);
     return parts;
   }
 
@@ -154,24 +154,22 @@ final class _TreeReader {
     final name = getter.name!;
     checkMemberName(getter);
     if (!getter.isAbstract) {
-      refuse(getter, reason: 'is written by the generator: leave it abstract');
+      refuse(member: getter, reason: 'is written by the generator: leave it abstract');
     }
     final type = getter.returnType;
-    if (_argumentOf(type, className: 'FileOdb') case final model?) {
-      return _filePart(getter, model: model);
+    if (_argumentOf(type: type, className: 'FileOdb') case final model?) return _filePart(getter: getter, model: model);
+    if (_argumentOf(type: type, className: 'FilesOdb') case final model?) {
+      return _filesPart(getter: getter, model: model);
     }
-    if (_argumentOf(type, className: 'FilesOdb') case final model?) {
-      return _filesPart(getter, model: model);
-    }
-    if (_argumentOf(type, className: 'FoldersOdb') case final folder?) {
-      return _foldersGetterPart(getter, folder: folder);
+    if (_argumentOf(type: type, className: 'FoldersOdb') case final folder?) {
+      return _foldersGetterPart(getter: getter, folder: folder);
     }
     if (_folderOf(type) case final tree?) {
-      final isSealing = _readSubtree(getter, tree: tree);
-      return FolderPart(name: name, typeName: tree.name!, hasSealedFields: isSealing, tree: tree);
+      final isSealing = _readSubtree(member: getter, tree: tree);
+      return FolderPart(name: name, typeName: tree.name!, isHoldingSealedFields: isSealing, tree: tree);
     }
     refuse(
-      getter,
+      member: getter,
       reason:
           'gives a `${type.getDisplayString()}`: a getter of a tree gives a '
           'FileOdb, a FilesOdb, a FoldersOdb, or the abstract class of a folder',
@@ -190,28 +188,28 @@ final class _TreeReader {
         !parameters.single.isRequiredPositional ||
         !parameters.single.type.isDartCoreString) {
       refuse(
-        method,
+        member: method,
         reason:
             'is no folder per key: write it `Folder $name(String key);`, abstract, '
             'where Folder is the abstract class of a folder',
       );
     }
     if (name == 'key') {
-      refuse(method, reason: 'names its key `{key}`, which a file per key uses');
+      refuse(member: method, reason: 'names its key `{key}`, which a file per key uses');
     }
-    final isSealing = _readSubtree(method, tree: tree);
-    return FoldersPart(name: name, typeName: tree.name!, hasSealedFields: isSealing, tree: tree);
+    final isSealing = _readSubtree(member: method, tree: tree);
+    return FoldersPart(name: name, typeName: tree.name!, isHoldingSealedFields: isSealing, tree: tree);
   }
 
   /// The part a `FoldersOdb<Folder> get wings` getter names, a folder per
   /// key, the same part as a method `Folder wing(String key)`: the folders
   /// sit at `wings/<key>/` either way.
-  TreePart _foldersGetterPart(GetterElement getter, {required DartType folder}) {
+  TreePart _foldersGetterPart({required GetterElement getter, required DartType folder}) {
     final name = getter.name!;
     final tree = _folderOf(folder);
     if (tree == null) {
       refuse(
-        getter,
+        member: getter,
         reason:
             'gives folders of `${folder.getDisplayString()}`: a FoldersOdb holds '
             'the abstract class of a folder',
@@ -219,7 +217,7 @@ final class _TreeReader {
     }
     if (name.length < 2 || !name.endsWith('s')) {
       refuse(
-        getter,
+        member: getter,
         reason:
             'names folders per key without a final `s`: the folders sit at '
             '`<name>/<key>/`, and each one is named by the name without its `s`, '
@@ -228,10 +226,16 @@ final class _TreeReader {
     }
     final single = name.substring(0, name.length - 1);
     if (single == 'key') {
-      refuse(getter, reason: 'names its key `{key}`, which a file per key uses');
+      refuse(member: getter, reason: 'names its key `{key}`, which a file per key uses');
     }
-    final isSealing = _readSubtree(getter, tree: tree);
-    return FoldersPart(name: single, typeName: tree.name!, hasSealedFields: isSealing, tree: tree, isGetter: true);
+    final isSealing = _readSubtree(member: getter, tree: tree);
+    return FoldersPart(
+      name: single,
+      typeName: tree.name!,
+      isHoldingSealedFields: isSealing,
+      tree: tree,
+      isGetter: true,
+    );
   }
 
   /// Reads the folder class [tree] that [member] holds, a folder or a folder
@@ -239,10 +243,10 @@ final class _TreeReader {
   ///
   /// Refuses a [tree] that holds the class of [member] again, or that is
   /// marked `OpalDB`, the mark of a root.
-  bool _readSubtree(ExecutableElement member, {required ClassElement tree}) {
+  bool _readSubtree({required ExecutableElement member, required ClassElement tree}) {
     if (_reading.contains(tree)) {
       refuse(
-        member,
+        member: member,
         reason:
             'holds `${tree.name}` again inside itself, which makes a tree without '
             'an end',
@@ -250,28 +254,28 @@ final class _TreeReader {
     }
     if (rootAnnotation.hasAnnotationOf(tree)) {
       refuse(
-        member,
+        member: member,
         reason:
             'holds `${tree.name}`, a folder of the tree, and only the root of a '
             'tree is marked OpalDB: remove its annotation and its '
             'factory',
       );
     }
-    return partsOf(tree).any((part) => part.hasSealedFields);
+    return partsOf(tree).any((part) => part.isHoldingSealedFields);
   }
 
   /// The part of a `FileOdb<M>` or `FileOdb<M?>` getter.
-  TreePart _filePart(GetterElement getter, {required DartType model}) {
+  TreePart _filePart({required GetterElement getter, required DartType model}) {
     final className = modelName(model);
     if (className == null) {
       refuse(
-        getter,
+        member: getter,
         reason:
             'gives a FileOdb of `${model.getDisplayString()}`, which is no '
             'model: hold a class of yours',
       );
     }
-    checkPublic(model.element! as InterfaceElement);
+    checkPublic(element: model.element! as InterfaceElement);
     final isOptional = model.nullabilitySuffix == NullabilitySuffix.question;
     final constructor = (model.element! as InterfaceElement).unnamedConstructor;
     if (!isOptional &&
@@ -280,7 +284,7 @@ final class _TreeReader {
               (parameter) => parameter.isRequired,
             ))) {
       refuse(
-        getter,
+        member: getter,
         reason:
             'reads a missing file as `$className()`, which `$className` can not '
             'build: give it an unnamed constructor without arguments, or make the '
@@ -291,28 +295,28 @@ final class _TreeReader {
       name: getter.name!,
       typeName: className,
       isOptional: isOptional,
-      hasSealedFields: _isSealedModel(model),
+      isHoldingSealedFields: _isSealedModel(model),
       isDescribed: !isHandWritten(model.element! as ClassElement),
       model: model.element! as ClassElement,
     );
   }
 
   /// The part of a `FilesOdb<M>` getter.
-  TreePart _filesPart(GetterElement getter, {required DartType model}) {
+  TreePart _filesPart({required GetterElement getter, required DartType model}) {
     final className = modelName(model);
     if (className == null || model.nullabilitySuffix != NullabilitySuffix.none) {
       refuse(
-        getter,
+        member: getter,
         reason:
             'gives a FilesOdb of `${model.getDisplayString()}`, which is no '
             'model: hold a class of yours',
       );
     }
-    checkPublic(model.element! as InterfaceElement);
+    checkPublic(element: model.element! as InterfaceElement);
     return FilesPart(
       name: getter.name!,
       typeName: className,
-      hasSealedFields: _isSealedModel(model),
+      isHoldingSealedFields: _isSealedModel(model),
       isDescribed: !isHandWritten(model.element! as ClassElement),
       model: model.element! as ClassElement,
     );
@@ -320,8 +324,8 @@ final class _TreeReader {
 
   /// Adds to [layout] the files of the tree [element] under [prefix], each
   /// one optional when [isUnderKey].
-  void _walk(
-    ClassElement element, {
+  void _walk({
+    required ClassElement element,
     required String prefix,
     required bool isUnderKey,
     required List<LayoutLine> layout,
@@ -332,17 +336,17 @@ final class _TreeReader {
         case FilePart():
           layout.add(
             LayoutLine(
-              path,
+              path: path,
               model: part.typeName,
               isOptional: part.isOptional || isUnderKey,
             ),
           );
         case FilesPart():
-          layout.add(LayoutLine(path, model: part.typeName, isOptional: true));
+          layout.add(LayoutLine(path: path, model: part.typeName, isOptional: true));
         case FolderPart():
-          _walk(part.tree, prefix: '$path/', isUnderKey: isUnderKey, layout: layout);
+          _walk(element: part.tree, prefix: '$path/', isUnderKey: isUnderKey, layout: layout);
         case FoldersPart():
-          _walk(part.tree, prefix: '$path/{${part.name}}/', isUnderKey: true, layout: layout);
+          _walk(element: part.tree, prefix: '$path/{${part.name}}/', isUnderKey: true, layout: layout);
       }
     }
   }
@@ -353,7 +357,7 @@ final class _TreeReader {
 /// nothing.
 bool _isSealedModel(DartType model) {
   final element = model.element;
-  return element is ClassElement && !isHandWritten(element) && hasSealedFields(element);
+  return element is ClassElement && !isHandWritten(element) && hasSealedFields(element: element);
 }
 
 /// The class of [type] when it can be a folder: an abstract class without
@@ -371,7 +375,7 @@ ClassElement? _folderOf(DartType type) {
 
 /// The type argument of [type] when it is the class [className] of this
 /// package, or `null`.
-DartType? _argumentOf(DartType type, {required String className}) {
+DartType? _argumentOf({required DartType type, required String className}) {
   if (type is! InterfaceType ||
       type.nullabilitySuffix != NullabilitySuffix.none ||
       type.element.name != className ||
@@ -380,3 +384,7 @@ DartType? _argumentOf(DartType type, {required String className}) {
   }
   return type.typeArguments.single;
 }
+
+/// Whether [field] is the `static const initialize` a root hands out, the
+/// static `initialize` of its generated class.
+bool _isInitialize(FieldElement field) => field.isStatic && field.name == 'initialize';

@@ -65,6 +65,34 @@ import '../folder/journal_folder.dart';
 /// ```
 @immutable
 final class WriterEpoch {
+  /// The id of the journal, `.nodes/<id>.<generation>.log`, and of every
+  /// stamp of this epoch.
+  final String id;
+
+  /// What tells the folder this epoch was made in from a copy of it.
+  final String fingerprint;
+
+  /// The generation of the journal after the last write, 0 before any.
+  final int generation;
+
+  /// The length of the journal after the last write.
+  final int length;
+
+  /// How many bytes at the end of the journal [tail] covers, 64 KiB at most.
+  final int tailLength;
+
+  /// The CRC-32 of the last [tailLength] bytes of the journal.
+  final int tail;
+
+  /// The time of the latest stamp of the clock after the last write.
+  final int wall;
+
+  /// The counter of the latest stamp of the clock after the last write.
+  final int counter;
+
+  /// The most bytes [tail] covers.
+  static const tailMost = 64 * 1024;
+
   /// The epoch [id] of the folder [fingerprint], whose journal stood at
   /// generation [generation], [length] bytes long and ending with
   /// [tailLength] bytes of CRC-32 [tail], after its last write, the clock
@@ -82,7 +110,7 @@ final class WriterEpoch {
 
   /// A new epoch of the folder [fingerprint], with a new id, that has
   /// written nothing yet, its clock going on from [clock].
-  factory WriterEpoch.fresh(String fingerprint, {required OdbStamp clock}) => WriterEpoch(
+  factory WriterEpoch.fresh({required String fingerprint, required OdbStamp clock}) => WriterEpoch(
     id: newId(),
     fingerprint: fingerprint,
     generation: 0,
@@ -137,36 +165,8 @@ final class WriterEpoch {
     return base64Url.encode(bytes).replaceAll('=', '');
   }
 
-  /// The id of the journal, `.nodes/<id>.<generation>.log`, and of every
-  /// stamp of this epoch.
-  final String id;
-
-  /// What tells the folder this epoch was made in from a copy of it.
-  final String fingerprint;
-
-  /// The generation of the journal after the last write, 0 before any.
-  final int generation;
-
-  /// The length of the journal after the last write.
-  final int length;
-
-  /// How many bytes at the end of the journal [tail] covers, 64 KiB at most.
-  final int tailLength;
-
-  /// The CRC-32 of the last [tailLength] bytes of the journal.
-  final int tail;
-
-  /// The time of the latest stamp of the clock after the last write.
-  final int wall;
-
-  /// The counter of the latest stamp of the clock after the last write.
-  final int counter;
-
-  /// The most bytes [tail] covers.
-  static const tailMost = 64 * 1024;
-
   /// The latest stamp of the clock after the last write.
-  OdbStamp get clock => OdbStamp(wall, counter: counter, replica: id);
+  OdbStamp get clock => OdbStamp(wall: wall, counter: counter, replica: id);
 
   /// Whether the journal of this epoch in [journals] stands as the last
   /// write left it: no generation of it before any write, or its latest
@@ -175,14 +175,12 @@ final class WriterEpoch {
   bool isOn(JournalFolder journals) {
     final generations = journals.generationsOf(id).toList();
     if (generation == 0) return generations.isEmpty;
-    if (generations.isEmpty || generations.reduce(max) != generation) {
-      return false;
-    }
+    if (generations.isEmpty || generations.reduce(max) != generation) return false;
     final journal = journals.journalOf(generation, replica: id);
     try {
       if (journal.lengthSync() != length) return false;
-      final bytes = JournalFolder.range(journal, start: length - tailLength, end: length);
-      return bytes.length == tailLength && crc32(bytes) == tail;
+      final bytes = JournalFolder.range(file: journal, start: length - tailLength, end: length);
+      return bytes.length == tailLength && crc32(bytes: bytes) == tail;
     } on FileSystemException {
       return false;
     }
@@ -203,7 +201,7 @@ final class WriterEpoch {
       generation: generation,
       length: length,
       tailLength: tail.length,
-      tail: crc32(tail),
+      tail: crc32(bytes: tail),
       wall: clock.wall,
       counter: clock.counter,
     );

@@ -67,7 +67,7 @@ sealed class OdbValueCodec<T extends Object> {
 
   /// The text of [value] in the form [isStored] says: [format] in the XML
   /// the journals keep, a model sealed whole, [formatXml] otherwise.
-  String formatIn(T value, {required bool isStored}) => isStored ? format(value) : formatXml(value);
+  String formatIn({required T value, required bool isStored}) => isStored ? format(value) : formatXml(value);
 
   /// The value of [text]; throws a `FormatException` when the text holds no
   /// value of the type.
@@ -91,11 +91,8 @@ sealed class OdbValueCodec<T extends Object> {
   /// [attributesOf] wrote them, or by its [text] for a codec of text, whose
   /// [place] starts the sentence of the [OdbReadError] thrown when it holds
   /// no value of the type.
-  T readElement(
-    String? Function(String name) attribute, {
-    required String text,
-    required String place,
-  }) => read(text, place: place);
+  T readElement({required String? Function(String name) attribute, required String text, required String place}) =>
+      read(text, place: place);
 }
 
 /// A text, which is its own value.

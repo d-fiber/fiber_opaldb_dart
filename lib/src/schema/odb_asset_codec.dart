@@ -37,9 +37,6 @@ part of 'odb_value_codec.dart';
 /// const OdbAssetCodec().attributesOf(cover)!['size']; // '48213'
 /// ```
 final class OdbAssetCodec extends OdbValueCodec<OdbAsset> {
-  /// The codec of a file.
-  const OdbAssetCodec();
-
   /// The attribute of the name of the file.
   static const _name = 'name';
 
@@ -52,6 +49,9 @@ final class OdbAssetCodec extends OdbValueCodec<OdbAsset> {
 
   /// The attribute of the SHA-256 of the bytes, in lowercase hexadecimal.
   static const _sha256 = 'sha256';
+
+  /// The codec of a file.
+  const OdbAssetCodec();
 
   @override
   String format(OdbAsset value) => value.text;
@@ -68,8 +68,8 @@ final class OdbAssetCodec extends OdbValueCodec<OdbAsset> {
   };
 
   @override
-  OdbAsset readElement(
-    String? Function(String name) attribute, {
+  OdbAsset readElement({
+    required String? Function(String name) attribute,
     required String text,
     required String place,
   }) {

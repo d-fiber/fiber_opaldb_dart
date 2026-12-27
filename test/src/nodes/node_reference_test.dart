@@ -49,26 +49,24 @@ import 'node_convergence_test.dart' show Writer, created, pageRoundTrip, roundTr
 
 abstract interface class Reads {
   NodeId? get root;
-  NodeValue valueOf(NodeId node, {required String field});
-  List<NodeId> orderOf(NodeId node, {required String field});
-  NodeId? slotOf(NodeId node, {required String field, String key = ''});
-  List<NodeEntry> keysOf(NodeId node, {required String field});
+  NodeValue valueOf({required NodeId node, required String field});
+  List<NodeId> orderOf({required NodeId node, required String field});
+  NodeId? slotOf({required NodeId node, required String field, String key = ''});
+  List<NodeEntry> keysOf({required NodeId node, required String field});
 }
 
 final class StampedValue {
-  const StampedValue(this.stamp, {required this.value});
-
   final OdbStamp stamp;
-
   final NodeValue value;
+
+  const StampedValue({required this.stamp, required this.value});
 }
 
 final class StampedPlace {
-  const StampedPlace(this.stamp, {required this.place});
-
   final OdbStamp stamp;
-
   final NodePlace place;
+
+  const StampedPlace({required this.stamp, required this.place});
 }
 
 final class Reference implements Reads {
@@ -82,15 +80,15 @@ final class Reference implements Reads {
     switch (op) {
       case NodeCreateOp(:final id, :final place, values: final held):
         created.add(id);
-        if (place != null) _place(id, stamp: id, place: place);
+        if (place != null) _place(node: id, stamp: id, place: place);
         for (final MapEntry(:key, :value) in held.entries) {
-          _set(id, field: key, stamp: id, value: value);
+          _set(node: id, field: key, stamp: id, value: value);
         }
         op.inner.forEach(apply);
       case NodeSetOp(:final stamp, :final node, :final field, :final value):
-        _set(node, field: field, stamp: stamp, value: value);
+        _set(node: node, field: field, stamp: stamp, value: value);
       case NodePlaceOp(:final stamp, :final node, :final place):
-        _place(node, stamp: stamp, place: place);
+        _place(node: node, stamp: stamp, place: place);
       case NodeRemoveOp(:final node):
         removed.add(node);
       case NodeRootOp(:final stamp):
@@ -100,22 +98,22 @@ final class Reference implements Reads {
     }
   }
 
-  void _set(NodeId node, {required String field, required OdbStamp stamp, required NodeValue value}) {
-    final key = NodeField(node, name: field);
+  void _set({required NodeId node, required String field, required OdbStamp stamp, required NodeValue value}) {
+    final key = NodeField(node: node, name: field);
     final held = values[key];
     if (held == null || stamp.isAfter(held.stamp)) {
-      values[key] = StampedValue(stamp, value: value);
+      values[key] = StampedValue(stamp: stamp, value: value);
     }
   }
 
-  void _place(NodeId node, {required OdbStamp stamp, required NodePlace place}) {
+  void _place({required NodeId node, required OdbStamp stamp, required NodePlace place}) {
     final held = places[node];
     if (held == null || stamp.isAfter(held.stamp)) {
-      places[node] = StampedPlace(stamp, place: place);
+      places[node] = StampedPlace(stamp: stamp, place: place);
     }
   }
 
-  Iterable<NodeId> _placedIn(NodeId parent, {required String field}) => [
+  Iterable<NodeId> _placedIn({required NodeId parent, required String field}) => [
     for (final id in created)
       if (places[id]?.place case final place? when place.parent == parent && place.field == field) id,
   ];
@@ -124,12 +122,12 @@ final class Reference implements Reads {
   NodeId? get root => rootWrite?.root;
 
   @override
-  NodeValue valueOf(NodeId node, {required String field}) => values[NodeField(node, name: field)]?.value;
+  NodeValue valueOf({required NodeId node, required String field}) => values[NodeField(node: node, name: field)]?.value;
 
   @override
-  List<NodeId> orderOf(NodeId node, {required String field}) =>
+  List<NodeId> orderOf({required NodeId node, required String field}) =>
       [
-        for (final id in _placedIn(node, field: field))
+        for (final id in _placedIn(parent: node, field: field))
           if (!removed.contains(id)) id,
       ]..sort((a, b) {
         final order = places[a]!.place.key.compareTo(places[b]!.place.key);
@@ -137,9 +135,9 @@ final class Reference implements Reads {
       });
 
   @override
-  NodeId? slotOf(NodeId node, {required String field, String key = ''}) {
+  NodeId? slotOf({required NodeId node, required String field, String key = ''}) {
     NodeId? winner;
-    for (final id in _placedIn(node, field: field)) {
+    for (final id in _placedIn(parent: node, field: field)) {
       if (places[id]!.place.key != key) continue;
       if (winner == null || places[id]!.stamp.isAfter(places[winner]!.stamp)) {
         winner = id;
@@ -149,52 +147,47 @@ final class Reference implements Reads {
   }
 
   @override
-  List<NodeEntry> keysOf(NodeId node, {required String field}) {
-    final keys = {
-      for (final id in _placedIn(node, field: field)) places[id]!.place.key,
-    };
+  List<NodeEntry> keysOf({required NodeId node, required String field}) {
+    final keys = _placedIn(parent: node, field: field).map((id) => places[id]!.place.key).toSet();
     return [
       for (final key in keys)
-        if (slotOf(node, field: field, key: key) case final id?) NodeEntry(id, key: key),
+        if (slotOf(node: node, field: field, key: key) case final id?) NodeEntry(id: id, key: key),
     ]..sort((a, b) => places[a.id]!.stamp.compareTo(places[b.id]!.stamp));
   }
 }
 
 final class Subject implements Reads {
-  Subject(this.doc);
-
   final NodeSource doc;
+
+  Subject(this.doc);
 
   @override
   NodeId? get root => doc.root;
 
   @override
-  NodeValue valueOf(NodeId node, {required String field}) => doc.valueOf(node, field: field);
+  NodeValue valueOf({required NodeId node, required String field}) => doc.valueOf(node, field: field);
 
   @override
-  List<NodeId> orderOf(NodeId node, {required String field}) => [
+  List<NodeId> orderOf({required NodeId node, required String field}) => [
     for (final NodeEntry(:id) in doc.orderOf(node, field: field)) id,
   ];
 
   @override
-  NodeId? slotOf(NodeId node, {required String field, String key = ''}) => doc.slotOf(node, field: field, key: key);
+  NodeId? slotOf({required NodeId node, required String field, String key = ''}) =>
+      doc.slotOf(node, field: field, key: key);
 
   @override
-  List<NodeEntry> keysOf(NodeId node, {required String field}) => doc.keysOf(node, field: field);
+  List<NodeEntry> keysOf({required NodeId node, required String field}) => doc.keysOf(node, field: field);
 }
 
-List<Object?> visible<M extends Object>(OdbModelType<M> type, {required Reads reads}) {
+List<Object?> visible<M extends Object>({required OdbModelType<M> type, required Reads reads}) {
   final root = reads.root;
-  return root == null ? const ['none'] : _visible(type, id: root, reads: reads);
+  return root == null ? const ['none'] : _visible(type: type, id: root, reads: reads);
 }
 
-List<Object?> _visible<M extends Object>(
-  OdbModelType<M> type, {
-  required NodeId id,
-  required Reads reads,
-}) {
+List<Object?> _visible<M extends Object>({required OdbModelType<M> type, required NodeId id, required Reads reads}) {
   final out = <Object?>[id];
-  final walk = _Visible<M>(id, reads: reads, out: out);
+  final walk = _Visible<M>(id: id, reads: reads, out: out);
   for (final field in type.fields) {
     field.accept(walk);
   }
@@ -202,45 +195,44 @@ List<Object?> _visible<M extends Object>(
 }
 
 final class _Visible<M extends Object> implements OdbFieldVisitor<M, void> {
-  _Visible(this.id, {required this.reads, required this.out});
-
   final NodeId id;
   final Reads reads;
   final List<Object?> out;
 
-  Object? _held<C extends Object>(OdbModelKind<C> kind, {required NodeId node}) {
+  _Visible({required this.id, required this.reads, required this.out});
+
+  Object? _held<C extends Object>({required OdbModelKind<C> kind, required NodeId node}) {
     final type = kind.asType;
-    return type == null ? [node, reads.valueOf(node, field: '')] : _visible(type, id: node, reads: reads);
+    return type == null ? [node, reads.valueOf(node: node, field: '')] : _visible(type: type, id: node, reads: reads);
   }
 
   @override
   void value<T extends Object>(OdbValueField<M, T> field) =>
-      out.add([field.xmlName, reads.valueOf(id, field: field.xmlName)]);
+      out.add([field.xmlName, reads.valueOf(node: id, field: field.xmlName)]);
 
   @override
   void object<C extends Object>(OdbObjectField<M, C> field) {
     if (field.isSealed) {
-      out.add([field.xmlName, reads.valueOf(id, field: field.xmlName)]);
+      out.add([field.xmlName, reads.valueOf(node: id, field: field.xmlName)]);
       return;
     }
-    final child = reads.slotOf(id, field: field.xmlName);
-    out.add([field.xmlName, if (child != null) _held(field.kind, node: child)]);
+    final child = reads.slotOf(node: id, field: field.xmlName);
+    out.add([field.xmlName, if (child != null) _held(kind: field.kind, node: child)]);
   }
 
   @override
   void valueList<V extends Object>(OdbValueListField<M, V> field) => out.add([
     field.xmlName,
-    [
-      for (final entry in reads.orderOf(id, field: field.xmlName)) [entry, reads.valueOf(entry, field: '')],
-    ],
+    reads
+        .orderOf(node: id, field: field.xmlName)
+        .map((entry) => [entry, reads.valueOf(node: entry, field: '')])
+        .toList(),
   ]);
 
   @override
   void modelList<C extends Object>(OdbModelListField<M, C> field) => out.add([
     field.xmlName,
-    [
-      for (final entry in reads.orderOf(id, field: field.xmlName)) _held(field.kind, node: entry),
-    ],
+    reads.orderOf(node: id, field: field.xmlName).map((entry) => _held(kind: field.kind, node: entry)).toList(),
   ]);
 
   @override
@@ -249,8 +241,8 @@ final class _Visible<M extends Object> implements OdbFieldVisitor<M, void> {
   ) => out.add([
     field.xmlName,
     [
-      for (final NodeEntry(:key, id: node) in reads.keysOf(id, field: field.xmlName))
-        [key, node, reads.valueOf(node, field: '')],
+      for (final NodeEntry(:key, id: node) in reads.keysOf(node: id, field: field.xmlName))
+        [key, node, reads.valueOf(node: node, field: '')],
     ],
   ]);
 
@@ -260,22 +252,22 @@ final class _Visible<M extends Object> implements OdbFieldVisitor<M, void> {
   ) => out.add([
     field.xmlName,
     [
-      for (final NodeEntry(:key, id: node) in reads.keysOf(id, field: field.xmlName))
-        [key, _held(field.kind, node: node)],
+      for (final NodeEntry(:key, id: node) in reads.keysOf(node: id, field: field.xmlName))
+        [key, _held(kind: field.kind, node: node)],
     ],
   ]);
 }
 
-NodeDoc pagedAgain<M extends Object>(
-  OdbModelType<M> type, {
+NodeDoc pagedAgain<M extends Object>({
+  required OdbModelType<M> type,
   required NodeDoc doc,
   required int pageSize,
-  bool forget = false,
+  bool isForgetting = false,
 }) {
   final NodeCompaction(ops: rest, :pages) = doc.compactedInPages(
     pageSize: pageSize,
-    reach: () => doc.exists ? reachedNodes(type, doc: doc) : null,
-    forget: forget ? (_) => true : null,
+    reach: () => doc.isExisting ? reachedNodes(type: type, doc: doc) : null,
+    forget: isForgetting ? (_) => true : null,
   );
   final again = NodeDoc();
   roundTrip(rest).forEach(again.apply);
@@ -283,8 +275,8 @@ NodeDoc pagedAgain<M extends Object>(
   return again;
 }
 
-void checkAgainstReference<M extends Object>(
-  OdbModelType<M> type, {
+void checkAgainstReference<M extends Object>({
+  required OdbModelType<M> type,
   required List<NodeOp> Function(int seed) start,
   required void Function(Change change, M copy) edit,
   required int seeds,
@@ -293,9 +285,7 @@ void checkAgainstReference<M extends Object>(
     final random = Random(seed);
     final change = Change(seed);
     final first = start(seed);
-    final writers = [
-      for (final id in ['a', 'b', 'c']) Writer(type, id: id, start: first),
-    ];
+    final writers = ['a', 'b', 'c'].map((id) => Writer(type: type, id: id, start: first)).toList();
     final all = [...first];
     for (var round = 0; round < 3; round++) {
       for (final writer in writers) {
@@ -308,17 +298,17 @@ void checkAgainstReference<M extends Object>(
     }
     final reference = Reference();
     all.forEach(reference.apply);
-    final expected = visible(type, reads: reference);
+    final expected = visible(type: type, reads: reference);
     final delivered = [...all, ...all.take(all.length ~/ 4)]..shuffle(random);
     var doc = NodeDoc();
     for (var at = 0; at < delivered.length; at++) {
       doc.apply(delivered[at]);
       if (random.nextInt(40) == 0) {
-        doc = pagedAgain(type, doc: doc, pageSize: 2 + random.nextInt(4));
+        doc = pagedAgain(type: type, doc: doc, pageSize: 2 + random.nextInt(4));
       }
     }
     expect(
-      visible(type, reads: Subject(doc)),
+      visible(type: type, reads: Subject(doc)),
       expected,
       reason: 'seed $seed, every operation delivered',
     );
@@ -326,19 +316,22 @@ void checkAgainstReference<M extends Object>(
       final native = NativeNodeDoc();
       delivered.forEach(native.apply);
       expect(
-        visible(type, reads: Subject(native)),
+        visible(type: type, reads: Subject(native)),
         expected,
         reason: 'seed $seed, every operation delivered to the engine',
       );
     }
-    final compacted = pagedAgain(type, doc: doc, pageSize: 2 + random.nextInt(4));
+    final compacted = pagedAgain(type: type, doc: doc, pageSize: 2 + random.nextInt(4));
     expect(
-      visible(type, reads: Subject(compacted)),
+      visible(type: type, reads: Subject(compacted)),
       expected,
       reason: 'seed $seed, compacted in pages',
     );
     expect(
-      visible(type, reads: Subject(pagedAgain(type, doc: compacted, pageSize: 3, forget: true))),
+      visible(
+        type: type,
+        reads: Subject(pagedAgain(type: type, doc: compacted, pageSize: 3, isForgetting: true)),
+      ),
       expected,
       reason: 'seed $seed, its removals forgotten',
     );
@@ -348,22 +341,24 @@ void checkAgainstReference<M extends Object>(
 void main() {
   useTestEngine();
   group('a document', () {
-    test('reads as the reference reads every bookstore', () {
-      checkAgainstReference(
-        $BookstoreOdb.odbType,
-        start: (seed) => created($BookstoreOdb.odbType, model: Draw(seed).bookstore()),
+    test(
+      'reads as the reference reads every bookstore',
+      () => checkAgainstReference(
+        type: $BookstoreOdb.odbType,
+        start: (seed) => created(type: $BookstoreOdb.odbType, model: Draw(seed).bookstore()),
         edit: (change, copy) => change.books(copy),
         seeds: 300,
-      );
-    });
+      ),
+    );
 
-    test('reads as the reference reads every shape of field', () {
-      checkAgainstReference(
-        $ShapesOdb.odbType,
-        start: (seed) => created($ShapesOdb.odbType, model: Draw(seed).shapes()),
+    test(
+      'reads as the reference reads every shape of field',
+      () => checkAgainstReference(
+        type: $ShapesOdb.odbType,
+        start: (seed) => created(type: $ShapesOdb.odbType, model: Draw(seed).shapes()),
         edit: (change, copy) => change.shapes(copy),
         seeds: 300,
-      );
-    });
+      ),
+    );
   });
 }

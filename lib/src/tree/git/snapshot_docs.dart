@@ -36,14 +36,14 @@ import '../../nodes/doc/node_doc.dart';
 /// by their paths in the tree, and the latest stamp its journals hold.
 @internal
 final class SnapshotDocs {
-  /// The documents [docs] and the stamp [latest].
-  const SnapshotDocs(this.docs, {required this.latest});
-
   /// The documents, by their paths.
   final Map<String, NodeDoc> docs;
 
   /// The latest stamp the journals hold.
   final OdbStamp latest;
+
+  /// The documents [docs] and the stamp [latest].
+  const SnapshotDocs({required this.docs, required this.latest});
 
   /// The document at [path], empty when no operation reached it.
   NodeDoc doc(String path) => docs[path] ?? NodeDoc();

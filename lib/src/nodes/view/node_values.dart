@@ -35,7 +35,7 @@ import '../ops/node_value.dart';
 ///
 /// ```dart
 /// nodeValueOf(const OdbIntCodec(), value: 3); // 3
-/// nodeValueOf(OdbEnumCodec(Shade.values), value: Shade.dark); // 'dark'
+/// nodeValueOf(OdbEnumCodec(values: Shade.values), value: Shade.dark); // 'dark'
 /// ```
 NodeValue nodeValueOf<T extends Object>(OdbValueCodec<T> codec, {required T value}) => switch (codec) {
   OdbIntCodec() || OdbDoubleCodec() || OdbBoolCodec() => value,
@@ -52,26 +52,23 @@ NodeValue nodeValueOf<T extends Object>(OdbValueCodec<T> codec, {required T valu
 /// [codec].
 ///
 /// Throws a `OdbReadError` naming the field when the value does not read.
-T nodeValueRead<T extends Object>(
-  OdbValueCodec<T> codec, {
-  required Object value,
-  required String name,
-}) => switch (codec) {
-  OdbIntCodec() when value is int => value as T,
-  OdbDoubleCodec() when value is double => value as T,
-  OdbDoubleCodec() when value is int => value.toDouble() as T,
-  OdbBoolCodec() when value is bool => value as T,
-  OdbStringCodec() ||
-  OdbIntCodec() ||
-  OdbDoubleCodec() ||
-  OdbNumCodec() ||
-  OdbBoolCodec() ||
-  OdbBigIntCodec() ||
-  OdbDateTimeCodec() ||
-  OdbUriCodec() ||
-  OdbEnumCodec<Enum>() ||
-  OdbAssetCodec() => codec.read(_textOf(value), place: 'the field $name'),
-};
+T nodeValueRead<T extends Object>({required OdbValueCodec<T> codec, required Object value, required String name}) =>
+    switch (codec) {
+      OdbIntCodec() when value is int => value as T,
+      OdbDoubleCodec() when value is double => value as T,
+      OdbDoubleCodec() when value is int => value.toDouble() as T,
+      OdbBoolCodec() when value is bool => value as T,
+      OdbStringCodec() ||
+      OdbIntCodec() ||
+      OdbDoubleCodec() ||
+      OdbNumCodec() ||
+      OdbBoolCodec() ||
+      OdbBigIntCodec() ||
+      OdbDateTimeCodec() ||
+      OdbUriCodec() ||
+      OdbEnumCodec<Enum>() ||
+      OdbAssetCodec() => codec.read(_textOf(value), place: 'the field $name'),
+    };
 
 /// The text a node keeps for a value that does not stay a number or a flag
 /// for its codec.
@@ -87,6 +84,6 @@ String _textOf(Object value) => switch (value) {
 /// ```dart
 /// unsetNodeValue(Book(), name: 'title'); // Book.title holds no value: ...
 /// ```
-StateError unsetNodeValue(Object model, {required String name}) => StateError(
+StateError unsetNodeValue({required Object model, required String name}) => StateError(
   '${model.runtimeType}.$name holds no value: set it before writing.',
 );

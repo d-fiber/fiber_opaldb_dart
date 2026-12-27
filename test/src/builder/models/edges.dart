@@ -178,7 +178,8 @@ final class Extremes {
 @OpalDB()
 abstract interface class Edges {
   /// A tree not initialized yet.
-  factory Edges() = $Edges;
+  /// Builds the tree at its folder, and hands it over ready.
+  static const initialize = $Edges.initialize;
 
   /// The file of the words.
   FileOdb<Words> get words;

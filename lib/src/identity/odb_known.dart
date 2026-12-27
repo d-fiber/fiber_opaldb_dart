@@ -42,7 +42,7 @@ import 'odb_stamp.dart';
 /// known.covers(OdbStamp(900, counter: 0, replica: 'a')); // true
 /// known.raise(OdbStamp(1200, counter: 0, replica: 'a')); // true, 'a' moves to 1200
 /// ```
-extension OdbKnown on Map<String, OdbStamp> {
+extension OdbKnownExtension on Map<String, OdbStamp> {
   /// Whether this side knows [stamp]: it holds a stamp of its writer that
   /// is not before it.
   bool covers(OdbStamp stamp) {
@@ -52,7 +52,7 @@ extension OdbKnown on Map<String, OdbStamp> {
 
   /// Keeps [stamp] for [writer], its own writer by default, when it is
   /// later than the one held, and says whether it was.
-  bool raise(OdbStamp stamp, {String? writer}) {
+  bool raise({required OdbStamp stamp, String? writer}) {
     final key = writer ?? stamp.replica;
     final held = this[key];
     if (held != null && !stamp.isAfter(held)) return false;

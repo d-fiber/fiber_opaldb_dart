@@ -46,14 +46,10 @@ import '../root/odb_tree_root.dart';
 /// await library.exportXml(path: 'export/my.library');
 /// // export/my.library/bookstore.xml, export/my.library/loans/l1.xml, ...
 /// ```
-Future<void> exportFiles(
-  Iterable<FileOdb<Object?>> files, {
-  required String from,
-  required String to,
-}) async {
+Future<void> exportFiles({required Iterable<FileOdb<Object?>> files, required String from, required String to}) async {
   Directory(to).createSync(recursive: true);
   for (final node in files) {
-    if (!node.exists) continue;
+    if (!node.isExisting) continue;
     await node.exportXml(
       path: p.joinAll([to, ...p.split(p.relative(node.file.path, from: from))]),
       assets: p.join(to, 'assets'),

@@ -41,11 +41,11 @@ import 'file_digest.dart';
 ///
 /// Throws a [FileSystemException] for a file that does not read.
 @internal
-void linkOrCopy(File source, {required File target}) {
+void linkOrCopy({required File source, required File target}) {
   if (OdbEngine.current.link(source: source.path, target: target.path)) return;
   final partial = DurableTemporary.beside(target.path);
   try {
-    FileDigest.copy(source, to: partial);
+    FileDigest.copy(from: source, to: partial);
     partial.renameSync(target.path);
   } on FileSystemException {
     if (partial.existsSync()) partial.deleteSync();

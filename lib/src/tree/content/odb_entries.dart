@@ -45,9 +45,6 @@ import '../layout/tree_key.dart';
 /// content.loans('a').remove();
 /// ```
 final class OdbEntries<M extends Object, D> {
-  /// The entries of a part, whose descriptions [_build] turns into models.
-  OdbEntries(this._build);
-
   /// Builds the model of a description.
   final M Function(D description) _build;
 
@@ -55,13 +52,12 @@ final class OdbEntries<M extends Object, D> {
   final _models = <String, M>{};
 
   /// What the tree that read this content calls at each change, so that it
-  /// saves the content by itself, or `null` for a content the caller built.
-  void Function()? _onEdited;
+  /// saves the content by itself, or `null` for a content the caller built:
+  /// the generated `readFrom` sets it once the content is read.
+  void Function()? onEdited;
 
-  /// Makes this part tell the tree that read it of each change from now on,
-  /// which the generated `readFrom` calls once the content is read.
-  // ignore: avoid_setters_without_getters
-  set onEdited(void Function()? onEdited) => _onEdited = onEdited;
+  /// The entries of a part, whose descriptions [_build] turns into models.
+  OdbEntries(this._build);
 
   /// The entry of [key], which may hold no model yet.
   ///
@@ -69,8 +65,8 @@ final class OdbEntries<M extends Object, D> {
   /// [checkTreeKey] says.
   OdbEntry<M, D> call(String key) {
     checkTreeKey(key);
-    checkNewTreeKey(key, existing: _models.keys);
-    return OdbEntry._(this, key: key);
+    checkNewTreeKey(key: key, existing: _models.keys);
+    return OdbEntry._(entries: this, key: key);
   }
 
   /// The keys that hold a model, sorted.
@@ -81,20 +77,20 @@ final class OdbEntries<M extends Object, D> {
 
   /// Gives [key] [model] as it was read, which the generated `readFrom`
   /// calls.
-  void put(String key, {required M model}) => _models[key] = model;
+  void put({required String key, required M model}) => _models[key] = model;
 }
 
 /// The model of one key of an [OdbEntries], which a set adds and a remove
 /// takes away.
 final class OdbEntry<M extends Object, D> {
-  /// The entry [key] of [_entries].
-  OdbEntry._(this._entries, {required this.key});
-
   /// The entries this one belongs to.
   final OdbEntries<M, D> _entries;
 
   /// The key, the name of the entry's file.
   final String key;
+
+  /// The entry [key] of [_entries].
+  OdbEntry._({required this._entries, required this.key});
 
   /// The model of the key, or `null` when it holds none.
   M? get value => _entries._models[key];
@@ -103,12 +99,12 @@ final class OdbEntry<M extends Object, D> {
   /// into the key's file.
   void set(D description) {
     _entries._models[key] = _entries._build(description);
-    _entries._onEdited?.call();
+    _entries.onEdited?.call();
   }
 
   /// Takes the model of the key away, which the next save writes as the removal
   /// of the key's file; a key without a model is left as it is.
   void remove() {
-    if (_entries._models.remove(key) != null) _entries._onEdited?.call();
+    if (_entries._models.remove(key) != null) _entries.onEdited?.call();
   }
 }

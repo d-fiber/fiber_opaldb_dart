@@ -56,14 +56,14 @@ import 'odb_repair.dart';
 /// }
 /// ```
 final class OdbGitConflict implements Exception {
-  /// The conflict of the tree in [folder] on [paths].
-  const OdbGitConflict(this.folder, {required this.paths});
-
   /// The folder of the tree.
   final String folder;
 
   /// The paths in conflict, relative to [folder].
   final List<String> paths;
+
+  /// The conflict of the tree in [folder] on [paths].
+  const OdbGitConflict({required this.folder, required this.paths});
 
   @override
   String toString() =>
@@ -80,7 +80,7 @@ final class OdbGitConflict implements Exception {
   static Future<void> check(String folder) async {
     final gitFolder = gitFolderOf(folder);
     if (gitFolder == null) return;
-    if (gitOperationUnderWay(gitFolder) == null) return;
+    if (gitOperationUnderWay(gitFolder: gitFolder) == null) return;
     final isFile = FileSystemEntity.isFileSync(folder);
     final List<GitUnmerged> unmerged;
     try {
@@ -93,10 +93,8 @@ final class OdbGitConflict implements Exception {
     }
     if (unmerged.isEmpty) return;
     throw OdbGitConflict(
-      folder,
-      paths: [
-        for (final entry in unmerged) entry.path,
-      ],
+      folder: folder,
+      paths: unmerged.map((entry) => entry.path).toList(),
     );
   }
 }

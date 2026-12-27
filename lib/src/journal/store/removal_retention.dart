@@ -51,10 +51,6 @@ import '../writers/writer_knowledge.dart';
 /// retention.isRetired('b'); // true once b was silent thirty days
 /// ```
 final class RemovalRetention {
-  /// The retention of the store that knows [_knowledge] of the writers,
-  /// whose time, in milliseconds, `now` reads.
-  RemovalRetention(this._knowledge, {required this._now});
-
   /// What the store knows of the writers of the tree, this writer
   /// included.
   final WriterKnowledge _knowledge;
@@ -101,6 +97,10 @@ final class RemovalRetention {
   /// at work compacted knowing its removal; a retired one is absorbed.
   Map<String, Map<NodeId, RecentRemoval>> recent = {};
 
+  /// The retention of the store that knows [_knowledge] of the writers,
+  /// whose time, in milliseconds, `now` reads.
+  RemovalRetention({required this._knowledge, required this._now});
+
   /// Takes what the first records of the journals say, [heads], read
   /// before any journal.
   void readHeads(JournalHeads heads) {
@@ -119,7 +119,7 @@ final class RemovalRetention {
   /// [retireAfter], or never showed itself at work, so that it no longer
   /// holds back a removal.
   bool isRetired(String writer) => _knowledge.isRetired(
-    writer,
+    writer: writer,
     silentBefore: _now() - retireAfter.inMilliseconds,
   );
 
@@ -143,13 +143,13 @@ final class RemovalRetention {
     bool knows(Map<String, OdbStamp> known) => known.covers(removal.stamp) && known.covers(created);
 
     if (!knows(_knowledge.known)) return false;
-    var heldBack = false;
+    var isHeldBack = false;
     for (final MapEntry(key: writer, value: known) in _knowledge.writers.entries) {
       if (writer == _knowledge.replica || knows(known)) continue;
       if (!isRetired(writer)) return false;
-      heldBack = true;
+      isHeldBack = true;
     }
-    if (heldBack) _forget(path, removals: {removal.stamp.replica: removal.stamp});
+    if (isHeldBack) _forget(path: path, removals: {removal.stamp.replica: removal.stamp});
     (recent[path] ??= {}).putIfAbsent(
       removal.node,
       () => RecentRemoval(removal: removal.stamp, at: _now()),
@@ -159,10 +159,10 @@ final class RemovalRetention {
 
   /// Keeps in [forgotten], for the file at [path], the latest of each
   /// writer's removals in [removals].
-  void _forget(String path, {required Map<String, OdbStamp> removals}) {
+  void _forget({required String path, required Map<String, OdbStamp> removals}) {
     final held = forgotten[path] ??= {};
     for (final MapEntry(key: writer, value: stamp) in removals.entries) {
-      held.raise(stamp, writer: writer);
+      held.raise(stamp: stamp, writer: writer);
     }
   }
 
@@ -185,7 +185,7 @@ final class RemovalRetention {
 
   /// Whether a record of the journal of [writer] whose stamps are [stamps]
   /// lies within what a compaction that absorbed that journal knew.
-  bool isAbsorbed(String? writer, {required Iterable<OdbStamp> stamps}) {
+  bool isAbsorbed({required String? writer, required Iterable<OdbStamp> stamps}) {
     final contexts = absorbed[writer];
     if (writer == null || contexts == null) return false;
     return contexts.any(
@@ -196,8 +196,8 @@ final class RemovalRetention {
   /// Whether [op], read from a journal of [writer], lies within what a
   /// compaction that absorbed that journal knew, the creations it holds
   /// at every depth included.
-  bool isAbsorbedOp(NodeOp op, {required String? writer}) =>
-      isAbsorbed(writer, stamps: [op.stamp, ..._innerStamps(op)]);
+  bool isAbsorbedOp({required NodeOp op, required String? writer}) =>
+      isAbsorbed(writer: writer, stamps: [op.stamp, ..._innerStamps(op)]);
 
   /// The stamps of the creations [op] holds, at every depth.
   static Iterable<OdbStamp> _innerStamps(NodeOp op) sync* {

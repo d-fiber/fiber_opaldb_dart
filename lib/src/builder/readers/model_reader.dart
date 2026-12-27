@@ -49,7 +49,7 @@ List<ModelSpec> readModelsOf(List<TreeSpec> trees) {
   for (final tree in trees) {
     for (final part in tree.parts) {
       if (part case ModelPart(:final model)) {
-        models.addAll(readModels(model, written: written));
+        models.addAll(readModels(element: model, written: written));
       }
     }
   }
@@ -69,10 +69,7 @@ List<ModelSpec> readModelsOf(List<TreeSpec> trees) {
 /// field at fault, whose sentence says what to write instead, so the build
 /// stops before any code that would not compile or would not read back what
 /// it wrote.
-List<ModelSpec> readModels(
-  ClassElement element, {
-  required Set<ClassElement> written,
-}) {
+List<ModelSpec> readModels({required ClassElement element, required Set<ClassElement> written}) {
   final specs = <ModelSpec>[];
   if (isHandWritten(element) || !written.add(element)) return specs;
   final queue = [element];
@@ -96,7 +93,7 @@ List<ModelSpec> readModels(
       for (final field in declaredFields(current))
         if (readField(field) case final spec?) spec,
     ];
-    _checkShape(current, fields: fields);
+    _checkShape(element: current, fields: fields);
     final names = classNamesOf(current);
     specs.add(
       ModelSpec(
@@ -105,14 +102,14 @@ List<ModelSpec> readModels(
         rootName: names.xmlName,
         storedName: names.storedName,
         fields: fields,
-        hasSealedFields: hasSealedFields(current),
+        isHoldingSealedFields: hasSealedFields(element: current),
         libraries: libraries,
         types: types,
       ),
     );
     for (final field in fields) {
-      if (field.entry case ModelEntry(:final model) when !model.hasOwnMethods) {
-        final held = _classOf(field, owner: current);
+      if (field.entry case ModelEntry(:final model) when !model.isDeclaringMethods) {
+        final held = _classOf(field: field, owner: current);
         if (written.add(held)) queue.add(held);
       }
     }
@@ -124,7 +121,7 @@ List<ModelSpec> readModels(
 /// parameters, or without an unnamed constructor that takes no argument.
 void _checkBuildable(ClassElement element) {
   final name = element.name!;
-  checkPublic(element);
+  checkPublic(element: element);
   if (name.contains(r'$')) {
     throw InvalidGenerationSourceError(
       '`$name` holds a `\$`, which the name of its element, `${lowered(name)}`, '
@@ -153,7 +150,7 @@ void _checkBuildable(ClassElement element) {
 
 /// The class of the model [field] of [owner] holds, which the walk reads
 /// next.
-ClassElement _classOf(FieldSpec field, {required ClassElement owner}) {
+ClassElement _classOf({required FieldSpec field, required ClassElement owner}) {
   final declared = declaredFields(owner).firstWhere((each) => each.name == field.name);
   return heldFieldOf(declared)!.entry.element! as ClassElement;
 }
@@ -162,7 +159,7 @@ ClassElement _classOf(FieldSpec field, {required ClassElement owner}) {
 /// now or one it had before: a read could not tell them apart, in XML nor
 /// in the journals, where a rename into the earlier name of another field
 /// would take its data.
-void _checkShape(ClassElement element, {required List<FieldSpec> fields}) {
+void _checkShape({required ClassElement element, required List<FieldSpec> fields}) {
   final name = element.name!;
   final seen = <String, FieldSpec>{};
   for (final field in fields) {

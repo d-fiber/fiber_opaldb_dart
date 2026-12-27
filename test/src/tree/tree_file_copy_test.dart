@@ -48,29 +48,30 @@ Book book(String title) => Book()
   ..author.set('x');
 
 List<String> titlesOf(Library library) => [
-  if (library.bookstore.exists)
+  if (library.bookstore.isExisting)
     for (final entry in library.bookstore.getSync().books) entry.title.value.text.value,
 ]..sort();
 
-Future<Library> createLibrary(String path, {OdbWriter? writer, String? privateKey, OdbStorage? storage}) async {
+Future<Library> createLibrary({
+  required String path,
+  OdbWriter? writer,
+  String? privateKey,
+  OdbStorage? storage,
+}) async {
   if (storage != null && !File(path).existsSync()) File(path).createSync(recursive: true);
   if (storage == null) Directory(path).createSync(recursive: true);
-  final library = Library();
-  addTearDown(library.dispose);
-  expect(
-    await library.initialize(
-      path: path,
-      writer: writer,
-      privateKey: privateKey,
-      storage: storage ?? const OdbStorage.folder(),
-    ),
-    isTrue,
+  final library = await Library.initialize(
+    path: path,
+    writer: writer,
+    privateKey: privateKey,
+    storage: storage ?? const OdbStorage.folder(),
   );
+  addTearDown(library.dispose);
   return library;
 }
 
-Future<void> add(Library library, {required String title}) async {
-  await (library.bookstore.exists
+Future<void> add({required Library library, required String title}) async {
+  await (library.bookstore.isExisting
       ? library.bookstore.update((store) => store.books.addModel(book(title)))
       : library.bookstore.save(Bookstore()..books.addModel(book(title))));
   await library.flush();
@@ -103,9 +104,9 @@ void main() {
     final shop = p.join(folder.path, 'shop');
     final museumFolder = p.join(folder.path, 'museum');
     final file = p.join(folder.path, 'design.forge');
-    final library = await createLibrary(shop, writer: ana, privateKey: key);
-    await add(library, title: 'one');
-    await add(library, title: 'two');
+    final library = await createLibrary(path: shop, writer: ana, privateKey: key);
+    await add(library: library, title: 'one');
+    await add(library: library, title: 'two');
     await library.bookstore.update((store) => store.books.removeAt(0));
     await library.loans
         .key('l1')
@@ -116,29 +117,30 @@ void main() {
         );
     await library.dispose();
     Directory(museumFolder).createSync();
-    final museum = Museum();
-    await museum.initialize(path: museumFolder, writer: ana);
-    final cover = OdbAsset.bytes(Uint8List.fromList(List<int>.generate(70000, (index) => index % 251)), name: 'c.bin');
+    final museum = await Museum.initialize(path: museumFolder, writer: ana);
+    final cover = OdbAsset.bytes(
+      bytes: Uint8List.fromList(List<int>.generate(70000, (index) => index % 251)),
+      name: 'c.bin',
+    );
     await museum.gallery.save(Gallery()..cover.set(cover));
     await museum.dispose();
 
     // Act
-    final copied = await OdbTreeFile.fromFolder(shop, file: file, section: 'shop');
-    final pictures = await OdbTreeFile.fromFolder(museumFolder, file: file, section: 'museum');
-    final again = await OdbTreeFile.fromFolder(museumFolder, file: file, section: 'museum');
+    final copied = await OdbTreeFile.fromFolder(folder: shop, file: file, section: 'shop');
+    final pictures = await OdbTreeFile.fromFolder(folder: museumFolder, file: file, section: 'museum');
+    final again = await OdbTreeFile.fromFolder(folder: museumFolder, file: file, section: 'museum');
     final read = await createLibrary(
-      file,
+      path: file,
       writer: ray,
       privateKey: key,
       storage: const OdbStorage.file(section: 'shop'),
     );
-    final shown = Museum();
-    addTearDown(shown.dispose);
-    await shown.initialize(
+    final shown = await Museum.initialize(
       path: file,
       writer: ray,
       storage: const OdbStorage.file(section: 'museum'),
     );
+    addTearDown(shown.dispose);
 
     // Assert
     expect(copied.keys, 1);
@@ -158,8 +160,8 @@ void main() {
     final empty = Directory(p.join(folder.path, 'empty'))..createSync();
 
     // Act
-    final noTree = OdbTreeFile.fromFolder(empty.path, file: file);
-    final noSection = OdbTreeFile.fromFolder(empty.path, file: file, section: 'Bad Name');
+    final noTree = OdbTreeFile.fromFolder(folder: empty.path, file: file);
+    final noSection = OdbTreeFile.fromFolder(folder: empty.path, file: file, section: 'Bad Name');
 
     // Assert
     await expectLater(noTree, throwsA(isA<FileSystemException>()));
@@ -172,35 +174,43 @@ void main() {
     TreeFilePlace.localRoot = null;
     final sandbox = GitSandbox();
     addTearDown(sandbox.delete);
-    final a = sandbox.clone('a');
-    final shared = await createLibrary(a.tree, writer: ana);
-    await add(shared, title: 'one');
+    final a = sandbox.clone(name: 'a');
+    final shared = await createLibrary(path: a.tree, writer: ana);
+    await add(library: shared, title: 'one');
     await shared.dispose();
-    a.sync('folder');
-    final b = sandbox.clone('b')..pull();
-    final other = await createLibrary(b.tree, writer: ray);
-    await add(other, title: 'ray');
+    a.sync(message: 'folder');
+    final b = sandbox.clone(name: 'b')..pull();
+    final other = await createLibrary(path: b.tree, writer: ray);
+    await add(library: other, title: 'ray');
     await other.dispose();
-    b.commitAll('ray');
-    final first = await createLibrary(a.tree, writer: ana);
-    await add(first, title: 'ana');
+    b.record('ray');
+    final first = await createLibrary(path: a.tree, writer: ana);
+    await add(library: first, title: 'ana');
     await first.dispose();
 
     // Act
     for (final clone in [a, b]) {
       final file = p.join(clone.path, 'design.forge');
-      await OdbTreeFile.fromFolder(clone.tree, file: file);
+      await OdbTreeFile.fromFolder(folder: clone.tree, file: file);
       Directory(clone.tree).deleteSync(recursive: true);
-      clone.commitAll('one file');
+      clone.record('one file');
     }
-    a.sync('a');
-    b.sync('b');
+    a.sync(message: 'a');
+    b.sync(message: 'b');
     a.pull();
-    final inA = await createLibrary(p.join(a.path, 'design.forge'), writer: ana, storage: const OdbStorage.file());
-    final inB = await createLibrary(p.join(b.path, 'design.forge'), writer: ray, storage: const OdbStorage.file());
+    final inA = await createLibrary(
+      path: p.join(a.path, 'design.forge'),
+      writer: ana,
+      storage: const OdbStorage.file(),
+    );
+    final inB = await createLibrary(
+      path: p.join(b.path, 'design.forge'),
+      writer: ray,
+      storage: const OdbStorage.file(),
+    );
 
     // Assert
-    expect(b.git(['ls-files']).trim().split('\n')..sort(), ['.gitattributes', 'design.forge']);
+    expect(b.git(arguments: ['ls-files']).trim().split('\n')..sort(), ['.gitattributes', 'design.forge']);
     expect(titlesOf(inA), ['ana', 'one', 'ray']);
     expect(titlesOf(inB), ['ana', 'one', 'ray']);
   });

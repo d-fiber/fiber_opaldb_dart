@@ -32,14 +32,18 @@ part of 'odb_tree_root.dart';
 /// The operations a save of one file adds, checked before the write of a
 /// whole tree writes any of them.
 final class FileChange<T> {
-  /// The change of [_model] by [_ops].
-  FileChange._(this._model, {required this._ops, required this._isForeign});
-
   /// The model saved, `null` for a removal.
   final T _model;
 
   /// The operations, in order.
   List<NodeOp> _ops;
+
+  /// Whether the changes of another writer arrived since the read of
+  /// [_model].
+  final bool _isForeign;
+
+  /// The change of [_model] by [_ops].
+  FileChange._({required this._model, required this._ops, required this._isForeign});
 
   /// The operations, which this change then no longer holds, so that the
   /// store drops them once written, before it compacts.
@@ -48,8 +52,4 @@ final class FileChange<T> {
     _ops = const [];
     return ops;
   }
-
-  /// Whether the changes of another writer arrived since the read of
-  /// [_model].
-  final bool _isForeign;
 }

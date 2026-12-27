@@ -36,14 +36,6 @@ import '../fields/values/sealed_value.dart';
 /// text [clear] gives, at [binding], the place of the field in the file, so
 /// a sealed text moved to another place does not open.
 final class OdbSealedPlace {
-  /// The field [field] at [binding].
-  const OdbSealedPlace(
-    this.field, {
-    required this.binding,
-    required this.clear,
-    required this.unseal,
-  });
-
   /// The field that holds the sealed text.
   final SealedValue<Object> field;
 
@@ -57,4 +49,7 @@ final class OdbSealedPlace {
 
   /// Gives the field the value of the clear text it is given.
   final void Function(String clear) unseal;
+
+  /// The field [field] at [binding].
+  const OdbSealedPlace({required this.field, required this.binding, required this.clear, required this.unseal});
 }

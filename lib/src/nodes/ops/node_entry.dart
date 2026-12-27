@@ -49,15 +49,15 @@ import 'node_value.dart';
 /// ```
 @immutable
 final class NodeEntry {
-  /// The entry of the node [id], at [key].
-  const NodeEntry(this.id, {required this.key});
-
   /// The node listed.
   final NodeId id;
 
   /// The position key of an entry of a list, or the text of the key of a
   /// value of a map.
   final String key;
+
+  /// The entry of the node [id], at [key].
+  const NodeEntry({required this.id, required this.key});
 
   @override
   String toString() => '$id@$key';

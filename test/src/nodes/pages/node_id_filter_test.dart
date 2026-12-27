@@ -38,18 +38,19 @@ import '../../support/test_engine.dart';
 
 void main() {
   useTestEngine();
-  test('refuses a filter of no bytes as no filter', () {
-    expect(
-      () => NodeIdFilter.readFrom(NodeReader(Uint8List.fromList([0]))),
+  test(
+    'refuses a filter of no bytes as no filter',
+    () => expect(
+      () => NodeIdFilter.readFrom(NodeReader(bytes: Uint8List.fromList([0]))),
       throwsA(isA<FormatException>()),
-    );
-  });
+    ),
+  );
 
   test('reads a filter it wrote', () {
-    const id = OdbStamp(1, counter: 0, replica: 'a');
+    const id = OdbStamp(wall: 1, counter: 0, replica: 'a');
     final out = NodeWriter();
     NodeIdFilter.of([id]).write(out);
-    final filter = NodeIdFilter.readFrom(NodeReader(out.toBytes()));
+    final filter = NodeIdFilter.readFrom(NodeReader(bytes: out.toBytes()));
     expect(filter.mayHold(id), isTrue);
   });
 }

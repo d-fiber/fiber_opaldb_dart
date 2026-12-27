@@ -37,10 +37,6 @@ import 'list_pieces.dart';
 /// while (iterator.moveNext()) print(iterator.current);
 /// ```
 final class ListPiecesIterator<E> implements Iterator<E> {
-  /// The iterator of [_pieces], whose entries taken from the document
-  /// `take` gives by origin.
-  ListPiecesIterator(this._pieces, {required this._take});
-
   /// The pieces walked.
   final ListPieces<E> _pieces;
 
@@ -55,6 +51,10 @@ final class ListPiecesIterator<E> implements Iterator<E> {
 
   /// The current entry.
   E? _current;
+
+  /// The iterator of [_pieces], whose entries taken from the document
+  /// `take` gives by origin.
+  ListPiecesIterator({required this._pieces, required this._take});
 
   @override
   E get current => _current as E;

@@ -38,7 +38,7 @@ import 'sealed_value.dart';
 /// writes `set(<Model>Of)` for this field, and [setModel] takes the model
 /// itself, one read elsewhere or built by a cascade. A class written by hand,
 /// which has no description, takes its model by `set` too, from
-/// [ObjectOdbSet].
+/// [ObjectOdbSetExtension].
 ///
 /// ```dart
 /// final title = ObjectOdb<Title>();
@@ -91,14 +91,14 @@ final class OptionalObjectOdb<M extends Object> with SealedValue<M>, OptionalVal
 /// ```dart
 /// shapes.code.set(Code('A1'));
 /// ```
-extension ObjectOdbSet<M extends Object> on ObjectOdb<M> {
+extension ObjectOdbSetExtension<M extends Object> on ObjectOdb<M> {
   /// Sets the model this field holds.
   void set(M model) => setModel(model);
 }
 
 /// The `set` of an optional model field whose class has no description, as
-/// [ObjectOdbSet] gives it for a field that must hold one.
-extension OptionalObjectOdbSet<M extends Object> on OptionalObjectOdb<M> {
+/// [ObjectOdbSetExtension] gives it for a field that must hold one.
+extension OptionalObjectOdbSetExtension<M extends Object> on OptionalObjectOdb<M> {
   /// Sets the model this field holds, `null` to hold none.
   void set(M? model) => setModel(model);
 }

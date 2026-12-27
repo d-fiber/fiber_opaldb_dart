@@ -40,7 +40,8 @@ export 'hall_tree.g.dart';
 @OpalDB()
 abstract interface class Hall {
   /// A hall not initialized yet.
-  factory Hall() = $Hall;
+  /// Builds the tree at its folder, and hands it over ready.
+  static const initialize = $Hall.initialize;
 
   /// The file of the desk, the same file as the desk of an annex.
   FileOdb<Desk> get desk;

@@ -50,9 +50,21 @@ import 'package:cryptography/dart.dart';
 /// again.id == writer.id; // true
 /// ```
 final class OdbWriter {
+  /// The signature scheme of every writer.
+  static final _algorithm = DartEd25519();
+
+  /// The id of this writer, the public key of its pair in base64url without
+  /// padding, 43 characters, which names its journal and every operation it
+  /// makes.
+  final String id;
+
+  /// The private key of this writer, its seed in base64url without padding,
+  /// which the caller keeps to give it back.
+  final String privateKey;
+
   /// The writer whose id is [id], the public key of the pair whose seed
   /// [privateKey] is.
-  OdbWriter._(this.id, {required this.privateKey});
+  OdbWriter._({required this.id, required this.privateKey});
 
   /// A new writer, from 32 random bytes.
   static Future<OdbWriter> generate() {
@@ -81,20 +93,8 @@ final class OdbWriter {
   static Future<OdbWriter> _of(List<int> seed) async {
     final pair = await _algorithm.newKeyPairFromSeed(seed);
     final public = await pair.extractPublicKey();
-    return OdbWriter._(_text(public.bytes), privateKey: _text(seed));
+    return OdbWriter._(id: _text(public.bytes), privateKey: _text(seed));
   }
-
-  /// The signature scheme of every writer.
-  static final _algorithm = DartEd25519();
-
-  /// The id of this writer, the public key of its pair in base64url without
-  /// padding, 43 characters, which names its journal and every operation it
-  /// makes.
-  final String id;
-
-  /// The private key of this writer, its seed in base64url without padding,
-  /// which the caller keeps to give it back.
-  final String privateKey;
 
   /// [bytes] in base64url, without padding.
   static String _text(List<int> bytes) => base64Url.encode(bytes).replaceAll('=', '');

@@ -69,6 +69,64 @@ import 'node_id_filter.dart';
 /// page.read(); // the creations, decoded
 /// ```
 final class NodePage {
+  /// The node that holds the list.
+  final NodeId parent;
+
+  /// The name of the list, as the XML names it.
+  final String field;
+
+  /// The position key of the first entry, removed ones included.
+  final String first;
+
+  /// The position key of the last entry, removed ones included.
+  final String last;
+
+  /// How many entries of the page are not removed.
+  final int count;
+
+  /// How many removals the page holds, which a compaction decodes the page
+  /// to forget once every writer is past them.
+  final int removals;
+
+  /// The latest stamp of each writer whose operations the page holds, one
+  /// per writer, which a store meets and its clock observes before the page
+  /// is decoded.
+  final List<OdbStamp> latests;
+
+  /// The nodes the operations of the page touch, which a write checks
+  /// before it applies, so that it never misses one that lives here.
+  final NodeIdFilter filter;
+
+  /// The SHA-256 of [body], the same for the same entries compacted by two
+  /// writers.
+  final Uint8List digest;
+
+  /// The operations of the page, encoded with a table of writers and names
+  /// of its own, so that the page reads alone and a compaction copies it
+  /// as it is, compressed when [isDeflated].
+  final Uint8List body;
+
+  /// Whether [body] is compressed by raw DEFLATE, as every page a
+  /// compaction writes is; a page of an older journal is not.
+  ///
+  /// The entries of one list repeat their field names, their writers and
+  /// much of their text, and DEFLATE takes a page of a thousand books to
+  /// about a fifth of its bytes. A page is compressed alone, as a block of
+  /// RocksDB is, so that a read inflates the page it opens and no other,
+  /// and a reader keeps the compressed bytes of the pages it has not read.
+  final bool isDeflated;
+
+  /// The entries of the page, in order, as they were when it was decoded:
+  /// the order a view taken before then reads.
+  List<NodeEntry>? entries;
+
+  /// The name of the journal the page was read from, which an error in its
+  /// body names.
+  String source = 'a journal';
+
+  /// The decoder of [inflated].
+  static final _inflate = ZLibDecoder(raw: true);
+
   /// The page of [count] live entries of the list [field] of [parent],
   /// keyed from [first] to [last], whose operations [body] holds, encoded.
   NodePage({
@@ -104,9 +162,9 @@ final class NodePage {
     var removals = 0;
     for (final op in ops) {
       if (op is NodeRemoveOp) removals++;
-      op.write(out, writers: writers);
-      _latestsOf(op, latests: latests);
-      _idsOf(op, ids: ids);
+      op.write(out: out, writers: writers);
+      _latestsOf(op: op, latests: latests);
+      _idsOf(op: op, ids: ids);
     }
     final body = deflated(out.toBytes());
     return NodePage(
@@ -127,11 +185,7 @@ final class NodePage {
   /// The page [write] wrote.
   ///
   /// Throws a [FormatException] for bytes that are no page.
-  factory NodePage.readFrom(
-    NodeReader input, {
-    required NodeWriters writers,
-    required bool isDeflated,
-  }) {
+  factory NodePage.readFrom({required NodeReader input, required NodeWriters writers, required bool isDeflated}) {
     final parent = writers.readStamp(input);
     final field = writers.readName(input);
     final first = input.text();
@@ -159,66 +213,11 @@ final class NodePage {
     );
   }
 
-  /// The node that holds the list.
-  final NodeId parent;
-
-  /// The name of the list, as the XML names it.
-  final String field;
-
-  /// The position key of the first entry, removed ones included.
-  final String first;
-
-  /// The position key of the last entry, removed ones included.
-  final String last;
-
-  /// How many entries of the page are not removed.
-  final int count;
-
-  /// How many removals the page holds, which a compaction decodes the page
-  /// to forget once every writer is past them.
-  final int removals;
-
-  /// The latest stamp of each writer whose operations the page holds, one
-  /// per writer, which a store meets and its clock observes before the page
-  /// is decoded.
-  final List<OdbStamp> latests;
-
   /// The latest stamp an operation of the page holds.
   OdbStamp get latest => latests.fold(
     OdbStamp.zero,
     (latest, stamp) => stamp.isAfter(latest) ? stamp : latest,
   );
-
-  /// The nodes the operations of the page touch, which a write checks
-  /// before it applies, so that it never misses one that lives here.
-  final NodeIdFilter filter;
-
-  /// The SHA-256 of [body], the same for the same entries compacted by two
-  /// writers.
-  final Uint8List digest;
-
-  /// The operations of the page, encoded with a table of writers and names
-  /// of its own, so that the page reads alone and a compaction copies it
-  /// as it is, compressed when [isDeflated].
-  final Uint8List body;
-
-  /// Whether [body] is compressed by raw DEFLATE, as every page a
-  /// compaction writes is; a page of an older journal is not.
-  ///
-  /// The entries of one list repeat their field names, their writers and
-  /// much of their text, and DEFLATE takes a page of a thousand books to
-  /// about a fifth of its bytes. A page is compressed alone, as a block of
-  /// RocksDB is, so that a read inflates the page it opens and no other,
-  /// and a reader keeps the compressed bytes of the pages it has not read.
-  final bool isDeflated;
-
-  /// The entries of the page, in order, as they were when it was decoded:
-  /// the order a view taken before then reads.
-  List<NodeEntry>? entries;
-
-  /// The name of the journal the page was read from, which an error in its
-  /// body names.
-  String source = 'a journal';
 
   /// Whether the page was decoded into its document.
   bool get isRead => entries != null;
@@ -233,11 +232,11 @@ final class NodePage {
     for (var at = 0; at < 32; at++) {
       if (actual[at] != digest[at]) throw const FormatException('Changed');
     }
-    final input = NodeReader(isDeflated ? inflated(body) : body);
+    final input = NodeReader(bytes: isDeflated ? inflated(body) : body);
     final writers = NodeWriters();
     final count = input.uint();
     final ops = [
-      for (var index = 0; index < count; index++) NodeOp.read(input, writers: writers),
+      for (var index = 0; index < count; index++) NodeOp.read(input: input, writers: writers),
     ];
     if (!input.isDone) throw const FormatException('Page longer than its ops');
     return ops;
@@ -301,9 +300,7 @@ final class NodePage {
   /// ```dart
   /// NodePage.inflated(NodePage.deflated(bytes)); // bytes
   /// ```
-  static Uint8List deflated(Uint8List bytes) {
-    return OdbEngine.current.deflatePage(bytes);
-  }
+  static Uint8List deflated(Uint8List bytes) => OdbEngine.current.deflatePage(bytes);
 
   /// [bytes], compressed by [deflated], as they were.
   ///
@@ -316,33 +313,30 @@ final class NodePage {
     }
   }
 
-  /// The decoder of [inflated].
-  static final _inflate = ZLibDecoder(raw: true);
-
   /// The digest of [body], 32 bytes.
   static Uint8List digestOf(Uint8List body) => Uint8List.fromList(sha256.convert(body).bytes);
 
   /// Keeps in [latests], by writer, the latest stamp of [op] and of the
   /// creations it holds.
-  static void _latestsOf(NodeOp op, {required Map<String, OdbStamp> latests}) {
+  static void _latestsOf({required NodeOp op, required Map<String, OdbStamp> latests}) {
     final held = latests[op.stamp.replica];
     if (held == null || op.stamp.isAfter(held)) {
       latests[op.stamp.replica] = op.stamp;
     }
     if (op is NodeCreateOp) {
       for (final inner in op.inner) {
-        _latestsOf(inner, latests: latests);
+        _latestsOf(op: inner, latests: latests);
       }
     }
   }
 
   /// Adds to [ids] every node [op] touches.
-  static void _idsOf(NodeOp op, {required List<NodeId> ids}) {
+  static void _idsOf({required NodeOp op, required List<NodeId> ids}) {
     switch (op) {
       case NodeCreateOp(:final id, :final inner):
         ids.add(id);
         for (final held in inner) {
-          _idsOf(held, ids: ids);
+          _idsOf(op: held, ids: ids);
         }
       case NodeSetOp(:final node) || NodePlaceOp(:final node) || NodeRemoveOp(:final node):
         ids.add(node);

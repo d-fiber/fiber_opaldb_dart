@@ -40,7 +40,7 @@ import 'tree_owners.dart';
 /// takes: the generated library names each of them by its name alone, and
 /// declares `<Model>Of`, `<Folder>Of`, `<Tree>Content` and `$<Tree>`
 /// beside them, so either would leave it a library that does not compile.
-void checkNames(List<ModelSpec> models, {required List<TreeSpec> trees}) {
+void checkNames({required List<ModelSpec> models, required List<TreeSpec> trees}) {
   final declared = <String, InterfaceElement>{};
   void declare(InterfaceElement element) {
     final name = element.name!;
@@ -88,11 +88,7 @@ void checkNames(List<ModelSpec> models, {required List<TreeSpec> trees}) {
 /// tree that writes it, [owner], does not, or the other way round: its
 /// description, `<Folder>Of`, carries the key of each folder only when it
 /// is held per key, and both trees share the one [owner] writes.
-void checkHeldAlike(
-  TreeSpec tree, {
-  required Map<String, TreeSpec> trees,
-  required Owner owner,
-}) {
+void checkHeldAlike({required TreeSpec tree, required Map<String, TreeSpec> trees, required Owner owner}) {
   final isKeyedHere = tree.isKeyedIn(trees);
   if (owner.isKeyed(tree.element) == isKeyedHere) return;
   throw InvalidGenerationSourceError(

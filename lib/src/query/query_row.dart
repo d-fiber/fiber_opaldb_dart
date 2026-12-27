@@ -40,9 +40,6 @@ import '../nodes/doc/node_doc.dart';
 /// row.values['title'] = 'Learning XML';
 /// ```
 final class QueryRow {
-  /// The row of [doc], which held [length] operations.
-  QueryRow(this.doc, {required this.length});
-
   /// The document of the file.
   final NodeDoc doc;
 
@@ -51,4 +48,7 @@ final class QueryRow {
 
   /// The values read, `null` for a file without a value there.
   final values = <String, Object?>{};
+
+  /// The row of [doc], which held [length] operations.
+  QueryRow({required this.doc, required this.length});
 }

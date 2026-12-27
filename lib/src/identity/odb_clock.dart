@@ -41,9 +41,6 @@ import 'odb_stamp.dart';
 /// clock.next().isAfter(first); // true
 /// ```
 final class OdbClock {
-  /// The clock of [replica], reading the time from [now].
-  OdbClock(this.replica, {int Function()? now}) : _now = now ?? (() => DateTime.now().millisecondsSinceEpoch);
-
   /// The writer, which a writer whose journal git rewound replaces by a
   /// new one (`NodeStore`); the time and the counter go on from where they
   /// were, so that no stamp ever comes back.
@@ -55,9 +52,6 @@ final class OdbClock {
   /// The last stamp made or observed.
   OdbStamp _last = OdbStamp.zero;
 
-  /// The latest stamp this clock gave or observed.
-  OdbStamp get latest => _last;
-
   /// How far ahead of the time of this machine a stamp read from another
   /// writer may be, one hour.
   ///
@@ -68,12 +62,18 @@ final class OdbClock {
   /// ([isAhead]), which a clock a few seconds off never notices.
   static const maxAhead = Duration(hours: 1);
 
+  /// The clock of [replica], reading the time from [now].
+  OdbClock({required this.replica, int Function()? now}) : _now = now ?? (() => DateTime.now().millisecondsSinceEpoch);
+
+  /// The latest stamp this clock gave or observed.
+  OdbStamp get latest => _last;
+
   /// A stamp later than every stamp made or observed so far.
   OdbStamp next() {
     final now = _now();
     return _last = now > _last.wall
-        ? OdbStamp(now, counter: 0, replica: replica)
-        : OdbStamp(_last.wall, counter: _last.counter + 1, replica: replica);
+        ? OdbStamp(wall: now, counter: 0, replica: replica)
+        : OdbStamp(wall: _last.wall, counter: _last.counter + 1, replica: replica);
   }
 
   /// Whether [stamp] is more than [maxAhead] ahead of the time of this
@@ -89,7 +89,7 @@ final class OdbClock {
   /// Moves the clock past [stamp], a stamp read from another writer.
   void observe(OdbStamp stamp) {
     if (stamp.isAfter(_last)) {
-      _last = OdbStamp(stamp.wall, counter: stamp.counter, replica: replica);
+      _last = OdbStamp(wall: stamp.wall, counter: stamp.counter, replica: replica);
     }
   }
 }

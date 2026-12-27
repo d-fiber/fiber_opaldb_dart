@@ -44,9 +44,6 @@ import '../../identity/odb_stamp.dart';
 /// writers.isRetired('b', silentBefore: now - month); // false: b wrote at stamp
 /// ```
 final class WriterKnowledge {
-  /// The knowledge of the writer [replica], which knows nothing yet.
-  WriterKnowledge(this.replica);
-
   /// The id of this writer, never retired.
   String replica;
 
@@ -63,8 +60,11 @@ final class WriterKnowledge {
   /// has been silent.
   final _lastSeen = <String, OdbStamp>{};
 
+  /// The knowledge of the writer [replica], which knows nothing yet.
+  WriterKnowledge(this.replica);
+
   /// Knows every operation of [writer] up to [stamp].
-  void know(String writer, {required OdbStamp stamp}) => known.raise(stamp, writer: writer);
+  void know({required String writer, required OdbStamp stamp}) => known.raise(stamp: stamp, writer: writer);
 
   /// Knows of [writer], with nothing compacted when it is new.
   /// An anchor, the id of a root two writers may create alike, names no
@@ -77,19 +77,19 @@ final class WriterKnowledge {
   /// Adds [others], what each writer knew when it last compacted, and
   /// says whether it learned something.
   bool join(Map<String, Map<String, OdbStamp>> others) {
-    var grew = false;
+    var isGrown = false;
     for (final MapEntry(key: writer, value: theirs) in others.entries) {
       final held = writers[writer];
       if (held == null) {
         writers[writer] = {...theirs};
-        grew = true;
+        isGrown = true;
         continue;
       }
       for (final MapEntry(key: other, value: stamp) in theirs.entries) {
-        if (held.raise(stamp, writer: other)) grew = true;
+        if (held.raise(stamp: stamp, writer: other)) isGrown = true;
       }
     }
-    return grew;
+    return isGrown;
   }
 
   /// Forgets everything, as a reading of the journals from their start
@@ -101,15 +101,15 @@ final class WriterKnowledge {
   }
 
   /// Notes that [writer] was at work at [stamp].
-  void see(String writer, {required OdbStamp stamp}) {
+  void see({required String writer, required OdbStamp stamp}) {
     if (writer.startsWith('~')) return;
-    _lastSeen.raise(stamp, writer: writer);
+    _lastSeen.raise(stamp: stamp, writer: writer);
   }
 
   /// Whether [writer], another one, showed itself at work last before
   /// [silentBefore], a time in milliseconds, or never did, so that it no
   /// longer holds back a removal.
-  bool isRetired(String writer, {required int silentBefore}) {
+  bool isRetired({required String writer, required int silentBefore}) {
     if (writer == replica) return false;
     var latest = _lastSeen[writer];
     for (final stamp in [known[writer], ...?writers[writer]?.values]) {

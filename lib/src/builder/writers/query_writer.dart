@@ -106,10 +106,10 @@ String? _column(FieldSpec field) {
       final path = "_path.field('$name', $holder)";
       switch (field.entry) {
         case ModelEntry(:final model):
-          if (model.hasOwnMethods) return null;
+          if (model.isDeclaringMethods) return null;
           return '\$${type}Fields<R> get $name => \$${type}Fields($path);';
         case ValueEntry(:final codec):
-          final column = _columnType(codec, type: type);
+          final column = _columnType(codec: codec, type: type);
           if (column == null) return null;
           final compare = column.startsWith('OdbSortedColumn') ? ', compare: Comparable.compare' : '';
           return '$column get $name => $column($path$compare);';
@@ -119,7 +119,7 @@ String? _column(FieldSpec field) {
 
 /// The class of the column of a value of [type] written by [codec], or
 /// `null` for a file, which a query does not reach.
-String? _columnType(ValueCodec codec, {required String type}) => switch (codec.kind) {
+String? _columnType({required ValueCodec codec, required String type}) => switch (codec.kind) {
   CodecKind.string => 'OdbStringColumn<R>',
   CodecKind.flag => 'OdbBoolColumn<R>',
   CodecKind.enumeration => 'OdbEnumColumn<R, $type>',

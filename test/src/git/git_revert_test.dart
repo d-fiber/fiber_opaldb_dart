@@ -38,17 +38,16 @@ import '../../../example/tree/library.dart';
 import '../support/git_sandbox.dart';
 import '../support/test_engine.dart';
 
-Book book(String title, {String author = 'x'}) => Book()
+Book book({required String title, String author = 'x'}) => Book()
   ..title.setModel(Title()..text.set(title))
   ..author.set(author);
 
-List<String> titlesOf(Library library) => [
-  for (final entry in library.bookstore.getSync().books) entry.title.value.text.value,
-];
+List<String> titlesOf(Library library) =>
+    library.bookstore.getSync().books.map((entry) => entry.title.value.text.value).toList();
 
 String stateOf(Library library) => library.bookstore.getSync().toXml().toXmlString();
 
-String authorOf(Library library, {required String title}) =>
+String authorOf({required Library library, required String title}) =>
     library.bookstore.getSync().books.firstWhere((entry) => entry.title.value.text.value == title).author.value;
 
 void main() {
@@ -65,43 +64,40 @@ void main() {
   setUp(() => sandbox = GitSandbox());
   tearDown(() => sandbox.delete());
 
-  Future<Library> open(GitClone clone, {required OdbWriter writer}) async {
+  Future<Library> open({required GitClone clone, required OdbWriter writer}) async {
     Directory(clone.tree).createSync(recursive: true);
-    final library = Library();
+    final library = await Library.initialize(path: clone.tree, writer: writer);
     addTearDown(library.dispose);
-    expect(await library.initialize(path: clone.tree, writer: writer), isTrue);
     return library;
   }
 
-  Future<String> commit(Library library, {required GitClone clone, required String message}) async {
+  Future<String> commit({required Library library, required GitClone clone, required String message}) async {
     await library.flush();
-    clone.commitAll(message);
-    return clone.git(['rev-parse', 'HEAD']).trim();
+    clone.record(message);
+    return clone.git(arguments: ['rev-parse', 'HEAD']).trim();
   }
 
-  void continueRevert(GitClone clone) => clone.git(['-c', 'core.editor=true', 'revert', '--continue']);
+  void continueRevert(GitClone clone) => clone.git(arguments: ['-c', 'core.editor=true', 'revert', '--continue']);
 
   test('a revert of an older commit stops on its journal, opening names the '
       'conflict, and the repair takes back that commit alone', () async {
     // Arrange
-    final a = sandbox.clone('a');
-    final library = await open(a, writer: ana);
+    final a = sandbox.clone(name: 'a');
+    final library = await open(clone: a, writer: ana);
     await library.bookstore.save(
       Bookstore()
         ..name.set('One')
-        ..books.addModel(book('one')),
+        ..books.addModel(book(title: 'one')),
     );
-    await commit(library, clone: a, message: 'one');
+    await commit(library: library, clone: a, message: 'one');
     await library.bookstore.update((store) => store.name.set('Two'));
-    final named = await commit(library, clone: a, message: 'two');
-    await library.bookstore.update((store) => store.books.addModel(book('three')));
-    await commit(library, clone: a, message: 'three');
+    final named = await commit(library: library, clone: a, message: 'two');
+    await library.bookstore.update((store) => store.books.addModel(book(title: 'three')));
+    await commit(library: library, clone: a, message: 'three');
 
     // Act
-    a.git(['revert', '--no-edit', named], isChecked: false);
-    final refused = Library();
-    addTearDown(refused.dispose);
-    final opening = refused.initialize(path: a.tree, writer: ana);
+    a.git(arguments: ['revert', '--no-edit', named], isChecked: false);
+    final opening = Library.initialize(path: a.tree, writer: ana);
     await expectLater(opening, throwsA(isA<OdbGitConflict>()));
     final repair = await OdbRepair.run(a.tree);
     continueRevert(a);
@@ -109,64 +105,64 @@ void main() {
     // Assert
     expect(repair.reverted, named);
     expect(repair.unrecoverable, isEmpty);
-    final fresh = await open(a, writer: ana);
+    final fresh = await open(clone: a, writer: ana);
     expect(fresh.bookstore.getSync().name.value, 'One');
     expect(titlesOf(fresh), ['one', 'three']);
     expect(stateOf(library), stateOf(fresh));
-    expect(a.git(['status', '--porcelain']).trim(), isEmpty);
+    expect(a.git(arguments: ['status', '--porcelain']).trim(), isEmpty);
   });
 
   test('a revert brings back the entries the commit removed, removes those '
       'it added, and keeps a field written again since', () async {
     // Arrange
-    final a = sandbox.clone('a');
-    final library = await open(a, writer: ana);
-    await library.bookstore.save(Bookstore()..books.addAllModels([book('one'), book('two')]));
-    await commit(library, clone: a, message: 'start');
+    final a = sandbox.clone(name: 'a');
+    final library = await open(clone: a, writer: ana);
+    await library.bookstore.save(Bookstore()..books.appendModels([book(title: 'one'), book(title: 'two')]));
+    await commit(library: library, clone: a, message: 'start');
     await library.bookstore.update((store) {
       store.books.removeAt(1);
-      store.books.addModel(book('four'));
+      store.books.addModel(book(title: 'four'));
       store.books[0].author.set('A');
       store.name.set('Changed');
     });
-    final changed = await commit(library, clone: a, message: 'change');
+    final changed = await commit(library: library, clone: a, message: 'change');
     await library.bookstore.update((store) => store.books[0].author.set('B'));
-    await commit(library, clone: a, message: 'again');
+    await commit(library: library, clone: a, message: 'again');
 
     // Act
-    a.git(['revert', '--no-edit', changed], isChecked: false);
-    final conflicts = a.git(['ls-files', '-u']).trim();
+    a.git(arguments: ['revert', '--no-edit', changed], isChecked: false);
+    final conflicts = a.git(arguments: ['ls-files', '-u']).trim();
     await OdbRepair.run(a.tree);
     continueRevert(a);
 
     // Assert
     expect(conflicts, isNotEmpty);
-    final fresh = await open(a, writer: ana);
+    final fresh = await open(clone: a, writer: ana);
     expect(titlesOf(fresh), ['one', 'two']);
-    expect(authorOf(fresh, title: 'one'), 'B');
-    expect(authorOf(fresh, title: 'two'), 'x');
+    expect(authorOf(library: fresh, title: 'one'), 'B');
+    expect(authorOf(library: fresh, title: 'two'), 'x');
     expect(fresh.bookstore.getSync().name.value, isNull);
     expect(stateOf(library), stateOf(fresh));
   });
 
   test('a revert takes back the creation of a file', () async {
     // Arrange
-    final a = sandbox.clone('a');
-    final library = await open(a, writer: ana);
-    await library.bookstore.save(Bookstore()..books.addModel(book('one')));
-    await commit(library, clone: a, message: 'start');
+    final a = sandbox.clone(name: 'a');
+    final library = await open(clone: a, writer: ana);
+    await library.bookstore.save(Bookstore()..books.addModel(book(title: 'one')));
+    await commit(library: library, clone: a, message: 'start');
     await library.settings.save(Settings()..lends.set(true));
-    final created = await commit(library, clone: a, message: 'settings');
+    final created = await commit(library: library, clone: a, message: 'settings');
     await library.bookstore.update((store) => store.name.set('After'));
-    await commit(library, clone: a, message: 'after');
+    await commit(library: library, clone: a, message: 'after');
 
     // Act
-    a.git(['revert', '--no-edit', created], isChecked: false);
+    a.git(arguments: ['revert', '--no-edit', created], isChecked: false);
     await OdbRepair.run(a.tree);
     continueRevert(a);
 
     // Assert
-    final fresh = await open(a, writer: ana);
+    final fresh = await open(clone: a, writer: ana);
     expect(fresh.settings.getSync(), isNull);
     expect(library.settings.getSync(), isNull);
     expect(fresh.bookstore.getSync().name.value, 'After');
@@ -174,65 +170,65 @@ void main() {
 
   test('a revert with --no-commit is finished by the repair alike', () async {
     // Arrange
-    final a = sandbox.clone('a');
-    final library = await open(a, writer: ana);
+    final a = sandbox.clone(name: 'a');
+    final library = await open(clone: a, writer: ana);
     await library.bookstore.save(
       Bookstore()
         ..name.set('One')
-        ..books.addModel(book('one')),
+        ..books.addModel(book(title: 'one')),
     );
-    await commit(library, clone: a, message: 'one');
+    await commit(library: library, clone: a, message: 'one');
     await library.bookstore.update((store) => store.name.set('Two'));
-    final named = await commit(library, clone: a, message: 'two');
+    final named = await commit(library: library, clone: a, message: 'two');
 
     // Act
-    a.git(['revert', '--no-commit', named]);
+    a.git(arguments: ['revert', '--no-commit', named]);
     final repair = await OdbRepair.run(a.tree);
-    a.git(['commit', '--quiet', '-m', 'revert']);
+    a.git(arguments: ['commit', '--quiet', '-m', 'revert']);
 
     // Assert
     expect(repair.reverted, named);
-    final fresh = await open(a, writer: ana);
+    final fresh = await open(clone: a, writer: ana);
     expect(fresh.bookstore.getSync().name.value, 'One');
     expect(stateOf(library), stateOf(fresh));
-    expect(a.git(['status', '--porcelain']).trim(), isEmpty);
+    expect(a.git(arguments: ['status', '--porcelain']).trim(), isEmpty);
   });
 
   test('a revert git makes alone takes the writes back, and the merge with a '
       'clone that grew the same journal since keeps the revert', () async {
     // Arrange
-    final a = sandbox.clone('a');
-    final first = await open(a, writer: ana);
+    final a = sandbox.clone(name: 'a');
+    final first = await open(clone: a, writer: ana);
     await first.bookstore.save(
       Bookstore()
         ..name.set('One')
-        ..books.addModel(book('one')),
+        ..books.addModel(book(title: 'one')),
     );
-    await commit(first, clone: a, message: 'one');
+    await commit(library: first, clone: a, message: 'one');
     await first.bookstore.update((store) => store.name.set('Two'));
-    final named = await commit(first, clone: a, message: 'two');
-    a.git(['push', '--quiet', 'origin', 'HEAD:main']);
-    final b = sandbox.clone('b')..pull();
-    final second = await open(b, writer: ray);
-    await first.bookstore.update((store) => store.books.addModel(book('more')));
+    final named = await commit(library: first, clone: a, message: 'two');
+    a.git(arguments: ['push', '--quiet', 'origin', 'HEAD:main']);
+    final b = sandbox.clone(name: 'b')..pull();
+    final second = await open(clone: b, writer: ray);
+    await first.bookstore.update((store) => store.books.addModel(book(title: 'more')));
     await first.flush();
-    a.sync('more');
+    a.sync(message: 'more');
 
     // Act
-    b.git(['revert', '--no-edit', named]);
+    b.git(arguments: ['revert', '--no-edit', named]);
     final reverted = second.bookstore.getSync().name.value;
-    b.git(['pull', '--quiet', '--no-rebase', 'origin', 'main'], isChecked: false);
+    b.git(arguments: ['pull', '--quiet', '--no-rebase', 'origin', 'main'], isChecked: false);
     final repair = await OdbRepair.run(b.tree);
     b
-      ..git(['commit', '--quiet', '--no-edit'])
-      ..git(['push', '--quiet', 'origin', 'HEAD:main']);
+      ..git(arguments: ['commit', '--quiet', '--no-edit'])
+      ..git(arguments: ['push', '--quiet', 'origin', 'HEAD:main']);
     a.pull();
 
     // Assert
     expect(reverted, 'One');
     expect(repair.unrecoverable, isEmpty);
     expect(repair.repaired, hasLength(1));
-    final fresh = await open(b, writer: ray);
+    final fresh = await open(clone: b, writer: ray);
     expect(fresh.bookstore.getSync().name.value, 'One');
     expect(titlesOf(fresh), ['one', 'more']);
     expect(stateOf(second), stateOf(fresh));
@@ -241,33 +237,33 @@ void main() {
 
   test('a rebase over a revert git made alone keeps the revert', () async {
     // Arrange
-    final a = sandbox.clone('a');
-    final first = await open(a, writer: ana);
+    final a = sandbox.clone(name: 'a');
+    final first = await open(clone: a, writer: ana);
     await first.bookstore.save(
       Bookstore()
         ..name.set('One')
-        ..books.addModel(book('one')),
+        ..books.addModel(book(title: 'one')),
     );
-    await commit(first, clone: a, message: 'one');
+    await commit(library: first, clone: a, message: 'one');
     await first.bookstore.update((store) => store.name.set('Two'));
-    final named = await commit(first, clone: a, message: 'two');
-    a.git(['push', '--quiet', 'origin', 'HEAD:main']);
-    sandbox.clone('b')
+    final named = await commit(library: first, clone: a, message: 'two');
+    a.git(arguments: ['push', '--quiet', 'origin', 'HEAD:main']);
+    sandbox.clone(name: 'b')
       ..pull()
-      ..git(['revert', '--no-edit', named])
-      ..git(['push', '--quiet', 'origin', 'HEAD:main']);
-    await first.bookstore.update((store) => store.books.addModel(book('more')));
-    await commit(first, clone: a, message: 'more');
+      ..git(arguments: ['revert', '--no-edit', named])
+      ..git(arguments: ['push', '--quiet', 'origin', 'HEAD:main']);
+    await first.bookstore.update((store) => store.books.addModel(book(title: 'more')));
+    await commit(library: first, clone: a, message: 'more');
 
     // Act
-    a.git(['pull', '--quiet', '--rebase', 'origin', 'main'], isChecked: false);
-    final conflicts = a.git(['ls-files', '-u']).trim();
+    a.git(arguments: ['pull', '--quiet', '--rebase', 'origin', 'main'], isChecked: false);
+    final conflicts = a.git(arguments: ['ls-files', '-u']).trim();
     await OdbRepair.run(a.tree);
-    a.git(['-c', 'core.editor=true', 'rebase', '--continue']);
+    a.git(arguments: ['-c', 'core.editor=true', 'rebase', '--continue']);
 
     // Assert
     expect(conflicts, isNotEmpty);
-    final fresh = await open(a, writer: ana);
+    final fresh = await open(clone: a, writer: ana);
     expect(fresh.bookstore.getSync().name.value, 'One');
     expect(titlesOf(fresh), ['one', 'more']);
     expect(stateOf(first), stateOf(fresh));

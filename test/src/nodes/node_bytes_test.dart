@@ -35,7 +35,7 @@ import '../support/test_engine.dart';
 const largest = 9223372036854775807;
 const smallest = -9223372036854775807 - 1;
 
-int signedBack(int value) => NodeReader((NodeWriter()..sint(value)).toBytes()).sint();
+int signedBack(int value) => NodeReader(bytes: (NodeWriter()..sint(value)).toBytes()).sint();
 
 void main() {
   useTestEngine();
@@ -64,7 +64,7 @@ void main() {
               ..sint(largest)
               ..uint(7))
             .toBytes();
-    final reader = NodeReader(bytes)..sint();
+    final reader = NodeReader(bytes: bytes)..sint();
     expect(reader.uint(), 7);
   });
 

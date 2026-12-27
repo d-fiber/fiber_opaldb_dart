@@ -37,9 +37,6 @@ import 'layer.dart';
 /// Each component is a file of its own, so that editing the button does
 /// not rewrite the card, and an instance names it by its key.
 final class Component {
-  /// A component without a layer yet.
-  Component();
-
   /// The name the assets panel shows, `Button/Primary`.
   final name = StringOdb().attribute();
 
@@ -48,4 +45,7 @@ final class Component {
 
   /// The layer the instances repeat, with the layers it holds.
   final root = ObjectOdb<Layer>();
+
+  /// A component without a layer yet.
+  Component();
 }

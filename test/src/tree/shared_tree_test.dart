@@ -47,12 +47,10 @@ void main() {
 
   setUp(() async {
     folder = Directory.systemTemp.createTempSync('opaldb_shared');
-    office = Office();
+    office = await Office.initialize(path: folder.path, privateKey: key);
     addTearDown(office.dispose);
-    annex = Annex();
+    annex = await Annex.initialize(path: folder.path, privateKey: key);
     addTearDown(annex.dispose);
-    expect(await office.initialize(path: folder.path, privateKey: key), isTrue);
-    expect(await annex.initialize(path: folder.path, privateKey: key), isTrue);
   });
 
   tearDown(() => folder.deleteSync(recursive: true));

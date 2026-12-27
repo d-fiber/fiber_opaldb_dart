@@ -39,6 +39,9 @@ import 'package:path/path.dart' as p;
 /// final plain = AssetStaging.newFile('.plain'); // opaldb-staging/<unique>.plain
 /// ```
 abstract final class AssetStaging {
+  /// The number of names [_unique] gave in this isolate.
+  static int _count = 0;
+
   /// The staging folder, made when missing.
   static Directory get folder =>
       Directory(p.join(Directory.systemTemp.path, 'opaldb-staging'))..createSync(recursive: true);
@@ -50,7 +53,4 @@ abstract final class AssetStaging {
   /// A name no other file of the staging folder takes, from this process
   /// and the time.
   static String _unique() => '$pid-${DateTime.now().microsecondsSinceEpoch}-${_count++}';
-
-  /// The number of names [_unique] gave in this isolate.
-  static int _count = 0;
 }

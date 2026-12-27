@@ -30,6 +30,7 @@
 import 'dart:io';
 
 import '../../disk/live_files.dart';
+import 'odb_live.dart';
 
 /// Whether a folder exists: [value] now, and [stream] as it changes.
 ///
@@ -37,15 +38,7 @@ import '../../disk/live_files.dart';
 /// library.isExists.value; // false
 /// library.isExists.stream.listen(print); // false, then true once created
 /// ```
-final class OdbExists {
-  /// Whether [folder] exists, or the file at [folder] when [isFile].
-  OdbExists(this.folder, {bool isFile = false})
-    : _check = isFile ? (() => File(folder).existsSync()) : (() => Directory(folder).existsSync());
-
-  /// Whether [folder] exists, as `check` says, for a folder of a tree file,
-  /// which exists while a document lies in it.
-  OdbExists.of(this.folder, {required this._check});
-
+final class OdbExists implements OdbLive<bool> {
   /// The folder followed.
   final String folder;
 
@@ -54,27 +47,37 @@ final class OdbExists {
 
   /// The live value behind [stream].
   late final _liveValue = LiveFiles<bool>(
-    () => FileStamp.ofNames([if (_exists) folder]),
-    build: () => _exists,
+    stamp: () => FileStamp.ofNames([if (_isOnDisk) folder]),
+    build: () => _isOnDisk,
   );
 
   /// What [value] throws once [dispose] ran, `null` before.
   Error Function()? _refusal;
 
+  /// Whether [folder] exists, or the file at [folder] when [isFile].
+  OdbExists({required this.folder, bool isFile = false})
+    : _check = isFile ? (() => File(folder).existsSync()) : (() => Directory(folder).existsSync());
+
+  /// Whether [folder] exists, as `check` says, for a folder of a tree file,
+  /// which exists while a document lies in it.
+  OdbExists.of({required this.folder, required this._check});
+
   /// Whether the folder exists now.
   ///
   /// Throws the error [dispose] was given once it ran.
+  @override
   bool get value {
     if (_refusal case final refusal?) throw refusal();
-    return _exists;
+    return _isOnDisk;
   }
 
   /// Whether the folder exists now, asked of the disk.
-  bool get _exists => _check();
+  bool get _isOnDisk => _check();
 
   /// Whether the folder exists: once as soon as a listener listens, then at
   /// each change, compared every 250 ms while one listens, until the tree
   /// is disposed.
+  @override
   Stream<bool> get stream => _liveValue.stream;
 
   /// Tells the listeners of [stream] at once when the folder appeared or

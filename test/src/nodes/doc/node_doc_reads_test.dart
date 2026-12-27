@@ -40,7 +40,7 @@ import '../node_convergence_test.dart' show created, store;
 
 void main() {
   useTestEngine();
-  final ops = created($BookstoreOdb.odbType, model: store(['Drift', 'Tide', 'Odes']));
+  final ops = created(type: $BookstoreOdb.odbType, model: store(['Drift', 'Tide', 'Odes']));
 
   test('a document holds every operation it applied, and a new one none', () {
     // Arrange
@@ -85,8 +85,8 @@ void main() {
     final out = NodeWriter();
 
     // Act
-    shape.write(out, writers: NodeWriters());
-    final input = NodeReader(out.toBytes());
+    shape.write(out: out, writers: NodeWriters());
+    final input = NodeReader(bytes: out.toBytes());
 
     // Assert
     expect(input.uint(), shape.fields.length);

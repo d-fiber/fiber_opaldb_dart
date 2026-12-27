@@ -34,11 +34,11 @@ import 'package:fiber_opaldb_dart/fiber_opaldb_dart.dart';
 import 'evolution_v2.dart';
 
 final OdbModelType<Shelf> _$ShelfType = OdbModelType(
-  'Shelf',
+  className: 'Shelf',
   create: Shelf.new,
   fields: () => [
     OdbValueField<Shelf, String>(
-      'title',
+      name: 'title',
       holderOf: (model) => model.title,
       codec: const OdbStringCodec(),
       isAttribute: true,
@@ -46,7 +46,7 @@ final OdbModelType<Shelf> _$ShelfType = OdbModelType(
       earlierNames: ['label'],
     ),
     OdbModelListField<Shelf, Volume>(
-      'volumes',
+      name: 'volumes',
       holderOf: (model) => model.volumes,
       entryName: 'volume',
       kind: $VolumeOdb.odbType,
@@ -54,22 +54,22 @@ final OdbModelType<Shelf> _$ShelfType = OdbModelType(
       earlierNames: ['tomes'],
     ),
     OdbObjectField<Shelf, Note>(
-      'note',
+      name: 'note',
       holderOf: (model) => model.note,
       kind: $NoteOdb.odbType,
       isSealed: true,
       isRequired: false,
     ),
     OdbObjectField<Shelf, Place>(
-      'place',
+      name: 'place',
       holderOf: (model) => model.place,
       kind: $PlaceOdb.odbType,
     ),
   ],
   rootName: 'shelf',
-  holdsSealed: true,
+  isHoldingSealed: true,
 );
-Shelf readShelf(XmlElement element) => readXmlModel(_$ShelfType, element: element);
+Shelf readShelf(XmlElement element) => readXmlModel(type: _$ShelfType, element: element);
 
 extension $ShelfOdb on Shelf {
   static OdbModelType<Shelf> get odbType => _$ShelfType;
@@ -105,8 +105,8 @@ extension $ShelfOfOptional on OptionalObjectOdb<Shelf> {
 
 extension $ShelfOfList on ListOdb<Shelf> {
   void add(ShelfOf entry) => addModel(entry.toModel());
-  void addAll(Iterable<ShelfOf> entries) => addAllModels([for (final entry in entries) entry.toModel()]);
-  void insert(int index, {required ShelfOf entry}) => insertModel(index, model: entry.toModel());
+  void append(List<ShelfOf> entries) => appendModels([for (final entry in entries) entry.toModel()]);
+  void insert({required int index, required ShelfOf entry}) => insertModel(index, model: entry.toModel());
   void set(Iterable<ShelfOf> entries) => setModels([for (final entry in entries) entry.toModel()]);
 }
 
@@ -141,48 +141,48 @@ extension $ShelfQueries on FilesOdb<Shelf> {
 }
 
 final OdbModelType<Volume> _$VolumeType = OdbModelType(
-  'Volume',
+  className: 'Volume',
   create: Volume.new,
   fields: () => [
     OdbValueField<Volume, String>(
-      'writer',
+      name: 'writer',
       holderOf: (model) => model.writer,
       codec: const OdbStringCodec(),
       earlierNames: ['author'],
     ),
     OdbValueListField<Volume, String>(
-      'status',
+      name: 'status',
       holderOf: (model) => model.status,
       entryName: 'status',
       codec: const OdbStringCodec(),
     ),
     OdbValueField<Volume, Tint>(
-      'tint',
+      name: 'tint',
       holderOf: (model) => model.tint,
-      codec: const OdbEnumCodec<Tint>(Tint.values, names: Tint.names),
+      codec: const OdbEnumCodec<Tint>(values: Tint.values, names: Tint.names),
       isAttribute: true,
       isRequired: false,
     ),
     OdbValueListField<Volume, Tint>(
-      'tints',
+      name: 'tints',
       holderOf: (model) => model.tints,
       entryName: 'tint',
-      codec: const OdbEnumCodec<Tint>(Tint.values, names: Tint.names),
+      codec: const OdbEnumCodec<Tint>(values: Tint.values, names: Tint.names),
     ),
     OdbValueField<Volume, String>(
-      'code',
+      name: 'code',
       holderOf: (model) => model.code,
       codec: const OdbStringCodec(),
       isSealed: true,
       isRequired: false,
     ),
     OdbValueField<Volume, int>(
-      'pages',
+      name: 'pages',
       holderOf: (model) => model.pages,
       codec: const OdbIntCodec(),
     ),
     OdbValueField<Volume, int>(
-      'rank',
+      name: 'rank',
       holderOf: (model) => model.rank,
       codec: const OdbIntCodec(),
       isRequired: false,
@@ -190,9 +190,9 @@ final OdbModelType<Volume> _$VolumeType = OdbModelType(
   ],
   rootName: 'volume',
   storedName: 'tome',
-  holdsSealed: true,
+  isHoldingSealed: true,
 );
-Volume readVolume(XmlElement element) => readXmlModel(_$VolumeType, element: element);
+Volume readVolume(XmlElement element) => readXmlModel(type: _$VolumeType, element: element);
 
 extension $VolumeOdb on Volume {
   static OdbModelType<Volume> get odbType => _$VolumeType;
@@ -237,8 +237,8 @@ extension $VolumeOfOptional on OptionalObjectOdb<Volume> {
 
 extension $VolumeOfList on ListOdb<Volume> {
   void add(VolumeOf entry) => addModel(entry.toModel());
-  void addAll(Iterable<VolumeOf> entries) => addAllModels([for (final entry in entries) entry.toModel()]);
-  void insert(int index, {required VolumeOf entry}) => insertModel(index, model: entry.toModel());
+  void append(List<VolumeOf> entries) => appendModels([for (final entry in entries) entry.toModel()]);
+  void insert({required int index, required VolumeOf entry}) => insertModel(index, model: entry.toModel());
   void set(Iterable<VolumeOf> entries) => setModels([for (final entry in entries) entry.toModel()]);
 }
 
@@ -285,25 +285,25 @@ extension $VolumeQueries on FilesOdb<Volume> {
 }
 
 final OdbModelType<Note> _$NoteType = OdbModelType(
-  'Note',
+  className: 'Note',
   create: Note.new,
   fields: () => [
     OdbValueField<Note, String>(
-      'writer',
+      name: 'writer',
       holderOf: (model) => model.writer,
       codec: const OdbStringCodec(),
       earlierNames: ['author'],
     ),
     OdbValueField<Note, Tint>(
-      'tint',
+      name: 'tint',
       holderOf: (model) => model.tint,
-      codec: const OdbEnumCodec<Tint>(Tint.values, names: Tint.names),
+      codec: const OdbEnumCodec<Tint>(values: Tint.values, names: Tint.names),
       isRequired: false,
     ),
   ],
   rootName: 'note',
 );
-Note readNote(XmlElement element) => readXmlModel(_$NoteType, element: element);
+Note readNote(XmlElement element) => readXmlModel(type: _$NoteType, element: element);
 
 extension $NoteOdb on Note {
   static OdbModelType<Note> get odbType => _$NoteType;
@@ -329,8 +329,8 @@ extension $NoteOfOptional on OptionalObjectOdb<Note> {
 
 extension $NoteOfList on ListOdb<Note> {
   void add(NoteOf entry) => addModel(entry.toModel());
-  void addAll(Iterable<NoteOf> entries) => addAllModels([for (final entry in entries) entry.toModel()]);
-  void insert(int index, {required NoteOf entry}) => insertModel(index, model: entry.toModel());
+  void append(List<NoteOf> entries) => appendModels([for (final entry in entries) entry.toModel()]);
+  void insert({required int index, required NoteOf entry}) => insertModel(index, model: entry.toModel());
   void set(Iterable<NoteOf> entries) => setModels([for (final entry in entries) entry.toModel()]);
 }
 
@@ -366,18 +366,18 @@ extension $NoteQueries on FilesOdb<Note> {
 }
 
 final OdbModelType<Place> _$PlaceType = OdbModelType(
-  'Place',
+  className: 'Place',
   create: Place.new,
   fields: () => [
     OdbValueField<Place, String>(
-      'room',
+      name: 'room',
       holderOf: (model) => model.room,
       codec: const OdbStringCodec(),
     ),
   ],
   rootName: 'place',
 );
-Place readPlace(XmlElement element) => readXmlModel(_$PlaceType, element: element);
+Place readPlace(XmlElement element) => readXmlModel(type: _$PlaceType, element: element);
 
 extension $PlaceOdb on Place {
   static OdbModelType<Place> get odbType => _$PlaceType;
@@ -400,8 +400,8 @@ extension $PlaceOfOptional on OptionalObjectOdb<Place> {
 
 extension $PlaceOfList on ListOdb<Place> {
   void add(PlaceOf entry) => addModel(entry.toModel());
-  void addAll(Iterable<PlaceOf> entries) => addAllModels([for (final entry in entries) entry.toModel()]);
-  void insert(int index, {required PlaceOf entry}) => insertModel(index, model: entry.toModel());
+  void append(List<PlaceOf> entries) => appendModels([for (final entry in entries) entry.toModel()]);
+  void insert({required int index, required PlaceOf entry}) => insertModel(index, model: entry.toModel());
   void set(Iterable<PlaceOf> entries) => setModels([for (final entry in entries) entry.toModel()]);
 }
 
@@ -432,14 +432,38 @@ extension $PlaceQueries on FilesOdb<Place> {
 }
 
 final class $EvolutionV2 implements EvolutionV2 {
-  $EvolutionV2();
+  $EvolutionV2._();
   final _slot = OdbTreeSlot('EvolutionV2');
   OdbTreeRoot get _root => _slot.root;
   String get _place => _root.folder;
+  static Future<EvolutionV2> initialize({
+    required String path,
+    String? privateKey,
+    OdbWriter? writer,
+    OdbStorage storage = const OdbStorage.folder(),
+    List<OdbMigration<EvolutionV2Content>> migrations = const [],
+  }) async {
+    final tree = $EvolutionV2._();
+    await tree._slot.initialize(
+      path: path,
+      privateKey: privateKey,
+      writer: writer,
+      storage: storage,
+      migrations: migrations,
+      readContent: (snapshot) {
+        final content = EvolutionV2Content.readFrom(tree, snapshot: snapshot);
+        snapshot.collectWith((write) => content._writeTo(tree, write: write));
+        return content;
+      },
+      sealing: (keys) => OdbTreeCrypto(keys: keys, files: tree.treeSealedFiles),
+    );
+    return tree;
+  }
+
   late final OdbExists _exists = _root.isExists;
   @override
   late final FileOdb<Shelf> shelf = FileOdb(
-    _place,
+    folder: _place,
     path: 'shelf.xml',
     read: readShelf,
     write: (model) => model.toXml(),
@@ -457,7 +481,7 @@ final class $EvolutionV2 implements EvolutionV2 {
   }
 
   late final _live = _root.liveOf<EvolutionV2Content>(
-    () => _root.stampOf(_place),
+    stamp: () => _root.stampOf(_place),
     build: _read,
   );
   EvolutionV2Content _read() {
@@ -478,59 +502,38 @@ extension $EvolutionV2Tree on EvolutionV2 {
   EvolutionV2Content get value => (this as $EvolutionV2)._live.value;
   Stream<EvolutionV2Content> get stream => (this as $EvolutionV2)._live.stream;
   OdbExists get isExists => (this as $EvolutionV2)._exists;
-  OdbFlag get isInitialized => (this as $EvolutionV2)._slot.isInitialized;
   Stream<OdbSaveState> get saveState => (this as $EvolutionV2)._root.autosave.states;
   Future<void> flush() => (this as $EvolutionV2)._root.autosave.flush();
   Future<R> transaction<R>(Future<R> Function(EvolutionV2 tx) body) =>
       (this as $EvolutionV2)._root.transaction(() => body(this));
   Future<void> dispose() => (this as $EvolutionV2)._slot.dispose();
   bool get isDisposed => (this as $EvolutionV2)._slot.isDisposed;
-  Future<bool> initialize({
-    required String path,
-    String? privateKey,
-    OdbWriter? writer,
-    OdbStorage storage = const OdbStorage.folder(),
-    List<OdbMigration<EvolutionV2Content>> migrations = const [],
-  }) => (this as $EvolutionV2)._slot.initialize(
-    path: path,
-    privateKey: privateKey,
-    writer: writer,
-    storage: storage,
-    migrations: migrations,
-    readContent: (snapshot) {
-      final tree = this as $EvolutionV2;
-      final content = EvolutionV2Content.readFrom(tree, snapshot: snapshot);
-      snapshot.collectWith((write) => content._writeTo(tree, write: write));
-      return content;
-    },
-    sealing: (keys) => OdbTreeCrypto(keys, files: (this as $EvolutionV2).treeSealedFiles),
-  );
   OdbLayout get layout => const OdbLayout([
-    OdbLayoutFile('crypto.xml', model: 'OdbCrypto', isOptional: true),
-    OdbLayoutFile('shelf.xml', model: 'Shelf'),
+    OdbLayoutFile(path: 'crypto.xml', model: 'OdbCrypto', isOptional: true),
+    OdbLayoutFile(path: 'shelf.xml', model: 'Shelf'),
   ]);
   Future<void> rotateKey({required String privateKey}) => OdbTreeCrypto(
-    (this as $EvolutionV2)._root.crypto,
+    keys: (this as $EvolutionV2)._root.crypto,
     files: (this as $EvolutionV2).treeSealedFiles,
-  ).rotate(privateKey: privateKey);
+  ).rotate(privateKey);
   Future<int> resetKeys() => OdbTreeCrypto(
-    (this as $EvolutionV2)._root.crypto,
+    keys: (this as $EvolutionV2)._root.crypto,
     files: (this as $EvolutionV2).treeSealedFiles,
   ).reset();
   Future<void> create({required ShelfOf shelf}) => createFiles(
     (this as $EvolutionV2)._root,
     folder: (this as $EvolutionV2)._place,
-    files: [OdbNewFile(this.shelf, model: shelf.toModel())],
+    files: [OdbNewFile(node: this.shelf, model: shelf.toModel())],
   );
   List<String> check() => [
     for (final path in (this as $EvolutionV2)._root.unknownFiles(
-      layout,
+      layout: layout,
       path: (this as $EvolutionV2)._place,
     ))
       '$path is read by no part of the tree.',
   ];
   Future<void> exportXml({required String path}) => exportFiles(
-    (this as $EvolutionV2).treeFiles(),
+    files: (this as $EvolutionV2).treeFiles(),
     from: (this as $EvolutionV2)._root.folder,
     to: path,
   );
@@ -539,7 +542,7 @@ extension $EvolutionV2Tree on EvolutionV2 {
 final class EvolutionV2Content {
   EvolutionV2Content() {
     registerContent(
-      this,
+      content: this,
       write: (tree, write) => _writeTo(tree as EvolutionV2, write: write),
       live: _live,
     );
@@ -552,12 +555,12 @@ final class EvolutionV2Content {
     return content;
   }
   final shelf = OdbFileContent<Shelf, ShelfOf>(
-    Shelf(),
+    value: Shelf(),
     build: (description) => description.toModel(),
   );
   void remove() => OdbFolders.remove(this);
   void _writeTo(EvolutionV2 tree, {required OdbTreeWrite write}) {
-    write.file(tree.shelf, model: shelf.value);
+    write.file(node: tree.shelf, model: shelf.value);
   }
 
   void _live(void Function() onEdited) {

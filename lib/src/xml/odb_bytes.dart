@@ -49,14 +49,21 @@ import 'xml_bytes.dart';
 /// out.toBytes(); // the UTF-8 of <title>a &lt; b</title>
 /// ```
 final class OdbBytes {
-  /// An empty buffer of [capacity] bytes, which grows as it fills.
-  OdbBytes([int capacity = 1024]) : _bytes = Uint8List(capacity);
-
   /// The buffer, of which the first [length] bytes are written.
   Uint8List _bytes;
 
   /// The number of bytes written.
   int length = 0;
+
+  /// The most bytes one code unit of a text or a value can take once
+  /// escaped: `&quot;` and `&#x1F;` take six.
+  static const _widest = 6;
+
+  /// The number of spaces of one level of indentation.
+  static const _indent = 2;
+
+  /// An empty buffer of [capacity] bytes, which grows as it fills.
+  OdbBytes([int capacity = 1024]) : _bytes = Uint8List(capacity);
 
   /// The bytes written, a view of the buffer that stays valid while nothing
   /// more is written.
@@ -71,7 +78,7 @@ final class OdbBytes {
       if (unit < 0x80) {
         _bytes[length++] = unit;
       } else {
-        index = _encode(markup, index: index);
+        index = _encode(text: markup, index: index);
       }
     }
   }
@@ -119,7 +126,7 @@ final class OdbBytes {
 
   /// Writes the attribute whose UTF-8 name is [name], holding [value]
   /// escaped as [attribute] escapes it, after a space: ` name="value"`.
-  void attributeNamed(List<int> name, {required String value}) {
+  void attributeNamed({required List<int> name, required String value}) {
     byte(XmlBytes.space);
     bytes(name);
     byte(XmlBytes.equals);
@@ -153,7 +160,7 @@ final class OdbBytes {
       } else if (unit < 0x80) {
         _bytes[length++] = unit;
       } else {
-        index = _encode(text, index: index);
+        index = _encode(text: text, index: index);
       }
     }
   }
@@ -179,7 +186,7 @@ final class OdbBytes {
       } else if (unit < 0x80) {
         _bytes[length++] = unit;
       } else {
-        index = _encode(value, index: index);
+        index = _encode(text: value, index: index);
       }
     }
   }
@@ -215,7 +222,7 @@ final class OdbBytes {
   /// returns the index of its last code unit: a surrogate pair is one
   /// character, and a lone surrogate is written as U+FFFD, as the UTF-8
   /// encoder of Dart does.
-  int _encode(String text, {required int index}) {
+  int _encode({required String text, required int index}) {
     _room(4);
     var last = index;
     var rune = text.codeUnitAt(index);
@@ -245,13 +252,6 @@ final class OdbBytes {
     }
     return last;
   }
-
-  /// The most bytes one code unit of a text or a value can take once
-  /// escaped: `&quot;` and `&#x1F;` take six.
-  static const _widest = 6;
-
-  /// The number of spaces of one level of indentation.
-  static const _indent = 2;
 
   /// Makes room for [more] bytes, doubling the buffer as often as needed.
   void _room(int more) {

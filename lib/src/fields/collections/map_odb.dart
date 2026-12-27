@@ -54,7 +54,7 @@ import 'entry_changes.dart';
 /// ```
 ///
 /// An entry is reached by [key], which never gives `null`: its `set` takes
-/// what the caller would write, a value from [MapOdbEntrySet], or the
+/// what the caller would write, a value from [MapOdbEntrySetExtension], or the
 /// description of a model, `<Model>Of`, from the extension the generator
 /// writes beside the description. [MapOdbEntry.setModel] and [setModels]
 /// take models themselves, read elsewhere or built by a cascade.
@@ -69,9 +69,6 @@ import 'entry_changes.dart';
 /// store.scores.key('ray').set(12);
 /// ```
 final class MapOdb<K, V> with EntryChanges {
-  /// A map holding [entries], none by default, in their order.
-  MapOdb([Map<K, V> entries = const {}]) : _entries = {...entries};
-
   /// The entries, in the order they were first set.
   Map<K, V> _entries;
 
@@ -87,7 +84,10 @@ final class MapOdb<K, V> with EntryChanges {
   /// Whether a model set on a key this map holds goes after the last
   /// entry, as in a map of models read from its tree, where the model
   /// set is a new one whose key the tree ranks last.
-  bool _movesReplaced = false;
+  bool _isMovingReplaced = false;
+
+  /// A map holding [entries], none by default, in their order.
+  MapOdb([Map<K, V> entries = const {}]) : _entries = {...entries};
 
   /// The entry of [key], which this map may not hold yet.
   ///
@@ -97,7 +97,7 @@ final class MapOdb<K, V> with EntryChanges {
   /// ray.set(const LoanOf(book: BookOf(...)));
   /// ray.value; // the loan
   /// ```
-  MapOdbEntry<K, V> key(K key) => MapOdbEntry._(this, key: key);
+  MapOdbEntry<K, V> key(K key) => MapOdbEntry._(map: this, key: key);
 
   /// The keys this map holds, in their order.
   Iterable<K> get keys => _entries.keys;
@@ -156,16 +156,16 @@ final class MapOdb<K, V> with EntryChanges {
   /// Makes this map hold [entries], as the document of its file holds
   /// them, in its order, nobody else holding [entries]: the read of a
   /// model and its refresh give the map what the document holds. With
-  /// [movesReplaced], a map of models, a model set on a key it holds goes
+  /// [isMovingReplaced], a map of models, a model set on a key it holds goes
   /// after the last entry, as the tree ranks it.
   ///
   /// ```dart
-  /// scores.readFrom({'ray': 12, 'ada': 9});
+  /// scores.readFrom(entries: {'ray': 12, 'ada': 9});
   /// scores.isChanged; // false
   /// ```
   @internal
-  void readFrom(Map<K, V> entries, {bool movesReplaced = false}) {
-    _movesReplaced = movesReplaced;
+  void readFrom({required Map<K, V> entries, bool isMovingReplaced = false}) {
+    _isMovingReplaced = isMovingReplaced;
     var index = 0;
     _origins = {for (final key in entries.keys) key: index++};
     _entries = entries;
@@ -205,9 +205,9 @@ final class MapOdb<K, V> with EntryChanges {
 
   /// Gives [key] the model [model], as [MapOdbEntry.setModel] describes:
   /// after the last entry for a key this map does not hold, or when
-  /// [_movesReplaced], in its place otherwise.
-  void _set(K key, {required V model}) {
-    if (_movesReplaced) _entries.remove(key);
+  /// [_isMovingReplaced], in its place otherwise.
+  void _set({required K key, required V model}) {
+    if (_isMovingReplaced) _entries.remove(key);
     noteChange();
     _origins?.remove(key);
     _entries[key] = model;
@@ -231,20 +231,20 @@ final class MapOdb<K, V> with EntryChanges {
 /// It reads the map each time, so an entry taken before a `set` or a
 /// `remove` of the same key elsewhere sees it.
 final class MapOdbEntry<K, V> {
-  /// The entry of [key] in [_map].
-  MapOdbEntry._(this._map, {required this.key});
-
   /// The map that holds this entry.
   final MapOdb<K, V> _map;
 
   /// The key of this entry.
   final K key;
 
+  /// The entry of [key] in [_map].
+  MapOdbEntry._({required this._map, required this.key});
+
   /// The value of this entry, or `null` while its map does not hold [key].
   V? get value => _map._entries[key];
 
   /// Whether the map holds [key].
-  bool get exists => _map._entries.containsKey(key);
+  bool get isExisting => _map._entries.containsKey(key);
 
   /// Gives [key] the model [model], after the last entry when the map does
   /// not hold it yet, in its place otherwise; in a map of models read from
@@ -257,7 +257,7 @@ final class MapOdbEntry<K, V> {
   /// store.loans.key('ray').set(const LoanOf(...)); // 'ray' now comes last
   /// store.scores.key('ray').set(12); // a value keeps its place
   /// ```
-  void setModel(V model) => _map._set(key, model: model);
+  void setModel(V model) => _map._set(key: key, model: model);
 
   /// Removes [key] from the map; nothing happens when the map does not hold
   /// it.
@@ -274,7 +274,7 @@ final class MapOdbEntry<K, V> {
 /// ```dart
 /// store.scores.key('ray').set(12);
 /// ```
-extension MapOdbEntrySet<K, V> on MapOdbEntry<K, V> {
+extension MapOdbEntrySetExtension<K, V> on MapOdbEntry<K, V> {
   /// Gives the key [value].
   void set(V value) => setModel(value);
 }
@@ -289,7 +289,7 @@ extension MapOdbEntrySet<K, V> on MapOdbEntry<K, V> {
 /// ```dart
 /// store.scores.set({'ray': 12, 'ada': 9});
 /// ```
-extension MapOdbEdit<K, V> on MapOdb<K, V> {
+extension MapOdbEditExtension<K, V> on MapOdb<K, V> {
   /// Replaces every entry by [entries], in their order.
   void set(Map<K, V> entries) => setModels(entries);
 }

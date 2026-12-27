@@ -58,17 +58,17 @@ import '../tree_file/tree_file.dart';
 /// final back = await restoreFromHistory('my.library', sha256s: [sha256]);
 /// ```
 @internal
-Future<List<String>> restoreFromHistory(String folder, {required List<String> sha256s}) async {
+Future<List<String>> restoreFromHistory({required String folder, required List<String> sha256s}) async {
   if (gitFolderOf(folder) == null) return const [];
   final assets = p.join(folder, '.assets');
   final restored = <String>[];
   for (final sha256 in sha256s) {
-    if (StoredAsset.find(assets, sha256: sha256) != null) continue;
+    if (StoredAsset.find(folder: assets, sha256: sha256) != null) continue;
     for (final form in AssetForm.values) {
       final name = '$sha256${form.suffix}';
       final path = '.assets/$name';
       final added = await runGit(
-        folder,
+        folder: folder,
         arguments: [
           'log',
           '--all',
@@ -84,10 +84,10 @@ Future<List<String>> restoreFromHistory(String folder, {required List<String> sh
       );
       final commit = added.trim();
       if (commit.isEmpty) continue;
-      final [found] = await gitObjects(folder, lines: ['$commit:./$path']);
+      final [found] = await gitObjects(folder: folder, lines: ['$commit:./$path']);
       final [blob, type, ...] = found.split(' ');
       if (type != 'blob') continue;
-      final bytes = await gitBlob(folder, blob: blob);
+      final bytes = await gitBlob(folder: folder, blob: blob);
       Directory(assets).createSync(recursive: true);
       final target = p.join(assets, name);
       DurableTemporary.beside(target)
@@ -109,8 +109,8 @@ Future<List<String>> restoreFromHistory(String folder, {required List<String> sh
 /// asset gives its lines. An asset no commit ever held whole does not come
 /// back; nothing comes back outside of git.
 @internal
-Future<List<String>> restoreTreeFileAssets(
-  String file, {
+Future<List<String>> restoreTreeFileAssets({
+  required String file,
   required List<String> sha256s,
   required String lockPath,
 }) async {
@@ -124,13 +124,16 @@ Future<List<String>> restoreTreeFileAssets(
       continue;
     }
     final commits = await runGit(
-      folder,
+      folder: folder,
       arguments: ['log', '--all', '--reflog', '--format=%H', '-S$sha256', '--', name],
     );
     for (final commit in const LineSplitter().convert(commits)) {
-      final [found] = await gitObjects(folder, lines: ['$commit:./$name']);
+      final [found] = await gitObjects(folder: folder, lines: ['$commit:./$name']);
       if (found.split(' ') case [final blob, 'blob', ...]) {
-        final held = treeFileAssetLines(await gitBlob(folder, blob: blob), sha256: sha256);
+        final held = treeFileAssetLines(
+          bytes: await gitBlob(folder: folder, blob: blob),
+          sha256: sha256,
+        );
         if (held.isEmpty) continue;
         lines.addAll(held);
         restored.add(sha256);
@@ -161,7 +164,7 @@ List<String> treeFileAssets(Uint8List bytes) {
 /// The lines of the tree file [bytes] that hold the asset [sha256] whole,
 /// one per part, or none when it does not hold every part.
 @internal
-List<String> treeFileAssetLines(Uint8List bytes, {required String sha256}) {
+List<String> treeFileAssetLines({required Uint8List bytes, required String sha256}) {
   final byCount = <int, Map<int, String>>{};
   for (final line in TreeFile.scan(bytes, first: 1).lines) {
     if (line.kind != TreeLineKind.asset || line.damage != null || line.words[1] != sha256) continue;

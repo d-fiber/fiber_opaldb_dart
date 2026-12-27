@@ -60,25 +60,6 @@ import '../root/odb_tree_root.dart';
 /// await library.books.keys(['xml']).delete();
 /// ```
 final class FilesOdb<M extends Object> {
-  /// The entries of [folder] whose paths follow [pattern], read by `read`
-  /// and written by `write`, in the tree of `root`, whose keys open and seal
-  /// the fields [sealed] gives.
-  ///
-  /// Throws an [ArgumentError] when [pattern] holds no `{key}`.
-  FilesOdb(
-    this.folder, {
-    required this.pattern,
-    required this._read,
-    required this._write,
-    this._root,
-    this._sealed,
-    this._codec,
-  }) : _match = _patternMatcher(pattern) {
-    if (!pattern.contains(_key)) {
-      throw ArgumentError.value(pattern, 'pattern', 'holds no $_key');
-    }
-  }
-
   /// The folder of the tree.
   final String folder;
 
@@ -111,15 +92,48 @@ final class FilesOdb<M extends Object> {
   /// The live models behind [FileSelection.value] and
   /// [FileSelection.stream].
   late final _liveValue = _tree.liveOf<Map<String, M>>(
-    () => _store.stamp,
+    stamp: () => _store.stamp,
     build: () => all.getSync(),
   );
 
+  /// The root of the tree, or of a node read outside one, over its folder.
+  late final OdbTreeRoot _tree = _root ?? OdbTreeRoot(folder: folder);
+
+  /// The indexes every query of these entries shares, which keep what they
+  /// read of each file until it changes.
+  late final _index = OdbQueryIndex<M>(
+    store: _store,
+    keys: () => _keysOnDisk,
+    docPathOf: (key) => this.key(key).docPath,
+    read: (key) => this.key(key).readQueried(),
+    live: (key) => this.key(key).getSync(),
+    liveOf: (stamp, build) => _tree.liveOf(stamp: stamp, build: build),
+  );
+
+  /// The placeholder of the key in a pattern.
+  static const _key = '{key}';
+
+  /// The entries of [folder] whose paths follow [pattern], read by `read`
+  /// and written by `write`, in the tree of `root`, whose keys open and seal
+  /// the fields [sealed] gives.
+  ///
+  /// Throws an [ArgumentError] when [pattern] holds no `{key}`.
+  FilesOdb({
+    required this.folder,
+    required this.pattern,
+    required this._read,
+    required this._write,
+    this._root,
+    this._sealed,
+    this._codec,
+  }) : _match = _patternMatcher(pattern) {
+    if (!pattern.contains(_key)) {
+      throw ArgumentError.value(pattern, 'pattern', 'holds no $_key');
+    }
+  }
+
   /// The store of the tree, which keeps the files of the entries.
   NodeStore get _store => _tree.store;
-
-  /// The root of the tree, or of a node read outside one, over its folder.
-  late final OdbTreeRoot _tree = _root ?? OdbTreeRoot(folder);
 
   /// The keys of the entries, sorted: those of the files of the tree that
   /// exist and that [pattern] names.
@@ -155,7 +169,7 @@ final class FilesOdb<M extends Object> {
     return _nodes.putIfAbsent(
       key,
       () => FileOdb<M?>(
-        folder,
+        folder: folder,
         path: pattern.replaceAll(_key, key),
         read: _read,
         write: (model) => _write(model!),
@@ -163,7 +177,7 @@ final class FilesOdb<M extends Object> {
         root: _root,
         sealed: _sealed == null ? null : (model) => model == null ? const [] : _sealed(model),
         codec: _codec,
-        beforeCreate: () => checkNewTreeKey(key, existing: _keysOnDisk),
+        beforeCreate: () => checkNewTreeKey(key: key, existing: _keysOnDisk),
       ),
     );
   }
@@ -173,14 +187,14 @@ final class FilesOdb<M extends Object> {
   /// ```dart
   /// library.loans.all.value['ray']?.until.value;
   /// ```
-  FileSelection<M> get all => FileSelection._(this);
+  FileSelection<M> get all => FileSelection._(files: this);
 
   /// The entries of [keys], in the order of the list.
   ///
   /// Throws an [ArgumentError] when a key is no plain name.
   FileSelection<M> keys(List<String> keys) {
     keys.forEach(checkTreeKey);
-    return FileSelection._(this, keys: List.unmodifiable(keys));
+    return FileSelection._(files: this, keys: List.unmodifiable(keys));
   }
 
   /// A query of every entry, whose conditions and orders are built from
@@ -193,26 +207,12 @@ final class FilesOdb<M extends Object> {
   /// ```dart
   /// library.books.where((book) => book.year.isGreaterThan(2000)); // queryWith($BookFields(OdbPath.of<Book>())).where(...)
   /// ```
-  OdbQuery<M, F> queryWith<F>(F fields) => OdbQuery(_index, fields: fields);
+  OdbQuery<M, F> queryWith<F>(F fields) => OdbQuery(index: _index, fields: fields);
 
   /// The indexes every query of these entries shares, which a test reads
   /// to see them reused, or built again.
   @visibleForTesting
   OdbQueryIndex<M> get queryIndex => _index;
-
-  /// The indexes every query of these entries shares, which keep what they
-  /// read of each file until it changes.
-  late final _index = OdbQueryIndex<M>(
-    store: _store,
-    keys: () => _keysOnDisk,
-    docPathOf: (key) => this.key(key).docPath,
-    read: (key) => this.key(key).readQueried(),
-    live: (key) => this.key(key).getSync(),
-    liveOf: (stamp, build) => _tree.liveOf(stamp, build: build),
-  );
-
-  /// The placeholder of the key in a pattern.
-  static const _key = '{key}';
 
   /// The expression that matches a path of [pattern], `{key}` matching one
   /// name the first time and the same name after.
@@ -239,13 +239,13 @@ final class FilesOdb<M extends Object> {
 /// await library.books.all.delete();
 /// ```
 final class FileSelection<M extends Object> {
-  const FileSelection._(this._files, {this._keys});
-
   /// The entries the selection is made in.
   final FilesOdb<M> _files;
 
   /// The keys selected, or `null` for every entry.
   final List<String>? _keys;
+
+  const FileSelection._({required this._files, this._keys});
 
   /// The keys of the selected entries whose file exists: every one, sorted,
   /// hidden ones left out, or the keys selected that have one, in their

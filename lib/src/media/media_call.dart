@@ -34,7 +34,7 @@ import 'media_limits.dart';
 /// Throws the [FileSystemException] of a native [action] that failed with
 /// [code], on [path] when it names one: an [OdbMediaLimitException] for a
 /// form or a picture past the [OdbMediaLimits].
-Never failMedia(String action, {required int code, String? path}) {
+Never failMedia({required String action, required int code, String? path}) {
   if (code == _tooLarge) {
     throw OdbMediaLimitException(
       'The media library of opaldb refused to $action a file past the media '

@@ -46,13 +46,12 @@ Book book(String title) => Book()
   ..author.set('x');
 
 /// The titles of the books of [library].
-List<String> titlesOf(Library library) => [
-  for (final entry in library.bookstore.getSync().books) entry.title.value.text.value,
-];
+List<String> titlesOf(Library library) =>
+    library.bookstore.getSync().books.map((entry) => entry.title.value.text.value).toList();
 
 /// Changes [bytes] as a disk, a sync service or a person could: one byte
 /// flipped, a cut, garbage added, zeros in the middle, or a part repeated.
-Uint8List damaged(Uint8List bytes, {required Random random}) {
+Uint8List damaged({required Uint8List bytes, required Random random}) {
   final copy = Uint8List.fromList(bytes);
   final at = random.nextInt(bytes.length);
   return switch (random.nextInt(6)) {
@@ -81,10 +80,9 @@ void main() {
   setUp(() => folder = Directory.systemTemp.createTempSync('opaldb_damage'));
   tearDown(() => removeFolder(folder));
 
-  Future<Library> open(String path, {OdbWriter? writer}) async {
-    final library = Library();
+  Future<Library> open({required String path, OdbWriter? writer}) async {
+    final library = await Library.initialize(path: path, writer: writer);
     addTearDown(library.dispose);
-    expect(await library.initialize(path: path, writer: writer), isTrue);
     return library;
   }
 
@@ -95,7 +93,7 @@ void main() {
       // Arrange
       final source = p.join(folder.path, 'source');
       Directory(source).createSync();
-      final library = await open(source);
+      final library = await open(path: source);
       final saved = <String>[];
       for (var index = 0; index < 12; index++) {
         saved.add('b$index');
@@ -119,13 +117,13 @@ void main() {
         Directory(p.join(copy, '.nodes')).createSync(recursive: true);
         File(
           p.join(copy, '.nodes', p.basename(journal.path)),
-        ).writeAsBytesSync(damaged(bytes, random: random));
+        ).writeAsBytesSync(damaged(bytes: bytes, random: random));
 
         // Act
         Object? failure;
         List<String>? titles;
         try {
-          titles = titlesOf(await open(copy));
+          titles = titlesOf(await open(path: copy));
         } on Object catch (error) {
           failure = error;
         }
@@ -149,7 +147,7 @@ void main() {
     () async {
       // Arrange
       final library = await open(
-        folder.path,
+        path: folder.path,
         writer: await OdbWriter.generate(),
       );
       await library.bookstore.save(
@@ -163,7 +161,7 @@ void main() {
       Directory(p.join(nodes, 'folder.1.log')).createSync();
 
       // Act
-      final read = await open(folder.path, writer: await OdbWriter.generate());
+      final read = await open(path: folder.path, writer: await OdbWriter.generate());
 
       // Assert
       expect(titlesOf(read), ['one']);

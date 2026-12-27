@@ -39,9 +39,8 @@ import '../../../example/tree/library.dart';
 import '../support/test_engine.dart';
 import '../support/waiting.dart';
 
-Future<Library> createLibrary(String path, {OdbWriter? writer}) async {
-  final library = Library();
-  expect(await library.initialize(path: path, writer: writer), isTrue);
+Future<Library> createLibrary({required String path, OdbWriter? writer}) async {
+  final library = await Library.initialize(path: path, writer: writer);
   return library;
 }
 
@@ -57,7 +56,7 @@ void main() {
 
   test('saves the change a live model holds before it is disposed', () async {
     // Arrange
-    final library = await createLibrary(folder.path);
+    final library = await createLibrary(path: folder.path);
     await library.bookstore.save(Bookstore()..name.set('Start'));
     library.bookstore.getSync().name.set('Downtown');
 
@@ -65,7 +64,7 @@ void main() {
     await library.dispose();
 
     // Assert
-    final again = await createLibrary(folder.path);
+    final again = await createLibrary(path: folder.path);
     expect(again.bookstore.getSync().name.value, 'Downtown');
     await again.dispose();
   });
@@ -74,7 +73,7 @@ void main() {
     'ends every stream of the tree, of its files and of its folders',
     () async {
       // Arrange
-      final library = await createLibrary(folder.path);
+      final library = await createLibrary(path: folder.path);
       await library.bookstore.save(Bookstore()..name.set('Start'));
       final ends = <String>[];
       final subscriptions = [
@@ -88,10 +87,6 @@ void main() {
         ),
         library.isExists.stream.listen(null, onDone: () => ends.add('exists')),
         library.saveState.listen(null, onDone: () => ends.add('saves')),
-        library.isInitialized.stream.listen(
-          null,
-          onDone: () => ends.add('initialized'),
-        ),
       ];
       await pumpEventQueue();
 
@@ -110,11 +105,9 @@ void main() {
           'folder',
           'exists',
           'saves',
-          'initialized',
         ]),
       );
       expect(library.isDisposed, isTrue);
-      expect(library.isInitialized.value, isFalse);
       for (final subscription in subscriptions) {
         await subscription.cancel();
       }
@@ -126,16 +119,16 @@ void main() {
     () async {
       // Arrange
       final before = JournalChanges.followed;
-      final first = await createLibrary(folder.path);
+      final first = await createLibrary(path: folder.path);
       await first.bookstore.save(Bookstore()..name.set('Start'));
       first.bookstore.getSync();
-      final second = await createLibrary(folder.path);
+      final second = await createLibrary(path: folder.path);
       final held = second.bookstore.getSync();
 
       // Act
       await first.dispose();
       final whileSecondOpen = JournalChanges.followed;
-      final writer = await createLibrary(folder.path);
+      final writer = await createLibrary(path: folder.path);
       await writer.bookstore.update((store) => store.name.set('Moved'));
       await writer.dispose();
       await eventually(() => held.name.value == 'Moved');
@@ -150,7 +143,7 @@ void main() {
 
   test('refuses every use after it was disposed, with an OdbDisposedError', () async {
     // Arrange
-    final library = await createLibrary(folder.path);
+    final library = await createLibrary(path: folder.path);
     await library.bookstore.save(Bookstore()..name.set('Start'));
     final live = library.bookstore.getSync();
     final bookstore = library.bookstore;
@@ -169,40 +162,29 @@ void main() {
     expect(() => bookstore.value, disposed);
     expect(() => bookstore.stream, disposed);
     expect(() => bookstore.save(Bookstore()), disposed);
-    expect(() => bookstore.update((store) {}), disposed);
+    expect(() => bookstore.update((_) {}), disposed);
     expect(() => bookstore.exportXml(path: '${folder.path}/x.xml'), disposed);
     expect(() => loans.all.keys, disposed);
     expect(() => loans.all.stream, disposed);
     expect(() => library.isExists.value, disposed);
     expect(() => live.name.set('Late'), disposed);
-    expect(() => library.initialize(path: folder.path), disposed);
   });
 
-  test(
-    'disposes twice, and a tree never initialized, without an error',
-    () async {
-      // Arrange
-      final library = await createLibrary(folder.path);
-      final never = Library();
+  test('disposes twice without an error', () async {
+    // Arrange
+    final library = await createLibrary(path: folder.path);
 
-      // Act
-      await library.dispose();
-      await library.dispose();
-      await never.dispose();
+    // Act
+    await library.dispose();
+    await library.dispose();
 
-      // Assert
-      expect(library.isDisposed, isTrue);
-      expect(never.isDisposed, isTrue);
-      expect(
-        () => never.initialize(path: folder.path),
-        throwsA(isA<OdbDisposedError>()),
-      );
-    },
-  );
+    // Assert
+    expect(library.isDisposed, isTrue);
+  });
 
   test('names the tree and its folder in its error', () async {
     // Arrange
-    final library = await createLibrary(folder.path);
+    final library = await createLibrary(path: folder.path);
 
     // Act
     await library.dispose();

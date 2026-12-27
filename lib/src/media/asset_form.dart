@@ -55,29 +55,29 @@ import 'media_limits.dart';
 @internal
 enum AssetForm {
   /// The plain bytes, `<sha256>`.
-  raw(0, suffix: ''),
+  raw(code: 0, suffix: ''),
 
   /// Compressed by zstd, the very bytes given back, `<sha256>.zst`: a PDF,
   /// a page of HTML, an SVG, any file that compresses.
-  zstd(1, suffix: '.zst'),
+  zstd(code: 1, suffix: '.zst'),
 
   /// A JPEG compressed by Lepton, about 22 per cent lighter, the very bytes
   /// given back, `<sha256>.lep`.
-  lepton(2, suffix: '.lep'),
+  lepton(code: 2, suffix: '.lep'),
 
   /// A canonical PNG held as lossless WebP, about a quarter lighter, the
   /// very canonical bytes, and so the very pixels, given back,
   /// `<sha256>.wpng`.
-  webpPng(3, suffix: '.wpng');
-
-  /// The form of [code] and [suffix].
-  const AssetForm(this.code, {required this.suffix});
+  webpPng(code: 3, suffix: '.wpng');
 
   /// The code of the form in the native library.
   final int code;
 
   /// What the name of a file of `.assets` ends with after its SHA-256.
   final String suffix;
+
+  /// The form of [code] and [suffix].
+  const AssetForm({required this.code, required this.suffix});
 
   /// The form of [code], or `null` for a code no form has.
   static AssetForm? ofCode(int code) {
@@ -91,8 +91,14 @@ enum AssetForm {
 /// A file of `.assets` and the form it keeps its bytes in.
 @internal
 final class StoredAsset {
+  /// The file of `.assets`.
+  final File file;
+
+  /// The form its bytes are kept in.
+  final AssetForm form;
+
   /// The file [file], which keeps the bytes it stands for as [form].
-  const StoredAsset(this.file, {required this.form});
+  const StoredAsset({required this.file, required this.form});
 
   /// The file of `.assets` whatever its form, the plain one first, or
   /// `null` when [folder] holds none for [sha256].
@@ -101,38 +107,30 @@ final class StoredAsset {
   /// of because another put it aside (`.state/<writer>/trash` and
   /// `.state/<writer>/pins`), is found too when the folder holds it nowhere
   /// else: its bytes are still here, and a reader reads them.
-  static StoredAsset? find(String folder, {required String sha256}) =>
-      findIn(folder, sha256: sha256) ?? _kept(folder, sha256: sha256);
+  static StoredAsset? find({required String folder, required String sha256}) =>
+      findIn(folder: folder, sha256: sha256) ?? _kept(folder: folder, sha256: sha256);
 
   /// The file of [sha256] in [folder] itself, whatever its form, or `null`.
-  static StoredAsset? findIn(String folder, {required String sha256}) {
+  static StoredAsset? findIn({required String folder, required String sha256}) {
     for (final form in AssetForm.values) {
       final file = File(p.join(folder, '$sha256${form.suffix}'));
-      if (file.existsSync()) return StoredAsset(file, form: form);
+      if (file.existsSync()) return StoredAsset(file: file, form: form);
     }
     return null;
   }
 
   /// The file of [sha256] in the trash or the copies of any writer of
   /// [folder], or `null`.
-  static StoredAsset? _kept(String folder, {required String sha256}) {
+  static StoredAsset? _kept({required String folder, required String sha256}) {
     final state = Directory(p.join(folder, '.state'));
     if (!state.existsSync()) return null;
     for (final writer in state.listSync().whereType<Directory>()) {
       for (final kept in ['trash', 'pins']) {
-        if (findIn(p.join(writer.path, kept), sha256: sha256) case final found?) {
-          return found;
-        }
+        if (findIn(folder: p.join(writer.path, kept), sha256: sha256) case final found?) return found;
       }
     }
     return null;
   }
-
-  /// The file of `.assets`.
-  final File file;
-
-  /// The form its bytes are kept in.
-  final AssetForm form;
 
   /// The SHA-256 and the size of the plain bytes this file stands for,
   /// which a side that received it checks against its name.
@@ -143,8 +141,8 @@ final class StoredAsset {
     final sha256 = Uint8List(32);
     final size = Uint64List(1);
     final code = OdbEngine.current.unpackedDigest(stored: file.path, codec: form.code, sha256: sha256, size: size);
-    if (code != 0) failMedia('unpack', code: code);
-    return FileDigest(hexOf(sha256), size: size[0]);
+    if (code != 0) failMedia(action: 'unpack', code: code);
+    return FileDigest(sha256: hexOf(sha256), size: size[0]);
   }
 
   /// Writes the plain bytes this file stands for into [target], whole
@@ -153,9 +151,9 @@ final class StoredAsset {
   ///
   /// Throws an [OdbMediaLimitException] for a form past them, and a
   /// [FileSystemException] for a file that does not unpack.
-  void unpackTo(File target, {int? size}) {
+  void unpackTo({required File target, int? size}) {
     if (form == AssetForm.raw) {
-      FileDigest.copy(file, to: target);
+      FileDigest.copy(from: file, to: target);
       return;
     }
     final code = OdbEngine.current.unpack(
@@ -164,6 +162,6 @@ final class StoredAsset {
       target: target.path,
       expected: size ?? -1,
     );
-    if (code != 0) failMedia('unpack', code: code);
+    if (code != 0) failMedia(action: 'unpack', code: code);
   }
 }

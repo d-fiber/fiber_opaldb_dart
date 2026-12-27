@@ -40,7 +40,8 @@ export 'library.g.dart';
 
 @OpalDB()
 abstract interface class Library {
-  factory Library() = $Library;
+  /// Builds the tree at its folder, and hands it over ready.
+  static const initialize = $Library.initialize;
 
   /// The shop, read as an empty one while the file is missing.
   FileOdb<Bookstore> get bookstore;

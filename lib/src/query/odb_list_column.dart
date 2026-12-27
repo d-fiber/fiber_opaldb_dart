@@ -36,11 +36,11 @@ import 'odb_path.dart';
 /// library.books.where((book) => book.tags.contains('poetry'));
 /// ```
 final class OdbListColumn<R extends Object, E extends Object> {
-  /// The list [path] leads to.
-  OdbListColumn(this.path);
-
   /// The way from the model of the file to the list.
   final OdbPath<R, List<E>> path;
+
+  /// The list [path] leads to.
+  OdbListColumn(this.path);
 
   /// The files whose list holds [value].
   OdbCondition<R> contains(E value) => OdbCondition.on(path, test: (held) => held != null && held.contains(value));

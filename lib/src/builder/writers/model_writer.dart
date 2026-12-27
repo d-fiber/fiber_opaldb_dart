@@ -61,18 +61,18 @@ String writeModel(ModelSpec model) {
   final options = [
     "rootName: '$root'",
     if (stored != root) "storedName: '$stored'",
-    if (model.hasSealedFields) 'holdsSealed: true',
+    if (model.isHoldingSealedFields) 'isHoldingSealed: true',
   ];
   final source = StringBuffer()
     ..writeln(
-      "final OdbModelType<$name> _\$${name}Type = OdbModelType('$name', "
+      "final OdbModelType<$name> _\$${name}Type = OdbModelType(className: '$name', "
       'create: $name.new, '
-      'fields: () => [${model.fields.map((field) => _descriptor(field, owner: name)).join(',')}]'
+      'fields: () => [${model.fields.map((field) => _descriptor(field: field, owner: name)).join(',')}]'
       '${options.isEmpty ? '' : ', ${options.join(', ')}'});',
     )
     ..writeln(
       '$name read$name(XmlElement element) => '
-      'readXmlModel(_\$${name}Type, element: element);',
+      'readXmlModel(type: _\$${name}Type, element: element);',
     )
     ..writeln('extension \$${name}Odb on $name {')
     ..writeln(
@@ -81,7 +81,7 @@ String writeModel(ModelSpec model) {
     ..writeln(
       'XmlElement toXml() => writeXmlModel(_\$${name}Type, model: this);',
     );
-  if (model.hasSealedFields) {
+  if (model.isHoldingSealedFields) {
     source.writeln(
       "List<OdbSealedPlace> sealedPlaces([String path = '$stored']) => "
       'xmlSealedPlaces(_\$${name}Type, model: this, path: path);',
@@ -92,7 +92,7 @@ String writeModel(ModelSpec model) {
 }
 
 /// The descriptor of [field] of the class [owner], a case of `OdbField`.
-String _descriptor(FieldSpec field, {required String owner}) {
+String _descriptor({required FieldSpec field, required String owner}) {
   final name = field.name;
   final holder = '(model) => model.$name';
   final type = field.typeName;
@@ -105,28 +105,28 @@ String _descriptor(FieldSpec field, {required String owner}) {
   return switch (field.holder) {
     Holder.list => switch (entry) {
       ValueEntry(:final codec) =>
-        "OdbValueListField<$owner, $type>('$name', holderOf: $holder, "
+        "OdbValueListField<$owner, $type>(name: '$name', holderOf: $holder, "
             "entryName: '${field.entryName}', codec: ${codec.runtime}$names)",
       ModelEntry(:final model) =>
-        "OdbModelListField<$owner, $type>('$name', holderOf: $holder, "
+        "OdbModelListField<$owner, $type>(name: '$name', holderOf: $holder, "
             "entryName: '${field.entryName}', kind: ${_kind(model)}$names)",
     },
     Holder.map => switch (entry) {
       ValueEntry(:final codec) =>
-        "OdbValueMapField<$owner, ${field.keyTypeName}, $type>('$name', "
+        "OdbValueMapField<$owner, ${field.keyTypeName}, $type>(name: '$name', "
             'holderOf: $holder, keyCodec: ${field.keyCodec!.runtime}, codec: ${codec.runtime}$names)',
       ModelEntry(:final model) =>
-        "OdbModelMapField<$owner, ${field.keyTypeName}, $type>('$name', "
+        "OdbModelMapField<$owner, ${field.keyTypeName}, $type>(name: '$name', "
             'holderOf: $holder, keyCodec: ${field.keyCodec!.runtime}, kind: ${_kind(model)}$names)',
     },
     Holder.value || Holder.optional => switch (entry) {
       ValueEntry(:final codec) =>
-        "OdbValueField<$owner, $type>('$name', holderOf: $holder, "
+        "OdbValueField<$owner, $type>(name: '$name', holderOf: $holder, "
             'codec: ${codec.runtime}'
             '${_flags({'isAttribute': field.role == Role.attribute, 'isSealed': field.isSealed})}'
             '$requiredArgument$names)',
       ModelEntry(:final model) =>
-        "OdbObjectField<$owner, $type>('$name', holderOf: $holder, kind: ${_kind(model)}"
+        "OdbObjectField<$owner, $type>(name: '$name', holderOf: $holder, kind: ${_kind(model)}"
             '${_flags({'isSealed': field.isSealed})}'
             '$requiredArgument$names)',
     },
@@ -146,6 +146,6 @@ String _flags(Map<String, bool> flags) => [
 /// methods of a class written by hand.
 String _kind(ModelRef model) {
   final name = model.className;
-  if (!model.hasOwnMethods) return '\$${name}Odb.odbType';
-  return 'OdbHandModel<$name>($name.fromXml, toXml: (model) => model.toXml())';
+  if (!model.isDeclaringMethods) return '\$${name}Odb.odbType';
+  return 'OdbHandModel<$name>(fromXml: $name.fromXml, toXml: (model) => model.toXml())';
 }

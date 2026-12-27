@@ -45,11 +45,10 @@ import '../support/test_engine.dart';
 import '../support/waiting.dart';
 
 final class Holding {
-  const Holding(this.from, {required this.to});
-
   final int from;
-
   final int to;
+
+  const Holding({required this.from, required this.to});
 
   bool overlaps(Holding other) => from < other.to && other.from < to;
 }
@@ -60,14 +59,14 @@ Future<Holding> holdInAnIsolate(String path) => Isolate.run(() async {
     from = DateTime.now().microsecondsSinceEpoch;
     await Future<void>.delayed(const Duration(milliseconds: 300));
   });
-  return Holding(from, to: DateTime.now().microsecondsSinceEpoch);
+  return Holding(from: from, to: DateTime.now().microsecondsSinceEpoch);
 });
 
 /// Takes the lock of [path] as another program would, at once, and gives
 /// the number that names it, or `null` when a holder has it.
 int? takeAsAnother(String path) {
   final held = Uint64List(1);
-  return OdbEngine.current.takeLock(path, held: held) == 1 ? held[0] : null;
+  return OdbEngine.current.takeLock(path: path, held: held) == 1 ? held[0] : null;
 }
 
 void main() {
@@ -283,9 +282,8 @@ void main() {
       // Arrange
       final tree = p.join(folder.path, 'my.library');
       Directory(tree).createSync();
-      final library = Library();
+      final library = await Library.initialize(path: tree, writer: await OdbWriter.generate());
       addTearDown(library.dispose);
-      await library.initialize(path: tree, writer: await OdbWriter.generate());
       await library.bookstore.save(Bookstore()..name.set('Before'));
       await library.flush();
       String journals() => [

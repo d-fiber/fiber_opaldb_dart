@@ -33,10 +33,6 @@ import 'package:meta/meta.dart';
 /// tree file.
 @immutable
 final class OdbTreeFileCopy {
-  /// A copy of [documents] documents, [keys] keys of the ring and the
-  /// [assets] the file did not hold yet.
-  const OdbTreeFileCopy({required this.documents, required this.keys, required this.assets});
-
   /// How many documents the folder held, those of files removed included.
   final int documents;
 
@@ -45,4 +41,8 @@ final class OdbTreeFileCopy {
 
   /// The SHA-256 of each asset added to the file, sorted.
   final List<String> assets;
+
+  /// A copy of [documents] documents, [keys] keys of the ring and the
+  /// [assets] the file did not hold yet.
+  const OdbTreeFileCopy({required this.documents, required this.keys, required this.assets});
 }

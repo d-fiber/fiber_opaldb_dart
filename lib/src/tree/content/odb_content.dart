@@ -48,13 +48,13 @@ final _lives = Expando<void Function(void Function() onEdited)>();
 ///
 /// ```dart
 /// registerContent(
-///   this,
+///   content: this,
 ///   write: (tree, write) => _writeTo(tree as Shelves, write: write),
 ///   live: _live,
 /// );
 /// ```
-void registerContent(
-  Object content, {
+void registerContent({
+  required Object content,
   required void Function(Object tree, OdbTreeWrite write) write,
   required void Function(void Function() onEdited) live,
 }) {

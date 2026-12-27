@@ -48,23 +48,9 @@ part of 'odb_schema.dart';
 ///   OdbValueField<Book, String>('author', (book) => book.author,
 ///       const OdbStringCodec()),
 /// ]);
-/// readXmlModel(bookType, element: element); // a Book
+/// readXmlModel(type: bookType, element: element); // a Book
 /// ```
 final class OdbModelType<M extends Object> extends OdbModelKind<M> {
-  /// The type of the class [className], built by [create], whose fields
-  /// [fields] gives; [rootName] names the element of a root, [storedName]
-  /// the first name of the class when it was renamed since, and
-  /// [holdsSealed] says whether a field of it, or of a class it holds, is
-  /// marked `.sealed()`.
-  OdbModelType(
-    this.className, {
-    required this.create,
-    required this._fields,
-    this.rootName,
-    this._storedName,
-    this.holdsSealed = false,
-  });
-
   /// The name of the class, which a refusal names (`Book.title`).
   final String className;
 
@@ -76,45 +62,20 @@ final class OdbModelType<M extends Object> extends OdbModelKind<M> {
   /// [rootName].
   final String? _storedName;
 
-  /// The first name of the class in the files, the oldest name its
-  /// `OdbNames` gives, or [rootName] for a class never renamed: the place
-  /// a sealed text of the root of a file, or of an entry of a list, is
-  /// bound to, which a rename of the class leaves where it was.
-  String? get storedName => _storedName ?? rootName;
-
   /// Builds a model without values, which a read fills.
   final M Function() create;
 
   /// The names the journals keep the fields under, [OdbField.storedName].
   @internal
-  late final Set<String> storedNames = {
-    for (final field in fields) field.storedName,
-  };
+  late final Set<String> storedNames = fields.map((field) => field.storedName).toSet();
 
   /// A model as [create] builds it, whose fields hold their defaults.
   late final M _blank = create();
-
-  /// The value a required [field] holds when its data holds none: the value
-  /// it is built with, `StringOdb('Anonymous')`, or `null` for a field
-  /// built without one and for an optional field.
-  @internal
-  T? defaultOf<T extends Object>(OdbValueField<M, T> field) =>
-      field.isRequired ? field.holderOf(_blank).clearValue : null;
-
-  /// The model a required [field] holds when its data holds none: a model
-  /// built anew as the field builds it, or `null`, as [defaultOf] says.
-  @internal
-  C? defaultModelOf<C extends Object>(OdbObjectField<M, C> field) =>
-      field.isRequired ? field.holderOf(create()).clearValue : null;
-
   @override
-  final bool holdsSealed;
+  final bool isHoldingSealed;
 
   /// The function that lists the fields.
   final List<OdbField<M>> Function() _fields;
-
-  @override
-  OdbModelType<M> get asType => this;
 
   /// Every field written to XML, those of the superclasses first.
   late final List<OdbField<M>> fields = List.unmodifiable(_fields());
@@ -134,6 +95,42 @@ final class OdbModelType<M extends Object> extends OdbModelKind<M> {
   late final List<OdbField<M>> sealedFields = List.unmodifiable(
     fields.where((field) => field.isSealed),
   );
+
+  /// The type of the class [className], built by [create], whose fields
+  /// [fields] gives; [rootName] names the element of a root, [storedName]
+  /// the first name of the class when it was renamed since, and
+  /// [isHoldingSealed] says whether a field of it, or of a class it holds, is
+  /// marked `.sealed()`.
+  OdbModelType({
+    required this.className,
+    required this.create,
+    required this._fields,
+    this.rootName,
+    this._storedName,
+    this.isHoldingSealed = false,
+  });
+
+  /// The first name of the class in the files, the oldest name its
+  /// `OdbNames` gives, or [rootName] for a class never renamed: the place
+  /// a sealed text of the root of a file, or of an entry of a list, is
+  /// bound to, which a rename of the class leaves where it was.
+  String? get storedName => _storedName ?? rootName;
+
+  /// The value a required [field] holds when its data holds none: the value
+  /// it is built with, `StringOdb('Anonymous')`, or `null` for a field
+  /// built without one and for an optional field.
+  @internal
+  T? defaultOf<T extends Object>(OdbValueField<M, T> field) =>
+      field.isRequired ? field.holderOf(_blank).clearValue : null;
+
+  /// The model a required [field] holds when its data holds none: a model
+  /// built anew as the field builds it, or `null`, as [defaultOf] says.
+  @internal
+  C? defaultModelOf<C extends Object>(OdbObjectField<M, C> field) =>
+      field.isRequired ? field.holderOf(create()).clearValue : null;
+
+  @override
+  OdbModelType<M> get asType => this;
 
   /// Calls the method of [visitor] for each field, in the order of the
   /// file, which every walk of the engine over a model does.
@@ -175,7 +172,7 @@ sealed class OdbModelKind<M extends Object> {
   /// Whether a model of this kind holds a sealed field, itself or in a
   /// class it holds; a class written by hand never does, since the engine
   /// does not see its fields, so a walk for sealed fields skips it.
-  bool get holdsSealed;
+  bool get isHoldingSealed;
 }
 
 /// A class written by hand, read by its own `fromXml` and written by its own
@@ -185,19 +182,19 @@ sealed class OdbModelKind<M extends Object> {
 /// OdbHandModel<Code>(Code.fromXml, toXml: (code) => code.toXml());
 /// ```
 final class OdbHandModel<M extends Object> extends OdbModelKind<M> {
-  /// The class read by [fromXml] and written by [toXml].
-  const OdbHandModel(this.fromXml, {required this.toXml});
-
   /// Reads a model from its element.
   final M Function(XmlElement element) fromXml;
 
   /// Writes a model as an element, under any name.
   final XmlElement Function(M model) toXml;
 
+  /// The class read by [fromXml] and written by [toXml].
+  const OdbHandModel({required this.fromXml, required this.toXml});
+
   @override
   OdbModelType<M>? get asType => null;
 
   @override
   @internal
-  bool get holdsSealed => false;
+  bool get isHoldingSealed => false;
 }

@@ -204,14 +204,14 @@ final class NodeWriter {
 /// throws a [FormatException], so that a reader tells a short file from
 /// a broken one.
 final class NodeReader {
-  /// The reader of [bytes] from [at].
-  NodeReader(this.bytes, {this.at = 0});
-
   /// The bytes read.
   final Uint8List bytes;
 
   /// Where the next value starts.
   int at;
+
+  /// The reader of [bytes] from [at].
+  NodeReader({required this.bytes, this.at = 0});
 
   /// Whether every byte was read.
   bool get isDone => at >= bytes.length;
@@ -311,12 +311,10 @@ final class NodeReader {
 /// ```dart
 /// crc32(utf8.encode('123456789')); // 0xCBF43926
 /// ```
-int crc32(Uint8List bytes, {int start = 0, int? end}) {
+int crc32({required Uint8List bytes, int start = 0, int? end}) {
   final stop = end ?? bytes.length;
   if (stop - start >= 4096) {
-    if (NativeCrc.instance case final native?) {
-      return native.of(bytes, start: start, stop: stop);
-    }
+    if (NativeCrc.instance case final native?) return native.of(bytes: bytes, start: start, stop: stop);
   }
   return slicedCrc32(bytes, start: start, stop: stop);
 }

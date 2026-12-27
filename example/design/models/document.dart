@@ -32,9 +32,6 @@ import 'package:fiber_opaldb_dart/fiber_opaldb_dart.dart';
 /// What describes a design file as a whole, the root of `<document>`: its
 /// name, when it was made, and the order of its pages.
 final class Document {
-  /// A document without a name yet.
-  Document();
-
   /// The name of the file, as the file browser shows it.
   final name = StringOdb().attribute();
 
@@ -43,4 +40,7 @@ final class Document {
 
   /// The keys of the pages, in the order of the pages panel.
   final pages = ListOdb<String>();
+
+  /// A document without a name yet.
+  Document();
 }

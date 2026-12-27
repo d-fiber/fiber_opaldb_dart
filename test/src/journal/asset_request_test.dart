@@ -39,7 +39,7 @@ import 'package:test/test.dart';
 import '../support/test_engine.dart';
 import '../support/waiting.dart';
 
-OdbAsset fileOf(String text) => OdbAsset.bytes(Uint8List.fromList(utf8.encode(text)), name: '$text.bin');
+OdbAsset fileOf(String text) => OdbAsset.bytes(bytes: Uint8List.fromList(utf8.encode(text)), name: '$text.bin');
 
 void main() {
   useTestEngine();
@@ -48,24 +48,24 @@ void main() {
   setUp(() => folder = Directory.systemTemp.createTempSync('opaldb_request'));
   tearDown(() => removeFolder(folder));
 
-  NodeStore writer() => NodeStore(folder.path, replica: 'a', packs: false)..join();
+  NodeStore writer() => NodeStore(folder: folder.path, replica: 'a', isPacking: false)..join();
 
   test('completes a request once the same file is saved here', () async {
     final store = writer();
     final cover = fileOf('cover');
-    var arrived = false;
-    unawaited(store.assets.request(cover.sha256).then((_) => arrived = true));
+    var isArrived = false;
+    unawaited(store.assets.request(cover.sha256).then((_) => isArrived = true));
     store.assets.keep(cover);
-    await eventually(() => arrived);
+    await eventually(() => isArrived);
   });
 
   test('completes a request once a sync service copied the file in', () async {
     final store = writer();
     final cover = fileOf('cover');
-    var arrived = false;
-    unawaited(store.assets.request(cover.sha256).then((_) => arrived = true));
+    var isArrived = false;
+    unawaited(store.assets.request(cover.sha256).then((_) => isArrived = true));
     cover.writeTo(store.assets.folder);
     store.refresh();
-    await eventually(() => arrived);
+    await eventually(() => isArrived);
   });
 }

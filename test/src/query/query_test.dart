@@ -37,8 +37,8 @@ import '../builder/models/catalog_tree.dart';
 import '../support/test_engine.dart';
 import '../support/waiting.dart';
 
-Novel novel(
-  String title, {
+Novel novel({
+  required String title,
   required int year,
   Genre genre = Genre.novel,
   String author = 'Ana',
@@ -52,7 +52,7 @@ Novel novel(
   ..genre.set(genre)
   ..rating.set(rating)
   ..isLent.set(isLent)
-  ..tags.addAll(tags)
+  ..tags.append(tags)
   ..note.set(note)
   ..author.setModel(Writer()..name.set(author));
 
@@ -70,15 +70,14 @@ void main() {
 
   setUp(() async {
     folder = Directory.systemTemp.createTempSync('opaldb_query');
-    catalog = Catalog();
+    catalog = await Catalog.initialize(path: folder.path, privateKey: key);
     addTearDown(catalog.dispose);
-    expect(await catalog.initialize(path: folder.path, privateKey: key), isTrue);
     await catalog.create();
     await add({
-      'odes': novel('Odes', year: 1990, genre: Genre.poetry, author: 'Ray', rating: 4.5, tags: ['verse']),
-      'dune': novel('Dune', year: 1965, rating: 5, isLent: true, tags: ['space', 'desert']),
-      'essays': novel('Essays', year: 2001, genre: Genre.essay, isLent: false, note: 'signed'),
-      'drift': novel('Drift', year: 2012, author: 'Ray', rating: 3, tags: ['space']),
+      'odes': novel(title: 'Odes', year: 1990, genre: Genre.poetry, author: 'Ray', rating: 4.5, tags: ['verse']),
+      'dune': novel(title: 'Dune', year: 1965, rating: 5, isLent: true, tags: ['space', 'desert']),
+      'essays': novel(title: 'Essays', year: 2001, genre: Genre.essay, isLent: false, note: 'signed'),
+      'drift': novel(title: 'Drift', year: 2012, author: 'Ray', rating: 3, tags: ['space']),
     });
   });
 
@@ -200,14 +199,13 @@ void main() {
 
     test('follows the files an other program adds and removes', () async {
       // Arrange
-      final other = Catalog();
+      final other = await Catalog.initialize(path: folder.path, privateKey: key);
       addTearDown(other.dispose);
-      expect(await other.initialize(path: folder.path, privateKey: key), isTrue);
       final query = catalog.novels.where((novel) => novel.author.name.isEqualTo('Ray'));
       expect(query.keys, ['drift', 'odes']);
 
       // Act
-      await other.novels.key('tide').save(novel('Tide', year: 2020, author: 'Ray'));
+      await other.novels.key('tide').save(novel(title: 'Tide', year: 2020, author: 'Ray'));
       await other.novels.keys(['odes']).delete();
 
       // Assert
@@ -216,9 +214,8 @@ void main() {
 
     test('reads a sealed value only with the key of the tree', () async {
       // Arrange
-      final closed = Catalog();
+      final closed = await Catalog.initialize(path: folder.path);
       addTearDown(closed.dispose);
-      expect(await closed.initialize(path: folder.path), isTrue);
 
       // Act
       final withKey = catalog.novels.where((novel) => novel.note.isNotNull).keys;
@@ -243,7 +240,7 @@ void main() {
       // Act
       await catalog.novels.key('dune').update((novel) => novel!.title.set('Dune again'));
       await Future<void>.delayed(const Duration(milliseconds: 600));
-      await catalog.novels.key('tide').save(novel('Tide', year: 2005));
+      await catalog.novels.key('tide').save(novel(title: 'Tide', year: 2005));
       await eventually(() => seen.length == 2);
 
       // Assert

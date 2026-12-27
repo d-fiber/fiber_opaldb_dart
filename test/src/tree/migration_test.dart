@@ -50,7 +50,6 @@ v1.Shelf firstShelf() => v1.Shelf()
 
 final class Pages {
   int runs = 0;
-
   late final migration = OdbMigration<v2.EvolutionV2Content>(
     version: 1,
     migrate: (migrating) {
@@ -83,35 +82,27 @@ void main() {
     String name = 'tree',
     OdbWriter? writer,
   }) async {
-    final tree = v1.EvolutionV1();
-    addTearDown(tree.dispose);
-    expect(
-      await tree.initialize(
-        path: folderOf(name),
-        privateKey: key,
-        writer: writer,
-      ),
-      isTrue,
+    final tree = await v1.EvolutionV1.initialize(
+      path: folderOf(name),
+      privateKey: key,
+      writer: writer,
     );
+    addTearDown(tree.dispose);
     return tree;
   }
 
-  Future<v2.EvolutionV2> openSecond(
-    List<OdbMigration<v2.EvolutionV2Content>> migrations, {
+  Future<v2.EvolutionV2> openSecond({
+    required List<OdbMigration<v2.EvolutionV2Content>> migrations,
     String name = 'tree',
     OdbWriter? writer,
   }) async {
-    final tree = v2.EvolutionV2();
-    addTearDown(tree.dispose);
-    expect(
-      await tree.initialize(
-        path: folderOf(name),
-        privateKey: key,
-        writer: writer,
-        migrations: migrations,
-      ),
-      isTrue,
+    final tree = await v2.EvolutionV2.initialize(
+      path: folderOf(name),
+      privateKey: key,
+      writer: writer,
+      migrations: migrations,
     );
+    addTearDown(tree.dispose);
     return tree;
   }
 
@@ -126,7 +117,7 @@ void main() {
       await createFirst();
       final pages = Pages();
 
-      final second = await openSecond([pages.migration]);
+      final second = await openSecond(migrations: [pages.migration]);
 
       final volumes = second.shelf.getSync().volumes;
       expect(pages.runs, 1);
@@ -137,9 +128,9 @@ void main() {
     test('runs once, the data keeping its version', () async {
       await createFirst();
       final pages = Pages();
-      await openSecond([pages.migration]);
+      await openSecond(migrations: [pages.migration]);
 
-      final again = await openSecond([pages.migration]);
+      final again = await openSecond(migrations: [pages.migration]);
 
       expect(pages.runs, 1);
       expect(again.shelf.getSync().volumes.first.pages.value, 320);
@@ -161,7 +152,7 @@ void main() {
         },
       );
 
-      final second = await openSecond([migration]);
+      final second = await openSecond(migrations: [migration]);
 
       expect(rankSeen, isNull);
       expect(storedRank, '3rd');
@@ -175,9 +166,9 @@ void main() {
         version: version,
         migrate: (migrating) => ran.add(migrating.from),
       );
-      await openSecond([step(1)]);
+      await openSecond(migrations: [step(1)]);
 
-      await openSecond([step(3), step(1), step(2)]);
+      await openSecond(migrations: [step(3), step(1), step(2)]);
 
       expect(ran, [0, 1, 2]);
     });
@@ -192,10 +183,10 @@ void main() {
         },
       );
 
-      await expectLater(openSecond([failing]), throwsStateError);
+      await expectLater(openSecond(migrations: [failing]), throwsStateError);
 
       final pages = Pages();
-      final second = await openSecond([pages.migration]);
+      final second = await openSecond(migrations: [pages.migration]);
       expect(pages.runs, 1);
       expect(second.shelf.getSync().title.value, 'Ground floor');
     });
@@ -203,7 +194,7 @@ void main() {
     test('refuses two migrations of one version', () async {
       final pages = Pages();
 
-      final opening = openSecond([pages.migration, pages.migration]);
+      final opening = openSecond(migrations: [pages.migration, pages.migration]);
 
       await expectLater(opening, throwsArgumentError);
     });
@@ -212,7 +203,7 @@ void main() {
   group('an older program', () {
     test('reads migrated data and refuses to write it', () async {
       await createFirst();
-      await openSecond([Pages().migration]);
+      await openSecond(migrations: [Pages().migration]);
       final first = await openFirst();
 
       final shelf = first.shelf.getSync();
@@ -225,13 +216,12 @@ void main() {
     });
 
     test('refuses to write a tree a newer program created', () async {
-      final second = v2.EvolutionV2();
-      addTearDown(second.dispose);
-      await second.initialize(
+      final second = await v2.EvolutionV2.initialize(
         path: folderOf('tree'),
         privateKey: key,
         migrations: [Pages().migration],
       );
+      addTearDown(second.dispose);
       await second.create(
         shelf: const v2.ShelfOf(
           title: 'New',
@@ -254,7 +244,7 @@ void main() {
       await createFirst(writer: ana);
       final older = await openFirst(writer: ana);
 
-      final newer = await openSecond([Pages().migration], writer: ray);
+      final newer = await openSecond(migrations: [Pages().migration], writer: ray);
 
       expect(newer.shelf.getSync().volumes.first.pages.value, 320);
       await expectLater(
@@ -272,8 +262,8 @@ void main() {
       final second = Pages();
 
       final both = await Future.wait([
-        openSecond([first.migration], writer: ana),
-        openSecond([second.migration], writer: ray),
+        openSecond(migrations: [first.migration], writer: ana),
+        openSecond(migrations: [second.migration], writer: ray),
       ]);
 
       expect(first.runs + second.runs, inInclusiveRange(1, 2));
@@ -287,7 +277,7 @@ void main() {
   group('the XML a migrated tree exports', () {
     test('names the version of its data', () async {
       await createFirst();
-      final second = await openSecond([Pages().migration]);
+      final second = await openSecond(migrations: [Pages().migration]);
       final path = p.join(root.path, 'export', 'shelf.xml');
 
       await second.shelf.exportXml(path: path);

@@ -6,6 +6,12 @@ The API follows the naming guide of Fiber: a collection of a tree is read and wr
 
 * `FilesOdb` and `FoldersOdb` select what they work on. `key(k)` gives one entry: the `FileOdb` of a file, or the tree of a folder. `all` and `keys([...])` give a `FileSelection` or a `FolderSelection`, which reads with `get()` (and `getSync()` for files), follows with `value` and `stream`, and removes with `delete()`. A selection of keys keeps the order of the list and leaves out the keys with nothing on disk. The files on disk, their paths and their bytes do not change, and a folder declared by a method, `Member member(String key)`, is still the tree `members.key(key)` gives.
   *Migration:* rename the calls as the table says.
+* A tree is built by the static `initialize` of its class, which gives it its folder and hands it over ready: `final library = await Library.initialize(path: 'my.library', privateKey: key)`. A tree has no constructor and no `isInitialized` any more, since one never exists without its folder. A root declares `static const initialize = $Library.initialize;` in place of `factory Library() = $Library;`, and the builder refuses the old form with that sentence.
+  *Migration:* replace `Library()` then `initialize(...)` by `await Library.initialize(...)`, drop the reads of `isInitialized`, and catch `OdbKeyRefusedError` where `initialize` answered `false`.
+* A private key the tree refuses, the key of a pair its ring does not hold, a text that is no key, or the key a later rotation replaced, throws an `OdbKeyRefusedError` in place of answering `false`. The tree it would have been is disposed, and nothing changes in the folder but what a replaced key lets it seal again under the current key, as before.
+* The code follows the rules of fiber_lint 2.0.2, which the package now runs with no `ignore`: a function with two parameters or more takes them named, a boolean reads as a question, `is…`, a list operation on a field is `append` rather than `addAll`, and a value is never a record. The generated code calls the new names.
+  *Migration:* rename the calls as the table says, then run `dart run build_runner build` so the generated code follows.
+* `OdbExists` implements `OdbLive<bool>`, a value read now (`value`) and followed (`stream`), and `OdbFlag` is removed with `isInitialized`.
 * What decrypts a sealed value is named `unseal`, as the rule `no_open_word` of fiber_lint asks. The generated code calls the new names.
   *Migration:* rename the calls as the table says, then run `dart run build_runner build` so the generated code follows. The members of the engine behind them, which no caller reaches, are renamed the same way.
 
@@ -30,6 +36,34 @@ The API follows the naming guide of Fiber: a collection of a tree is read and wr
 | `SealedValue.openWith(value)` | `SealedValue.unsealWith(value)` |
 | `SealedValue.isOpen` | `SealedValue.isUnsealed` |
 | `SealedValue.openValue` | `SealedValue.unsealedValue` |
+| `Library()`, then `library.initialize(path: ...)` | `await Library.initialize(path: ...)` |
+| `factory Library() = $Library;` (the root of a tree) | `static const initialize = $Library.initialize;` |
+| `initialize` answers `false` for a refused key | `initialize` throws `OdbKeyRefusedError` |
+| `<Tree>.isInitialized`, `OdbTreeSlot.isInitialized`, `OdbFlag` | removed: a tree exists ready |
+| `OdbTreeSlot.initialize` answers `Future<bool>` | `Future<void>`, once per slot |
+| `OdbCrypto.initialize(privateKey:)` | `OdbCrypto.hold(privateKey:)`, internal: `initialize` of the tree calls it |
+| `FileOdb.exists`, `MapOdbEntry.exists`, `NodeSource.exists` | `isExisting` |
+| `OdbNewFile.needsSeal`, `OdbTreeWrite.needsSeal` | `isSealNeeded` |
+| `OdbModelType(holdsSealed: ...)`, `.holdsSealed` | `isHoldingSealed` |
+| `hasValue`, `hasSource`, `merges` | `isHoldingValue`, `isSourced`, `isMerging` |
+| `JournalChanges.bySystem`, `.dropsEvents` | `isBySystem`, `isDroppingEvents` |
+| `ListOdb.addAllModels(Iterable)` | `ListOdb.appendModels(List)` |
+| `list.addAll(entries)` (`ListOdbEdit`) | `list.append(entries)`, a `List` |
+| `ListOdb.readAll(entries)` (generated code) | `ListOdb.hold(entries)` |
+| `BoolOdb(true)`, `BoolOdb.optional(true)` | `BoolOdb(isOn: true)`, `BoolOdb.optional(isOn: true)` |
+| `list.insert(index, entry: entry)`, of a model or of a description | `list.insert(index: index, entry: entry)` |
+| `OdbAsset.bytes(bytes, name: ...)`, `OdbAsset.file(file)` | `OdbAsset.bytes(bytes: bytes, name: ...)`, `OdbAsset.file(file: file)` |
+| `unsealText(sealed, privateKey:, binding:)`, `sealText(clear, ...)` | `unsealText(sealed: ..., ...)`, `sealText(clear: ..., ...)` |
+| `OdbTreeRoot(folder, ...)`, `liveOf(stamp, build:)`, `unknownFiles(layout, path:)`, `migrate(migrations, ...)` | `OdbTreeRoot(folder: ...)`, `liveOf(stamp: ..., build:)`, `unknownFiles(layout: ..., path:)`, `migrate(migrations: ...)` |
+| `FilesOdb(folder, ...)`, `FoldersOdb(folder, ...)`, `FileOdb(folder, ...)`, `OdbExists(folder)`, `LiveFiles(stamp, build:)` | the same with `folder:` and `stamp:` named |
+| `OdbTreeCrypto(keys, files:)`, `OdbTreeCrypto.rotate(privateKey: k)`, `.restore(privateKey: k)` | `OdbTreeCrypto(keys: ..., files:)`, `.rotate(k)`, `.restore(k)` |
+| `OdbLayoutFile(path, model:)`, `OdbNewFile(node, model:)`, `OdbFileContent(value, build:)` | `OdbLayoutFile(path: ..., model:)`, `OdbNewFile(node: ..., model:)`, `OdbFileContent(value: ..., build:)` |
+| `OdbDisposedError(tree, folder:)`, `OdbGitConflict(folder, ...)`, `OdbSweepRefused(folder, ...)`, `OdbSaveFailed(error, ...)` | the first argument named: `tree:`, `folder:`, `error:` |
+| `OdbQuery(index, ...)`, `OdbRows.valueOf(path, ...)`, `keysBetween(path, ...)`, `OdbCondition.isMetIn(rows, ...)`, `compareIn(rows, ...)` | the first argument named: `index:`, `path:`, `rows:` |
+| `OdbValueCodec.formatIn(value, ...)`, `readElement(attribute, ...)`, `OdbEnumCodec(values, names:)` | `formatIn(value: ...)`, `readElement(attribute: ...)`, `OdbEnumCodec(values: ..., names:)` |
+| `OdbTreeFile.fromFolder(folder, ...)`, `exportFiles(files, ...)`, `folderAt(folder, ...)`, `checkNewTreeKey(key, ...)` | the first argument named: `folder:`, `files:`, `key:` |
+| generated-code helpers `readXmlModel(type, ...)`, `readKind`, `writeKind`, `registerContent`, `put(key, ...)`, `live(onEdited, ...)`, `requireAttribute`, `requireChild`, `childrenNamed`, `textElement`, `renamed`, `requireValue`, `sealedTextOf`, `readSealed`, `unsealField`, `OdbFileCodec.read`, `diff`, `flatten`, `rebase`, `refresh`, `unsealPlaces`, `SealedValue.copyOf`, `readAs`, `readSealed`, `ListOdb.indexOf`, `keepReached`, `rebase`, `MapOdb.readFrom` | the same, every argument named |
+| extensions `ListOdbEdit`, `MapOdbEdit`, `MapOdbEntrySet`, `ObjectOdbSet`, `OptionalObjectOdbSet`, `OdbFieldMarks`, `OdbListMarks`, `OdbMapMarks`, `OdbCryptoRotation` | the same name ending in `Extension`, with the same members |
 
 ### Fixes
 

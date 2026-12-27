@@ -52,11 +52,6 @@
 /// }
 /// ```
 final class OdbNames {
-  /// The names of a class: the element it is written as, by default its
-  /// name with the first letter lowered, and the elements it had before,
-  /// the latest first.
-  const OdbNames({this.named, this.renamedFrom = const []});
-
   /// The element the class is written as, or `null` for its name with the
   /// first letter lowered.
   final String? named;
@@ -65,6 +60,11 @@ final class OdbNames {
   /// for good: the tree binds the sealed values of the class to the first
   /// one.
   final List<String> renamedFrom;
+
+  /// The names of a class: the element it is written as, by default its
+  /// name with the first letter lowered, and the elements it had before,
+  /// the latest first.
+  const OdbNames({this.named, this.renamedFrom = const []});
 }
 
 /// The texts of the values of an enum in its files, which a static constant
@@ -93,13 +93,6 @@ final class OdbNames {
 /// }
 /// ```
 final class OdbEnumNames<E extends Enum> {
-  /// The texts of the values of an enum.
-  const OdbEnumNames({
-    this.named = const {},
-    this.renamedFrom = const {},
-    this.unknown,
-  });
-
   /// The text of each value written under another text than its name.
   final Map<E, String> named;
 
@@ -108,4 +101,11 @@ final class OdbEnumNames<E extends Enum> {
 
   /// The value of a text no value holds, or `null` to refuse such a text.
   final E? unknown;
+
+  /// The texts of the values of an enum.
+  const OdbEnumNames({
+    this.named = const {},
+    this.renamedFrom = const {},
+    this.unknown,
+  });
 }

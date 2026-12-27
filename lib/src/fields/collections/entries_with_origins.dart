@@ -50,7 +50,7 @@ final class EntriesWithOrigins<E> {
   final origins = <int>[];
 
   /// Adds [entry], whose origin is [origin], at the end.
-  void add(E entry, {required int origin}) {
+  void add({required E entry, required int origin}) {
     entries.add(entry);
     origins.add(origin);
   }
@@ -60,7 +60,7 @@ final class EntriesWithOrigins<E> {
   EntriesWithOrigins<E> inOrder(List<int> order) {
     final ordered = EntriesWithOrigins<E>();
     for (final index in order) {
-      ordered.add(entries[index], origin: origins[index]);
+      ordered.add(entry: entries[index], origin: origins[index]);
     }
     return ordered;
   }
@@ -70,7 +70,7 @@ final class EntriesWithOrigins<E> {
     final kept = EntriesWithOrigins<E>();
     for (var index = 0; index < entries.length; index++) {
       final entry = entries[index];
-      if (test(entry)) kept.add(entry, origin: origins[index]);
+      if (test(entry)) kept.add(entry: entry, origin: origins[index]);
     }
     return kept;
   }

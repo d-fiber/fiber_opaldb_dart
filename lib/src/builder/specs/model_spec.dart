@@ -34,18 +34,6 @@ import 'field_spec.dart';
 /// A model as the generator writes it: the model of a file of a tree, or a
 /// class such a model holds.
 final class ModelSpec {
-  /// A class read by the model reader.
-  ModelSpec({
-    required this.element,
-    required this.className,
-    required this.rootName,
-    required this.storedName,
-    required this.fields,
-    required this.hasSealedFields,
-    required this.libraries,
-    this.types = const {},
-  });
-
   /// The class of the model, by which two trees tell they reach the same
   /// one.
   final ClassElement element;
@@ -68,7 +56,7 @@ final class ModelSpec {
 
   /// Whether the class holds a field marked `.sealed()`, itself or in a
   /// class it holds, which gives it a function that lists its sealed fields.
-  final bool hasSealedFields;
+  final bool isHoldingSealedFields;
 
   /// The library of the class and of each type its fields hold, a model,
   /// an enum or a class written by hand, which the generated library that
@@ -79,4 +67,16 @@ final class ModelSpec {
   /// or a class written by hand, which the generated library names by their
   /// names alone.
   final Set<InterfaceElement> types;
+
+  /// A class read by the model reader.
+  ModelSpec({
+    required this.element,
+    required this.className,
+    required this.rootName,
+    required this.storedName,
+    required this.fields,
+    required this.isHoldingSealedFields,
+    required this.libraries,
+    this.types = const {},
+  });
 }

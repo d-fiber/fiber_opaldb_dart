@@ -56,9 +56,9 @@ void main() {
     final sha256 = crypto.sha256.convert(bytes).toString();
     File(p.join(folder.path, sha256)).writeAsBytesSync(bytes);
     OdbMediaLimits.apply(const OdbMediaLimits(mostRatio: 1 << 40));
-    expect(packAsset(folder.path, sha256: sha256), AssetForm.zstd);
+    expect(packAsset(folder: folder.path, sha256: sha256), AssetForm.zstd);
     OdbMediaLimits.apply(OdbMediaLimits.defaults);
-    return StoredAsset.find(folder.path, sha256: sha256)!;
+    return StoredAsset.find(folder: folder.path, sha256: sha256)!;
   }
 
   test('refuses a zstd bomb past its ratio before unpacking it whole', () {
@@ -67,7 +67,7 @@ void main() {
     final target = File(p.join(folder.path, 'plain'));
 
     // Act
-    void unpack() => bomb.unpackTo(target);
+    void unpack() => bomb.unpackTo(target: target);
 
     // Assert
     expect(bomb.file.lengthSync(), lessThan(64 << 10));
@@ -83,8 +83,8 @@ void main() {
     OdbMediaLimits.apply(const OdbMediaLimits(mostRatio: 1 << 40));
 
     // Act
-    void short() => stored.unpackTo(target, size: 1000);
-    stored.unpackTo(target, size: 1 << 20);
+    void short() => stored.unpackTo(target: target, size: 1000);
+    stored.unpackTo(target: target, size: 1 << 20);
 
     // Assert
     expect(short, throwsA(isA<OdbMediaLimitException>()));
@@ -98,16 +98,17 @@ void main() {
     File(p.join(folder.path, sha256)).writeAsBytesSync(bytes);
 
     // Act
-    final form = packAsset(folder.path, sha256: sha256);
+    final form = packAsset(folder: folder.path, sha256: sha256);
 
     // Assert
     expect(form, AssetForm.raw, reason: 'zeros compress past 1024 times');
   });
 
-  test('refuses a limit that is not positive', () {
-    expect(
+  test(
+    'refuses a limit that is not positive',
+    () => expect(
       () => OdbMediaLimits.apply(const OdbMediaLimits(mostPixels: 0)),
       throwsArgumentError,
-    );
-  });
+    ),
+  );
 }

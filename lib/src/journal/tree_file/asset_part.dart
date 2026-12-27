@@ -32,8 +32,18 @@ import 'package:meta/meta.dart';
 /// Which part of an asset a line holds, `<part>/<parts>`, from 1.
 @immutable
 final class AssetPart {
+  /// The most parts an asset is cut into, which bounds what a forged line
+  /// makes a reader wait for.
+  static const maxParts = 1 << 16;
+
+  /// This part, from 1.
+  final int part;
+
+  /// How many parts the asset has.
+  final int parts;
+
   /// The part [part] of [parts].
-  const AssetPart(this.part, {required this.parts});
+  const AssetPart({required this.part, required this.parts});
 
   /// The part read from [text], `<part>/<parts>`, or `null` for a text
   /// that is none, a part out of range included.
@@ -44,18 +54,8 @@ final class AssetPart {
     final parts = int.tryParse(text.substring(slash + 1));
     if (part == null || parts == null || part < 1 || parts < 1 || part > parts || parts > maxParts) return null;
     if ('$part/$parts' != text) return null;
-    return AssetPart(part, parts: parts);
+    return AssetPart(part: part, parts: parts);
   }
-
-  /// The most parts an asset is cut into, which bounds what a forged line
-  /// makes a reader wait for.
-  static const maxParts = 1 << 16;
-
-  /// This part, from 1.
-  final int part;
-
-  /// How many parts the asset has.
-  final int parts;
 
   @override
   String toString() => '$part/$parts';

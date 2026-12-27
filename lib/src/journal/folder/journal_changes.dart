@@ -76,13 +76,13 @@ abstract final class JournalChanges {
   /// can, `true`; a test sets it to `false` to run the comparison of stamps
   /// a system without a watch falls back to.
   @visibleForTesting
-  static bool bySystem = true;
+  static bool isBySystem = true;
 
   /// Whether the watch of a folder followed from now on drops every event
   /// of the system, `false`; a test sets it to `true` to see the comparison
   /// of [_FolderChanges.backstop] catch what a dropped event missed.
   @visibleForTesting
-  static bool dropsEvents = false;
+  static bool isDroppingEvents = false;
 
   /// Makes [moved] run each time a journal in the folder at [path]
   /// changes, a write of this program included, once the events of one
@@ -98,7 +98,7 @@ abstract final class JournalChanges {
     }
     _followers[path] = [moved];
     unawaited(
-      _follow(_Folder(path, bySystem: bySystem, dropsEvents: dropsEvents)),
+      _follow(_Folder(path: path, isBySystem: isBySystem, isDroppingEvents: isDroppingEvents)),
     );
   }
 
@@ -109,7 +109,7 @@ abstract final class JournalChanges {
   /// disposes of trees holds the watch of none it disposed of.
   ///
   /// A [moved] that does not follow the folder changes nothing.
-  static void unfollow(String path, {required void Function() moved}) {
+  static void unfollow({required String path, required void Function() moved}) {
     final followers = _followers[path];
     if (followers == null || !followers.remove(moved)) return;
     if (followers.isNotEmpty) return;
@@ -189,10 +189,10 @@ void _followJournals(SendPort events) {
     if (command is _Folder) {
       folders.remove(command.path)?.stop();
       folders[command.path] = _FolderChanges(
-        command.path,
+        path: command.path,
         moved: moved,
-        bySystem: command.bySystem,
-        dropsEvents: command.dropsEvents,
+        isBySystem: command.isBySystem,
+        isDroppingEvents: command.isDroppingEvents,
       )..start();
       moved(command.path);
     } else if (command is _Unfollow) {
@@ -206,51 +206,38 @@ void _followJournals(SendPort events) {
 
 /// A folder the watching isolate is asked to watch.
 final class _Folder {
-  /// The folder at [path], watched by the system when [bySystem], whose
-  /// events are all dropped when [dropsEvents].
-  const _Folder(
-    this.path, {
-    required this.bySystem,
-    required this.dropsEvents,
-  });
-
   /// The path of the folder.
   final String path;
 
-  /// Whether the system watches it when it can ([JournalChanges.bySystem]).
-  final bool bySystem;
+  /// Whether the system watches it when it can ([JournalChanges.isBySystem]).
+  final bool isBySystem;
 
-  /// Whether its events are dropped ([JournalChanges.dropsEvents]).
-  final bool dropsEvents;
+  /// Whether its events are dropped ([JournalChanges.isDroppingEvents]).
+  final bool isDroppingEvents;
+
+  /// The folder at [path], watched by the system when [isBySystem], whose
+  /// events are all dropped when [isDroppingEvents].
+  const _Folder({required this.path, required this.isBySystem, required this.isDroppingEvents});
 }
 
 /// A folder the watching isolate stops watching, nothing following it any
 /// more.
 final class _Unfollow {
-  /// The command to stop watching the folder at [path].
-  const _Unfollow(this.path);
-
   /// The path of the folder.
   final String path;
+
+  /// The command to stop watching the folder at [path].
+  const _Unfollow(this.path);
 }
 
 /// The watch of one folder of journals, by the system when it can, by a
 /// comparison of the stamps of its files otherwise.
 final class _FolderChanges {
-  /// The watch of the folder at [path], which calls [moved] with it, by
-  /// the system only when [bySystem].
-  _FolderChanges(
-    this.path, {
-    required this.moved,
-    required this.bySystem,
-    required this.dropsEvents,
-  }) : _folder = Directory(path);
-
   /// Whether every event of the system is dropped, as a test asks.
-  final bool dropsEvents;
+  final bool isDroppingEvents;
 
   /// Whether the system may watch the folder.
-  final bool bySystem;
+  final bool isBySystem;
 
   /// The path of the folder.
   final String path;
@@ -274,6 +261,25 @@ final class _FolderChanges {
 
   /// Whether [stop] ran, after which nothing starts again.
   var _isStopped = false;
+
+  /// How often a folder the system watches is compared all the same,
+  /// two seconds.
+  ///
+  /// The watch of the system drops events under load: inotify drops them
+  /// once its queue is full, FSEvents when it falls behind, and Windows
+  /// when the program reads them too late. Watchman reads the whole tree
+  /// again then; here a comparison of the stamps of the journals, a listing
+  /// of one folder, catches what a dropped event missed, two seconds late
+  /// at most.
+  static const backstop = Duration(seconds: 2);
+
+  /// The comparison every [backstop] while the system watches the folder.
+  Timer? _backstop;
+
+  /// The watch of the folder at [path], which calls [moved] with it, by
+  /// the system only when [isBySystem].
+  _FolderChanges({required this.path, required this.moved, required this.isBySystem, required this.isDroppingEvents})
+    : _folder = Directory(path);
 
   /// Stops every part of the watch: the events of the system, the
   /// comparisons and the wait for a folder that went.
@@ -304,7 +310,7 @@ final class _FolderChanges {
     _backstop = Timer.periodic(backstop, (_) => _checkStamp());
     _events = _folder.watch().listen(
       (_) {
-        if (dropsEvents) return;
+        if (isDroppingEvents) return;
         _seen = _stampNow();
         moved(path);
       },
@@ -328,20 +334,6 @@ final class _FolderChanges {
       start();
     });
   }
-
-  /// How often a folder the system watches is compared all the same,
-  /// two seconds.
-  ///
-  /// The watch of the system drops events under load: inotify drops them
-  /// once its queue is full, FSEvents when it falls behind, and Windows
-  /// when the program reads them too late. Watchman reads the whole tree
-  /// again then; here a comparison of the stamps of the journals, a listing
-  /// of one folder, catches what a dropped event missed, two seconds late
-  /// at most.
-  static const backstop = Duration(seconds: 2);
-
-  /// The comparison every [backstop] while the system watches the folder.
-  Timer? _backstop;
 
   /// Tells [moved] when the stamp of the folder moved since it was last
   /// seen.
@@ -376,7 +368,7 @@ final class _FolderChanges {
   }
 
   /// Whether the system watches the folder.
-  bool get _isBySystem => bySystem && FileSystemEntity.isWatchSupported;
+  bool get _isBySystem => isBySystem && FileSystemEntity.isWatchSupported;
 
   /// The stamp of the files of the folder now, [FileStamp.missing] for a
   /// folder that does not exist, one removed while it is listed included:

@@ -48,20 +48,20 @@ import '../fields/values/sealed_value.dart';
 /// author.readIn(book); // 'Ray'
 /// ```
 final class OdbPath<R extends Object, T extends Object> {
-  /// The path [id], which reads its value from a model of the file by
-  /// `read`.
-  const OdbPath._(this.id, {required this._read});
-
-  /// The path of the model of the file itself, from which [field] and
-  /// [list] lead to its values.
-  static OdbPath<M, M> of<M extends Object>() => OdbPath<M, M>._('', read: (model) => model);
-
   /// The names of the fields from the model of the file to this value,
   /// joined by `.`, empty for the model itself.
   final String id;
 
   /// Reads the value from a model of the file.
   final T? Function(R model) _read;
+
+  /// The path [id], which reads its value from a model of the file by
+  /// `read`.
+  const OdbPath._({required this.id, required this._read});
+
+  /// The path of the model of the file itself, from which [field] and
+  /// [list] lead to its values.
+  static OdbPath<M, M> of<M extends Object>() => OdbPath<M, M>._(id: '', read: (model) => model);
 
   /// The value this path leads to in [model], or `null` when a model on its
   /// way holds none, or the value is sealed and closed.
@@ -70,7 +70,7 @@ final class OdbPath<R extends Object, T extends Object> {
   /// The path to the value of the field [name] of the model this path leads
   /// to, held by what [holderOf] gives.
   OdbPath<R, C> field<C extends Object>(String name, {required SealedValue<C> Function(T model) holderOf}) => OdbPath._(
-    _joined(name),
+    id: _joined(name),
     read: (model) {
       final held = _read(model);
       return held == null ? null : holderOf(held).clearValue;
@@ -81,7 +81,7 @@ final class OdbPath<R extends Object, T extends Object> {
   /// path leads to, held by what [holderOf] gives, read as a list of their
   /// own.
   OdbPath<R, List<E>> list<E>(String name, {required ListOdb<E> Function(T model) holderOf}) => OdbPath._(
-    _joined(name),
+    id: _joined(name),
     read: (model) {
       final held = _read(model);
       return held == null ? null : List<E>.of(holderOf(held));

@@ -74,15 +74,15 @@ void main() {
   });
 
   group('a value of a node', () {
-    const parent = OdbStamp(1000, counter: 0, replica: 'writer');
+    const parent = OdbStamp(wall: 1000, counter: 0, replica: 'writer');
 
     test('places are equal by their parent, field and key', () {
       // Arrange
-      const place = NodePlace(parent, field: 'books', key: 'a0');
+      const place = NodePlace(parent: parent, field: 'books', key: 'a0');
 
       // Act
-      const same = NodePlace(parent, field: 'books', key: 'a0');
-      const other = NodePlace(parent, field: 'books', key: 'a1');
+      const same = NodePlace(parent: parent, field: 'books', key: 'a0');
+      const other = NodePlace(parent: parent, field: 'books', key: 'a1');
 
       // Assert
       expect(place, same);

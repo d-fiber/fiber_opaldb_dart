@@ -390,13 +390,15 @@ void main() {
     expect(NodePage.inflated(compressedBody), encodedBody);
   });
 
-  test('compresses no byte to one empty block of fixed codes', () {
-    expect(NodePage.deflated(Uint8List(0)), [0x03, 0x00]);
-  });
+  test(
+    'compresses no byte to one empty block of fixed codes',
+    () => expect(NodePage.deflated(Uint8List(0)), [0x03, 0x00]),
+  );
 
-  test('compresses one byte to the three bytes it always gave', () {
-    expect(NodePage.deflated(Uint8List.fromList([65])), [0x73, 0x04, 0x00]);
-  });
+  test(
+    'compresses one byte to the three bytes it always gave',
+    () => expect(NodePage.deflated(Uint8List.fromList([65])), [0x73, 0x04, 0x00]),
+  );
 
   test('compresses text beyond its window to the bytes it always gave', () {
     final compressed = NodePage.deflated(bookLines(20000));

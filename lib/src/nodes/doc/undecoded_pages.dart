@@ -80,8 +80,8 @@ final class UndecodedPages {
 
   /// The pages held of the field [field] of [node], in the order of their
   /// keys, in a list of their own, empty and constant for a field of none.
-  List<NodePage> inField(NodeId node, {required String field}) {
-    final pages = _byField[NodeField(node, name: field)];
+  List<NodePage> inField({required NodeId node, required String field}) {
+    final pages = _byField[NodeField(node: node, name: field)];
     return pages == null ? const [] : [...pages];
   }
 
@@ -91,14 +91,14 @@ final class UndecodedPages {
 
   /// The pages held of the field of [page] whose keys meet those of [page].
   List<NodePage> meeting(NodePage page) => [
-    for (final other in _byField[NodeField(page.parent, name: page.field)] ?? const <NodePage>[])
+    for (final other in _byField[NodeField(node: page.parent, name: page.field)] ?? const <NodePage>[])
       if (other.meets(page)) other,
   ];
 
   /// Holds [page], among the pages of its field by its first key; [page]
   /// meets none of them ([meeting]).
   void insert(NodePage page) {
-    final pages = _byField[NodeField(page.parent, name: page.field)] ??= [];
+    final pages = _byField[NodeField(node: page.parent, name: page.field)] ??= [];
     var at = 0;
     while (at < pages.length && pages[at].first.compareTo(page.first) < 0) {
       at++;
@@ -110,7 +110,7 @@ final class UndecodedPages {
 
   /// Lets go of [page], about to be decoded, and says whether it was held.
   bool remove(NodePage page) {
-    final field = NodeField(page.parent, name: page.field);
+    final field = NodeField(node: page.parent, name: page.field);
     final pages = _byField[field];
     if (pages == null || !pages.remove(page)) return false;
     if (pages.isEmpty) _byField.remove(field);
@@ -131,10 +131,8 @@ final class UndecodedPages {
   /// page of a thousand books does not test two thousand nodes against
   /// every other page, where the rare mistake of a filter would decode
   /// them all.
-  List<NodePage> mayHold(NodeId id, {String? except}) {
-    if (except != null && _count == (_fromJournal[except] ?? 0)) {
-      return const [];
-    }
+  List<NodePage> mayHold({required NodeId id, String? except}) {
+    if (except != null && _count == (_fromJournal[except] ?? 0)) return const [];
     return [
       for (final pages in _byField.values)
         for (final page in pages)
@@ -145,7 +143,7 @@ final class UndecodedPages {
   /// The page whose keys hold [place], or `null`, found by halving, the
   /// pages of a field being sorted by their first key and never meeting.
   NodePage? covering(NodePlace place) {
-    final pages = _byField[NodeField(place.parent, name: place.field)];
+    final pages = _byField[NodeField(node: place.parent, name: place.field)];
     if (pages == null) return null;
     var low = 0;
     var high = pages.length;

@@ -63,29 +63,6 @@ import 'odb_query_index.dart';
 /// new one, and the query asks the files each time it is read, never
 /// before.
 final class OdbQuery<M extends Object, F> {
-  /// The query of every file that its index keeps, whose model `fields`
-  /// describes; the generated `where` and `orderBy` build it.
-  @internal
-  OdbQuery(this._index, {required this._fields})
-    : _conditions = const [],
-      _orders = const [],
-      _offset = 0,
-      _limit = null;
-
-  /// The query [from] with its parts changed.
-  OdbQuery._from(
-    OdbQuery<M, F> from, {
-    List<OdbCondition<M>>? conditions,
-    List<OdbOrder<M>>? orders,
-    int? offset,
-    int? limit,
-  }) : _index = from._index,
-       _fields = from._fields,
-       _conditions = conditions ?? from._conditions,
-       _orders = orders ?? from._orders,
-       _offset = offset ?? from._offset,
-       _limit = limit ?? from._limit;
-
   /// The indexes of the files asked.
   final OdbQueryIndex<M> _index;
 
@@ -105,6 +82,35 @@ final class OdbQuery<M extends Object, F> {
   /// How many files found are kept at most, or `null` for all.
   final int? _limit;
 
+  /// The live value behind [stream], made at its first listener.
+  late final _liveValue = _index.liveOf(
+    () => _index.evaluate(evaluate: (keys) => _index.stampOf(_found(keys)), paths: _paths),
+    getSync,
+  );
+
+  /// The query of every file that its index keeps, whose model `fields`
+  /// describes; the generated `where` and `orderBy` build it.
+  @internal
+  OdbQuery({required this._index, required this._fields})
+    : _conditions = const [],
+      _orders = const [],
+      _offset = 0,
+      _limit = null;
+
+  /// The query [from] with its parts changed.
+  OdbQuery._from({
+    required OdbQuery<M, F> from,
+    List<OdbCondition<M>>? conditions,
+    List<OdbOrder<M>>? orders,
+    int? offset,
+    int? limit,
+  }) : _index = from._index,
+       _fields = from._fields,
+       _conditions = conditions ?? from._conditions,
+       _orders = orders ?? from._orders,
+       _offset = offset ?? from._offset,
+       _limit = limit ?? from._limit;
+
   /// The query of the files that pass this one and the condition [condition]
   /// builds from the fields of the model.
   ///
@@ -112,7 +118,7 @@ final class OdbQuery<M extends Object, F> {
   /// library.books.where((book) => book.author.isEqualTo('Ray'));
   /// ```
   OdbQuery<M, F> where(OdbCondition<M> Function(F fields) condition) =>
-      OdbQuery._from(this, conditions: [..._conditions, condition(_fields)]);
+      OdbQuery._from(from: this, conditions: [..._conditions, condition(_fields)]);
 
   /// The query of the same files, ordered by the order [order] builds from
   /// the fields of the model, after the orders given before: a second
@@ -125,14 +131,14 @@ final class OdbQuery<M extends Object, F> {
   /// library.books.orderBy((book) => book.author).orderBy((book) => book.year.descending);
   /// ```
   OdbQuery<M, F> orderBy(OdbOrder<M> Function(F fields) order) =>
-      OdbQuery._from(this, orders: [..._orders, order(_fields)]);
+      OdbQuery._from(from: this, orders: [..._orders, order(_fields)]);
 
   /// The query that skips the first [count] files this one finds.
   ///
   /// Throws an [ArgumentError] for a negative [count].
   OdbQuery<M, F> offset(int count) {
     if (count < 0) throw ArgumentError.value(count, 'count', 'is negative');
-    return OdbQuery._from(this, offset: count);
+    return OdbQuery._from(from: this, offset: count);
   }
 
   /// The query that keeps the first [count] files this one finds, at most.
@@ -140,14 +146,14 @@ final class OdbQuery<M extends Object, F> {
   /// Throws an [ArgumentError] for a negative [count].
   OdbQuery<M, F> limit(int count) {
     if (count < 0) throw ArgumentError.value(count, 'count', 'is negative');
-    return OdbQuery._from(this, limit: count);
+    return OdbQuery._from(from: this, limit: count);
   }
 
   /// The keys of the files found, in order.
   ///
   /// Throws a `StateError` while the folder of the tree does not exist, and
   /// an `OdbReadError` naming a file that does not read.
-  List<String> get keys => _index.evaluate(_found, paths: _paths);
+  List<String> get keys => _index.evaluate(evaluate: _found, paths: _paths);
 
   /// How many files the query finds.
   int get count => keys.length;
@@ -159,7 +165,7 @@ final class OdbQuery<M extends Object, F> {
   /// another writer changes meanwhile is read as it was when the query
   /// weighed it.
   Map<String, M> getSync() => _index.evaluate(
-    (keys) => {
+    evaluate: (keys) => {
       for (final key in _found(keys))
         if (_index.live(key) case final model?) key: model,
     },
@@ -181,12 +187,6 @@ final class OdbQuery<M extends Object, F> {
   /// from its indexes; the stream ends when the tree is disposed.
   Stream<Map<String, M>> get stream => _liveValue.stream;
 
-  /// The live value behind [stream], made at its first listener.
-  late final _liveValue = _index.liveOf(
-    () => _index.evaluate((keys) => _index.stampOf(_found(keys)), paths: _paths),
-    getSync,
-  );
-
   /// The paths of the values the conditions and the orders read.
   List<OdbPath<M, Object>> get _paths => [
     for (final condition in _conditions) ...condition.paths,
@@ -202,7 +202,7 @@ final class OdbQuery<M extends Object, F> {
       final selected = condition.selectIn(_index) ?? keys;
       found = [
         for (final key in selected)
-          if (condition.isMetIn(_index, key: key)) key,
+          if (condition.isMetIn(rows: _index, key: key)) key,
       ];
       if (_orders.isEmpty && !identical(selected, keys)) found.sort();
     }
@@ -210,7 +210,7 @@ final class OdbQuery<M extends Object, F> {
       found = [...found]
         ..sort((first, second) {
           for (final order in _orders) {
-            final compared = order.compareIn(_index, first: first, second: second);
+            final compared = order.compareIn(rows: _index, first: first, second: second);
             if (compared != 0) return compared;
           }
           return first.compareTo(second);

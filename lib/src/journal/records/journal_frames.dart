@@ -49,7 +49,10 @@ abstract final class JournalFrames {
   /// rather than one copy of both.
   static List<Uint8List> batched(Uint8List records) {
     final head = NodeWriter();
-    BatchRecord(records.length, crc: crc32(records)).writeTo(head, tables: JournalTables());
+    BatchRecord(
+      length: records.length,
+      crc: crc32(bytes: records),
+    ).writeTo(out: head, tables: JournalTables());
     return [head.written, records];
   }
 
@@ -69,17 +72,17 @@ abstract final class JournalFrames {
   ///
   /// Each offset is tried, a crash leaving no frame to follow; most fail at
   /// their first byte, which must open a frame of a batch head.
-  static bool hasBatchAfter(Uint8List bytes, {required int from}) {
+  static bool hasBatchAfter({required Uint8List bytes, required int from}) {
     for (var at = from; at < bytes.length; at++) {
-      final input = NodeReader(bytes, at: at);
+      final input = NodeReader(bytes: bytes, at: at);
       final body = frameOf(input);
       if (body == null || !isBatchHead(body)) continue;
       try {
-        final head = NodeReader(body, at: 1);
+        final head = NodeReader(bytes: body, at: 1);
         final length = head.uint();
         final crc = head.u32();
         if (length < 0 || length > bytes.length - input.at) continue;
-        if (crc32(bytes, start: input.at, end: input.at + length) == crc) return true;
+        if (crc32(bytes: bytes, start: input.at, end: input.at + length) == crc) return true;
       } on FormatException {
         continue;
       }
@@ -107,8 +110,8 @@ abstract final class JournalFrames {
   /// Whether the bytes of [bytes] from [start] are the tail a crash left in
   /// a journal written before batches: a frame cut short, or zeros from
   /// there to the end.
-  static bool isTail(Uint8List bytes, {required int start}) {
-    final input = NodeReader(bytes, at: start);
+  static bool isTail({required Uint8List bytes, required int start}) {
+    final input = NodeReader(bytes: bytes, at: start);
     try {
       final size = input.uint();
       if (size < 0 || size > bytes.length - input.at) return true;
@@ -136,13 +139,16 @@ abstract final class JournalFrames {
   /// that follow it, so a creation that reads, some five thousand levels
   /// at most on the stack of an isolate, goes through them too. The
   /// native engine walks creations on the heap and reads any depth.
-  static JournalRecord recordOf(Uint8List body, {required JournalTables tables, required String source}) {
+  static JournalRecord recordOf({required Uint8List body, required JournalTables tables, required String source}) {
     try {
-      return JournalRecord.read(NodeReader(body), tables: tables, source: source);
-    } on FormatException {
-      throw notRecord(source);
-      // ignore: avoid_catching_errors
-    } on StackOverflowError {
+      return JournalRecord.read(
+        input: NodeReader(bytes: body),
+        tables: tables,
+        source: source,
+      );
+    } on Object catch (error) {
+      // A record nested past what the stack holds is no record either.
+      if (error is! FormatException && error is! StackOverflowError) rethrow;
       throw notRecord(source);
     }
   }

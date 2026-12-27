@@ -45,7 +45,7 @@ import 'package:path/path.dart' as p;
 /// gitOperationUnderWay('.git'); // 'MERGE_HEAD' during a merge, else null
 /// ```
 @internal
-String? gitOperationUnderWay(String gitFolder, {bool isBisectIncluded = false}) {
+String? gitOperationUnderWay({required String gitFolder, bool isBisectIncluded = false}) {
   for (final name in _marks) {
     if (name == _bisect && !isBisectIncluded) continue;
     if (FileSystemEntity.typeSync(p.join(gitFolder, name)) != FileSystemEntityType.notFound) return name;

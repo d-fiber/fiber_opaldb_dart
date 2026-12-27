@@ -27,41 +27,17 @@
 // is a violation of applicable intellectual property laws and will result
 // in legal action.
 
-import 'dart:async';
-
-import 'package:rxdart/rxdart.dart';
-
-/// A flag of a tree: its [value] now, and a [stream] of it.
-///
-/// A `BehaviorSubject` holds the value, so a listener gets it as soon as it
-/// listens and every listener is told each change, at once.
+/// A value read now, [value], and followed as it changes, [stream].
 ///
 /// ```dart
-/// library.isInitialized.value; // false
-/// library.isInitialized.stream.listen(print); // false, then true
+/// final OdbLive<bool> isExists = library.isExists;
+/// isExists.value; // false
+/// isExists.stream.listen(print); // false, then true once created
 /// ```
-final class OdbFlag {
-  /// A flag that holds `false`.
-  OdbFlag();
+abstract interface class OdbLive<T> {
+  /// The value now.
+  T get value;
 
-  /// The value, told to every listener.
-  final _subject = BehaviorSubject<bool>.seeded(false, sync: true);
-
-  /// The value now, which a set tells every listener when it changes.
-  bool get value => _subject.value;
-  set value(bool value) {
-    if (_subject.isClosed) return;
-    if (value != _subject.value) _subject.add(value);
-  }
-
-  /// The value: once as soon as a listener listens, then at each change,
-  /// until the tree is disposed.
-  Stream<bool> get stream => _subject.stream;
-
-  /// Sets the value to `false`, its last, and ends the stream, which a tree
-  /// does once it is disposed.
-  void dispose() {
-    value = false;
-    unawaited(_subject.close());
-  }
+  /// The value once as soon as a listener listens, then at each change.
+  Stream<T> get stream;
 }

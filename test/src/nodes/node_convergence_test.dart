@@ -57,17 +57,17 @@ import '../support/test_engine.dart';
 import '../support/twin_doc.dart';
 
 final class Writer<M extends Object> {
-  Writer(this.type, {required String id, required List<NodeOp> start, int Function()? now})
-    : clock = OdbClock(id, now: now) {
-    start.forEach(doc.apply);
-  }
-
   final OdbModelType<M> type;
   final OdbClock clock;
   TwinDoc doc = TwinDoc();
   final made = <NodeOp>[];
 
-  NodeView<M> get view => NodeView.of(type, doc: doc)!;
+  Writer({required this.type, required String id, required List<NodeOp> start, int Function()? now})
+    : clock = OdbClock(replica: id, now: now) {
+    start.forEach(doc.apply);
+  }
+
+  NodeView<M> get view => NodeView.of(type: type, doc: doc)!;
 
   M read() => view.read();
 
@@ -75,11 +75,11 @@ final class Writer<M extends Object> {
     final from = view;
     final copy = from.read();
     edit(copy);
-    final ops = diffNodes(type, view: from, model: copy, clock: clock)..forEach(doc.apply);
+    final ops = diffNodes(type: type, view: from, model: copy, clock: clock)..forEach(doc.apply);
     made.addAll(ops);
     expect(
       text,
-      utf8.decode(renderXmlFile(type, model: copy)),
+      utf8.decode(renderXmlFile(type: type, model: copy)),
       reason: 'the writer ${clock.replica} reads back what it changed',
     );
     return ops;
@@ -91,7 +91,7 @@ final class Writer<M extends Object> {
     final before = text;
     final NodeCompaction(ops: rest, :pages) = doc.dart.compactedInPages(
       pageSize: pageSize,
-      reach: () => reachedNodes(type, doc: doc),
+      reach: () => reachedNodes(type: type, doc: doc),
     );
     doc = TwinDoc();
     roundTrip(rest).forEach(doc.apply);
@@ -109,11 +109,11 @@ final class Writer<M extends Object> {
     }
   }
 
-  String get text => utf8.decode(renderXmlFile(type, model: read()));
+  String get text => utf8.decode(renderXmlFile(type: type, model: read()));
 }
 
-List<NodeOp> created<M extends Object>(OdbModelType<M> type, {required M model}) {
-  final clock = OdbClock('base', now: () => 1);
+List<NodeOp> created<M extends Object>({required OdbModelType<M> type, required M model}) {
+  final clock = OdbClock(replica: 'base', now: () => 1);
   final ops = flattenNodes(type, model: model, place: null, clock: clock);
   return [...ops, NodeRootOp(clock.next(), root: (ops.first as NodeCreateOp).id)];
 }
@@ -122,24 +122,24 @@ List<NodeOp> roundTrip(Iterable<NodeOp> ops) {
   final writers = NodeWriters();
   final out = NodeWriter();
   for (final op in ops) {
-    op.write(out, writers: writers);
+    op.write(out: out, writers: writers);
   }
-  final input = NodeReader(out.toBytes());
+  final input = NodeReader(bytes: out.toBytes());
   final read = NodeWriters();
-  return [for (; !input.isDone;) NodeOp.read(input, writers: read)];
+  return [for (; !input.isDone;) NodeOp.read(input: input, writers: read)];
 }
 
 NodePage pageRoundTrip(NodePage page) {
   final out = NodeWriter();
   page.write(out, writers: NodeWriters());
   return NodePage.readFrom(
-    NodeReader(out.toBytes()),
+    input: NodeReader(bytes: out.toBytes()),
     writers: NodeWriters(),
     isDeflated: page.isDeflated,
   );
 }
 
-NodeDoc paged(NodeDoc doc, {required int pageSize}) {
+NodeDoc paged({required NodeDoc doc, required int pageSize}) {
   final NodeCompaction(ops: rest, :pages) = doc.compactedInPages(
     pageSize: pageSize,
   );
@@ -149,15 +149,15 @@ NodeDoc paged(NodeDoc doc, {required int pageSize}) {
   return again;
 }
 
-Book book(String title, {required String author}) => Book()
+Book book({required String title, required String author}) => Book()
   ..title.setModel(Title()..text.set(title))
   ..author.set(author);
 
 Bookstore store(List<String> titles) => Bookstore()
   ..name.set('Downtown')
-  ..books.addAllModels([for (final title in titles) book(title, author: 'x')]);
+  ..books.appendModels(titles.map((title) => book(title: title, author: 'x')).toList());
 
-void exchange<M extends Object>(List<Writer<M>> writers, {required Random random}) {
+void exchange<M extends Object>({required List<Writer<M>> writers, required Random random}) {
   final all = [for (final writer in writers) ...writer.made];
   for (final writer in writers) {
     final shuffled = [...all, ...all.take(all.length ~/ 3)]..shuffle(random);
@@ -172,17 +172,15 @@ void main() {
       for (var seed = 0; seed < 200; seed++) {
         final random = Random(seed);
         final change = Change(seed);
-        final start = created($BookstoreOdb.odbType, model: change.draw.bookstore());
-        final writers = [
-          for (final id in ['a', 'b', 'c']) Writer($BookstoreOdb.odbType, id: id, start: start),
-        ];
+        final start = created(type: $BookstoreOdb.odbType, model: change.draw.bookstore());
+        final writers = ['a', 'b', 'c'].map((id) => Writer(type: $BookstoreOdb.odbType, id: id, start: start)).toList();
         for (var round = 0; round < 3; round++) {
           for (final writer in writers) {
             writer.change(change.books);
           }
-          exchange(writers, random: random);
+          exchange(writers: writers, random: random);
           expect(
-            {for (final writer in writers) writer.text},
+            writers.map((writer) => writer.text).toSet(),
             hasLength(1),
             reason: 'seed $seed, round $round',
           );
@@ -194,17 +192,15 @@ void main() {
       for (var seed = 0; seed < 200; seed++) {
         final random = Random(seed);
         final change = Change(seed);
-        final start = created($ShapesOdb.odbType, model: Draw(seed).shapes());
-        final writers = [
-          for (final id in ['a', 'b', 'c']) Writer($ShapesOdb.odbType, id: id, start: start),
-        ];
+        final start = created(type: $ShapesOdb.odbType, model: Draw(seed).shapes());
+        final writers = ['a', 'b', 'c'].map((id) => Writer(type: $ShapesOdb.odbType, id: id, start: start)).toList();
         for (var round = 0; round < 3; round++) {
           for (final writer in writers) {
             writer.change(change.shapes);
           }
-          exchange(writers, random: random);
+          exchange(writers: writers, random: random);
           expect(
-            {for (final writer in writers) writer.text},
+            writers.map((writer) => writer.text).toSet(),
             hasLength(1),
             reason: 'seed $seed, round $round',
           );
@@ -218,18 +214,20 @@ void main() {
       for (var seed = 0; seed < 200; seed++) {
         final random = Random(seed);
         final change = Change(seed);
-        final start = created($BookstoreOdb.odbType, model: change.draw.bookstore());
+        final start = created(type: $BookstoreOdb.odbType, model: change.draw.bookstore());
         final writers = [
-          for (final id in ['a', 'b', 'c']) Writer($BookstoreOdb.odbType, id: id, start: start, now: () => 5000),
-        ];
+          'a',
+          'b',
+          'c',
+        ].map((id) => Writer(type: $BookstoreOdb.odbType, id: id, start: start, now: () => 5000)).toList();
         for (var round = 0; round < 4; round++) {
           for (final writer in writers) {
             writer.change(change.books);
             if (random.nextBool()) writer.compact();
           }
-          exchange(writers, random: random);
+          exchange(writers: writers, random: random);
           expect(
-            {for (final writer in writers) writer.text},
+            writers.map((writer) => writer.text).toSet(),
             hasLength(1),
             reason: 'seed $seed, round $round',
           );
@@ -241,18 +239,19 @@ void main() {
       for (var seed = 0; seed < 150; seed++) {
         final random = Random(seed);
         final change = Change(seed);
-        final start = created($ShapesOdb.odbType, model: Draw(seed).shapes());
+        final start = created(type: $ShapesOdb.odbType, model: Draw(seed).shapes());
         final writers = [
-          for (final id in ['a', 'b']) Writer($ShapesOdb.odbType, id: id, start: start, now: () => 5000),
-        ];
+          'a',
+          'b',
+        ].map((id) => Writer(type: $ShapesOdb.odbType, id: id, start: start, now: () => 5000)).toList();
         for (var round = 0; round < 3; round++) {
           for (final writer in writers) {
             writer.change(change.shapes);
             if (random.nextBool()) writer.compact();
           }
-          exchange(writers, random: random);
+          exchange(writers: writers, random: random);
           expect(
-            {for (final writer in writers) writer.text},
+            writers.map((writer) => writer.text).toSet(),
             hasLength(1),
             reason: 'seed $seed, round $round',
           );
@@ -264,9 +263,9 @@ void main() {
       for (var seed = 0; seed < 200; seed++) {
         final random = Random(seed);
         final change = Change(seed);
-        final start = created($BookstoreOdb.odbType, model: change.draw.bookstore());
-        final a = Writer($BookstoreOdb.odbType, id: 'a', start: start);
-        final b = Writer($BookstoreOdb.odbType, id: 'b', start: start);
+        final start = created(type: $BookstoreOdb.odbType, model: change.draw.bookstore());
+        final a = Writer(type: $BookstoreOdb.odbType, id: 'a', start: start);
+        final b = Writer(type: $BookstoreOdb.odbType, id: 'b', start: start);
         for (var round = 0; round < 3; round++) {
           a.change(change.books);
         }
@@ -281,12 +280,12 @@ void main() {
     });
 
     test('drops what later writes replaced', () {
-      final start = created($BookstoreOdb.odbType, model: store(['one', 'two']));
-      final writer = Writer($BookstoreOdb.odbType, id: 'a', start: start);
+      final start = created(type: $BookstoreOdb.odbType, model: store(['one', 'two']));
+      final writer = Writer(type: $BookstoreOdb.odbType, id: 'a', start: start);
       for (var round = 0; round < 50; round++) {
         writer
           ..change((copy) => copy.name.set('Name $round'))
-          ..change((copy) => copy.books.addModel(book('extra $round', author: 'x')))
+          ..change((copy) => copy.books.addModel(book(title: 'extra $round', author: 'x')))
           ..change((copy) => copy.books.removeAt(copy.books.length - 1))
           ..change(
             (copy) => copy.books[0].title.setModel(Title()..text.set('t$round')),
@@ -313,18 +312,20 @@ void main() {
       for (var seed = 0; seed < 200; seed++) {
         final random = Random(seed);
         final change = Change(seed);
-        final start = created($BookstoreOdb.odbType, model: change.draw.bookstore());
+        final start = created(type: $BookstoreOdb.odbType, model: change.draw.bookstore());
         final writers = [
-          for (final id in ['a', 'b', 'c']) Writer($BookstoreOdb.odbType, id: id, start: start, now: () => 5000),
-        ];
+          'a',
+          'b',
+          'c',
+        ].map((id) => Writer(type: $BookstoreOdb.odbType, id: id, start: start, now: () => 5000)).toList();
         for (var round = 0; round < 4; round++) {
           for (final writer in writers) {
             writer.change(change.books);
             if (random.nextBool()) writer.compactInPages(1 + random.nextInt(3));
           }
-          exchange(writers, random: random);
+          exchange(writers: writers, random: random);
           expect(
-            {for (final writer in writers) writer.text},
+            writers.map((writer) => writer.text).toSet(),
             hasLength(1),
             reason: 'seed $seed, round $round',
           );
@@ -336,18 +337,19 @@ void main() {
       for (var seed = 0; seed < 150; seed++) {
         final random = Random(seed);
         final change = Change(seed);
-        final start = created($ShapesOdb.odbType, model: Draw(seed).shapes());
+        final start = created(type: $ShapesOdb.odbType, model: Draw(seed).shapes());
         final writers = [
-          for (final id in ['a', 'b']) Writer($ShapesOdb.odbType, id: id, start: start, now: () => 5000),
-        ];
+          'a',
+          'b',
+        ].map((id) => Writer(type: $ShapesOdb.odbType, id: id, start: start, now: () => 5000)).toList();
         for (var round = 0; round < 3; round++) {
           for (final writer in writers) {
             writer.change(change.shapes);
             if (random.nextBool()) writer.compactInPages(1 + random.nextInt(3));
           }
-          exchange(writers, random: random);
+          exchange(writers: writers, random: random);
           expect(
-            {for (final writer in writers) writer.text},
+            writers.map((writer) => writer.text).toSet(),
             hasLength(1),
             reason: 'seed $seed, round $round',
           );
@@ -357,10 +359,10 @@ void main() {
 
     test('decode only the page a read reaches', () {
       final writer = Writer(
-        $BookstoreOdb.odbType,
+        type: $BookstoreOdb.odbType,
         id: 'a',
         start: created(
-          $BookstoreOdb.odbType,
+          type: $BookstoreOdb.odbType,
           model: store([for (var i = 0; i < 30; i++) 'b$i']),
         ),
       );
@@ -371,7 +373,7 @@ void main() {
       final doc = NodeDoc();
       rest.forEach(doc.apply);
       pages.map(pageRoundTrip).forEach(doc.addPage);
-      final copy = NodeView.of($BookstoreOdb.odbType, doc: doc)!.read();
+      final copy = NodeView.of(type: $BookstoreOdb.odbType, doc: doc)!.read();
       expect(copy.books.length, 30);
       expect(doc.pagesRead, 0, reason: 'counting the books decodes nothing');
       expect(copy.books[12].title.value.text.value, 'b12');
@@ -380,10 +382,10 @@ void main() {
 
     test('keep the length of a document a page decoding reads into', () {
       final writer = Writer(
-        $BookstoreOdb.odbType,
+        type: $BookstoreOdb.odbType,
         id: 'a',
         start: created(
-          $BookstoreOdb.odbType,
+          type: $BookstoreOdb.odbType,
           model: store([for (var i = 0; i < 30; i++) 'b$i']),
         ),
       );
@@ -394,7 +396,7 @@ void main() {
       rest.forEach(doc.apply);
       pages.map(pageRoundTrip).forEach(doc.addPage);
       final length = doc.length;
-      final copy = NodeView.of($BookstoreOdb.odbType, doc: doc)!.read();
+      final copy = NodeView.of(type: $BookstoreOdb.odbType, doc: doc)!.read();
       expect(copy.books[12].title.value.text.value, 'b12');
       expect(doc.pagesRead, 1);
       expect(doc.length, length, reason: 'a decoded page changes nothing');
@@ -402,10 +404,10 @@ void main() {
 
     test('take a page met in two journals once', () {
       final writer = Writer(
-        $BookstoreOdb.odbType,
+        type: $BookstoreOdb.odbType,
         id: 'a',
         start: created(
-          $BookstoreOdb.odbType,
+          type: $BookstoreOdb.odbType,
           model: store([for (var i = 0; i < 30; i++) 'b$i']),
         ),
       );
@@ -422,18 +424,21 @@ void main() {
 
     test('decode the pages a move, a removal or a creation reaches', () {
       final start = created(
-        $BookstoreOdb.odbType,
+        type: $BookstoreOdb.odbType,
         model: store([for (var i = 0; i < 30; i++) 'b$i']),
       );
-      final writer = Writer($BookstoreOdb.odbType, id: 'a', start: start, now: () => 5000);
-      final other = Writer($BookstoreOdb.odbType, id: 'b', start: start, now: () => 5000);
+      final writer = Writer(type: $BookstoreOdb.odbType, id: 'a', start: start, now: () => 5000);
+      final other = Writer(type: $BookstoreOdb.odbType, id: 'b', start: start, now: () => 5000);
       final NodeCompaction(ops: rest, :pages) = writer.doc.dart.compactedInPages(
         pageSize: 5,
       );
       final changes = other.change((copy) {
         copy.books[3].author.set('Ray');
         copy.books.removeAt(20);
-        copy.books.insertModel(11, model: book('new', author: 'Ana'));
+        copy.books.insertModel(
+          11,
+          model: book(title: 'new', author: 'Ana'),
+        );
       });
       final doc = NodeDoc();
       rest.forEach(doc.apply);
@@ -446,9 +451,9 @@ void main() {
             'the pages of books 11 and 20, and none or one a filter took '
             'for them, the write of the author of book 3 decoding none',
       );
-      final copy = NodeView.of($BookstoreOdb.odbType, doc: doc)!.read();
+      final copy = NodeView.of(type: $BookstoreOdb.odbType, doc: doc)!.read();
       expect(
-        utf8.decode(renderXmlFile($BookstoreOdb.odbType, model: copy)),
+        utf8.decode(renderXmlFile(type: $BookstoreOdb.odbType, model: copy)),
         other.text,
       );
     });
@@ -456,11 +461,11 @@ void main() {
     test('keep a write of a value beside its page until a read or a '
         'compaction decodes it', () {
       final start = created(
-        $BookstoreOdb.odbType,
+        type: $BookstoreOdb.odbType,
         model: store([for (var i = 0; i < 30; i++) 'b$i']),
       );
-      final writer = Writer($BookstoreOdb.odbType, id: 'a', start: start, now: () => 5000);
-      final other = Writer($BookstoreOdb.odbType, id: 'b', start: start, now: () => 6000);
+      final writer = Writer(type: $BookstoreOdb.odbType, id: 'a', start: start, now: () => 5000);
+      final other = Writer(type: $BookstoreOdb.odbType, id: 'b', start: start, now: () => 6000);
       final NodeCompaction(ops: rest, :pages) = writer.doc.dart.compactedInPages(
         pageSize: 5,
       );
@@ -474,7 +479,7 @@ void main() {
       pages.map(pageRoundTrip).forEach(doc.addPage);
       changes.forEach(doc.apply);
       expect(doc.pagesRead, 0, reason: 'a write of a value decodes no page');
-      final read = NodeView.of($BookstoreOdb.odbType, doc: doc)!.read();
+      final read = NodeView.of(type: $BookstoreOdb.odbType, doc: doc)!.read();
       expect(read.books[17].author.value, 'Ray 17');
       expect(doc.pagesRead, lessThan(pages.length));
       final NodeCompaction(ops: kept, pages: compacted) = doc.compactedInPages(
@@ -488,9 +493,9 @@ void main() {
       final again = NodeDoc();
       kept.forEach(again.apply);
       compacted.map(pageRoundTrip).forEach(again.addPage);
-      final copy = NodeView.of($BookstoreOdb.odbType, doc: again)!.read();
+      final copy = NodeView.of(type: $BookstoreOdb.odbType, doc: again)!.read();
       expect(
-        utf8.decode(renderXmlFile($BookstoreOdb.odbType, model: copy)),
+        utf8.decode(renderXmlFile(type: $BookstoreOdb.odbType, model: copy)),
         other.text,
       );
     });
@@ -499,22 +504,22 @@ void main() {
         'entry changed', () {
       final titles = [for (var i = 0; i < 30; i++) 'b$i'];
       final writer = Writer(
-        $BookstoreOdb.odbType,
+        type: $BookstoreOdb.odbType,
         id: 'a',
-        start: created($BookstoreOdb.odbType, model: store(titles)),
+        start: created(type: $BookstoreOdb.odbType, model: store(titles)),
         now: () => 5000,
       );
-      final doc = paged(writer.doc.dart, pageSize: 5);
-      final view = NodeView.of($BookstoreOdb.odbType, doc: doc)!;
+      final doc = paged(doc: writer.doc.dart, pageSize: 5);
+      final view = NodeView.of(type: $BookstoreOdb.odbType, doc: doc)!;
       final saved = store(titles);
       rebaseModel($BookstoreOdb.odbType, model: saved, view: view);
       expect(doc.pagesRead, 0, reason: 'a book holds no list to rebase');
       saved.books[17].author.set('Ray');
       final ops = diffNodes(
-        $BookstoreOdb.odbType,
+        type: $BookstoreOdb.odbType,
         view: view,
         model: saved,
-        clock: OdbClock('b', now: () => 6000),
+        clock: OdbClock(replica: 'b', now: () => 6000),
       );
       expect(ops.whereType<NodeSetOp>().single.value, 'Ray');
       expect(doc.pagesRead, 1, reason: 'the page of book 17 only');
@@ -522,19 +527,19 @@ void main() {
 
     test('compact again without decoding the pages no read reached', () {
       final writer = Writer(
-        $BookstoreOdb.odbType,
+        type: $BookstoreOdb.odbType,
         id: 'a',
         start: created(
-          $BookstoreOdb.odbType,
+          type: $BookstoreOdb.odbType,
           model: store([for (var i = 0; i < 30; i++) 'b$i']),
         ),
         now: () => 5000,
       )..compactInPages(5);
-      final doc = paged(writer.doc.dart, pageSize: 5);
-      final view = NodeView.of($BookstoreOdb.odbType, doc: doc)!;
+      final doc = paged(doc: writer.doc.dart, pageSize: 5);
+      final view = NodeView.of(type: $BookstoreOdb.odbType, doc: doc)!;
       final copy = view.read()..books[12].author.set('Ray');
       diffNodes(
-        $BookstoreOdb.odbType,
+        type: $BookstoreOdb.odbType,
         view: view,
         model: copy,
         clock: writer.clock,
@@ -542,7 +547,7 @@ void main() {
       expect(doc.pagesRead, 1);
       final NodeCompaction(ops: rest, :pages) = doc.compactedInPages(
         pageSize: 5,
-        reach: () => reachedNodes($BookstoreOdb.odbType, doc: doc),
+        reach: () => reachedNodes(type: $BookstoreOdb.odbType, doc: doc),
       );
       expect(doc.pagesRead, 1, reason: 'the compaction decodes no page');
       expect(
@@ -555,11 +560,11 @@ void main() {
       expect(
         utf8.decode(
           renderXmlFile(
-            $BookstoreOdb.odbType,
-            model: NodeView.of($BookstoreOdb.odbType, doc: again)!.read(),
+            type: $BookstoreOdb.odbType,
+            model: NodeView.of(type: $BookstoreOdb.odbType, doc: again)!.read(),
           ),
         ),
-        utf8.decode(renderXmlFile($BookstoreOdb.odbType, model: copy)),
+        utf8.decode(renderXmlFile(type: $BookstoreOdb.odbType, model: copy)),
       );
     });
 
@@ -568,28 +573,28 @@ void main() {
         ..contents.setModel(
           Chapter()
             ..title.set('old')
-            ..chapters.addAllModels([
+            ..chapters.appendModels([
               for (var i = 0; i < 30; i++) Chapter()..title.set('c$i'),
             ]),
         );
       final writer = Writer(
-        $ShapesOdb.odbType,
+        type: $ShapesOdb.odbType,
         id: 'a',
-        start: created($ShapesOdb.odbType, model: shapes),
+        start: created(type: $ShapesOdb.odbType, model: shapes),
         now: () => 5000,
       );
-      final doc = paged(writer.doc.dart, pageSize: 5);
-      final view = NodeView.of($ShapesOdb.odbType, doc: doc)!;
+      final doc = paged(doc: writer.doc.dart, pageSize: 5);
+      final view = NodeView.of(type: $ShapesOdb.odbType, doc: doc)!;
       final copy = view.read()..contents.setModel(Chapter()..title.set('new'));
       diffNodes(
-        $ShapesOdb.odbType,
+        type: $ShapesOdb.odbType,
         view: view,
         model: copy,
         clock: writer.clock,
       ).forEach(doc.apply);
       final NodeCompaction(:pages) = doc.compactedInPages(
         pageSize: 5,
-        reach: () => reachedNodes($ShapesOdb.odbType, doc: doc),
+        reach: () => reachedNodes(type: $ShapesOdb.odbType, doc: doc),
       );
       expect(pages, isEmpty, reason: 'the old chapters went with their parent');
       expect(doc.pagesRead, 0);
@@ -597,15 +602,15 @@ void main() {
 
     test('skip the pages a side knows every writer of', () {
       final writer = Writer(
-        $BookstoreOdb.odbType,
+        type: $BookstoreOdb.odbType,
         id: 'a',
         start: created(
-          $BookstoreOdb.odbType,
+          type: $BookstoreOdb.odbType,
           model: store([for (var i = 0; i < 30; i++) 'b$i']),
         ),
       );
-      final doc = paged(writer.doc.dart, pageSize: 5);
-      const known = {'base': OdbStamp(1 << 40, counter: 0, replica: 'base')};
+      final doc = paged(doc: writer.doc.dart, pageSize: 5);
+      const known = {'base': OdbStamp(wall: 1 << 40, counter: 0, replica: 'base')};
       final skipped = doc.compactedSkipping((page) => page.isKnownBy(known));
       expect(skipped, [isA<NodeRootOp>(), isA<NodeCreateOp>()]);
       expect((skipped.last as NodeCreateOp).inner, isEmpty);
@@ -620,15 +625,19 @@ void main() {
 
     test('cut the same pages for two writers but around an insertion', () {
       final start = created(
-        $BookstoreOdb.odbType,
+        type: $BookstoreOdb.odbType,
         model: store([for (var i = 0; i < 400; i++) 'b$i']),
       );
-      final writer = Writer($BookstoreOdb.odbType, id: 'a', start: start, now: () => 5000);
-      final other = Writer($BookstoreOdb.odbType, id: 'b', start: start, now: () => 5000)
-        ..change((copy) => copy.books.insertModel(3, model: book('new', author: 'Ana')));
-      Set<String> digestsOf(Writer<Bookstore> writer) => {
-        for (final page in writer.doc.dart.compactedInPages(pageSize: 10).pages) String.fromCharCodes(page.digest),
-      };
+      final writer = Writer(type: $BookstoreOdb.odbType, id: 'a', start: start, now: () => 5000);
+      final other = Writer(type: $BookstoreOdb.odbType, id: 'b', start: start, now: () => 5000)
+        ..change(
+          (copy) => copy.books.insertModel(
+            3,
+            model: book(title: 'new', author: 'Ana'),
+          ),
+        );
+      Set<String> digestsOf(Writer<Bookstore> writer) =>
+          writer.doc.dart.compactedInPages(pageSize: 10).pages.map((page) => String.fromCharCodes(page.digest)).toSet();
       final mine = digestsOf(writer);
       final theirs = digestsOf(other);
       expect(
@@ -641,10 +650,10 @@ void main() {
     test('count the removals of a page in its head', () {
       final writer =
           Writer(
-            $BookstoreOdb.odbType,
+            type: $BookstoreOdb.odbType,
             id: 'a',
             start: created(
-              $BookstoreOdb.odbType,
+              type: $BookstoreOdb.odbType,
               model: store([for (var i = 0; i < 30; i++) 'b$i']),
             ),
             now: () => 5000,
@@ -672,12 +681,12 @@ void main() {
 
     setUp(() {
       final start = created(
-        $BookstoreOdb.odbType,
+        type: $BookstoreOdb.odbType,
         model: store(['one', 'two', 'three']),
       );
       var time = 100;
-      a = Writer($BookstoreOdb.odbType, id: 'a', start: start, now: () => time++);
-      b = Writer($BookstoreOdb.odbType, id: 'b', start: start, now: () => time++);
+      a = Writer(type: $BookstoreOdb.odbType, id: 'a', start: start, now: () => time++);
+      b = Writer(type: $BookstoreOdb.odbType, id: 'b', start: start, now: () => time++);
     });
 
     void both() {
@@ -686,9 +695,7 @@ void main() {
       expect(a.text, b.text);
     }
 
-    List<String> titles() => [
-      for (final entry in a.read().books) entry.title.value.text.value,
-    ];
+    List<String> titles() => a.read().books.map((entry) => entry.title.value.text.value).toList();
 
     test('keeps two fields of one entry changed apart', () {
       a.change((copy) => copy.books[1].author.set('Ray'));
@@ -707,8 +714,18 @@ void main() {
     });
 
     test('keeps both entries inserted at one place, in one order', () {
-      a.change((copy) => copy.books.insertModel(1, model: book('from a', author: 'a')));
-      b.change((copy) => copy.books.insertModel(1, model: book('from b', author: 'b')));
+      a.change(
+        (copy) => copy.books.insertModel(
+          1,
+          model: book(title: 'from a', author: 'a'),
+        ),
+      );
+      b.change(
+        (copy) => copy.books.insertModel(
+          1,
+          model: book(title: 'from b', author: 'b'),
+        ),
+      );
       both();
       expect(titles(), hasLength(5));
       expect(titles().first, 'one');
@@ -722,15 +739,18 @@ void main() {
       'end': 3,
     }.entries) {
       test('keeps each run inserted at the $place together', () {
-        void insertRun(Writer<Bookstore> writer, {required String name}) => writer.change((
+        void insertRun({required Writer<Bookstore> writer, required String name}) => writer.change((
           copy,
         ) {
           for (var index = 0; index < 3; index++) {
-            copy.books.insertModel(at + index, model: book('$name${index + 1}', author: name));
+            copy.books.insertModel(
+              at + index,
+              model: book(title: '$name${index + 1}', author: name),
+            );
           }
         });
-        insertRun(a, name: 'A');
-        insertRun(b, name: 'B');
+        insertRun(writer: a, name: 'A');
+        insertRun(writer: b, name: 'B');
         both();
         final runs = [
           for (final title in titles())
@@ -753,19 +773,19 @@ void main() {
     }.entries) {
       test('keeps the entries each writer adds at the $place by separate '
           'saves together', () {
-        void addOneByOne(Writer<Bookstore> writer, {required String name}) {
+        void addOneByOne({required Writer<Bookstore> writer, required String name}) {
           for (var index = 0; index < 3; index++) {
             writer.change(
               (copy) => copy.books.insertModel(
                 place == 'start' ? 0 : at + index,
-                model: book('$name${index + 1}', author: name),
+                model: book(title: '$name${index + 1}', author: name),
               ),
             );
           }
         }
 
-        addOneByOne(a, name: 'A');
-        addOneByOne(b, name: 'B');
+        addOneByOne(writer: a, name: 'A');
+        addOneByOne(writer: b, name: 'B');
         both();
         final added = [
           for (final title in titles())
@@ -784,10 +804,25 @@ void main() {
     }
 
     test('inserts between two entries that took the same key', () {
-      a.change((copy) => copy.books.insertModel(1, model: book('from a', author: 'a')));
-      b.change((copy) => copy.books.insertModel(1, model: book('from b', author: 'b')));
+      a.change(
+        (copy) => copy.books.insertModel(
+          1,
+          model: book(title: 'from a', author: 'a'),
+        ),
+      );
+      b.change(
+        (copy) => copy.books.insertModel(
+          1,
+          model: book(title: 'from b', author: 'b'),
+        ),
+      );
       both();
-      a.change((copy) => copy.books.insertModel(2, model: book('middle', author: 'm')));
+      a.change(
+        (copy) => copy.books.insertModel(
+          2,
+          model: book(title: 'middle', author: 'm'),
+        ),
+      );
       b.receive(a.made);
       expect(a.text, b.text);
       final read = titles();
@@ -818,7 +853,7 @@ void main() {
           (x, y) => y.title.value.text.value.compareTo(x.title.value.text.value),
         ),
       );
-      b.change((copy) => copy.books.addModel(book('four', author: 'x')));
+      b.change((copy) => copy.books.addModel(book(title: 'four', author: 'x')));
       both();
       expect(titles().where((title) => title != 'four'), [
         'two',
@@ -831,20 +866,20 @@ void main() {
 
   group('the operations', () {
     test('read back what they wrote, writers named once', () {
-      final ops = created($BookstoreOdb.odbType, model: store(['one', 'two']));
+      final ops = created(type: $BookstoreOdb.odbType, model: store(['one', 'two']));
       final read = roundTrip(ops);
       final doc = TwinDoc();
       read.forEach(doc.apply);
-      final view = NodeView.of($BookstoreOdb.odbType, doc: doc)!;
+      final view = NodeView.of(type: $BookstoreOdb.odbType, doc: doc)!;
       expect(
         utf8.decode(
           renderXmlFile(
-            $BookstoreOdb.odbType,
+            type: $BookstoreOdb.odbType,
             model: view.read(),
           ),
         ),
         utf8.decode(
-          renderXmlFile($BookstoreOdb.odbType, model: store(['one', 'two'])),
+          renderXmlFile(type: $BookstoreOdb.odbType, model: store(['one', 'two'])),
         ),
       );
     });
@@ -852,16 +887,20 @@ void main() {
     test('keep a text that holds half of a surrogate pair alone', () {
       for (final text in ['plain', 'é 中 😀', 'lone \udc00 low', '\ud800']) {
         final out = NodeWriter()..text(text);
-        expect(NodeReader(out.toBytes()).text(), text);
+        expect(NodeReader(bytes: out.toBytes()).text(), text);
       }
     });
 
-    test('refuse bytes that are no operation', () {
-      expect(
-        () => NodeOp.read(NodeReader(Uint8List.fromList([9, 0])), writers: NodeWriters()),
+    test(
+      'refuse bytes that are no operation',
+      () => expect(
+        () => NodeOp.read(
+          input: NodeReader(bytes: Uint8List.fromList([9, 0])),
+          writers: NodeWriters(),
+        ),
         throwsFormatException,
-      );
-    });
+      ),
+    );
   });
 
   group('the position keys', () {
@@ -917,18 +956,18 @@ void main() {
     test('carry on the chain of a writer, and only its own', () {
       const mine = 'kQ3f9xYv2LmA0pZc7rT1sw';
       const theirs = 'Zt8wq1Nc4bR6yHs0eLm2Pa';
-      final first = OdbPositions.run('a0', after: 'a1', count: 2, writer: mine);
+      final first = OdbPositions.run(before: 'a0', after: 'a1', count: 2, writer: mine);
       expect(first, ['a0V4xMba0V', 'a0V4xMba1V']);
-      expect(OdbPositions.run(first.last, after: 'a1', count: 1, writer: mine), ['a0V4xMba2V']);
-      expect(OdbPositions.run(null, after: first.first, count: 2, writer: mine), [
+      expect(OdbPositions.run(before: first.last, after: 'a1', count: 1, writer: mine), ['a0V4xMba2V']);
+      expect(OdbPositions.run(before: null, after: first.first, count: 2, writer: mine), [
         'a0V4xMbZyV',
         'a0V4xMbZzV',
       ]);
-      final other = OdbPositions.run(first.last, after: 'a1', count: 1, writer: theirs).single;
+      final other = OdbPositions.run(before: first.last, after: 'a1', count: 1, writer: theirs).single;
       expect(other.startsWith('a0V4xMb'), isFalse);
       expect(first.last.compareTo(other), lessThan(0));
       expect(other.compareTo('a1'), lessThan(0));
-      final inside = OdbPositions.run(first.first, after: first.last, count: 1, writer: mine).single;
+      final inside = OdbPositions.run(before: first.first, after: first.last, count: 1, writer: mine).single;
       expect(first.first.compareTo(inside), lessThan(0));
       expect(inside.compareTo(first.last), lessThan(0));
       expect(OdbPositions.isValid(inside), isTrue);
@@ -944,13 +983,13 @@ void main() {
         ['a0V', 'a0V01'],
       ]) {
         final mine = OdbPositions.run(
-          before,
+          before: before,
           after: after,
           count: 3,
           writer: 'kQ3f9xYv2LmA0pZc7rT1sw',
         );
         final theirs = OdbPositions.run(
-          before,
+          before: before,
           after: after,
           count: 3,
           writer: 'Zt8wq1Nc4bR6yHs0eLm2Pa',

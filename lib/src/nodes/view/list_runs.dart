@@ -44,17 +44,14 @@ Iterable<ListGap> gapsOf(List<bool> stays) sync* {
     while (end < stays.length && !stays[end]) {
       end++;
     }
-    yield ListGap(index, end: end);
+    yield ListGap(start: index, end: end);
     index = end;
   }
 }
 
 /// Which of [keys], `null` left out, form the longest run in strictly
 /// increasing order by [compare]: the entries that keep their place.
-List<bool> longestRun<T extends Object>(
-  List<T?> keys, {
-  required int Function(T a, T b) compare,
-}) {
+List<bool> longestRun<T extends Object>({required List<T?> keys, required int Function(T a, T b) compare}) {
   final tails = <int>[];
   final previous = List<int>.filled(keys.length, -1);
   for (var index = 0; index < keys.length; index++) {
@@ -87,12 +84,12 @@ List<bool> longestRun<T extends Object>(
 /// A run of consecutive entries of a list that do not keep their place
 /// ([gapsOf]), from [start] to the index past its last.
 final class ListGap {
-  /// The run from [start] to [end], [end] excluded.
-  const ListGap(this.start, {required this.end});
-
   /// The index of the first entry of the run.
   final int start;
 
   /// The index past the last entry of the run.
   final int end;
+
+  /// The run from [start] to [end], [end] excluded.
+  const ListGap({required this.start, required this.end});
 }

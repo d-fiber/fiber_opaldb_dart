@@ -54,11 +54,11 @@ import 'odb_engine.dart';
 /// coverage, and those of `fiber_opaldb` run them.
 @internal
 final class NativeEngine implements OdbEngine {
-  /// The engine of the native library.
-  const NativeEngine();
-
   /// Whether a call found the native library already.
   static bool _isFound = false;
+
+  /// The engine of the native library.
+  const NativeEngine();
 
   /// Throws a [StateError] when the native library is missing, which the
   /// first call checks with the cheapest function of the engine.
@@ -70,8 +70,9 @@ final class NativeEngine implements OdbEngine {
     if (_isFound) return;
     try {
       opaldbPageDeflateBound(0);
-      // ignore: avoid_catching_errors
-    } on ArgumentError catch (error) {
+    } on Object catch (error) {
+      // Dart reports a native symbol it cannot find with an ArgumentError.
+      if (error is! ArgumentError) rethrow;
       throw StateError(
         'The native library of opaldb is missing: add the package fiber_opaldb, which provides it, '
         'to the dependencies of the program ($error).',
@@ -81,11 +82,11 @@ final class NativeEngine implements OdbEngine {
   }
 
   @override
-  int takeLock(String path, {required Uint64List held}) {
+  int takeLock({required String path, required Uint64List held}) {
     _find();
     return using((arena) {
       final number = arena<Uint64>();
-      final code = opaldbLockTake(_path(path, arena: arena), number);
+      final code = opaldbLockTake(_path(path: path, arena: arena), number);
       if (code == 1) held[0] = number.value;
       return code;
     });
@@ -116,20 +117,20 @@ final class NativeEngine implements OdbEngine {
   @override
   int pack({required String raw, required String stored}) {
     _find();
-    return using((arena) => opaldbPack(_path(raw, arena: arena), _path(stored, arena: arena)));
+    return using((arena) => opaldbPack(_path(path: raw, arena: arena), _path(path: stored, arena: arena)));
   }
 
   @override
   int packPng({required String raw, required String stored}) {
     _find();
-    return using((arena) => opaldbPackPng(_path(raw, arena: arena), _path(stored, arena: arena)));
+    return using((arena) => opaldbPackPng(_path(path: raw, arena: arena), _path(path: stored, arena: arena)));
   }
 
   @override
   int unpack({required String stored, required int codec, required String target, required int expected}) {
     _find();
     return using(
-      (arena) => opaldbUnpack(_path(stored, arena: arena), codec, _path(target, arena: arena), expected),
+      (arena) => opaldbUnpack(_path(path: stored, arena: arena), codec, _path(path: target, arena: arena), expected),
     );
   }
 
@@ -150,7 +151,7 @@ final class NativeEngine implements OdbEngine {
     return using((arena) {
       final digest = arena<Uint8>(32);
       final length = arena<Uint64>();
-      final code = opaldbUnpackedDigest(_path(stored, arena: arena), codec, digest, length);
+      final code = opaldbUnpackedDigest(_path(path: stored, arena: arena), codec, digest, length);
       sha256.setAll(0, digest.asTypedList(32));
       size[0] = length.value;
       return code;
@@ -161,20 +162,20 @@ final class NativeEngine implements OdbEngine {
   int preview({required String source, required String target, required int largestSide}) {
     _find();
     return using(
-      (arena) => opaldbPreview(_path(source, arena: arena), _path(target, arena: arena), largestSide),
+      (arena) => opaldbPreview(_path(path: source, arena: arena), _path(path: target, arena: arena), largestSide),
     );
   }
 
   @override
-  int checkPreview(String path, {required int largestSide}) {
+  int checkPreview({required String path, required int largestSide}) {
     _find();
-    return using((arena) => opaldbCheckPreview(_path(path, arena: arena), largestSide));
+    return using((arena) => opaldbCheckPreview(_path(path: path, arena: arena), largestSide));
   }
 
   @override
   bool link({required String source, required String target}) {
     _find();
-    return using((arena) => opaldbLink(_path(source, arena: arena), _path(target, arena: arena)) == 1);
+    return using((arena) => opaldbLink(_path(path: source, arena: arena), _path(path: target, arena: arena)) == 1);
   }
 
   @override
@@ -188,7 +189,12 @@ final class NativeEngine implements OdbEngine {
     return using((arena) {
       final digest = arena<Uint8>(32);
       final length = arena<Uint64>();
-      final code = opaldbCanonicalPng(_path(source, arena: arena), _path(target, arena: arena), digest, length);
+      final code = opaldbCanonicalPng(
+        _path(path: source, arena: arena),
+        _path(path: target, arena: arena),
+        digest,
+        length,
+      );
       sha256.setAll(0, digest.asTypedList(32));
       size[0] = length.value;
       return code;
@@ -197,5 +203,6 @@ final class NativeEngine implements OdbEngine {
 
   /// [path] as a text ending in a zero byte, freed with [arena], as the
   /// functions of the engine take a path.
-  static Pointer<Char> _path(String path, {required Arena arena}) => path.toNativeUtf8(allocator: arena).cast();
+  static Pointer<Char> _path({required String path, required Arena arena}) =>
+      path.toNativeUtf8(allocator: arena).cast();
 }

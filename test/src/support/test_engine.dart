@@ -61,9 +61,6 @@ bool get isNativeEngine => Platform.environment['OPALDB_ENGINE'] == 'native';
 /// does on the native engine. It makes no Lepton, no WebP, no preview and
 /// no canonical PNG, and links nothing, so the library copies.
 final class DartEngine implements OdbEngine {
-  /// The engine written in Dart.
-  const DartEngine();
-
   /// The locks this isolate holds, by the number that names each.
   static final Map<int, _HeldLock> _held = {};
 
@@ -75,13 +72,30 @@ final class DartEngine implements OdbEngine {
   /// The last number that named a lock.
   static int _lastNumber = 0;
 
+  /// The most bytes a form unpacks to, the most times its size a form
+  /// unpacks to, as [setMediaLimits] puts them in force.
+  static int _mostUnpacked = 1 << 36;
+  static int _mostRatio = 1024;
+
+  /// The code of the form `zstd`, the one this engine writes.
+  static const int _zstd = 1;
+
+  /// The code of a form or a picture past the media limits.
+  static const int _tooLarge = -7;
+
+  /// The code of a file that does not read or write.
+  static const int _failure = -1;
+
+  /// The engine written in Dart.
+  const DartEngine();
+
   @override
-  int takeLock(String path, {required Uint64List held}) {
+  int takeLock({required String path, required Uint64List held}) {
     final canonical = _canonical(path);
     if (_current.containsKey(canonical) && File(canonical).existsSync()) return 0;
     final file = _open(canonical);
     if (file == null) return 0;
-    _held[++_lastNumber] = _HeldLock(canonical, file: file);
+    _held[++_lastNumber] = _HeldLock(path: canonical, file: file);
     _current[canonical] = _lastNumber;
     held[0] = _lastNumber;
     return 1;
@@ -104,7 +118,7 @@ final class DartEngine implements OdbEngine {
     lock.file.closeSync();
     final file = _open(lock.path);
     if (file == null) return 0;
-    _held[held] = _HeldLock(lock.path, file: file);
+    _held[held] = _HeldLock(path: lock.path, file: file);
     _current[lock.path] = held;
     return 2;
   }
@@ -134,20 +148,6 @@ final class DartEngine implements OdbEngine {
   @override
   Uint8List deflatePage(Uint8List bytes) => Uint8List.fromList(ZLibEncoder(raw: true).convert(bytes));
 
-  /// The most bytes a form unpacks to, the most times its size a form
-  /// unpacks to, as [setMediaLimits] puts them in force.
-  static int _mostUnpacked = 1 << 36;
-  static int _mostRatio = 1024;
-
-  /// The code of the form `zstd`, the one this engine writes.
-  static const int _zstd = 1;
-
-  /// The code of a form or a picture past the media limits.
-  static const int _tooLarge = -7;
-
-  /// The code of a file that does not read or write.
-  static const int _failure = -1;
-
   @override
   int pack({required String raw, required String stored}) {
     try {
@@ -167,7 +167,7 @@ final class DartEngine implements OdbEngine {
 
   @override
   int unpack({required String stored, required int codec, required String target, required int expected}) {
-    final plain = _unpacked(stored, codec: codec, expected: expected);
+    final plain = _unpacked(stored: stored, codec: codec, expected: expected);
     if (plain is! List<int>) return plain as int;
     try {
       File(target).writeAsBytesSync(plain, flush: true);
@@ -190,7 +190,7 @@ final class DartEngine implements OdbEngine {
     required Uint8List sha256,
     required Uint64List size,
   }) {
-    final plain = _unpacked(stored, codec: codec, expected: -1);
+    final plain = _unpacked(stored: stored, codec: codec, expected: -1);
     if (plain is! List<int>) return plain as int;
     sha256.setAll(0, crypto.sha256.convert(plain).bytes);
     size[0] = plain.length;
@@ -200,7 +200,7 @@ final class DartEngine implements OdbEngine {
   /// The plain bytes of [stored], kept in the form [codec], or the code of
   /// the failure: past [expected] bytes, `-1` when unknown, or past the
   /// limits in force, the code of a form too large.
-  static Object _unpacked(String stored, {required int codec, required int expected}) {
+  static Object _unpacked({required String stored, required int codec, required int expected}) {
     if (codec != _zstd) return _failure;
     final List<int> packed;
     final List<int> plain;
@@ -224,7 +224,7 @@ final class DartEngine implements OdbEngine {
   int preview({required String source, required String target, required int largestSide}) => 0;
 
   @override
-  int checkPreview(String path, {required int largestSide}) => 0;
+  int checkPreview({required String path, required int largestSide}) => 0;
 
   @override
   bool link({required String source, required String target}) => false;
@@ -241,11 +241,11 @@ final class DartEngine implements OdbEngine {
 /// A lock the [DartEngine] holds: its normalized [path] and its open
 /// [file].
 final class _HeldLock {
-  const _HeldLock(this.path, {required this.file});
-
   /// The normalized path of the lock file.
   final String path;
 
   /// The lock file, open and locked.
   final RandomAccessFile file;
+
+  const _HeldLock({required this.path, required this.file});
 }

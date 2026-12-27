@@ -53,7 +53,7 @@ const hour = 3600 * 1000;
 const start = 1 << 40;
 
 List<NodeOp> storeAt(int wall) {
-  final clock = OdbClock('z', now: () => wall);
+  final clock = OdbClock(replica: 'z', now: () => wall);
   final ops = flattenNodes(
     $BookstoreOdb.odbType,
     model: Bookstore()..name.set('Ahead'),
@@ -75,7 +75,7 @@ void main() {
 
   tearDown(() => folder.deleteSync(recursive: true));
 
-  NodeStore storeOf(String replica) => NodeStore(folder.path, replica: replica, now: () => now)..join();
+  NodeStore storeOf(String replica) => NodeStore(folder: folder.path, replica: replica, now: () => now)..join();
 
   test('forces from an isolate, ten flushes made together sharing two '
       'syncs at most', () async {
@@ -90,7 +90,7 @@ void main() {
     }
     await Future.wait(flushes);
     expect(JournalFolder.backgroundSyncs - before, lessThanOrEqualTo(2));
-    expect(store.journals.hasUnsynced, isFalse);
+    expect(store.journals.isHoldingUnsynced, isFalse);
     await store.flushInBackground();
     expect(
       JournalFolder.backgroundSyncs - before,
@@ -107,7 +107,7 @@ void main() {
     now = start + 1;
     second.append('bookstore.xml', ops: [NodeRootOp(second.clock.next(), root: null)]);
     expect(
-      storeOf('reader').doc('bookstore.xml').exists,
+      storeOf('reader').doc('bookstore.xml').isExisting,
       isFalse,
       reason: 'the removal of the root lands in the journal readers read',
     );
@@ -117,22 +117,22 @@ void main() {
     final store = storeOf('a')
       ..flush()
       ..append('bookstore.xml', ops: storeAt(start));
-    expect(store.journals.hasUnsynced, isTrue);
+    expect(store.journals.isHoldingUnsynced, isTrue);
     expect(
-      storeOf('reader').doc('bookstore.xml').exists,
+      storeOf('reader').doc('bookstore.xml').isExisting,
       isTrue,
       reason: 'a write is in the journal before it reaches the disk',
     );
     await Future<void>.delayed(NodeStore.syncAfter * 1.5);
-    expect(store.journals.hasUnsynced, isFalse);
+    expect(store.journals.isHoldingUnsynced, isFalse);
     store.append('bookstore.xml', ops: [NodeRootOp(store.clock.next(), root: null)]);
-    expect(store.journals.hasUnsynced, isTrue);
+    expect(store.journals.isHoldingUnsynced, isTrue);
     store.flush();
-    expect(store.journals.hasUnsynced, isFalse);
+    expect(store.journals.isHoldingUnsynced, isFalse);
   });
 
   void writeAhead(int wall) => NodeStore(
-    folder.path,
+    folder: folder.path,
     replica: 'z',
     now: () => wall,
   ).append('bookstore.xml', ops: storeAt(wall));
@@ -140,18 +140,18 @@ void main() {
   test('holds a write stamped more than an hour ahead until its time', () {
     writeAhead(start + 2 * hour);
     final store = storeOf('a')..refresh();
-    expect(store.doc('bookstore.xml').exists, isFalse);
+    expect(store.doc('bookstore.xml').isExisting, isFalse);
     expect(store.clock.next().wall, start, reason: 'the clock stays put');
     store.compact();
     final reader = storeOf('reader')..refresh();
-    expect(reader.doc('bookstore.xml').exists, isFalse);
+    expect(reader.doc('bookstore.xml').isExisting, isFalse);
     now = start + 2 * hour;
     reader.refresh();
-    expect(reader.doc('bookstore.xml').exists, isTrue);
+    expect(reader.doc('bookstore.xml').isExisting, isTrue);
     store.refresh();
-    expect(store.doc('bookstore.xml').exists, isTrue);
+    expect(store.doc('bookstore.xml').isExisting, isTrue);
     expect(
-      store.clock.next().isAfter(const OdbStamp(start + 2 * hour, counter: 0, replica: 'z')),
+      store.clock.next().isAfter(const OdbStamp(wall: start + 2 * hour, counter: 0, replica: 'z')),
       isTrue,
     );
   });
@@ -159,13 +159,13 @@ void main() {
   test('applies a write stamped less than an hour ahead at once', () {
     writeAhead(start + hour ~/ 2);
     final store = storeOf('a')..refresh();
-    expect(store.doc('bookstore.xml').exists, isTrue);
+    expect(store.doc('bookstore.xml').isExisting, isTrue);
   });
 
   group('a folder still syncing', () {
     Directory journalsIn(String name) => Directory(p.join(folder.path, name, '.nodes'));
 
-    void copyJournals(String from, {required String to}) {
+    void copyJournals({required String from, required String to}) {
       final target = journalsIn(to)..createSync(recursive: true);
       for (final file in target.listSync().whereType<File>()) {
         if (p.basename(file.path).startsWith('x.')) file.deleteSync();
@@ -183,14 +183,14 @@ void main() {
 
     test('brings back no book removed in a generation it read late', () {
       Directory(p.join(folder.path, 'x')).createSync();
-      final x = NodeStore(p.join(folder.path, 'x'), replica: 'x')..join();
+      final x = NodeStore(folder: p.join(folder.path, 'x'), replica: 'x')..join();
       final start = flattenNodes(
         $BookstoreOdb.odbType,
         model: Bookstore()
           ..name.set('s')
-          ..books.addAllModels([
-            book('kept', author: 'kept'),
-            book('doomed', author: 'doomed'),
+          ..books.appendModels([
+            book(title: 'kept', author: 'kept'),
+            book(title: 'doomed', author: 'doomed'),
           ]),
         place: null,
         clock: x.clock,
@@ -206,7 +206,7 @@ void main() {
           ],
         )
         ..compact();
-      copyJournals('x', to: 'stale');
+      copyJournals(from: 'x', to: 'stale');
       x
         ..append('f.xml', ops: [NodeRemoveOp(x.clock.next(), node: doomed)])
         ..compact()
@@ -217,14 +217,14 @@ void main() {
         isEmpty,
         reason: 'the removal is forgotten',
       );
-      copyJournals('stale', to: 'late');
-      final late = NodeStore(p.join(folder.path, 'late'), replica: 'late')
+      copyJournals(from: 'stale', to: 'late');
+      final late = NodeStore(folder: p.join(folder.path, 'late'), replica: 'late')
         ..join()
         ..refresh();
       expect(aliveTitles(late.doc('f.xml')), ['kept', 'doomed']);
       late.compact();
-      copyJournals('x', to: 'late');
-      final reader = NodeStore(p.join(folder.path, 'late'), replica: 'reader')..refresh();
+      copyJournals(from: 'x', to: 'late');
+      final reader = NodeStore(folder: p.join(folder.path, 'late'), replica: 'reader')..refresh();
       expect(aliveTitles(reader.doc('f.xml')), ['kept']);
       late.refresh();
       expect(aliveTitles(late.doc('f.xml')), ['kept']);
@@ -246,11 +246,11 @@ void main() {
       for (var seed = 0; seed < 200; seed++) {
         final random = Random(seed);
         final seedFolder = Directory(p.join(folder.path, '$seed'))..createSync();
-        NodeStore writerOf(String replica) => NodeStore(seedFolder.path, replica: replica)
+        NodeStore writerOf(String replica) => NodeStore(folder: seedFolder.path, replica: replica)
           ..join()
           ..know(
-            'f.xml',
-            reached: (doc) => reachedNodes($BookstoreOdb.odbType, doc: doc),
+            path: 'f.xml',
+            reached: (doc) => reachedNodes(type: $BookstoreOdb.odbType, doc: doc),
           );
         final a = writerOf('z');
         final b = writerOf('a');
@@ -258,7 +258,7 @@ void main() {
           $BookstoreOdb.odbType,
           model: Bookstore()
             ..name.set('s')
-            ..books.addAllModels([book('one', author: 'x'), book('two', author: 'x')]),
+            ..books.appendModels([book(title: 'one', author: 'x'), book(title: 'two', author: 'x')]),
           place: null,
           clock: a.clock,
         );
@@ -274,7 +274,7 @@ void main() {
         var name = 's';
         for (var step = 0; step < 60; step++) {
           final writer = (step < 10 || random.nextBool() ? a : b)..refresh();
-          expect(writer.doc('f.xml').exists, isTrue, reason: 'seed $seed');
+          expect(writer.doc('f.xml').isExisting, isTrue, reason: 'seed $seed');
           switch (random.nextInt(6)) {
             case 0:
               writer.compact();
@@ -285,7 +285,7 @@ void main() {
                 ops: [
                   NodeCreateOp(
                     stamp,
-                    place: NodePlace(root, field: 'books', key: OdbPositions.nth(100 + step)),
+                    place: NodePlace(parent: root, field: 'books', key: OdbPositions.nth(100 + step)),
                     values: const {'author': 'added'},
                   ),
                 ],
@@ -308,7 +308,7 @@ void main() {
               );
           }
         }
-        final doc = (NodeStore(seedFolder.path, replica: 'reader')..refresh()).doc(
+        final doc = (NodeStore(folder: seedFolder.path, replica: 'reader')..refresh()).doc(
           'f.xml',
         );
         final alive = doc.nodes.values.where((node) => node.isCreated && !node.isRemoved).length;
