@@ -1,3 +1,10 @@
+## 3.0.1
+
+### Fixes
+
+* A Flutter app that draws SVG resolves with opaldb again. 3.0.0 asked for `xml` 7.4.0 or later, while `flutter_svg` reaches `vector_graphics_compiler` 1.3.10, which takes `xml` up to 7.2.0 only, so the two could not share a lock. `xml` is back at `^7.0.1`, as in 2.1.0; nothing reads an API of 7.4.
+* The test of a large asset packs under the most ratio on every engine. Its content repeated so often that zstd packed it past `mostRatio`, and the native engine, rightly, kept it raw, while the test engine packed it. The content is now seeded noise that packs about two to one with either.
+
 ## 3.0.0
 
 The API follows the naming guide of Fiber: a collection of a tree is read and written through a selector and an operation, and what decrypts a sealed value is named `unseal`.
