@@ -227,6 +227,12 @@ final class NodeStore {
     '.assets/.gitattributes': '* binary\n',
   };
 
+  /// The text of each file of [gitFiles] by the file of this tree, which
+  /// every write of a folder checks.
+  late final Map<File, String> _gitFileTexts = {
+    for (final MapEntry(key: path, value: text) in gitFiles.entries) File(p.join(folder, path)): text,
+  };
+
   /// The journals of the tree in [folder], this writer being [replica],
   /// whose clock reads the time from [now], the time of the machine by
   /// default; a test gives its own to see a write from the future wait.

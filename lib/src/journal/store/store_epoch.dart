@@ -118,8 +118,8 @@ extension _StoreEpochs on NodeStore {
       case _TreeFileMedium(:final place):
         place.ensureGitAttributes();
       case _FolderMedium():
-        for (final MapEntry(key: path, value: text) in NodeStore.gitFiles.entries) {
-          writeFileOnce(File(p.join(folder, path)), text: text);
+        for (final MapEntry(key: file, value: text) in _gitFileTexts.entries) {
+          writeFileOnce(file, text: text);
         }
     }
   }

@@ -161,6 +161,21 @@ void main() {
       expect(clone.git(arguments: ['check-attr', 'merge', '--', 'my shop.library']), contains('merge: union'));
     });
 
+    test('costs a stat, not a read, at each write that finds it in place', tags: 'performance', () {
+      // Arrange
+      final place = TreeFilePlace.of(p.join(clone.path, 'shop.library'))..ensureGitAttributes();
+      final clock = Stopwatch()..start();
+
+      // Act
+      for (var index = 0; index < 100000; index++) {
+        place.ensureGitAttributes();
+      }
+
+      // Assert
+      expect(clock.elapsed, lessThan(const Duration(seconds: 2)));
+      expect(attributesIn(clone.path).readAsStringSync(), '/shop.library merge=union text eol=lf\n');
+    });
+
     test('is never written outside of a git work tree', () async {
       // Arrange
       final outside = Directory.systemTemp.createTempSync('opaldb_attributes');
