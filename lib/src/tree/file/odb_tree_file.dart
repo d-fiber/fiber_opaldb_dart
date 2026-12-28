@@ -43,12 +43,13 @@ import '../../journal/tree_file/tree_file.dart';
 import '../../journal/tree_file/tree_file_place.dart';
 import '../../journal/writers/writer_epoch.dart';
 import '../../media/asset_form.dart';
+import 'odb_delete_refused.dart';
 import 'odb_tree_file_copy.dart';
 import 'odb_tree_file_report.dart';
 
 /// What a program asks of a tree file as a whole, outside of any tree: its
-/// sections, whether it reads whole, and the line of `.gitattributes` git
-/// needs to merge it.
+/// sections, whether it reads whole, the line of `.gitattributes` git needs
+/// to merge it, and its removal.
 ///
 /// ```dart
 /// OdbTreeFile.sections('design.forge'); // ['project', 'theme']
@@ -105,6 +106,49 @@ abstract final class OdbTreeFile {
   /// makes a project calls it before the first commit, so that the very
   /// first merge of the file already keeps the lines of both sides.
   static bool writeGitAttributes(String path) => TreeFilePlace.writeGitAttributes(path);
+
+  /// Removes the tree file at [path], every section of it, with what
+  /// opaldb keeps around it: the line of the file in the `.gitattributes`
+  /// of its folder, and the state of this clone, its lock, which writer it
+  /// is and the plain bytes of its assets, in the git folder or the cache
+  /// folder.
+  ///
+  /// Only the line that names the file leaves `.gitattributes`: every other
+  /// line stays, in its order, comments included, and a `.gitattributes`
+  /// left empty is removed. A file that does not exist any more still has
+  /// its line and its state removed, so a program calls it again after a
+  /// removal by hand.
+  ///
+  /// A write of another program to the file ends first, as a save waits
+  /// for it. Another program that keeps a tree open on the file finds it
+  /// gone, as after a removal by hand; remove the file once every program
+  /// closed its trees. In a git work tree, commit the removal of the file
+  /// and the change of `.gitattributes` together.
+  ///
+  /// Throws an [OdbDeleteRefused] while a tree on the file, of any section,
+  /// is open in this program, before anything is removed: dispose of it
+  /// first.
+  ///
+  /// ```dart
+  /// await design.dispose();
+  /// await OdbTreeFile.delete('design.forge');
+  /// ```
+  static Future<void> delete(String path) async {
+    void refuseInUse(String file) {
+      if (!TreeFilePlace.isInUse(file)) return;
+      throw OdbDeleteRefused(path: file, reason: 'A tree on the file is open in this program: dispose of it first.');
+    }
+
+    refuseInUse(TreeFilePlace.canonicalOf(path));
+    final place = TreeFilePlace.of(path);
+    await WriteLock(place.lockPath).hold(() {
+      refuseInUse(place.file);
+      final file = File(place.file);
+      if (file.existsSync()) file.deleteSync();
+      TreeFilePlace.removeGitAttributes(place.file);
+    });
+    place.deleteState();
+  }
 
   /// Copies the tree of the folder [folder] into the section [section] of
   /// the tree file at [file], which may exist already, and gives what it

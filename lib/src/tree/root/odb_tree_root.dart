@@ -49,6 +49,7 @@ import '../../identity/odb_writer.dart';
 import '../../journal/folder/journal_changes.dart';
 import '../../journal/store/node_store.dart';
 import '../../journal/tree_file/tree_file.dart';
+import '../../journal/tree_file/tree_file_place.dart';
 import '../../model/odb_file_codec.dart';
 import '../../nodes/doc/node_doc.dart';
 import '../../nodes/doc/node_source.dart';
@@ -185,6 +186,7 @@ final class OdbTreeRoot {
       OdbFileStorage() => OdbCrypto().boundToRing(FileKeyRing(store)),
       OdbFolderStorage() => OdbCrypto().boundTo(folder),
     };
+    if (store.treeFile case final file?) TreeFilePlace.markInUse(file);
   }
 
   /// Whether the tree is kept in one file.
@@ -295,6 +297,7 @@ final class OdbTreeRoot {
     }
     _releases.clear();
     store.dispose();
+    if (store.treeFile case final file?) TreeFilePlace.markUnused(file);
   }
 
   /// The id of [writer], or `null` for a tree that does not merge.

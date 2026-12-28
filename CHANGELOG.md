@@ -1,3 +1,14 @@
+## 3.1.0
+
+### Features
+
+* `OdbTreeFile.delete(path)` removes a tree file, every section of it, with what opaldb keeps around it: its line in the `.gitattributes` of its folder, every other line kept in its order and the file removed once empty, and the state of the clone, the lock, the epochs and the plain bytes of the assets, in the git folder or the cache folder. It throws the new `OdbDeleteRefused` while a tree on the file is open in the program, and waits for a write of another program to end. A file removed by hand still has its line and its state removed.
+* Every write checks the line of a tree file in `.gitattributes`, and the `.gitignore` and `.gitattributes` of `.nodes/` and `.assets/` of a folder tree, and puts back what a person, a checkout or a tool removed while the tree was open; before, they were written at the first write of the session only. A write that finds them in place costs one `stat` each and writes nothing: `.gitattributes` is read again only when its time of change or its size moved. A tree file outside of a git work tree still gets no line.
+
+### Fixes
+
+* The line of a tree file whose name holds a space, a quote or a backslash, which git reads quoted (`"/my shop.library" merge=union text eol=lf`), is found again: the check split the line at its spaces, never matched the quoted pattern, and added the line once more at every session.
+
 ## 3.0.1
 
 ### Fixes

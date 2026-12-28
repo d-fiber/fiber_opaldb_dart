@@ -72,6 +72,11 @@ final class TreeFilePlace {
   /// place of the cache folder of the user: what `OdbTreeFile.stateRoot`
   /// sets, and a test so that it leaves nothing behind.
   static String? localRoot;
+  static final _spaces = RegExp(r'\s+');
+  static final _lines = RegExp(r'[^\n]*\n|[^\n]+$');
+
+  /// How many trees are open on each tree file, by its canonical path.
+  static final _treesInUse = <String, int>{};
   static final _androidApp = RegExp(
     r'^(/data/user(?:_de)?/\d+/[^/]+|/data/data/[^/]+|/storage/emulated/\d+/Android/data/[^/]+|/sdcard/Android/data/[^/]+)/',
   );
@@ -85,6 +90,11 @@ final class TreeFilePlace {
   /// The git folder of the work tree that holds the file, or `null`
   /// outside of git.
   final String? gitFolder;
+
+  /// What the `.gitattributes` beside the file was, its time of change and
+  /// its size, when [ensureGitAttributes] last found the line in it, or
+  /// `null` before.
+  FileStat? _checkedAttributes;
 
   /// The place of the file at the canonical path [file], whose state lives
   /// in [folder], in the git folder [gitFolder] when it is in a work tree.
@@ -155,8 +165,26 @@ final class TreeFilePlace {
   /// Makes sure the `.gitattributes` of the folder of the file has the
   /// line that lets git merge it ([writeGitAttributes]), when the file is in
   /// a git work tree; a file outside of git gets none.
+  ///
+  /// Every write calls it, so that a line removed by hand, by a checkout or
+  /// by a tool comes back at the next write. It reads `.gitattributes` only
+  /// when its time of change or its size moved since the last check that
+  /// found the line, and writes it only when the line is missing: a write
+  /// that finds it in place costs one `stat`.
   void ensureGitAttributes() {
-    if (gitFolder != null) writeGitAttributes(file);
+    if (gitFolder == null) return;
+    final attributes = File(p.join(p.dirname(file), '.gitattributes'));
+    final stat = attributes.statSync();
+    final checked = _checkedAttributes;
+    if (checked != null &&
+        stat.type != FileSystemEntityType.notFound &&
+        stat.modified == checked.modified &&
+        stat.changed == checked.changed &&
+        stat.size == checked.size) {
+      return;
+    }
+    writeGitAttributes(file);
+    _checkedAttributes = attributes.statSync();
   }
 
   /// Adds to the `.gitattributes` of the folder of the tree file at [path]
@@ -172,15 +200,94 @@ final class TreeFilePlace {
     final name = p.basename(path);
     final attributes = File(p.join(p.dirname(path), '.gitattributes'));
     final text = attributes.existsSync() ? attributes.readAsStringSync() : '';
-    final pattern = patternOf(name);
     for (final line in const LineSplitter().convert(text)) {
-      final words = line.trim().split(RegExp(r'\s+'));
-      if (words.length < 2 || (words.first != pattern && words.first != name)) continue;
+      final pattern = _patternNaming(line: line, name: name);
+      if (pattern == null) continue;
+      final words = line.trimLeft().substring(pattern.length).trim().split(_spaces);
       if (words.contains('merge=union') && words.contains('eol=lf')) return false;
     }
     final separator = text.isEmpty || text.endsWith('\n') ? '' : '\n';
-    replaceFileAtomically(attributes, text: '$text$separator$pattern merge=union text eol=lf\n');
+    replaceFileAtomically(attributes, text: '$text$separator${patternOf(name)} merge=union text eol=lf\n');
     return true;
+  }
+
+  /// Takes out of the `.gitattributes` of the folder of the tree file at
+  /// [path] every line that names that file, `/<name>`, its quoted form
+  /// ([patternOf]) or the bare name, and says whether it changed it.
+  ///
+  /// Every other line stays as it was, in its order, comments and blank
+  /// lines included; a `.gitattributes` left with blank lines alone is
+  /// removed.
+  static bool removeGitAttributes(String path) {
+    final name = p.basename(path);
+    final attributes = File(p.join(p.dirname(path), '.gitattributes'));
+    if (!attributes.existsSync()) return false;
+    final text = attributes.readAsStringSync();
+    final kept = [
+      for (final match in _lines.allMatches(text))
+        if (_patternNaming(line: match[0]!, name: name) == null) match[0]!,
+    ].join();
+    if (kept.length == text.length) return false;
+    if (kept.trim().isEmpty) {
+      attributes.deleteSync();
+    } else {
+      replaceFileAtomically(attributes, text: kept);
+    }
+    return true;
+  }
+
+  /// Removes the state of this clone of the file, its lock, its epochs and
+  /// the plain bytes of its assets, wherever [TreeFilePlace.of] put it, and
+  /// the hidden folder beside the file a clone without a writable cache
+  /// folder used.
+  void deleteState() {
+    for (final path in [folder, p.join(p.dirname(file), '.${p.basename(file)}.opaldb')]) {
+      final state = Directory(path);
+      if (state.existsSync()) state.deleteSync(recursive: true);
+    }
+  }
+
+  /// Whether a tree on the tree file at the canonical path [file] is open
+  /// in this isolate: between its [markInUse] and its [markUnused].
+  static bool isInUse(String file) => _treesInUse.containsKey(file);
+
+  /// Notes that a tree on the tree file at the canonical path [file] opened,
+  /// which `OdbTreeFile.delete` refuses until it is closed.
+  static void markInUse(String file) => _treesInUse[file] = (_treesInUse[file] ?? 0) + 1;
+
+  /// Notes that a tree [markInUse] noted on the tree file at the canonical
+  /// path [file] is closed.
+  static void markUnused(String file) {
+    final count = (_treesInUse[file] ?? 0) - 1;
+    if (count > 0) {
+      _treesInUse[file] = count;
+    } else {
+      _treesInUse.remove(file);
+    }
+  }
+
+  /// The pattern that starts [line] of a `.gitattributes` when it names the
+  /// file [name] of its folder, `/<name>`, its quoted form or the bare name;
+  /// `null` for any other line.
+  static String? _patternNaming({required String line, required String name}) {
+    final pattern = _patternOfLine(line);
+    return pattern == patternOf(name) || pattern == '/$name' || pattern == name ? pattern : null;
+  }
+
+  /// The pattern that starts [line] of a `.gitattributes`: up to the first
+  /// space, or the whole quoted pattern when it starts with a quote; `null`
+  /// for a blank line, a comment or a quote never closed.
+  static String? _patternOfLine(String line) {
+    final text = line.trimLeft();
+    if (text.isEmpty || text.startsWith('#')) return null;
+    if (!text.startsWith('"')) return text.split(_spaces).first;
+    var index = 1;
+    while (index < text.length) {
+      final character = text[index];
+      if (character == '"') return text.substring(0, index + 1);
+      index += character == r'\' ? 2 : 1;
+    }
+    return null;
   }
 
   /// The pattern of a `.gitattributes` that names the file [name] of its
