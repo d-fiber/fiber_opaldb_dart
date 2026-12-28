@@ -74,6 +74,8 @@ await shop.dispose();
 
 A folder per key, each with a tree of its own, is declared by a getter `FoldersOdb<Member> get members`, reached with `members.key('ana')`, listed with `members.all.get()` and removed with `members.keys(['ana']).delete()`, or by a method `Member member(String key)`. Both keep the folders at `members/<key>/`, so a tree moves from one form to the other with no migration.
 
+A tree kept in one file, `Shop.initialize(path: 'shop.forge', storage: const OdbStorage.file())`, needs the line `/shop.forge merge=union text eol=lf` in the `.gitattributes` beside it. In a git work tree every write checks it and puts it back if it went missing, so you commit it with the file. `await OdbTreeFile.delete('shop.forge')` removes the file with that line and the state the clone keeps of it, once every tree on it is disposed.
+
 ## Documentation
 
 - [API reference](https://pub.dev/documentation/fiber_opaldb_dart/latest/) for every class and option.

@@ -122,9 +122,6 @@ final class NodeStore {
   /// The epoch of [author] this store last checked, or `null` before.
   WriterEpoch? _epoch;
 
-  /// Whether [_writeGitFiles] ran for this store.
-  bool _isGitReady = false;
-
   /// The files each writer put aside in its trash, by writer, as the latest
   /// [TrashRecord] of its journal gives them; the store of the assets reads
   /// it to keep a copy of a file it names that another writer put aside.
@@ -320,6 +317,13 @@ final class NodeStore {
 
   /// Whether this store keeps its journal in one tree file.
   bool get isFile => _medium is _TreeFileMedium;
+
+  /// The canonical path of the tree file this store keeps its journal in,
+  /// or `null` for a store of a folder.
+  String? get treeFile => switch (_medium) {
+    _TreeFileMedium(:final place) => place.file,
+    _FolderMedium() => null,
+  };
 
   /// How many bytes the lines of [section] took at the last reading of the
   /// tree file, its own appends since included.

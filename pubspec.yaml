@@ -2,7 +2,7 @@ name: fiber_opaldb_dart
 description: >-
   The API of opaldb, a local database for Dart: plain classes kept in a tree
   of files merged from per-writer journals, read and written by generated code.
-version: 3.0.1
+version: 3.1.0
 repository: https://github.com/d-fiber/fiber_opaldb_dart
 topics:
   - database

@@ -125,6 +125,7 @@ export 'src/tree/facade/files_odb.dart';
 export 'src/tree/facade/odb_new_file.dart';
 export 'src/tree/facade/odb_tree_crypto.dart';
 export 'src/tree/facade/odb_tree_slot.dart';
+export 'src/tree/file/odb_delete_refused.dart';
 export 'src/tree/file/odb_storage.dart';
 export 'src/tree/file/odb_tree_file.dart';
 export 'src/tree/file/odb_tree_file_copy.dart';

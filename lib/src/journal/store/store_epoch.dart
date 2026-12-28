@@ -107,13 +107,13 @@ extension _StoreEpochs on NodeStore {
   /// They come with the first write of the tree, those of `.assets` too,
   /// so that a clone that pulls the tree before it writes never makes them
   /// on its own: git refuses to pull a file over one it does not track,
-  /// even of the same bytes.
+  /// even of the same bytes. Every write checks them again, so that one
+  /// removed by hand, by a checkout or by a tool comes back at the next
+  /// write; one in place costs a `stat`.
   ///
   /// A tree file gets the line of the `.gitattributes` of its folder that
   /// lets git merge it instead ([TreeFilePlace.ensureGitAttributes]).
   void _writeGitFiles() {
-    if (_isGitReady) return;
-    _isGitReady = true;
     switch (_medium) {
       case _TreeFileMedium(:final place):
         place.ensureGitAttributes();
