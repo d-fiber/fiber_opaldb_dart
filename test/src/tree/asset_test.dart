@@ -29,6 +29,7 @@
 
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:fiber_opaldb_dart/fiber_opaldb_dart.dart';
@@ -204,9 +205,14 @@ void main() {
 
   test('copies a file larger than a chunk and streams it back', () async {
     final tree = await museum();
+    // Four bits of noise per byte: it packs about two to one on every
+    // engine, far under the most ratio a pack may reach. A pattern that
+    // repeats packs past that ratio with zstd, and the native engine then
+    // keeps the file raw.
+    final random = Random(7);
     final content = Uint8List(5 * (1 << 20) + 123);
     for (var i = 0; i < content.length; i++) {
-      content[i] = (i * 31 + i ~/ 7) & 0xff;
+      content[i] = random.nextInt(16);
     }
     final video = File(
       p.join(folder.parent.path, '${p.basename(folder.path)}.mp4'),
