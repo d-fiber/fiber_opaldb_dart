@@ -34,9 +34,9 @@ import 'package:crypto/crypto.dart' as crypto;
 import 'package:fiber_opaldb_dart/src/engine/odb_engine.dart';
 import 'package:path/path.dart' as p;
 
-/// Puts the engine of the tests in place: the native engine of
-/// `fiber_opaldb` when `OPALDB_ENGINE` is `native`, as the tests of
-/// `fiber_opaldb` run them, and the engine written in Dart otherwise.
+/// Puts the engine of the tests in place: the native engine the build hook
+/// of this package hands over when `OPALDB_ENGINE` is `native`, as the job
+/// of the engine in CI runs them, and the engine written in Dart otherwise.
 ///
 /// Each test file calls it first, since the engine belongs to the isolate
 /// of the file.
@@ -45,7 +45,7 @@ void useTestEngine() {
   OdbEngine.current = const DartEngine();
 }
 
-/// Whether the tests run on the native engine of `fiber_opaldb`.
+/// Whether the tests run on the native engine.
 bool get isNativeEngine => Platform.environment['OPALDB_ENGINE'] == 'native';
 
 /// An engine written in Dart, with which the tests of this package run

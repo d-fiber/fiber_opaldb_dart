@@ -1,0 +1,8 @@
+{
+  "file": "libopaldb.dylib",
+  "sha256": "bb15374aba7cad2c5b1f549db3121b8133f4cde3f7f801bb5a59453d3b191295",
+  "bytes": 3781496,
+  "triple": "x86_64-apple-ios",
+  "sources": "845e7e5ed2ef3b100c885f8fb7f13c5f58eadb6fa10b3aa714ed80da316474ca",
+  "commit": "b1bf8a3fd5e81e81f6022d860d1e5e96544e399e"
+}

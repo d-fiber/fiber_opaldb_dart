@@ -2,7 +2,7 @@ tags:
   performance:
     skip: "measures time, which depends on the machine: run it with the preset timing"
   engine:
-    skip: "needs the native engine, which the tests of fiber_opaldb run"
+    skip: "needs the native engine: run it with OPALDB_ENGINE=native and the preset native"
 
 presets:
   native:

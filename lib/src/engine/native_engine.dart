@@ -40,18 +40,19 @@ import 'bindings/media_bindings.dart';
 import 'bindings/page_bindings.dart';
 import 'odb_engine.dart';
 
-/// The engine of opaldb in its native library, which the package
-/// `fiber_opaldb` provides as the code asset `package:fiber_opaldb/native`.
+/// The engine of opaldb in its native library, which the build hook of
+/// this package hands to the Dart build as the code asset
+/// `package:fiber_opaldb_dart/native`, the library of the target of the
+/// build, checked against its SHA-256 (`hook/build.dart`).
 ///
-/// `fiber_opaldb_dart` declares the C functions of the engine and calls
-/// them, but holds no native library: a program gets it by depending on
-/// `fiber_opaldb`, whose build hook hands the library of its target to the
-/// Dart build. Without it, the first call throws a [StateError] that says
-/// so.
+/// `dart run`, `dart test`, `dart build` and every Flutter build run the
+/// hook, so a program finds the library with nothing to add. A build that
+/// skips the hooks finds none, and the first call throws a [StateError]
+/// that says so.
 ///
 /// Its lines run only with that library, so the tests of this package,
 /// which run on an engine written in Dart, leave them out of their
-/// coverage, and those of `fiber_opaldb` run them.
+/// coverage; the job of the engine in CI runs the same tests on it.
 @internal
 final class NativeEngine implements OdbEngine {
   /// Whether a call found the native library already.
@@ -65,7 +66,7 @@ final class NativeEngine implements OdbEngine {
   ///
   /// `dart:ffi` reports a missing library with an [ArgumentError] at the
   /// first call of one of its functions, the one error caught here, to say
-  /// which package to add.
+  /// how to build so that the library comes with the program.
   static void _find() {
     if (_isFound) return;
     try {
@@ -74,8 +75,8 @@ final class NativeEngine implements OdbEngine {
       // Dart reports a native symbol it cannot find with an ArgumentError.
       if (error is! ArgumentError) rethrow;
       throw StateError(
-        'The native library of opaldb is missing: add the package fiber_opaldb, which provides it, '
-        'to the dependencies of the program ($error).',
+        'The native library of opaldb is missing: build the program with dart run, dart test, dart build '
+        'or flutter, which run the build hook of fiber_opaldb_dart that hands it over ($error).',
       );
     }
     _isFound = true;

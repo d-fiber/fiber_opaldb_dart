@@ -32,11 +32,11 @@
 /// The C functions of the write lock of a tree, as `dart:ffi` calls them.
 ///
 /// Each function is the one of the same name in the crate `opaldb-ffi` of
-/// `fiber_opaldb_core`, found in the library that the build hook of
-/// `fiber_opaldb` hands to the Dart build as the code asset
-/// `package:fiber_opaldb/native`; this package holds no library. Taking a lock
+/// `fiber_opaldb_core`, found in the library that the build hook of this
+/// package hands to the Dart build as the code asset
+/// `package:fiber_opaldb_dart/native`. Taking a lock
 /// opens its lock file, so it is no leaf call; giving it back only closes it.
-@DefaultAsset('package:fiber_opaldb/native')
+@DefaultAsset('package:fiber_opaldb_dart/native')
 library;
 
 import 'dart:ffi';

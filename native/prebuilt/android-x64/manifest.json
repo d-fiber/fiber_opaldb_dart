@@ -1,0 +1,8 @@
+{
+  "file": "libopaldb.so",
+  "sha256": "927686bcc333b6d27a0f0419e0f515b12d0c6caa32a1ff9e1a5fdd3f0648f6ac",
+  "bytes": 4125792,
+  "triple": "x86_64-linux-android",
+  "sources": "845e7e5ed2ef3b100c885f8fb7f13c5f58eadb6fa10b3aa714ed80da316474ca",
+  "commit": "b1bf8a3fd5e81e81f6022d860d1e5e96544e399e"
+}

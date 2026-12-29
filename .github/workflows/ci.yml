@@ -53,6 +53,57 @@ jobs:
       - run: git config --global user.name ci && git config --global user.email ci@example.com
       - run: dart test
 
+  libraries:
+    name: Delivered libraries
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: dart-lang/setup-dart@2286a0c042b44434fe26d292bbce8d34f7ec662b
+        with:
+          sdk: stable
+      - run: dart pub get
+      - run: dart run tool/prebuilt_check.dart
+
+  hook:
+    name: Build hook (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, ubuntu-24.04-arm, macos-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: dart-lang/setup-dart@2286a0c042b44434fe26d292bbce8d34f7ec662b
+        with:
+          sdk: stable
+      - run: dart pub get
+      - run: dart test test/src/hook test/src/tool test/src/engine
+
+  engine-suite:
+    name: Tests on the native engine (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    env:
+      OPALDB_ENGINE: native
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: dart-lang/setup-dart@2286a0c042b44434fe26d292bbce8d34f7ec662b
+        with:
+          sdk: stable
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: ~/.pub-cache
+          key: pub-native-${{ matrix.os }}-${{ hashFiles('pubspec.yaml') }}
+      - run: dart pub get
+      - run: git config --global user.name ci && git config --global user.email ci@example.com
+      - run: dart test -P native
+
   downgrade:
     name: Test with the lowest dependencies
     runs-on: ubuntu-latest
@@ -151,7 +202,7 @@ jobs:
   ci-passed:
     name: CI passed
     if: always()
-    needs: [analyze, test, downgrade, coverage, score, docs, publish-dry-run, release-check, pull-request-title]
+    needs: [analyze, test, libraries, hook, engine-suite, downgrade, coverage, score, docs, publish-dry-run, release-check, pull-request-title]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
