@@ -102,7 +102,7 @@ void main() {
         includeParentEnvironment: false,
       );
       expect(run.exitCode, 0, reason: '${run.stdout}${run.stderr}');
-      expect(run.stdout, contains('--- .nodes/'));
+      expect(run.stdout, contains('--- .nodes${p.separator}'));
       expect(run.stdout, contains('the loan runs until 2026-12-15'));
     },
   );
