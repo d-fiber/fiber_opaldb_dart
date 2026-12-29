@@ -18,7 +18,7 @@ The package works on its own: it ships the native engine of opaldb, which the pr
 
 * The code asset of the engine is `package:fiber_opaldb_dart/native`, which the bindings name. It was `package:fiber_opaldb/native`, which only `fiber_opaldb` provided.
 * The `StateError` of a missing library stays, but no program built by `dart run`, `dart test`, `dart build` or Flutter reaches it any more. It only shows in a build that skips the build hooks, and its message now says how to build rather than which package to add.
-* The libraries of the Apple targets were built again from the same commit of `fiber_opaldb_core`, with the folders of the build machine remapped, so that no library holds a local path.
+* The libraries of every target were built from commit 1bbb915 of `fiber_opaldb_core`, with the folders of the build machine remapped, so that no library holds a local path.
 * Depends on `hooks` and `code_assets`, at their latest versions.
 
 ### Migration
