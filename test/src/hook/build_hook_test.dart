@@ -180,14 +180,15 @@ void main() {
         target: EngineTarget.parse('android-arm'),
         androidToolchain: toolchain,
       );
-      final clang = Platform.isWindows
-          ? '$toolchain/armv7a-linux-androideabi24-clang.cmd'
-          : '$toolchain/armv7a-linux-androideabi24-clang';
+      final clang = p.join(
+        toolchain,
+        Platform.isWindows ? 'armv7a-linux-androideabi24-clang.cmd' : 'armv7a-linux-androideabi24-clang',
+      );
       expect(variables['CARGO_TARGET_ARMV7_LINUX_ANDROIDEABI_LINKER'], clang);
       expect(variables['CC_armv7_linux_androideabi'], clang);
       expect(
         variables['AR_armv7_linux_androideabi'],
-        startsWith('$toolchain/llvm-ar'),
+        startsWith(p.join(toolchain, 'llvm-ar')),
       );
       expect(
         variables['CARGO_TARGET_ARMV7_LINUX_ANDROIDEABI_RUSTFLAGS'],
@@ -200,7 +201,7 @@ void main() {
           androidApi: 30,
           androidToolchain: toolchain,
         )['CARGO_TARGET_X86_64_LINUX_ANDROID_LINKER'],
-        startsWith('$toolchain/x86_64-linux-android30-clang'),
+        startsWith(p.join(toolchain, 'x86_64-linux-android30-clang')),
       );
     });
 

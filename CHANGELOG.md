@@ -10,6 +10,10 @@ The package works on its own: it ships the native engine of opaldb, which the pr
 * `tool/prebuilt_check.dart` checks the delivered libraries against their manifests and against what each system asks of them. The CI runs it, the tests of the hook on Linux x64 and arm64, macOS and Windows, and the whole suite on the native engine on Linux and macOS (`OPALDB_ENGINE=native dart test -P native`).
 * `doc/guide.md`, the guide of opaldb, comes with the package, with a section on the engine.
 
+### Fixes
+
+* The engine takes its write lock on Windows. The engine of `fiber_opaldb` 3.1.0 opened the lock file to append only, a handle that `LockFileEx` refuses, so every write of a tree on Windows failed with `The lock of this file could not be taken`. The lock file is now opened to read and write, never truncated, and the libraries of every target were built again from the fixed commit of `fiber_opaldb_core`. The paths of the Android NDK are also built with the separators of the system, on Windows too.
+
 ### Changes
 
 * The code asset of the engine is `package:fiber_opaldb_dart/native`, which the bindings name. It was `package:fiber_opaldb/native`, which only `fiber_opaldb` provided.

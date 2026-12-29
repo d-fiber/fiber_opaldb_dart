@@ -43,6 +43,7 @@ library;
 import 'dart:io';
 
 import 'package:code_assets/code_assets.dart';
+import 'package:path/path.dart' as p;
 
 import 'engine.dart';
 
@@ -70,13 +71,14 @@ String? findCargo(Map<String, String> environment) {
   final name = isWindows ? 'cargo.exe' : 'cargo';
   final separator = isWindows ? ';' : ':';
   final directories = [
-    if (environment['CARGO_HOME'] case final home? when home.isNotEmpty) '$home/bin',
-    if (environment['HOME'] ?? environment['USERPROFILE'] case final home? when home.isNotEmpty) '$home/.cargo/bin',
+    if (environment['CARGO_HOME'] case final home? when home.isNotEmpty) p.join(home, 'bin'),
+    if (environment['HOME'] ?? environment['USERPROFILE'] case final home? when home.isNotEmpty)
+      p.join(home, '.cargo', 'bin'),
     ...?environment['PATH']?.split(separator),
   ];
   for (final directory in directories) {
     if (directory.isEmpty) continue;
-    final candidate = File('$directory/$name');
+    final candidate = File(p.join(directory, name));
     if (candidate.existsSync()) return candidate.path;
   }
   return null;
@@ -98,11 +100,11 @@ String? findAndroidToolchain(Map<String, String> environment) {
   final sdks = [
     for (final name in ['ANDROID_HOME', 'ANDROID_SDK_ROOT'])
       if (environment[name] case final sdk? when sdk.isNotEmpty) sdk,
-    if (home.isNotEmpty) ...['$home/Library/Android/sdk', '$home/Android/Sdk'],
-    if (environment['LOCALAPPDATA'] case final local? when local.isNotEmpty) '$local/Android/Sdk',
+    if (home.isNotEmpty) ...[p.join(home, 'Library', 'Android', 'sdk'), p.join(home, 'Android', 'Sdk')],
+    if (environment['LOCALAPPDATA'] case final local? when local.isNotEmpty) p.join(local, 'Android', 'Sdk'),
   ];
   for (final sdk in sdks) {
-    final folder = Directory('$sdk/ndk');
+    final folder = Directory(p.join(sdk, 'ndk'));
     if (!folder.existsSync()) continue;
     final versions = [
       for (final entity in folder.listSync())
@@ -111,10 +113,11 @@ String? findAndroidToolchain(Map<String, String> environment) {
     ndks.addAll(versions.reversed);
   }
   for (final ndk in ndks) {
-    final prebuilt = Directory('$ndk/toolchains/llvm/prebuilt');
+    final prebuilt = Directory(p.join(ndk, 'toolchains', 'llvm', 'prebuilt'));
     if (!prebuilt.existsSync()) continue;
     for (final host in prebuilt.listSync()) {
-      if (host is Directory && Directory('${host.path}/bin').existsSync()) return '${host.path}/bin';
+      final bin = p.join(host.path, 'bin');
+      if (host is Directory && Directory(bin).existsSync()) return bin;
     }
   }
   return null;
@@ -152,8 +155,8 @@ Map<String, String> targetVariables({
   }
   final isWindows = Platform.isWindows;
   final clangTriple = triple.replaceFirst('armv7-', 'armv7a-');
-  final clang = '$androidToolchain/$clangTriple$androidApi-clang${isWindows ? '.cmd' : ''}';
-  final archiver = '$androidToolchain/llvm-ar${isWindows ? '.exe' : ''}';
+  final clang = p.join(androidToolchain, '$clangTriple$androidApi-clang${isWindows ? '.cmd' : ''}');
+  final archiver = p.join(androidToolchain, 'llvm-ar${isWindows ? '.exe' : ''}');
   return {
     '${cargoTarget}_LINKER': clang,
     '${cargoTarget}_RUSTFLAGS':
