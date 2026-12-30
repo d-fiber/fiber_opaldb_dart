@@ -1,3 +1,12 @@
+## 3.2.1
+
+3.2.0 was tagged but never reached pub.dev, which refused it: it accepts `hook/build.dart` and `hook/link.dart` only, and the build hook imported two more files from `hook/src/`. 3.2.1 carries all of 3.2.0, below.
+
+### Fixes
+
+* The code of the build hook lives in `lib/src/hook/`, which the public library doesn't export, and `hook/build.dart` imports it through `package:fiber_opaldb_dart/src/hook/`. `hook/` holds `build.dart` alone, so pub.dev accepts the package.
+* The CI fails when `hook/` holds anything besides `build.dart` and `link.dart`, which the publish dry run doesn't check.
+
 ## 3.2.0
 
 The package works on its own: it ships the native engine of opaldb, which the private package `fiber_opaldb` used to add. A project depends on `fiber_opaldb_dart` alone.
@@ -23,7 +32,7 @@ The package works on its own: it ships the native engine of opaldb, which the pr
 
 ### Migration
 
-* A project that depended on `fiber_opaldb` depends on `fiber_opaldb_dart` `^3.2.0` instead, imports `package:fiber_opaldb_dart/fiber_opaldb_dart.dart`, and runs `dart run build_runner build`, so that the generated code imports it too. `dart run fiber_opaldb:repair` and `sweep` become `dart run fiber_opaldb_dart:repair` and `sweep`, and the user-define `fiber_opaldb: source_build` becomes `fiber_opaldb_dart: source_build`.
+* A project that depended on `fiber_opaldb` depends on `fiber_opaldb_dart` `^3.2.1` instead, imports `package:fiber_opaldb_dart/fiber_opaldb_dart.dart`, and runs `dart run build_runner build`, so that the generated code imports it too. `dart run fiber_opaldb:repair` and `sweep` become `dart run fiber_opaldb_dart:repair` and `sweep`, and the user-define `fiber_opaldb: source_build` becomes `fiber_opaldb_dart: source_build`.
 
 ## 3.1.0
 

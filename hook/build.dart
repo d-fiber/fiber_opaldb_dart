@@ -74,10 +74,9 @@ library;
 import 'dart:io';
 
 import 'package:code_assets/code_assets.dart';
+import 'package:fiber_opaldb_dart/src/hook/cargo.dart';
+import 'package:fiber_opaldb_dart/src/hook/engine.dart';
 import 'package:hooks/hooks.dart';
-
-import 'src/cargo.dart';
-import 'src/engine.dart';
 
 /// The user-define that asks for a build of the engine from its sources.
 const String _sourceBuild = 'source_build';

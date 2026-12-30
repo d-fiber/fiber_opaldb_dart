@@ -33,13 +33,13 @@ library;
 import 'dart:io';
 
 import 'package:code_assets/code_assets.dart';
+import 'package:fiber_opaldb_dart/src/hook/cargo.dart';
+import 'package:fiber_opaldb_dart/src/hook/engine.dart';
 import 'package:hooks/hooks.dart';
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 
 import '../../../hook/build.dart' as build_hook;
-import '../../../hook/src/cargo.dart';
-import '../../../hook/src/engine.dart';
 
 void main() {
   final packageRoot = Directory.current.uri;

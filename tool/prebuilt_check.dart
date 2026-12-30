@@ -46,7 +46,8 @@ library;
 
 import 'dart:io';
 
-import '../hook/src/engine.dart';
+import 'package:fiber_opaldb_dart/src/hook/engine.dart';
+
 import 'src/prebuilt_check.dart';
 
 /// Checks the libraries, against the sources of `--core` when given.
