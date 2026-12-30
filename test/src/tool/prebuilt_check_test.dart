@@ -31,10 +31,10 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:code_assets/code_assets.dart';
+import 'package:fiber_opaldb_dart/src/hook/engine.dart';
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 
-import '../../../hook/src/engine.dart';
 import '../../../tool/src/library_format.dart';
 import '../../../tool/src/prebuilt_check.dart';
 

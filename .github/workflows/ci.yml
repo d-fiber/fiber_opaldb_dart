@@ -171,6 +171,16 @@ jobs:
       - uses: dart-lang/setup-dart@2286a0c042b44434fe26d292bbce8d34f7ec662b
         with:
           sdk: stable
+      - name: Only the hook files pub.dev accepts
+        shell: bash
+        run: |
+          extra=$(find hook -type f ! -path hook/build.dart ! -path hook/link.dart)
+          if [ -n "$extra" ]; then
+            echo "pub.dev accepts hook/build.dart and hook/link.dart only, so this package can't be published with:"
+            echo "$extra"
+            echo "Move the code they import under lib/src/."
+            exit 1
+          fi
       - run: dart pub get
       - run: dart pub publish --dry-run
 

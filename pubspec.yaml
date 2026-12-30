@@ -3,7 +3,7 @@ description: >-
   opaldb, a local database for Dart: plain classes kept in a tree of files
   merged from per-writer journals, with its native engine prebuilt for every
   target.
-version: 3.2.0
+version: 3.2.1
 repository: https://github.com/d-fiber/fiber_opaldb_dart
 topics:
   - database

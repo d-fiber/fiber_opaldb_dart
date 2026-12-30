@@ -33,11 +33,10 @@ library;
 import 'dart:io';
 
 import 'package:code_assets/code_assets.dart';
+import 'package:fiber_opaldb_dart/src/hook/cargo.dart';
+import 'package:fiber_opaldb_dart/src/hook/engine.dart';
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
-
-import '../../../hook/src/cargo.dart';
-import '../../../hook/src/engine.dart';
 
 /// Runs the example of the library in a project of its own that depends on
 /// fiber_opaldb_dart by path, on a machine without Rust: cargo is on no
