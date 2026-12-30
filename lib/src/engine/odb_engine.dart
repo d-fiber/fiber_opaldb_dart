@@ -37,10 +37,9 @@ import 'native_engine.dart';
 /// the compressor of the pages and the media library.
 ///
 /// Every call of the library to the engine goes through [current], which is
-/// the native engine of `fiber_opaldb` ([NativeEngine]) unless a test puts
-/// another one in its place: the tests of `fiber_opaldb_dart` run without
-/// the native library, on an engine written in Dart, and those of
-/// `fiber_opaldb` run the same tests on the native one.
+/// the native engine ([NativeEngine]) unless a test puts another one in
+/// its place: the tests of this package run on an engine written in Dart,
+/// and run again on the native one with `OPALDB_ENGINE=native`.
 ///
 /// [current] belongs to one isolate, as every top-level value does: the
 /// library hands its engine to each background isolate it starts.

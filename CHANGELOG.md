@@ -1,3 +1,30 @@
+## 3.2.0
+
+The package works on its own: it ships the native engine of opaldb, which the private package `fiber_opaldb` used to add. A project depends on `fiber_opaldb_dart` alone.
+
+### Features
+
+* The engine comes compiled for 12 targets in `native/prebuilt/<target>/`: macOS, Linux and Windows on x64 and arm64, iOS, its arm64 and x64 simulators, and Android on arm, arm64 and x64. Each library has a `manifest.json` with its SHA-256, its size, its Rust triple, the digest of its sources and the commit of `fiber_opaldb_core` it was built from.
+* A build hook (`hook/build.dart`) hands the library of the target to the Dart build as the code asset `package:fiber_opaldb_dart/native` once its bytes match its manifest. It refuses a library that doesn't match, a target with no library, and an app that supports an iOS older than 15 or an Android older than API 24. `dart run`, `dart test`, `dart build` and Flutter run it: no Rust, no C compiler.
+* For the developers of the engine, `hooks.user_defines.fiber_opaldb_dart.source_build: true` (with `core_path`, `../core` by default) builds the engine from a clone of `fiber_opaldb_core` instead. `tool/dev_setup.sh` clones the two repositories side by side.
+* `tool/prebuilt_check.dart` checks the delivered libraries against their manifests and against what each system asks of them. The CI runs it, the tests of the hook on Linux x64 and arm64, macOS and Windows, and the whole suite on the native engine on Linux and macOS (`OPALDB_ENGINE=native dart test -P native`).
+* `doc/guide.md`, the guide of opaldb, comes with the package, with a section on the engine.
+
+### Fixes
+
+* The engine takes its write lock on Windows. The engine of `fiber_opaldb` 3.1.0 opened the lock file to append only, a handle that `LockFileEx` refuses, so every write of a tree on Windows failed with `The lock of this file could not be taken`. The lock file is now opened to read and write, never truncated, and the libraries of every target were built again from the fixed commit of `fiber_opaldb_core`. The paths of the Android NDK are also built with the separators of the system, on Windows too.
+
+### Changes
+
+* The code asset of the engine is `package:fiber_opaldb_dart/native`, which the bindings name. It was `package:fiber_opaldb/native`, which only `fiber_opaldb` provided.
+* The `StateError` of a missing library stays, but no program built by `dart run`, `dart test`, `dart build` or Flutter reaches it any more. It only shows in a build that skips the build hooks, and its message now says how to build rather than which package to add.
+* The libraries of every target were built from commit 1bbb915 of `fiber_opaldb_core`, with the folders of the build machine remapped, so that no library holds a local path.
+* Depends on `hooks` and `code_assets`, at their latest versions.
+
+### Migration
+
+* A project that depended on `fiber_opaldb` depends on `fiber_opaldb_dart` `^3.2.0` instead, imports `package:fiber_opaldb_dart/fiber_opaldb_dart.dart`, and runs `dart run build_runner build`, so that the generated code imports it too. `dart run fiber_opaldb:repair` and `sweep` become `dart run fiber_opaldb_dart:repair` and `sweep`, and the user-define `fiber_opaldb: source_build` becomes `fiber_opaldb_dart: source_build`.
+
 ## 3.1.0
 
 ### Features

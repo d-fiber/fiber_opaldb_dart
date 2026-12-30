@@ -17,7 +17,7 @@
   <a href="https://github.com/d-fiber/fiber_opaldb_dart/blob/main/CHANGELOG.md">Changelog</a>
 </p>
 
-You describe the model with plain classes, `build_runner` writes the code that reads and saves it, and the data lives in a folder of files. This package is the API, the types and the builder. The native engine comes from the package `fiber_opaldb` of the Fiber team, and without it the first call to the engine throws a `StateError` that says so. It runs on the Dart VM, not in a browser.
+You describe the model with plain classes, `build_runner` writes the code that reads and saves it, and the data lives in a folder of files. This package is the API, the types, the builder and the native engine, prebuilt for every target. It runs on the Dart VM and in Flutter apps, not in a browser.
 
 ## Features
 
@@ -26,6 +26,7 @@ You describe the model with plain classes, `build_runner` writes the code that r
 - **Shared through git.** Several people share the folder through git with no conflict to solve: the journals of every writer merge.
 - **Readable and sealed.** XML is the readable form of a model, values can be sealed with a key, and files such as images are stored once under their SHA-256.
 - **One file if you prefer.** A tree can also live in one file of checksummed lines that git merges with `merge=union`.
+- **Nothing else to install.** The engine comes compiled for macOS, Linux and Windows on x64 and arm64, iOS and its simulators, and Android, each checked by its SHA-256 before the build hook hands it to Dart. No Rust, no C compiler.
 
 ## Installation
 
@@ -33,7 +34,7 @@ You describe the model with plain classes, `build_runner` writes the code that r
 dart pub add fiber_opaldb_dart dev:build_runner
 ```
 
-The program also depends on `fiber_opaldb`, which provides the native engine.
+`dart run`, `dart test`, `dart build` and Flutter run its build hook, which hands the engine of the target to the build. An app supports iOS 15 or Android API 24 or later.
 
 ## Quick start
 
@@ -79,6 +80,7 @@ A tree kept in one file, `Shop.initialize(path: 'shop.forge', storage: const Odb
 ## Documentation
 
 - [API reference](https://pub.dev/documentation/fiber_opaldb_dart/latest/) for every class and option.
+- [Guide](https://github.com/d-fiber/fiber_opaldb_dart/blob/main/doc/guide.md) for trees, git, repairs and the engine.
 - [Example](https://github.com/d-fiber/fiber_opaldb_dart/blob/main/example/main.dart) for a whole tree, from its creation to its XML.
 - [Changelog](https://github.com/d-fiber/fiber_opaldb_dart/blob/main/CHANGELOG.md) for the changes of each version.
 

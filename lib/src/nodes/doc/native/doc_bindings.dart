@@ -33,9 +33,9 @@
 /// `dart:ffi` calls them.
 ///
 /// Each function is the one of the same name in the crate `opaldb-ffi` of
-/// `fiber_opaldb_core`, found in the library that the build hook of
-/// `fiber_opaldb` hands to the Dart build as the code asset
-/// `package:fiber_opaldb/native`; this package holds no library. A document is
+/// `fiber_opaldb_core`, found in the library that the build hook of this
+/// package hands to the Dart build as the code asset
+/// `package:fiber_opaldb_dart/native`. A document is
 /// named by a handle, a number the engine checks at each call, so that one
 /// freed or made up is refused rather than read. Every operation, node and
 /// field crosses in the bytes of the operations, and every answer is written
@@ -51,7 +51,7 @@
 /// so that every isolate of the program would wait for an apply of a
 /// million books. Every buffer lives in native memory, which the collector
 /// never moves.
-@DefaultAsset('package:fiber_opaldb/native')
+@DefaultAsset('package:fiber_opaldb_dart/native')
 library;
 
 import 'dart:ffi';

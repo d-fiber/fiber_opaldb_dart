@@ -33,12 +33,12 @@
 /// them.
 ///
 /// Each function is the one of the same name in the crate `opaldb-ffi` of
-/// `fiber_opaldb_core`, found in the library that the build hook of
-/// `fiber_opaldb` hands to the Dart build as the code asset
-/// `package:fiber_opaldb/native`; this package holds no library. Every one
+/// `fiber_opaldb_core`, found in the library that the build hook of this
+/// package hands to the Dart build as the code asset
+/// `package:fiber_opaldb_dart/native`. Every one
 /// works from file to file and may take seconds on a large file, so the packer
 /// calls them from a background isolate; none is a leaf call.
-@DefaultAsset('package:fiber_opaldb/native')
+@DefaultAsset('package:fiber_opaldb_dart/native')
 library;
 
 import 'dart:ffi';
